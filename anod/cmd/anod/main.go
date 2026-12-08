@@ -53,6 +53,13 @@ func main() {
 	socket := flag.String("socket", ipc.DefaultSocketPath(), "control socket path")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	// Startup tokens the compositor gave anod's own launch. Everything anod and
+	// the shell start inherits our environment, so with these set every app
+	// opened from the shell would land on the workspace anod started on
+	// (Hyprland's HL_INITIAL_WORKSPACE_TOKEN) or reuse a spent activation token.
+	for _, k := range []string{"HL_INITIAL_WORKSPACE_TOKEN", "XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"} {
+		os.Unsetenv(k)
+	}
 	if *showVersion {
 		fmt.Printf("anod %s (API v%d)\n", version.Version, version.API)
 		return
