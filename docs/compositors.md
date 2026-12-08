@@ -34,7 +34,7 @@ edits Hyprland and niri. What each adds (checked against their current docs,
 
 | | niri | sway | mango | Umbriel |
 |---|---|---|---|---|
-| Display settings (overlay, Settings → Displays) | `niri msg output` | `output …`; kept in `~/.config/sway/ano-managed.conf` (add `include ano-managed.conf` at the end of your sway config) | — | — |
+| Display settings (overlay, Settings → Displays) | `niri msg output` | `output …`; kept in `~/.config/sway/ano-managed.conf` (the installer adds the include at the end of your sway config) | — | — |
 | Screen-sharing indicator | `CastsChanged` events | — | — | — |
 | Pointer position (pet chasing) | — | — | `get cursorpos` | — |
 | Outer gaps (connected mode) | — | `gaps outer` | `setoption gap_outer_*` | struts: outer = `layout.gap` + strut |

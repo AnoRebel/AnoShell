@@ -29,6 +29,8 @@
 #   --compositor NAME      install the bundled config for NAME (repeatable:
 #                          hyprland, niri, sway, mango, labwc, umbriel)
 #   --no-compositor        don't ask about compositor configs
+#   --no-includes          don't add AnoShell's include line to the end of your
+#                          own compositor configs (added by default, with a backup)
 #   --no-wizard            plain prompts even on a terminal (no `anos setup` wizard)
 #   --dry-run              print what would be done, change nothing
 set -euo pipefail
@@ -38,7 +40,7 @@ ANO_SITE_CHANNEL=stable
 
 REPO="${ANO_REPO:-https://github.com/AnoRebel/AnoShell.git}"
 RELEASES="https://github.com/AnoRebel/AnoShell/releases"
-channel="" version="" dir="" yes=0 deps=1 compositors=() ask_compositors=1 wizard=1 dry=0 flagged=0
+channel="" version="" dir="" yes=0 deps=1 compositors=() ask_compositors=1 includes=1 wizard=1 dry=0 flagged=0
 
 usage() { sed -n '2,/^set -euo/{/^#/s/^# \{0,1\}//p}' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null || true; }
 while (( $# )); do
@@ -51,6 +53,7 @@ while (( $# )); do
         --no-deps) deps=0 ;;
         --compositor) compositors+=("${2:-}"); shift ;;
         --no-compositor) ask_compositors=0 ;;
+        --no-includes) includes=0 ;;
         --no-wizard) wizard=0 ;;
         --dry-run) dry=1 ;;
         -h|--help) usage; exit 0 ;;
@@ -268,6 +271,36 @@ link_bundled() { # link_bundled NAME
         run ln -s -- "$src" "$dst"
     done < <(comp_files "$1")
 }
+# Your own config keeps working with AnoShell's settings (displays, cursor,
+# corners, scrolling) through one include at its END, so ours wins. Added once,
+# with a marker line; uninstall.sh removes exactly these lines.
+inc_lines() { # inc_lines NAME → config path, marker, include line (tab-separated)
+    case "$1" in
+        hyprland) printf '%s\t%s\t%s\n' "$XDG_CONFIG_HOME/hypr/hyprland.lua" "-- AnoShell's managed settings (anos setup uninstall removes these two lines)" \
+            'pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed.lua") -- ano displays and cursor' ;;
+        niri) printf '%s\t%s\t%s\n' "$XDG_CONFIG_HOME/niri/config.kdl" "// AnoShell's managed settings (anos setup uninstall removes these two lines)" \
+            'include optional=true "~/.config/niri/ano-managed.kdl"' ;;
+        sway) printf '%s\t%s\t%s\n' "$XDG_CONFIG_HOME/sway/config" "# AnoShell's managed settings (anos setup uninstall removes these two lines)" \
+            'include ~/.config/sway/ano-managed.con[f]' ;;
+        mango) printf '%s\t%s\t%s\n' "$XDG_CONFIG_HOME/mango/config.conf" "# AnoShell's managed settings (anos setup uninstall removes these two lines)" \
+            'source_optional=~/.config/mango/ano-managed.conf' ;;
+    esac
+}
+add_includes() { # add_includes NAME
+    local path marker line
+    IFS=$'\t' read -r path marker line < <(inc_lines "$1") || return 0
+    [[ -n "$path" ]] || return 0
+    if [[ ! -f "$path" ]]; then note "$1: no ${path/#$HOME/\~} to add AnoShell's include to"; return 0; fi
+    if [[ -L "$path" ]]; then note "$1: ${path/#$HOME/\~} is a link; not editing it"; return 0; fi
+    if grep -qF -- "${line%% -- *}" "$path"; then note "$1: ${path/#$HOME/\~} already includes AnoShell's settings"; return 0; fi
+    local stamp; stamp="$(date +%Y%m%d-%H%M%S)"
+    run cp -p -- "$path" "$path.ano-backup-$stamp"
+    if (( dry )); then note "would add to the end of ${path/#$HOME/\~}: $line"; return 0; fi
+    [[ -s "$path" && -n "$(tail -c1 -- "$path")" ]] && printf '\n' >> "$path"  # end the last line
+    printf '%s\n%s\n' "$marker" "$line" >> "$path"
+    record line "$path" "$marker"; record line "$path" "$line"
+    note "added AnoShell's include to the end of ${path/#$HOME/\~} (backup: ${path/#$HOME/\~}.ano-backup-$stamp)"
+}
 if (( ${#compositors[@]} )) || (( ask_compositors )); then
     step "Compositor configs"
     if (( ${#compositors[@]} )); then
@@ -290,11 +323,19 @@ if (( ${#compositors[@]} )) || (( ask_compositors )); then
     fi
 fi
 
+# Your own configs (not the bundled ones) get the include line at their end.
+if (( includes )); then
+    for c in hyprland niri sway mango; do
+        have "${comp_cmd[$c]}" || continue
+        add_includes "$c"
+    done
+fi
+
 # ── 5. Check ──────────────────────────────────────────────────────────────
 step "Check"
 if (( dry )); then note "(dry run: anos doctor skipped)"
 elif have anos || [[ -x "$bin/anos" ]]; then
-    "${bin}/ano" doctor || warn "anos doctor reported problems: see above"
+    "${bin}/anos" doctor || warn "anos doctor reported problems: see above"
 fi
-printf '\n%sDone.%s Start it with %sano start%s (your compositor'"'"'s startup does it with the bundled configs).\n' "$G" "$N" "$B" "$N"
+printf '\n%sDone.%s Start it with %sanos start%s (your compositor'"'"'s startup does it with the bundled configs).\n' "$G" "$N" "$B" "$N"
 printf '%sUninstall:%s curl -fsSL https://anoshell.anorebel.net/u | bash   (or anos setup uninstall)\n' "$D" "$N"

@@ -43,6 +43,7 @@ curl -fsSL https://anoshell.anorebel.net/i | bash -s -- --yes --compositor niri
 | `--no-deps` | skip the dependency step |
 | `--compositor NAME` | use the bundled config for NAME (repeatable) |
 | `--no-compositor` | don't ask about compositor configs |
+| `--no-includes` | don't add AnoShell's include line (displays, cursor, corners) to the end of your own Hyprland, niri, sway and mango configs; added by default with a backup, removed by the uninstaller |
 | `--no-wizard` | plain prompts instead of the wizard |
 | `--dry-run` | print the steps, change nothing |
 

@@ -811,3 +811,7 @@ layer-rule {
         xray true
     }
 }
+
+// AnoShell's managed settings (Settings → Displays, cursor, x-ray, corners),
+// written by anod. Last, so its rules win (niri applies rules in file order).
+include optional=true "~/.config/niri/ano-managed.kdl"

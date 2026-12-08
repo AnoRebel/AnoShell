@@ -1021,3 +1021,7 @@ require("Ano.custom.colors")
 
 -- require("Ano.monitors")
 -- require("Ano.workspaces")
+
+-- ╶ AnoShell's managed settings (Settings → Displays, cursor, corners) ─────────
+-- Written by anod; last so it wins. Missing until first written: pcall skips it.
+pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed.lua") -- ano displays and cursor

@@ -190,6 +190,18 @@ shopt -u nullglob
 if [[ -f "$manifest" ]]; then
     step "Compositor configs"
     while IFS=$'\t' read -r kind path backup; do
+        # Lines the installer appended to your own config: remove exactly those.
+        if [[ "$kind" == line ]]; then
+            if [[ -f "$path" && ! -L "$path" ]] && grep -qxF -- "$backup" "$path"; then
+                if (( dry )); then note "would remove from ${path/#$HOME/\~}: $backup"
+                else
+                    tmp="$(mktemp)"; grep -vxF -- "$backup" "$path" > "$tmp" || true
+                    cat -- "$tmp" > "$path"; rm -f -- "$tmp"
+                    note "removed AnoShell's line from ${path/#$HOME/\~}"
+                fi
+            fi
+            continue
+        fi
         [[ "$kind" == compositor ]] || continue
         if [[ -L "$path" && "$(readlink -f "$path")" == "$(readlink -f "$dir")"/* ]]; then
             run rm -f -- "$path"

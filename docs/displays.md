@@ -30,10 +30,12 @@ rewritten:
 |---|---|
 | Hyprland | `~/.config/hypr/ano-managed.lua` |
 | niri | `~/.config/niri/ano-managed.kdl` |
-| sway | `~/.config/sway/ano-managed.conf` (monitors only; add `include ~/.config/sway/ano-managed.conf` at the end of your config yourself) |
+| sway | `~/.config/sway/ano-managed.conf` (monitors only) |
 
-Your config includes that file through one line, which
-`anos keybinds migrate` adds (with a backup; `--revert` removes it again):
+Your config includes that file through one line at its end. You don't add it
+yourself: the bundled configs already have it, the installer appends it to your
+own Hyprland, niri, sway and mango configs (with a backup; the uninstaller
+removes it), and `anos keybinds migrate` adds it too. The lines:
 
 ```lua
 pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed.lua")
