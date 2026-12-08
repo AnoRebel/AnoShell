@@ -38,6 +38,7 @@ Scope {
 
         PanelWindow {
             id: win
+                property string fontLevel: "widgets" // font level (Appearance.font.forLevel)
             required property var modelData
             screen: modelData
             readonly property string screenName: modelData.name
@@ -200,6 +201,7 @@ Scope {
                 active: !win.editing && win.shownPage >= 0
                 model: ScriptModel { values: win.shownList.map(o => o.uid) }
                 delegate: PanelWindow {
+                    property string fontLevel: "widgets" // font level (Appearance.font.forLevel)
                     id: card
                     required property string modelData
                     readonly property var placed: win.shownList.find(o => o.uid === card.modelData) ?? null

@@ -14,6 +14,7 @@ import "BarLayout.js" as BarLayout
  * Supports top/bottom/left/right edges, auto-hide, and configurable margins.
  */
 PanelWindow {
+    property string fontLevel: "bar" // font level (Appearance.font.forLevel)
     id: barRoot
     visible: GlobalStates.shellSettled
     required property var barConfig
@@ -30,7 +31,7 @@ PanelWindow {
 
     // Sizing (configurable per-bar → global fallback → Appearance default)
     readonly property real barThickness: barConfig?.height ?? Config.options?.bar?.layout?.height ?? (isVertical ? Appearance.sizes.verticalBarWidth : Appearance.sizes.barHeight)
-    readonly property real barRadius: barConfig?.radius ?? Config.options?.bar?.layout?.radius ?? Appearance?.rounding.normal ?? 12
+    readonly property real barRadius: Appearance.rounding.level("bar", barConfig?.radius ?? Config.options?.bar?.layout?.radius ?? Appearance?.rounding.normal ?? 12)
     readonly property real effectiveThickness: barThickness + (showBackground ? globalMargin * 2 : 0) + formMargin
 
     // Bar form (BarContent/BarLayout): floating forms (fit, islands) sit off

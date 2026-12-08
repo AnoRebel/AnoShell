@@ -14,6 +14,7 @@ import Quickshell
  * Adapted from end-4/ii for Ano Shell.
  */
 PopupWindow {
+    property string fontLevel: "popups" // font level (Appearance.font.forLevel)
     id: root
     required property QsMenuHandle trayItemMenuHandle
     property string trayItemId: ""

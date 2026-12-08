@@ -26,7 +26,7 @@ Singleton {
 
     // Pointer warping (Hyprland) and niri's xray live in anod's managed file too:
     // a change asks anod to rewrite it (Hyprland also sets it live).
-    readonly property string effectsKey: JSON.stringify([Config.options?.cursor?.warp ?? true, Config.options?.niri?.xray ?? true])
+    readonly property string effectsKey: JSON.stringify([Config.options?.cursor?.warp ?? true, Config.options?.niri?.xray ?? true, Config.options?.appearance?.radius?.enable ?? true, Config.options?.appearance?.radius?.levels?.windows ?? -1])
     property string _effects: ""
     // A second later, like the script: anod reads the config file, which is written just after the change.
     onEffectsKeyChanged: if (Config.ready && root._effects !== "") effectsSoon.restart()

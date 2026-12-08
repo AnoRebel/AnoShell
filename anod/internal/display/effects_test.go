@@ -20,3 +20,14 @@ func TestEffects(t *testing.T) {
 		t.Fatalf("niri xray off: %q", got)
 	}
 }
+
+func TestEffectsRounding(t *testing.T) {
+	r := 6
+	e := &Effects{Warp: true, Xray: true, Rounding: &r}
+	if got := hyprEffects(e); got != "hl.config({ decoration = { rounding = 6 } }) -- appearance.radius windows\n" {
+		t.Errorf("hypr: %q", got)
+	}
+	if got := niriEffects(e); !strings.Contains(got, "geometry-corner-radius 6") {
+		t.Errorf("niri: %q", got)
+	}
+}

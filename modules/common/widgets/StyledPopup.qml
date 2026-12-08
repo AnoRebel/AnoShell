@@ -202,6 +202,7 @@ Item {
         }
 
         sourceComponent: PopupWindow {
+            property string fontLevel: "popups" // font level (Appearance.font.forLevel)
             id: popupWin
             visible: root._open && !root._remapping
             color: "transparent"

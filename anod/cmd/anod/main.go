@@ -813,7 +813,15 @@ func main() {
 				if err != nil {
 					return nil
 				}
-				return &display.Effects{Warp: config.Bool(m, "cursor.warp", true), Xray: config.Bool(m, "niri.xray", true)}
+				r := config.Int(m, "appearance.radius.levels.windows", -1)
+				if !config.Bool(m, "appearance.radius.enable", true) {
+					r = 0
+				}
+				e := &display.Effects{Warp: config.Bool(m, "cursor.warp", true), Xray: config.Bool(m, "niri.xray", true)}
+				if r >= 0 {
+					e.Rounding = &r
+				}
+				return e
 			},
 			Scrolling: func() *display.Scrolling {
 				m, err := config.Effective()

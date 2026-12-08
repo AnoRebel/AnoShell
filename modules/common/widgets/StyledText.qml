@@ -1,5 +1,6 @@
 import qs.modules.common
 import QtQuick
+import Quickshell
 
 Text {
     id: root
@@ -12,7 +13,9 @@ Text {
     // One family per text (the main font): switching to the numbers font for
     // digit-only strings mixed two fonts in one row. Tabular figures keep
     // changing numbers (clock, percentages) from shifting.
-    property var defaultFont: Appearance.font.family.main
+    // With font levels set, the family of this window's kind (fontLevel on the
+    // window); the window is only looked up then.
+    property var defaultFont: Appearance.font.levelsActive ? Appearance.font.forLevel(root.QsWindow.window?.fontLevel) : Appearance.font.family.main
 
     font {
         hintingPreference: Font.PreferDefaultHinting

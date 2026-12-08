@@ -297,9 +297,9 @@ ColumnLayout {
         }
 
         ConfigSwitch {
-            label: "Surface textures"
+            label: "Patterns on surfaces"
             configKey: "appearance.lookTextures"
-            sublabel: "The look's texture on panels (caustics, paper grain, grid, clay light). Animated ones move only while you hover."
+            sublabel: "The look's pattern (caustics, paper grain, grid, clay light) on panels, pieces, the dock and the frame. Off: plain colour everywhere."
             checked: Config.options?.appearance?.lookTextures ?? true
             onCheckedChanged: Config.setNestedValue("appearance.lookTextures", checked)
         }
@@ -321,6 +321,99 @@ ColumnLayout {
             value: Config.options?.appearance?.border?.width ?? 1
             onValueChanged: Config.setNestedValue("appearance.border.width", Math.round(value * 2) / 2)
             valueText: `${value}px`
+        }
+    }
+
+    // ═══ Corners ═══
+    SettingsCard {
+        id: cornersCard
+        readonly property bool on: Config.options?.appearance?.radius?.enable ?? true
+        icon: "rounded_corner"
+        title: "Corners"
+        subtitle: "How round everything is: one size for all, then per place"
+        configKeys: ["appearance.radius"]
+
+        ConfigSwitch {
+            label: "Rounded corners"
+            sublabel: "Off: square corners everywhere (pills and switches stay round)"
+            configKey: "appearance.radius.enable"
+            checked: cornersCard.on
+            onCheckedChanged: Config.setNestedValue("appearance.radius.enable", checked)
+        }
+        ConfigSlider {
+            label: "Roundness"
+            sublabel: "Every corner, on top of the look's own shape"
+            configKey: "appearance.radius.scale"
+            enabled: cornersCard.on
+            from: 0.25; to: 2; stepSize: 0.05
+            value: Config.options?.appearance?.radius?.scale ?? 1
+            onValueChanged: Config.setNestedValue("appearance.radius.scale", Math.round(value * 20) / 20)
+            valueText: `${Math.round(value * 100)}%`
+        }
+        StyledText {
+            Layout.topMargin: 8
+            text: "By place (far left: follow the setting above)"
+            font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.DemiBold
+        }
+        ConfigSlider {
+            label: "Panels"
+            sublabel: "Sidebars, Settings, search and the other panels"
+            configKey: "appearance.radius.levels.panels"
+            enabled: cornersCard.on
+            from: -1; to: 40; stepSize: 1
+            value: Config.options?.appearance?.radius?.levels?.panels ?? -1
+            onValueChanged: Config.setNestedValue("appearance.radius.levels.panels", Math.round(value))
+            valueText: value < 0 ? "Auto" : `${Math.round(value)}px`
+        }
+        ConfigSlider {
+            label: "Popups and menus"
+            sublabel: "Bar popups, tray menus, OSDs and notifications"
+            configKey: "appearance.radius.levels.popups"
+            enabled: cornersCard.on
+            from: -1; to: 40; stepSize: 1
+            value: Config.options?.appearance?.radius?.levels?.popups ?? -1
+            onValueChanged: Config.setNestedValue("appearance.radius.levels.popups", Math.round(value))
+            valueText: value < 0 ? "Auto" : `${Math.round(value)}px`
+        }
+        ConfigSlider {
+            label: "Desktop pieces"
+            sublabel: "Cards on the desktop"
+            configKey: "appearance.radius.levels.widgets"
+            enabled: cornersCard.on
+            from: -1; to: 40; stepSize: 1
+            value: Config.options?.appearance?.radius?.levels?.widgets ?? -1
+            onValueChanged: Config.setNestedValue("appearance.radius.levels.widgets", Math.round(value))
+            valueText: value < 0 ? "Auto" : `${Math.round(value)}px`
+        }
+        ConfigSlider {
+            label: "Bar"
+            sublabel: "The bar's own corners"
+            configKey: "appearance.radius.levels.bar"
+            enabled: cornersCard.on
+            from: -1; to: 40; stepSize: 1
+            value: Config.options?.appearance?.radius?.levels?.bar ?? -1
+            onValueChanged: Config.setNestedValue("appearance.radius.levels.bar", Math.round(value))
+            valueText: value < 0 ? "Auto" : `${Math.round(value)}px`
+        }
+        ConfigSlider {
+            label: "Dock"
+            sublabel: "The dock's background"
+            configKey: "appearance.radius.levels.dock"
+            enabled: cornersCard.on
+            from: -1; to: 40; stepSize: 1
+            value: Config.options?.appearance?.radius?.levels?.dock ?? -1
+            onValueChanged: Config.setNestedValue("appearance.radius.levels.dock", Math.round(value))
+            valueText: value < 0 ? "Auto" : `${Math.round(value)}px`
+        }
+        ConfigSlider {
+            label: "App windows"
+            sublabel: "Your compositor's window rounding (Hyprland, niri, mango)"
+            configKey: "appearance.radius.levels.windows"
+            enabled: cornersCard.on
+            from: -1; to: 40; stepSize: 1
+            value: Config.options?.appearance?.radius?.levels?.windows ?? -1
+            onValueChanged: Config.setNestedValue("appearance.radius.levels.windows", Math.round(value))
+            valueText: value < 0 ? "Auto" : `${Math.round(value)}px`
         }
     }
 
@@ -1001,6 +1094,61 @@ ColumnLayout {
             sublabel: "Stylized headings and accents"
             value: Config.options?.appearance?.fonts?.expressive ?? ""
             onChosen: v => Config.setNestedValue("appearance.fonts.expressive", v)
+        }
+
+        ConfigSlider {
+            label: "Text size"
+            sublabel: "Every text in the shell"
+            configKey: "appearance.fonts.scale"
+            from: 0.8; to: 1.4; stepSize: 0.05
+            value: Config.options?.appearance?.fonts?.scale ?? 1
+            onValueChanged: Config.setNestedValue("appearance.fonts.scale", Math.round(value * 20) / 20)
+            valueText: `${Math.round(value * 100)}%`
+        }
+        StyledText {
+            Layout.topMargin: 8
+            text: "By place"
+            font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.DemiBold
+        }
+        FontPickerRow {
+            label: "Bar font"
+            sublabel: "Empty: the main font"
+            allowEmpty: true; placeholder: "Main font"
+            configKey: "appearance.fonts.levels.bar"
+            value: Config.options?.appearance?.fonts?.levels?.bar ?? ""
+            onChosen: v => Config.setNestedValue("appearance.fonts.levels.bar", v)
+        }
+        FontPickerRow {
+            label: "Panels font"
+            sublabel: "Empty: the main font"
+            allowEmpty: true; placeholder: "Main font"
+            configKey: "appearance.fonts.levels.panels"
+            value: Config.options?.appearance?.fonts?.levels?.panels ?? ""
+            onChosen: v => Config.setNestedValue("appearance.fonts.levels.panels", v)
+        }
+        FontPickerRow {
+            label: "Popups and menus font"
+            sublabel: "Empty: the main font"
+            allowEmpty: true; placeholder: "Main font"
+            configKey: "appearance.fonts.levels.popups"
+            value: Config.options?.appearance?.fonts?.levels?.popups ?? ""
+            onChosen: v => Config.setNestedValue("appearance.fonts.levels.popups", v)
+        }
+        FontPickerRow {
+            label: "Desktop pieces font"
+            sublabel: "Empty: the main font"
+            allowEmpty: true; placeholder: "Main font"
+            configKey: "appearance.fonts.levels.widgets"
+            value: Config.options?.appearance?.fonts?.levels?.widgets ?? ""
+            onChosen: v => Config.setNestedValue("appearance.fonts.levels.widgets", v)
+        }
+        FontPickerRow {
+            label: "Dock font"
+            sublabel: "Empty: the main font"
+            allowEmpty: true; placeholder: "Main font"
+            configKey: "appearance.fonts.levels.dock"
+            value: Config.options?.appearance?.fonts?.levels?.dock ?? ""
+            onChosen: v => Config.setNestedValue("appearance.fonts.levels.dock", v)
         }
 
         NoticeBox {

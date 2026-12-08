@@ -24,6 +24,9 @@ Item {
     // Rectangle-style API: callers set these as on a Rectangle.
     property color color: Appearance.colors.colLayer0
     property real radius: 0
+    // What is drawn: radius after the corner-radius level of this surface kind
+    // (Appearance.rounding.forSurface), so Settings can square or resize a kind.
+    readonly property real effectiveRadius: Appearance.rounding.forSurface(root.surface, root.radius, root.width, root.height)
     property alias border: fill.border
     // Text drawn on it (for the glass contrast check).
     property color textColor: Appearance.colors.colOnLayer0
@@ -33,7 +36,7 @@ Item {
     Rectangle {
         id: fill
         anchors.fill: parent
-        radius: root.radius
+        radius: root.effectiveRadius
         color: root.glass ? "transparent" : root.color
     }
 
@@ -69,7 +72,7 @@ Item {
         fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/glass.frag.qsb"))
         property real widthPx: width
         property real heightPx: height
-        property real radius: root.radius
+        property real radius: root.effectiveRadius
         property real edgeLight: Glass.edgeLight
         property real refraction: wallImg.status === Image.Ready ? Glass.refraction : 0
         property real rimWidth: Math.min(22, Math.min(width, height) * 0.2)
@@ -128,7 +131,7 @@ Item {
         fragmentShader: Qt.resolvedUrl(Quickshell.shellPath("shaders/qsb/look_texture.frag.qsb"))
         property real widthPx: width
         property real heightPx: height
-        property real radius: root.radius
+        property real radius: root.effectiveRadius
         property real mode: root._mode
         property real strength: root._strength
         property real param: root._tex?.params?.spacing ?? 24

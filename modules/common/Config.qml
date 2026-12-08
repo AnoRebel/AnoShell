@@ -780,6 +780,23 @@ Singleton {
                 property var familyLooks: ({})
                 // The look's surface texture (caustics, grain, grid, clay light).
                 property bool lookTextures: true
+                // Corner radius. enable false: square corners everywhere (pills
+                // and round switches stay round). scale multiplies the look's
+                // radii. levels: one surface kind's outer corner in px, -1 =
+                // follow the global value. windows is the compositor's own window
+                // rounding (anod writes it to the managed file).
+                property JsonObject radius: JsonObject {
+                    property bool enable: true
+                    property real scale: 1
+                    property JsonObject levels: JsonObject {
+                        property real windows: -1
+                        property real panels: -1
+                        property real popups: -1
+                        property real widgets: -1
+                        property real bar: -1
+                        property real dock: -1
+                    }
+                }
                 // Outline of every shell surface (Appearance.borders); a look's
                 // thicker stroke wins. Connected: one outline around the frame.
                 property JsonObject border: JsonObject {
@@ -812,6 +829,16 @@ Singleton {
                     property string monospace: "JetBrainsMono NF"
                     property string reading: "Readex Pro"
                     property string expressive: "Geist"
+                    // Every text size (0.6–1.8).
+                    property real scale: 1
+                    // A family per surface kind; "" follows main.
+                    property JsonObject levels: JsonObject {
+                        property string bar: ""
+                        property string panels: ""
+                        property string popups: ""
+                        property string widgets: ""
+                        property string dock: ""
+                    }
                 }
 
                 // Connected shell mode: one SDF pass draws the rounded screen

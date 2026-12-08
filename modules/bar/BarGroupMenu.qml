@@ -12,6 +12,7 @@ import qs.services
  * A click outside dismisses it (grabFocus).
  */
 PopupWindow {
+    property string fontLevel: "popups" // font level (Appearance.font.forLevel)
     id: root
     property Item anchorItem
     property string barEdge: "top"

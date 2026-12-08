@@ -241,11 +241,37 @@ Singleton {
 
     // Scaled by the active look's shape.radiusScale (Looks.qml); `full` stays a pill.
     rounding: QtObject {
-        // Eased, so switching looks morphs every corner instead of snapping.
-        property real _s: Looks.current.shape?.radiusScale ?? 1
+        id: rnd
+        // appearance.radius: the switch, the global scale, and per-level outer corners.
+        readonly property var _cfg: Config.options?.appearance?.radius
+        readonly property bool enabled: rnd._cfg?.enable ?? true
+        // Eased, so switching looks (or the scale) morphs every corner instead of snapping.
+        property real _s: rnd.enabled ? (Looks.current.shape?.radiusScale ?? 1) * Math.max(0, rnd._cfg?.scale ?? 1) : 0
         Behavior on _s { NumberAnimation { duration: AnimationConfig.scaledDuration(420); easing.type: Easing.OutCubic } }
-        property int unsharpen: 2
-        property int unsharpenmore: 6
+        // A level's own px when set (>= 0), else `fallback`; 0 with the switch off.
+        function level(name, fallback) {
+            if (!rnd.enabled) return 0
+            const v = rnd._cfg?.levels?.[name] ?? -1
+            return v >= 0 ? v : fallback
+        }
+        // Outer corner of a SurfaceMaterial by its surface kind: popups,
+        // widgets (pieces), dock; everything else is a panel. A pill (radius at
+        // least half the short side) stays a pill.
+        readonly property var _kinds: ({
+            popout: "popups", trayMenu: "popups", osd: "popups", notification: "popups",
+            piece: "widgets", clock: "widgets", stickyNote: "widgets",
+            dock: "dock"
+        })
+        function forSurface(surface, r, w, h) {
+            if (w > 0 && h > 0 && r >= Math.min(w, h) / 2 - 0.5) return r
+            if (!rnd.enabled) return 0
+            const v = rnd._cfg?.levels?.[rnd._kinds[surface] ?? "panels"] ?? -1
+            return v >= 0 ? v : r
+        }
+        // A corner inside a container: never rounder than the container allows.
+        function inner(outer, pad, token) { return Math.max(0, Math.min(token, outer - pad)) }
+        property int unsharpen: rnd.enabled ? 2 : 0
+        property int unsharpenmore: rnd.enabled ? 6 : 0
         property int verysmall: Math.round(8 * _s)
         property int small: Math.round(12 * _s)
         property int normal: Math.round(17 * _s)
@@ -253,13 +279,26 @@ Singleton {
         property int verylarge: Math.round(30 * _s)
         property int full: 9999
         property int screenRounding: large
-        property int windowRounding: Math.round(18 * _s)
+        // The panels' outer corner (most panels use it directly).
+        property int windowRounding: level("panels", Math.round(18 * _s))
     }
 
     // ═══════════════════════════════════════════════════════════════════════
     // Typography
     // ═══════════════════════════════════════════════════════════════════════
     font: QtObject {
+        id: fnt
+        // appearance.fonts.levels: a family for one surface kind (bar, panels,
+        // popups, widgets, dock); "" follows the main font. A window says its
+        // kind with `property string fontLevel` (none: panels).
+        readonly property var _levels: Config.options?.appearance?.fonts?.levels ?? ({})
+        readonly property bool levelsActive: ["bar", "panels", "popups", "widgets", "dock"].some(k => (fnt._levels?.[k] ?? "") !== "")
+        function forLevel(level) {
+            const f = fnt._levels?.[level || "panels"] ?? ""
+            return f !== "" ? f : fnt.family.main
+        }
+        // appearance.fonts.scale: every text size.
+        readonly property real _sc: Math.max(0.6, Math.min(1.8, Config.options?.appearance?.fonts?.scale ?? 1))
         property QtObject family: QtObject {
             // The look's typography applies where you haven't chosen a font yourself.
             function _pick(role, key) {
@@ -291,15 +330,15 @@ Singleton {
             property var title: ({ "wght": 550 })
         }
         property QtObject pixelSize: QtObject {
-            property int smallest: 10
-            property int smaller: 12
-            property int smallie: 13
-            property int small: 15
-            property int normal: 16
-            property int large: 17
-            property int larger: 19
-            property int huge: 22
-            property int hugeass: 23
+            property int smallest: Math.round(10 * fnt._sc)
+            property int smaller: Math.round(12 * fnt._sc)
+            property int smallie: Math.round(13 * fnt._sc)
+            property int small: Math.round(15 * fnt._sc)
+            property int normal: Math.round(16 * fnt._sc)
+            property int large: Math.round(17 * fnt._sc)
+            property int larger: Math.round(19 * fnt._sc)
+            property int huge: Math.round(22 * fnt._sc)
+            property int hugeass: Math.round(23 * fnt._sc)
             property int title: huge
         }
     }

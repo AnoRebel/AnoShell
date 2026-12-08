@@ -2824,8 +2824,8 @@
  {
   "page": 7,
   "card": "",
-  "label": "Surface textures",
-  "sublabel": "The look's texture on panels (caustics, paper grain, grid, clay light). Animated ones move only while you hover.",
+  "label": "Patterns on surfaces",
+  "sublabel": "The look's pattern (caustics, paper grain, grid, clay light) on panels, pieces, the dock and the frame. Off: plain colour everywhere.",
   "keys": [
    "appearance.lookTextures"
   ]
@@ -2846,6 +2846,87 @@
   "sublabel": "Looks with a thicker stroke of their own keep it.",
   "keys": [
    "appearance.border.width"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "Corners",
+  "label": "Corners",
+  "sublabel": "How round everything is: one size for all, then per place",
+  "keys": [
+   "appearance.radius"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Rounded corners",
+  "sublabel": "Off: square corners everywhere (pills and switches stay round)",
+  "keys": [
+   "appearance.radius.enable"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Roundness",
+  "sublabel": "Every corner, on top of the look's own shape",
+  "keys": [
+   "appearance.radius.scale"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Panels",
+  "sublabel": "Sidebars, Settings, search and the other panels",
+  "keys": [
+   "appearance.radius.levels.panels"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Popups and menus",
+  "sublabel": "Bar popups, tray menus, OSDs and notifications",
+  "keys": [
+   "appearance.radius.levels.popups"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Desktop pieces",
+  "sublabel": "Cards on the desktop",
+  "keys": [
+   "appearance.radius.levels.widgets"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Bar",
+  "sublabel": "The bar's own corners",
+  "keys": [
+   "appearance.radius.levels.bar"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Dock",
+  "sublabel": "The dock's background",
+  "keys": [
+   "appearance.radius.levels.dock"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "App windows",
+  "sublabel": "Your compositor's window rounding (Hyprland, niri, mango)",
+  "keys": [
+   "appearance.radius.levels.windows"
   ]
  },
  {
@@ -3117,6 +3198,60 @@
   "sublabel": "Stylized headings and accents",
   "keys": [
    "appearance.fonts.expressive"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Text size",
+  "sublabel": "Every text in the shell",
+  "keys": [
+   "appearance.fonts.scale"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Bar font",
+  "sublabel": "Empty: the main font",
+  "keys": [
+   "appearance.fonts.levels.bar"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Panels font",
+  "sublabel": "Empty: the main font",
+  "keys": [
+   "appearance.fonts.levels.panels"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Popups and menus font",
+  "sublabel": "Empty: the main font",
+  "keys": [
+   "appearance.fonts.levels.popups"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Desktop pieces font",
+  "sublabel": "Empty: the main font",
+  "keys": [
+   "appearance.fonts.levels.widgets"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Dock font",
+  "sublabel": "Empty: the main font",
+  "keys": [
+   "appearance.fonts.levels.dock"
   ]
  },
  {

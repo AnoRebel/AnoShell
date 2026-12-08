@@ -126,6 +126,7 @@ Scope {
 
         PanelWindow {
             id: dockWindow
+                property string fontLevel: "dock" // font level (Appearance.font.forLevel)
             required property var modelData
             screen: modelData
             visible: GlobalStates.shellSettled && !GlobalStates.screenLocked && (Config.options?.dock?.enable ?? false)
