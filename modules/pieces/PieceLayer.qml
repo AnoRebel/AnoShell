@@ -395,13 +395,14 @@ Scope {
                 width: 360
                 height: Math.min(win.height - 140, addCol.implicitHeight + 16)
                 Flickable {
+                    id: addFlick
                     anchors.fill: parent
                     anchors.margins: 8
                     contentHeight: addCol.implicitHeight
                     clip: true
                     Column {
                         id: addCol
-                        width: parent.width
+                        width: addFlick.width
                         spacing: 2
                         Repeater {
                             model: Pieces.list

@@ -11,10 +11,11 @@ Item {
     Component.onCompleted: Todo.hold(true)
     Component.onDestruction: Todo.hold(false)
     Flickable {
+        id: flick
         anchors.fill: parent
         contentHeight: card.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        TodoCard { id: card; width: parent.width; color: "transparent" }
+        TodoCard { id: card; width: flick.width; color: "transparent" }
     }
 }

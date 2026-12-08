@@ -4,7 +4,9 @@ const src = fs.readFileSync(path.join(__dirname, "../../modules/settings/search.
 const S = new Function(src + "; return { terms, rank };")();
 const idx = JSON.parse(fs.readFileSync(path.join(__dirname, "../../modules/settings/settings-index.json"), "utf8"));
 const entries = [];
-for (const it of idx) for (const k of (it.keys || [])) entries.push({ key: k, label: it.label, haystack: [k, it.card, it.label, it.sublabel].join(" ").toLowerCase() });
+for (const it of idx) for (const k of (it.keys || [])) entries.push({ key: k, label: it.card ? "" : it.label, haystack: [k, it.card, it.label, it.sublabel].join(" ").toLowerCase() });
+// as SettingsRegistry: every card is a result of its own, found by its title
+for (const it of idx) if (it.card && it.label === it.card) entries.push({ key: "card:" + it.card, label: it.card, haystack: [it.card, it.sublabel].join(" ").toLowerCase() });
 let fail = 0;
 const expect = (q, keyPart, within) => {
     const r = S.rank(entries, q, 100).slice(0, within || 5).map(e => e.key);
@@ -18,4 +20,6 @@ expect("text size", "appearance.fonts.scale");
 expect("plain colour instead of patterns", "appearance.lookTextures");
 expect("wifi", "network");
 expect("hide the dock", "dock");
+expect("Bar layout", "card:Bar layout", 1);
+expect("bar modules", "card:Bar modules", 1);
 process.exit(fail ? 1 : (console.log("settings search ok"), 0));

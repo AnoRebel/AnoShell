@@ -77,6 +77,16 @@ func keybindsCmd(args []string) int {
 		fmt.Printf("wrote %s (changed: %v) and %s (changed: %v)\n", p.HyprBinds, h, p.NiriBinds, n)
 		return 0
 	case "migrate":
+		// It rewrites compositor configs: a typo or --help must never run it.
+		for _, a := range args[1:] {
+			if !slices.Contains([]string{"--revert", "--force", "--dry-run"}, a) {
+				fmt.Fprintln(os.Stderr, "usage: anos keybinds migrate [--dry-run] | --revert [--force]")
+				if a == "-h" || a == "--help" {
+					return 0
+				}
+				return 2
+			}
+		}
 		if slices.Contains(args[1:], "--revert") {
 			files, err := keybinds.Revert(p, slices.Contains(args[1:], "--force"))
 			if err != nil {

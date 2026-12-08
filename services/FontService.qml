@@ -19,6 +19,8 @@ Singleton {
     id: root
 
     property var families: []
+    // Every name fontconfig answers to, aliases included ("JetBrainsMono NF"), lower-cased.
+    property var _names: ({})
     property bool ready: false
     // Fixed-width families (mono and dual width), for the terminal font; listed
     // on first ask (wantMono), not at start.
@@ -28,7 +30,7 @@ Singleton {
     function isInstalled(name) {
         if (!name) return false;
         const lower = String(name).toLowerCase();
-        return root.families.some(f => f.toLowerCase() === lower);
+        return root._names[lower] === true || root.families.some(f => f.toLowerCase() === lower);
     }
 
     function refresh() {
@@ -63,11 +65,13 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const seen = {};
+                const names = {};
                 const out = [];
                 const lines = this.text.split("\n");
                 for (const line of lines) {
                     const raw = line.trim();
                     if (raw.length === 0) continue;
+                    for (const alias of raw.split(",")) names[alias.trim().toLowerCase()] = true;
                     const fam = raw.split(",")[0].trim();
                     if (fam.length === 0) continue;
                     const key = fam.toLowerCase();
@@ -76,6 +80,7 @@ Singleton {
                     out.push(fam);
                 }
                 out.sort((a, b) => a.localeCompare(b));
+                root._names = names;
                 root.families = out;
                 root.ready = true;
             }

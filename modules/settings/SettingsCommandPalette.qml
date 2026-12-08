@@ -209,7 +209,8 @@ Loader {
                                     StyledText {
                                         text: paletteDelegate.modelData.label || paletteDelegate.modelData.key
                                         font.pixelSize: Appearance?.font.pixelSize.small ?? 14
-                                        font.family: Appearance?.font.family.mono ?? "monospace"
+                                        // a bare config key reads as code; a label as words
+                                        font.family: paletteDelegate.modelData.label ? (Appearance?.font.family.main ?? "sans-serif") : (Appearance?.font.family.mono ?? "monospace")
                                         elide: Text.ElideMiddle
                                         Layout.fillWidth: true
                                     }
