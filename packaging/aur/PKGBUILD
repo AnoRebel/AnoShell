@@ -113,7 +113,7 @@ check() {
 
 package() {
   cd "$_name"
-  install -Dm755 anod/build/anod anod/build/ano -t "$pkgdir/usr/bin"
+  install -Dm755 anod/build/anod anod/build/anos -t "$pkgdir/usr/bin"
 
   # The shell's tracked files, without the Go source, docs site and repo tooling.
   local dest="$pkgdir/etc/xdg/quickshell/ano"
