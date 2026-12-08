@@ -196,7 +196,7 @@ Scope {
                                 visible: !root.loading
                                 text: root.loadError ? `anod couldn't read them: ${root.loadError}`
                                     : !Anod.available && !["hyprland", "niri"].includes(CompositorService.compositor)
-                                        ? "Needs anod (see ano doctor) on this compositor"
+                                        ? "Needs anod (see anos doctor) on this compositor"
                                         : "Keybinds are loaded from your compositor config"
                                 font.pixelSize: Appearance.font.pixelSize.smallie; opacity: 0.4
                                 Layout.alignment: Qt.AlignHCenter; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap

@@ -8,10 +8,10 @@
 -- ║                                                                          ║
 -- ║   User overrides live in custom/*.lua and are sourced at the very end.   ║
 -- ║                                                                          ║
--- ║   Starts the shell with `ano start`. Binds edited in Settings →          ║
--- ║   Keybinds land in an ano-managed file after `ano keybinds               ║
+-- ║   Starts the shell with `anos start`. Binds edited in Settings →          ║
+-- ║   Keybinds land in an ano-managed file after `anos keybinds               ║
 -- ║   migrate` (reversible).                                                 ║
--- ║   Docs: https://anoshell.anorebel.net · check deps with `ano doctor`.    ║
+-- ║   Docs: https://anoshell.anorebel.net · check deps with `anos doctor`.    ║
 -- ╚═══════════════════════════════════════════════════════════════════════════╝
 
 -- ╶ Locals ────────────────────────────────────────────────────────────────────
@@ -19,8 +19,8 @@
 -- QuickShell config name, stored at ~/.config/quickshell/<name>/. Every ano
 -- IPC call below resolves via `qs -c QS_CONFIG ipc call <target> <method>`.
 local QS_CONFIG = "ano"
--- `ano` from PATH, else where anod/install.sh puts it (startup PATH may lack it).
-local ANO = 'A=$(command -v ano || echo "$HOME/.local/bin/ano")'
+-- `anos` from PATH, else where anod/install.sh puts it (startup PATH may lack it).
+local ANO = 'A=$(command -v anos || echo "$HOME/.local/bin/anos")'
 local ANO_START = ANO .. '; [ -x "$A" ] && exec "$A" start; '
 	.. "ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c " .. QS_CONFIG
 
@@ -107,7 +107,7 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
 	hl.exec_cmd("sleep 1 && dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
 
-	-- The shell: `ano start` runs anod (docs/anod.md), which starts `qs -c ano`,
+	-- The shell: `anos start` runs anod (docs/anod.md), which starts `qs -c ano`,
 	-- restarts it after crashes and raises its open-file limit. Without ano
 	-- installed, just the shell (with more than the default 1024 open files).
 	hl.exec_cmd(ANO_START)
@@ -141,7 +141,7 @@ hl.on("hyprland.start", function()
 	-- Wallpaper engine (awww — swww successor)
 	hl.exec_cmd("awww-daemon")
 	-- Rotation, colours and hooks: anod (background.randomize / background.hooks;
-	-- `ano wallpaper next`). A separate randomize script would fight it.
+	-- `anos wallpaper next`). A separate randomize script would fight it.
 
 	-- System tray apps
 	hl.exec_cmd("nm-applet --indicator")
@@ -830,8 +830,8 @@ hl.bind(
 
 -- ─── App launchers / quick exec ──────────────────────────────────────────────
 
--- Default apps go through `ano run` (apps.* in Settings): changing one needs no bind edit.
-hl.bind(MAIN_MOD .. " + RETURN", hl.dsp.exec_cmd("ano run terminal"))
+-- Default apps go through `anos run` (apps.* in Settings): changing one needs no bind edit.
+hl.bind(MAIN_MOD .. " + RETURN", hl.dsp.exec_cmd("anos run terminal"))
 hl.bind("CTRL + ALT + T", hl.dsp.exec_cmd("ghostty"))
 hl.bind(MAIN_MOD .. " + SHIFT + Q", hl.dsp.window.close())
 -- Lock: the shell's lock (lock.locker "shell"), or lock.externalCommand when it's "external";
@@ -839,16 +839,16 @@ hl.bind(MAIN_MOD .. " + SHIFT + Q", hl.dsp.window.close())
 hl.bind("CTRL + ALT + K", hl.dsp.exec_cmd(qs_or("lock", "lock", "hyprlock")))
 -- hyprshutdown for ordered shutdown; the bare `exit` dispatcher is discouraged by the wiki.
 hl.bind(MAIN_MOD .. " + CTRL + Q", hl.dsp.exec_cmd("hyprshutdown"))
-hl.bind(MAIN_MOD .. " + E", hl.dsp.exec_cmd("ano run files ~/Downloads"))
+hl.bind(MAIN_MOD .. " + E", hl.dsp.exec_cmd("anos run files ~/Downloads"))
 hl.bind("CTRL + ALT + B", hl.dsp.exec_cmd("neovide --neovim-bin avim"))
 hl.bind("CTRL + ALT + G", hl.dsp.exec_cmd("brave"))
 hl.bind(MAIN_MOD .. " + W", hl.dsp.exec_cmd("exo-open --launch webbrowser"))
-hl.bind(MAIN_MOD .. " + Z", hl.dsp.exec_cmd("ano run browser"))
+hl.bind(MAIN_MOD .. " + Z", hl.dsp.exec_cmd("anos run browser"))
 hl.bind(MAIN_MOD .. " + P", hl.dsp.exec_cmd("celluloid"))
 hl.bind(MAIN_MOD .. " + SPACE", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(MAIN_MOD .. " + D", hl.dsp.exec_cmd("vicinae toggle"))
 -- The launcher: AnoShell's own, or your command (Settings → Modules → Default Applications → Launcher).
-hl.bind(MAIN_MOD .. " + R", hl.dsp.exec_cmd("ano run launcher"))
+hl.bind(MAIN_MOD .. " + R", hl.dsp.exec_cmd("anos run launcher"))
 hl.bind(MAIN_MOD .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }))
 hl.bind(MAIN_MOD .. " + S", hl.dsp.layout("togglesplit"))
 

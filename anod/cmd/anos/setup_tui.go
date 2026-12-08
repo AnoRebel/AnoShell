@@ -1,8 +1,8 @@
 package main
 
-// Interactive AnoShell setup: the front end for `ano setup` (Bubble Tea v2, styled like
+// Interactive AnoShell setup: the front end for `anos setup` (Bubble Tea v2, styled like
 // btrfs-migrate). It is a convenience layer: every action runs the same
-// `ano setup <action>` subcommand, which also works without it.
+// `anos setup <action>` subcommand, which also works without it.
 
 import (
 	"bufio"
@@ -73,7 +73,7 @@ var actions = []action{
 	{"Force update", "stash local changes, keep local commits on a backup branch, reset to the remote", []string{"setup", "update", "--force"}, true},
 	{"Refresh", "rebuild, migrate the config, restart (no pull)", []string{"setup", "refresh"}, true},
 	{"Install", "clone the shell if missing, build, run doctor", []string{"setup", "install"}, true},
-	{"Back up", "archive your config, themes, pieces and data (ano backup create)", []string{"backup", "create"}, false},
+	{"Back up", "archive your config, themes, pieces and data (anos backup create)", []string{"backup", "create"}, false},
 	{"Doctor", "check dependencies, config, sockets and crashes", []string{"doctor"}, false},
 	{"Uninstall…", "remove AnoShell and undo its changes to your files (asks first)", []string{"setup", "uninstall"}, false},
 }
@@ -249,7 +249,7 @@ func (m *tui) render() string {
 			out[i] = m.st.cursor.Render(l)
 		case strings.HasPrefix(t, "$ "):
 			out[i] = m.st.muted.Render(l)
-		case strings.HasPrefix(t, "✘"), strings.Contains(t, "FAIL"), strings.HasPrefix(strings.ToLower(t), "error"), strings.HasPrefix(t, "ano setup:"):
+		case strings.HasPrefix(t, "✘"), strings.Contains(t, "FAIL"), strings.HasPrefix(strings.ToLower(t), "error"), strings.HasPrefix(t, "anos setup:"):
 			out[i] = m.st.danger.Render(l)
 		default:
 			out[i] = l
@@ -377,7 +377,7 @@ func (m *tui) View() tea.View {
 		header = fmt.Sprintf("%s %s · %s", m.spin.View(), m.cur.title, m.elapsed)
 		body = m.st.panel.Render(m.out.View())
 		if len(m.lines) == 0 {
-			body = m.st.panel.Render(m.st.muted.Render("starting ano " + strings.Join(m.cur.args, " ") + " …"))
+			body = m.st.panel.Render(m.st.muted.Render("starting anos " + strings.Join(m.cur.args, " ") + " …"))
 		}
 		footer = m.st.muted.Render("running · ctrl+c cancels")
 		if m.cancelled {
@@ -397,7 +397,7 @@ func (m *tui) View() tea.View {
 		footer += m.st.muted.Render(fmt.Sprintf(" in %s · enter/esc back to the menu", m.elapsed))
 	}
 	v := tea.NewView(lipgloss.JoinVertical(lipgloss.Left,
-		m.st.title.Render("AnoShell setup · ano "+versionString()),
+		m.st.title.Render("AnoShell setup · anos "+versionString()),
 		"",
 		m.st.header.Render(header),
 		"",
@@ -424,7 +424,7 @@ func isTerminal() bool {
 func setupTUI() int {
 	m := newTUI()
 	if _, err := tea.NewProgram(m).Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "ano setup:", err)
+		fmt.Fprintln(os.Stderr, "anos setup:", err)
 		return 1
 	}
 	if m.after == "Uninstall…" {

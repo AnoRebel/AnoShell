@@ -231,7 +231,7 @@ Singleton {
     }
     Timer { id: ipcLeaseTimer; interval: 10000; onTriggered: root.releaseWindows("ipc") }
 
-    // Read-only snapshot for scripts, tests and `ano doctor`.
+    // Read-only snapshot for scripts, tests and `anos doctor`.
     IpcHandler {
         target: "compositor"
         function status(): string {
@@ -251,7 +251,7 @@ Singleton {
                 workspace: w.workspace, output: w.output, focused: w.focused, fullscreen: w.fullscreen,
                 geometry: [w.x, w.y, w.width, w.height], toplevel: !!w.toplevel })))
         }
-        // Actions through the same contract the UI uses (tests, the `ano` CLI).
+        // Actions through the same contract the UI uses (tests, the `anos` CLI).
         function focusWorkspace(number: int): bool { return root.backend?.focusWorkspace(number, root.focusedMonitorName) ?? false }
         function focusWindow(id: string): bool {
             const w = root.windows.find(x => String(x.id) === id)

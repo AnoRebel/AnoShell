@@ -236,7 +236,7 @@ Singleton {
 
     IpcHandler {
         target: "frame"
-        /// Registered surfaces as JSON (used by `ano status --frame`).
+        /// Registered surfaces as JSON (used by `anos status --frame`).
         function dump(): string {
             return JSON.stringify({ "enabled": root.enabled, "revision": root.revision,
                 "rejected": root.rejected, "surfaces": root.panels.map(p => ({

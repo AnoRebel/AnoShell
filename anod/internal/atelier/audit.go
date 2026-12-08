@@ -36,7 +36,7 @@ var highRules = map[string]bool{
 // harmlessCommands may run without being declared.
 var harmlessCommands = map[string]bool{
 	"notify-send": true, "xdg-open": true, "wl-copy": true, "wl-paste": true,
-	"date": true, "sleep": true, "cat": true, "ano": true,
+	"date": true, "sleep": true, "cat": true, "anos": true,
 }
 
 var (

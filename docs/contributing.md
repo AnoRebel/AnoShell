@@ -60,7 +60,7 @@ matches more than you mean).
 - **Compositors:** go through `CompositorService`; a new capability goes into
   the backend contract with a `false`/`null` answer on backends without it.
 - **Dependencies:** a feature that needs a binary gets a row in the README's
-  dependency map and a check in `ano doctor`, and must not spawn the binary
+  dependency map and a check in `anos doctor`, and must not spawn the binary
   unless it is installed and the feature is on.
 - **Hidden surfaces:** a surface revealed by hovering an edge keeps an input
   strip on that edge while hidden (its own content has slid out of the window).

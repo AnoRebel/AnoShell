@@ -1,9 +1,9 @@
 package main
 
-// ano setup: install, update and refresh the shell checkout and binaries.
+// anos setup: install, update and refresh the shell checkout and binaries.
 //
 // The shell is a git checkout at config.ShellDir() (~/.config/quickshell/ano).
-// install clones it if missing and builds anod + ano; update fast-forwards it
+// install clones it if missing and builds anod + anos; update fast-forwards it
 // from its remote; refresh rebuilds, migrates the user config (with a backup)
 // and restarts what is running. Every external command is an argv list.
 
@@ -26,10 +26,10 @@ import (
 
 const defaultRepo = "https://github.com/AnoRebel/AnoShell.git"
 
-const setupUsage = `usage: ano setup [<command> [flags]]   (no command on a terminal: interactive menu)
+const setupUsage = `usage: anos setup [<command> [flags]]   (no command on a terminal: interactive menu)
 
   status  [--fetch] [--json]          checkout, upstream and binary versions
-  install [--repo URL] [--branch B]   clone the shell if missing, build anod + ano, run doctor
+  install [--repo URL] [--branch B]   clone the shell if missing, build anod + anos, run doctor
   update  [--force]                   fast-forward the checkout from its remote, then refresh;
                                       --force stashes local changes, keeps local commits on a
                                       backup branch and resets to the remote's latest
@@ -78,13 +78,13 @@ func setupCmd(args []string) int {
 		}
 		wf.Parse(args[2:])
 		if *ch != "stable" && *ch != "dev" {
-			fmt.Fprintln(os.Stderr, "ano setup wizard: --channel is stable or dev")
+			fmt.Fprintln(os.Stderr, "anos setup wizard: --channel is stable or dev")
 			return 2
 		}
 		return setupWizard(args[1], *ch, *ver)
 	}
 	if config.Packaged() && args[0] != "status" && args[0] != "help" && args[0] != "-h" && args[0] != "--help" {
-		fmt.Fprintf(os.Stderr, "ano setup: the shell at %s came from a package; update it with your package manager\n", config.ShellDir())
+		fmt.Fprintf(os.Stderr, "anos setup: the shell at %s came from a package; update it with your package manager\n", config.ShellDir())
 		return 1
 	}
 	fs := flag.NewFlagSet("setup "+args[0], flag.ExitOnError)
@@ -116,11 +116,11 @@ func setupCmd(args []string) int {
 		fmt.Print(setupUsage)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "ano: unknown setup command %q\n\n%s", args[0], setupUsage)
+		fmt.Fprintf(os.Stderr, "anos: unknown setup command %q\n\n%s", args[0], setupUsage)
 		return 2
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano setup:", err)
+		fmt.Fprintln(os.Stderr, "anos setup:", err)
 		return 1
 	}
 	return 0
@@ -223,7 +223,7 @@ func setupStatus(dir string, fetch, asJSON bool) int {
 		return 0
 	}
 	if st["installed"] == false {
-		fmt.Printf("shell   not installed at %s (ano setup install)\n", dir)
+		fmt.Printf("shell   not installed at %s (anos setup install)\n", dir)
 		return 1
 	}
 	dirtyMark := ""
@@ -254,7 +254,7 @@ func setupStatus(dir string, fetch, asJSON bool) int {
 
 func setupInstall(r *runner, repo, branch string) error {
 	if _, err := os.Stat(filepath.Join(r.dir, "shell.qml")); err == nil {
-		fmt.Printf("shell already at %s (use `ano setup update` to update it)\n", r.dir)
+		fmt.Printf("shell already at %s (use `anos setup update` to update it)\n", r.dir)
 	} else if _, err := os.Stat(r.dir); err == nil {
 		return fmt.Errorf("%s exists but is not an ano checkout; move it aside first", r.dir)
 	} else {
@@ -277,7 +277,7 @@ func setupInstall(r *runner, repo, branch string) error {
 	}
 	fmt.Println("→ run doctor")
 	if doctor(nil) != 0 {
-		fmt.Println("doctor reported failures; fix them, then `ano setup refresh`")
+		fmt.Println("doctor reported failures; fix them, then `anos setup refresh`")
 	}
 	fmt.Println("start the shell with `qs -c ano` (or `anod --supervise`)")
 	return nil
@@ -304,7 +304,7 @@ func setupUpdate(r *runner, force bool) error {
 	}
 	if dirty != "" {
 		// Untracked files too: a reset must not be blocked by, or clobber, them.
-		if err := r.run(r.dir, "stash local changes", "git", "stash", "push", "--include-untracked", "-m", "ano setup update --force "+stamp); err != nil {
+		if err := r.run(r.dir, "stash local changes", "git", "stash", "push", "--include-untracked", "-m", "anos setup update --force "+stamp); err != nil {
 			return err
 		}
 		if !r.dry {
@@ -337,13 +337,13 @@ func setupUpdate(r *runner, force bool) error {
 	return nil
 }
 
-// build installs anod + ano: built from source, or the bundled binaries when
+// build installs anod + anos: built from source, or the bundled binaries when
 // asked or when Go isn't installed (install.sh makes the same choice).
 func build(r *runner) error {
 	if r.prebuilt || !have("go") {
-		return r.run(filepath.Join(r.dir, "anod"), "install the bundled anod + ano", "bash", "install.sh", "--prebuilt")
+		return r.run(filepath.Join(r.dir, "anod"), "install the bundled anod + anos", "bash", "install.sh", "--prebuilt")
 	}
-	return r.run(filepath.Join(r.dir, "anod"), "build anod + ano", "bash", "install.sh")
+	return r.run(filepath.Join(r.dir, "anod"), "build anod + anos", "bash", "install.sh")
 }
 
 func setupRefresh(r *runner, noRestart bool) error {
@@ -352,7 +352,7 @@ func setupRefresh(r *runner, noRestart bool) error {
 	}
 	if _, err := os.Stat(config.UserPath()); err == nil {
 		// The freshly built ano carries the current schema.
-		if err := r.run("", "migrate the user config (backup kept)", binPath("ano"), "config", "migrate"); err != nil {
+		if err := r.run("", "migrate the user config (backup kept)", binPath("anos"), "config", "migrate"); err != nil {
 			return err
 		}
 	}

@@ -33,7 +33,7 @@ rewritten:
 | sway | `~/.config/sway/ano-managed.conf` (monitors only; add `include ~/.config/sway/ano-managed.conf` at the end of your config yourself) |
 
 Your config includes that file through one line, which
-`ano keybinds migrate` adds (with a backup; `--revert` removes it again):
+`anos keybinds migrate` adds (with a backup; `--revert` removes it again):
 
 ```lua
 pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed.lua")

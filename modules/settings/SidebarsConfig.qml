@@ -172,7 +172,7 @@ ColumnLayout {
         StyledText {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: "Bubbles show the busiest processes, or open apps with their processes added up. They need anod (\"ano start\")."
+            text: "Bubbles show the busiest processes, or open apps with their processes added up. They need anod (\"anos start\")."
             font.pixelSize: Appearance.font.pixelSize.smallest
             color: Appearance.colors.colSubtext
         }

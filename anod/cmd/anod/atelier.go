@@ -8,7 +8,7 @@ import (
 	"ano/anod/internal/ipc"
 )
 
-// registerAtelier serves the Atelier (Settings → Atelier, `ano atelier`):
+// registerAtelier serves the Atelier (Settings → Atelier, `anos atelier`):
 //
 //	atelier.list       {type?}                     → {revision, items, catalog, catalogs, lastRice} (cache only)
 //	atelier.refresh    {type?}                     → the same, after fetching every catalog

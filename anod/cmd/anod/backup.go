@@ -13,7 +13,7 @@ import (
 	"ano/anod/internal/ipc"
 )
 
-// registerBackup serves `ano backup` over the socket for Settings → Backup
+// registerBackup serves `anos backup` over the socket for Settings → Backup
 // (the same internal/backup implementation as the CLI).
 //
 //	backup.categories                       → [{name, desc, default}]

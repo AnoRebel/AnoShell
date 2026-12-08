@@ -18,7 +18,7 @@ import (
 )
 
 // The screen-share picker: xdg-desktop-portal-hyprland runs its
-// custom_picker_binary (scripts/share-picker → `ano share-pick`) when an app
+// custom_picker_binary (scripts/share-picker → `anos share-pick`) when an app
 // asks to share the screen. The choices come in XDPH_* environment variables,
 // the answer goes out as one `[SELECTION]<flags>/<choice>` line on stdout;
 // nothing printed means "cancelled". Protocol: xdph src/shared/ScreencopyShared.cpp
@@ -179,13 +179,13 @@ func sharePickCmd(args []string) int {
 			fmt.Println(st, cur)
 			return 0
 		case "help", "-h", "--help":
-			fmt.Println("usage: ano share-pick [--allow-token]       (run by xdg-desktop-portal-hyprland)\n       ano share-pick status | install [--picker PATH] [--dry-run]")
+			fmt.Println("usage: anos share-pick [--allow-token]       (run by xdg-desktop-portal-hyprland)\n       anos share-pick status | install [--picker PATH] [--dry-run]")
 			return 0
 		}
 	}
 	line, err := sharePick(args)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano share-pick:", err)
+		fmt.Fprintln(os.Stderr, "anos share-pick:", err)
 		return sharePickFallback(args)
 	}
 	if line != "" {
@@ -248,7 +248,7 @@ func sharePick(args []string) (string, error) {
 		}
 	}
 	sharePickShell("sharePicker", "cancel", req.ID)
-	fmt.Fprintln(os.Stderr, "ano share-pick: no choice in time")
+	fmt.Fprintln(os.Stderr, "anos share-pick: no choice in time")
 	return "", nil
 }
 
@@ -257,11 +257,11 @@ func sharePick(args []string) (string, error) {
 func execStockPicker(args []string) int {
 	bin, err := exec.LookPath("hyprland-share-picker")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano share-pick: hyprland-share-picker not found; nothing shared")
+		fmt.Fprintln(os.Stderr, "anos share-pick: hyprland-share-picker not found; nothing shared")
 		return 1
 	}
 	err = syscall.Exec(bin, append([]string{"hyprland-share-picker"}, args...), os.Environ())
-	fmt.Fprintln(os.Stderr, "ano share-pick:", err)
+	fmt.Fprintln(os.Stderr, "anos share-pick:", err)
 	return 1
 }
 
@@ -362,11 +362,11 @@ func sharePickInstall(args []string) int {
 		}
 	}
 	if !filepath.IsAbs(picker) || strings.ContainsAny(picker, "#\r\n") {
-		fmt.Fprintf(os.Stderr, "ano share-pick: %q must be an absolute path without # or newlines\n", picker)
+		fmt.Fprintf(os.Stderr, "anos share-pick: %q must be an absolute path without # or newlines\n", picker)
 		return 2
 	}
 	if fi, err := os.Stat(picker); err != nil || fi.Mode()&0o111 == 0 {
-		fmt.Fprintf(os.Stderr, "ano share-pick: %s is not an executable file\n", picker)
+		fmt.Fprintf(os.Stderr, "anos share-pick: %s is not an executable file\n", picker)
 		return 1
 	}
 	path := xdphConfPath()
@@ -375,7 +375,7 @@ func sharePickInstall(args []string) int {
 	}
 	old, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
-		fmt.Fprintln(os.Stderr, "ano share-pick:", err)
+		fmt.Fprintln(os.Stderr, "anos share-pick:", err)
 		return 1
 	}
 	next := setPicker(string(old), picker)
@@ -390,19 +390,19 @@ func sharePickInstall(args []string) int {
 	if len(old) > 0 {
 		bak := path + ".bak-" + time.Now().Format("20060102-150405")
 		if err := os.WriteFile(bak, old, 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, "ano share-pick: backup:", err)
+			fmt.Fprintln(os.Stderr, "anos share-pick: backup:", err)
 			return 1
 		}
 		fmt.Println("backup:", bak)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		fmt.Fprintln(os.Stderr, "ano share-pick:", err)
+		fmt.Fprintln(os.Stderr, "anos share-pick:", err)
 		return 1
 	}
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(next), 0o644); err != nil || os.Rename(tmp, path) != nil {
 		os.Remove(tmp)
-		fmt.Fprintln(os.Stderr, "ano share-pick: could not write", path)
+		fmt.Fprintln(os.Stderr, "anos share-pick: could not write", path)
 		return 1
 	}
 	fmt.Println("wrote:", path, "(restart xdg-desktop-portal-hyprland to use it)")

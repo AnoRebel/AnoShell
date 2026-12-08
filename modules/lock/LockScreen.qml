@@ -414,7 +414,7 @@ Scope {
             }
         }
         // gdbus exits if the bus restarts: watch again, giving up after a
-        // few quick failures (no gdbus: ano doctor says so).
+        // few quick failures (no gdbus: anos doctor says so).
         onExited: if (root.lockEnabled && ++root._watchFails <= 5) rewatch.restart()
     }
     // Re-bound, not assigned: an assignment would end the hand-over to anod's events.

@@ -18,14 +18,14 @@ import (
 	"ano/anod/internal/ipc"
 )
 
-const atelierUsage = `usage: ano atelier [themes|looks|pieces|plugins|lockscreens|wallpapers|rices]   open Settings on the Atelier
-       ano atelier list [type] [--json]
-       ano atelier refresh
-       ano atelier install <type> <id> [--catalog URL] [--yes]
-       ano atelier remove <type> <id>
-       ano atelier wallhaven [query…] [--page N] [--purity sfw|sketchy|nsfw] [--sorting S] [--json]
-       ano atelier wallhaven-install <id>
-       ano atelier pack <dir|file> [--type T] [--id ID] [--version V] [--url-base URL] [--out DIR]`
+const atelierUsage = `usage: anos atelier [themes|looks|pieces|plugins|lockscreens|wallpapers|rices]   open Settings on the Atelier
+       anos atelier list [type] [--json]
+       anos atelier refresh
+       anos atelier install <type> <id> [--catalog URL] [--yes]
+       anos atelier remove <type> <id>
+       anos atelier wallhaven [query…] [--page N] [--purity sfw|sketchy|nsfw] [--sorting S] [--json]
+       anos atelier wallhaven-install <id>
+       anos atelier pack <dir|file> [--type T] [--id ID] [--version V] [--url-base URL] [--out DIR]`
 
 func atelierCmd(args []string) int {
 	if len(args) == 0 || isAtelierType(args[0]) {
@@ -37,7 +37,7 @@ func atelierCmd(args []string) int {
 	}
 	sock := ipc.DefaultSocketPath()
 	fail := func(err error) int {
-		fmt.Fprintln(os.Stderr, "ano atelier:", err)
+		fmt.Fprintln(os.Stderr, "anos atelier:", err)
 		return 1
 	}
 	switch args[0] {
@@ -252,7 +252,7 @@ func atelierOpen(tab string) int {
 	c.Env = append(os.Environ(), "ANO_SETTINGS_PAGE=atelier", "ANO_ATELIER_TAB="+tab)
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := c.Start(); err != nil {
-		fmt.Fprintln(os.Stderr, "ano atelier:", err)
+		fmt.Fprintln(os.Stderr, "anos atelier:", err)
 		return 1
 	}
 	c.Process.Release()

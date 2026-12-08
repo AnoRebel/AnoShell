@@ -189,7 +189,7 @@ func (w *wizard) View() tea.View {
 			b.WriteString(line + "\n    " + w.st.muted.Render(o.hint) + "\n")
 		}
 		if w.kind == "install" && len(w.comps) == 0 {
-			b.WriteString("\n" + w.st.muted.Render("No supported compositor found: add `ano start` to yours (docs: Installation).") + "\n")
+			b.WriteString("\n" + w.st.muted.Render("No supported compositor found: add `anos start` to yours (docs: Installation).") + "\n")
 		}
 	} else {
 		b.WriteString(w.st.header.Render("This runs:") + "\n")
@@ -199,9 +199,9 @@ func (w *wizard) View() tea.View {
 		}
 		b.WriteString("  " + script + " " + strings.Join(w.flags(), " ") + "\n\n")
 		if w.kind == "install" {
-			b.WriteString(w.st.muted.Render("Clones the shell to ~/.config/quickshell/ano, installs anod + ano to ~/.local/bin, runs ano doctor.") + "\n")
+			b.WriteString(w.st.muted.Render("Clones the shell to ~/.config/quickshell/ano, installs anod + anos to ~/.local/bin, runs anos doctor.") + "\n")
 		} else {
-			b.WriteString(w.st.danger.Render("The shell, anod/ano and AnoShell's generated themes are removed.") + "\n")
+			b.WriteString(w.st.danger.Render("The shell, anod/anos and AnoShell's generated themes are removed.") + "\n")
 		}
 	}
 	help := "↑/↓ move · space toggles · enter next · esc cancel"
@@ -228,13 +228,13 @@ func runInstallerScript(name string, args []string) int {
 	}
 	f, err := os.CreateTemp("", "anoshell-"+name+"-*.sh")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano setup:", err)
+		fmt.Fprintln(os.Stderr, "anos setup:", err)
 		return 1
 	}
 	defer os.Remove(f.Name())
 	if _, err := f.Write(script); err != nil {
 		f.Close()
-		fmt.Fprintln(os.Stderr, "ano setup:", err)
+		fmt.Fprintln(os.Stderr, "anos setup:", err)
 		return 1
 	}
 	f.Close()
@@ -245,7 +245,7 @@ func runInstallerScript(name string, args []string) int {
 		if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 			return ee.ExitCode()
 		}
-		fmt.Fprintln(os.Stderr, "ano setup:", err)
+		fmt.Fprintln(os.Stderr, "anos setup:", err)
 		return 1
 	}
 	return 0
@@ -255,7 +255,7 @@ func runInstallerScript(name string, args []string) int {
 func setupWizard(kind, channel, version string) int {
 	w := newWizard(kind, channel, version)
 	if _, err := tea.NewProgram(w).Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "ano setup:", err)
+		fmt.Fprintln(os.Stderr, "anos setup:", err)
 		return 1
 	}
 	if !w.run {

@@ -17,10 +17,10 @@ import (
 	"ano/anod/internal/notifhistory"
 )
 
-const notificationsUsage = `usage: ano notifications history [--search TEXT] [--app APP] [--urgency low|normal|critical]
+const notificationsUsage = `usage: anos notifications history [--search TEXT] [--app APP] [--urgency low|normal|critical]
                                   [--since today|7d|30d|DURATION] [--limit N] [--json]
-       ano notifications history clear [--search TEXT] [--app APP] [--urgency U] [--since S] | --all  [--yes]
-       ano notifications history stats [--json]
+       anos notifications history clear [--search TEXT] [--app APP] [--urgency U] [--since S] | --all  [--yes]
+       anos notifications history stats [--json]
 
 The notification history (notifications.history.* in config.json), newest first. Through anod when it runs, else
 from the files directly.
@@ -57,13 +57,13 @@ func notificationsCmd(args []string) int {
 	if *since != "" {
 		t, err := parseSince(*since, time.Now())
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "ano notifications:", err)
+			fmt.Fprintln(os.Stderr, "anos notifications:", err)
 			return 2
 		}
 		q.Since = t.UnixMilli()
 	}
 	h := openHistory()
-	fail := func(err error) int { fmt.Fprintln(os.Stderr, "ano notifications:", err); return 1 }
+	fail := func(err error) int { fmt.Fprintln(os.Stderr, "anos notifications:", err); return 1 }
 
 	switch sub {
 	case "list":
@@ -98,7 +98,7 @@ func notificationsCmd(args []string) int {
 	case "clear":
 		filtered := q.Text != "" || q.App != "" || len(q.Urgency) > 0 || q.Since != 0
 		if !filtered && !*all {
-			fmt.Fprintln(os.Stderr, "ano notifications: say what to clear (--search, --app, --urgency, --since) or --all")
+			fmt.Fprintln(os.Stderr, "anos notifications: say what to clear (--search, --app, --urgency, --since) or --all")
 			return 2
 		}
 		q.Limit = 1

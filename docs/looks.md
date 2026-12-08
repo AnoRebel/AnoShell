@@ -28,9 +28,9 @@ connected mode one outline runs around the whole frame, not around each piece.
 From a terminal:
 
 ```sh
-ano looks list                 # every look, with problems if any
-ano looks validate my.json     # check a file (exit 1 on errors)
-ano ipc call looks set clay    # switch now ("" goes back to Auto)
+anos looks list                 # every look, with problems if any
+anos looks validate my.json     # check a file (exit 1 on errors)
+anos ipc call looks set clay    # switch now ("" goes back to Auto)
 ```
 
 ## Your own looks

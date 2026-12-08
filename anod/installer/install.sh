@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# AnoShell installer. Plain bash; `ano setup` (Bubble Tea) is a front end that
-# runs this same script (embedded in `ano`) with the flags below.
+# AnoShell installer. Plain bash; `anos setup` (Bubble Tea) is a front end that
+# runs this same script (embedded in `anos`) with the flags below.
 #
 #   curl -fsSL https://anoshell.anorebel.net/i | bash          # stable (main)
 #   curl -fsSL https://anoshell-dev.anorebel.net/i | bash      # development (dev)
@@ -11,12 +11,12 @@
 #      dnf, zypper), after you confirm; anything your repos don't have is listed
 #      with where to get it (no third-party repos are added).
 #   2. the shell: a git checkout at ~/.config/quickshell/ano (main, dev or a tag).
-#   3. anod + ano into ~/.local/bin (built with Go, or the checksum-verified
+#   3. anod + anos into ~/.local/bin (built with Go, or the checksum-verified
 #      release binaries), and the AnoShell Settings launcher.
 #   4. compositors: for each one installed, optionally its bundled AnoShell
 #      config (symlinked; whatever was there is moved aside and restored by
 #      uninstall.sh). Default: no.
-#   5. `ano doctor`.
+#   5. `anos doctor`.
 # Everything it changes outside the checkout is listed in
 # $XDG_STATE_HOME/anoshell/install-manifest for uninstall.sh.
 #
@@ -29,7 +29,7 @@
 #   --compositor NAME      install the bundled config for NAME (repeatable:
 #                          hyprland, niri, sway, mango, labwc, umbriel)
 #   --no-compositor        don't ask about compositor configs
-#   --no-wizard            plain prompts even on a terminal (no `ano setup` wizard)
+#   --no-wizard            plain prompts even on a terminal (no `anos setup` wizard)
 #   --dry-run              print what would be done, change nothing
 set -euo pipefail
 
@@ -99,8 +99,8 @@ fetch() { # fetch URL FILE
 [[ "$(uname -s)" == Linux ]] || die "AnoShell runs on Linux (Wayland)"
 [[ $EUID -ne 0 ]] || die "run this as your user, not root (it asks for sudo when installing packages)"
 
-# ── The wizard: on a terminal with no flags, `ano setup` asks the questions
-#    and runs this same script (embedded in that `ano`) with the answers. ────
+# ── The wizard: on a terminal with no flags, `anos setup` asks the questions
+#    and runs this same script (embedded in that `anos`) with the answers. ────
 if (( wizard && tty_ok && ! flagged && ! dry )) && [[ -z "${ANO_FROM_WIZARD:-}" && -t 1 ]]; then
     case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; *) arch="" ;; esac
     if [[ -n "$arch" ]] && (have curl || have wget) && have sha256sum && have tar; then
@@ -110,7 +110,7 @@ if (( wizard && tty_ok && ! flagged && ! dry )) && [[ -z "${ANO_FROM_WIZARD:-}" 
             && fetch "$RELEASES/download/$rel/SHA256SUMS" "$tmp/SHA256SUMS" 2>/dev/null \
             && (cd "$tmp" && grep " anoshell-linux-$arch.tar.gz\$" SHA256SUMS | sed "s| anoshell-linux-$arch.tar.gz\$| a.tar.gz|" | sha256sum -c --status) \
             && tar -xzf "$tmp/a.tar.gz" -C "$tmp" 2>/dev/null; then
-            ano_bin="$(find "$tmp" -type f -name ano -perm -u+x | head -1)"
+            ano_bin="$(find "$tmp" -type f \( -name anos -o -name ano \) -perm -u+x | head -1)"
             if [[ -n "$ano_bin" ]]; then
                 # The wizard needs the terminal as its stdin, not this piped script.
                 ANO_FROM_WIZARD=1 "$ano_bin" setup wizard install --channel "$channel" ${version:+--version "$version"} < /dev/tty && exit 0
@@ -187,7 +187,7 @@ if (( deps )); then
                     apt) run sudo apt-get install -y "${avail[@]}" ;;
                     dnf) run sudo dnf install -y "${avail[@]}" ;;
                     zypper) run sudo zypper install -y "${avail[@]}" ;;
-                esac || warn "the package install failed; continuing (ano doctor will list what's missing)"
+                esac || warn "the package install failed; continuing (anos doctor will list what's missing)"
             else
                 note "skipped"
             fi
@@ -197,7 +197,7 @@ if (( deps )); then
             for p in "${unavail[@]}"; do note "$(where_to_get "$p")"; done
         fi
     fi
-    note "${D}optional features list their own programs in \`ano doctor\`${N}"
+    note "${D}optional features list their own programs in \`anos doctor\`${N}"
 fi
 have git || die "git is needed to get the shell"
 
@@ -206,7 +206,7 @@ step "AnoShell at $dir"
 ref="${version:-$([[ $channel == dev ]] && echo dev || echo main)}"
 if [[ -f "$dir/shell.qml" && -d "$dir/.git" ]]; then
     if [[ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]]; then
-        warn "it has local changes; left as it is (update it with \`ano setup update\`)"
+        warn "it has local changes; left as it is (update it with \`anos setup update\`)"
     elif [[ -n "$version" ]]; then
         run git -C "$dir" fetch --tags --quiet origin && run git -C "$dir" -c advice.detachedHead=false checkout --quiet "$version"
     else
@@ -225,15 +225,15 @@ else
     record checkout "$dir"
 fi
 
-# ── 3. anod + ano ─────────────────────────────────────────────────────────
-step "anod and the ano command"
+# ── 3. anod + anos ─────────────────────────────────────────────────────────
+step "anod and the anos command"
 if (( dry )); then
     run env ANO_CHANNEL="$channel" ${version:+ANO_RELEASE="$version"} "$dir/anod/install.sh"
 else
     env ANO_CHANNEL="$channel" ${version:+ANO_RELEASE="$version"} "$dir/anod/install.sh" || die "installing anod failed"
 fi
 bin="${PREFIX:-$HOME/.local}/bin"
-record file "$bin/ano"; record file "$bin/anod"
+record file "$bin/anos"; record file "$bin/anod"
 record file "${XDG_DATA_HOME:-$HOME/.local/share}/applications/anoshell-settings.desktop"
 
 # ── 4. Compositor configs ─────────────────────────────────────────────────
@@ -283,7 +283,7 @@ if (( ${#compositors[@]} )) || (( ask_compositors )); then
             if ask "Use AnoShell's bundled $c config? (yours is moved aside and restored by uninstall.sh)" n; then
                 link_bundled "$c"
             else
-                note "$c: add \`ano start\` to its startup yourself (docs: Installation)"
+                note "$c: add \`anos start\` to its startup yourself (docs: Installation)"
             fi
         done
         (( found )) || note "no supported compositor found (Hyprland, niri, sway, mango, labwc, Umbriel)"
@@ -292,9 +292,9 @@ fi
 
 # ── 5. Check ──────────────────────────────────────────────────────────────
 step "Check"
-if (( dry )); then note "(dry run: ano doctor skipped)"
-elif have ano || [[ -x "$bin/ano" ]]; then
-    "${bin}/ano" doctor || warn "ano doctor reported problems: see above"
+if (( dry )); then note "(dry run: anos doctor skipped)"
+elif have anos || [[ -x "$bin/anos" ]]; then
+    "${bin}/ano" doctor || warn "anos doctor reported problems: see above"
 fi
 printf '\n%sDone.%s Start it with %sano start%s (your compositor'"'"'s startup does it with the bundled configs).\n' "$G" "$N" "$B" "$N"
-printf '%sUninstall:%s curl -fsSL https://anoshell.anorebel.net/u | bash   (or ano setup uninstall)\n' "$D" "$N"
+printf '%sUninstall:%s curl -fsSL https://anoshell.anorebel.net/u | bash   (or anos setup uninstall)\n' "$D" "$N"

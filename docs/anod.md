@@ -1,4 +1,4 @@
-# anod and the `ano` CLI
+# anod and the `anos` CLI
 
 anod is ano's companion daemon. It does the work that has to outlive a crash of
 the shell (the `qs -c ano` process): event hooks, optional supervision of the
@@ -11,7 +11,7 @@ audio, notifications) keeps working and daemon features show as unavailable.
 ## Install
 
 ```sh
-~/.config/quickshell/ano/anod/install.sh          # builds anod + ano into ~/.local/bin
+~/.config/quickshell/ano/anod/install.sh          # builds anod + anos into ~/.local/bin
 ~/.config/quickshell/ano/anod/install.sh --test   # runs the Go tests first
 ```
 
@@ -36,9 +36,9 @@ each push moves the tag and replaces the tarballs.
 
 ## Autostart
 
-`ano start` (what the bundled compositor configs run) starts
+`anos start` (what the bundled compositor configs run) starts
 `anod --supervise`, which starts the shell itself and restarts it after
-crashes. `ano stop` and `ano restart` stop and restart both. Plain `anod`
+crashes. `anos stop` and `anos restart` stop and restart both. Plain `anod`
 runs the daemon alone, next to a shell started some other way.
 
 A supervised shell runs with transparent huge pages off, which measured about
@@ -48,41 +48,41 @@ turns them back on (anod reads it when it starts).
 It also gets an open-file limit of 65536 (or the hard limit, if lower): a
 compositor hands its children 1024, and a shell that reloads often can run
 out. The bundled configs raise it the same way when they start the shell
-without anod, if `ano` isn't installed (`ulimit -Sn 65536`).
+without anod, if `anos` isn't installed (`ulimit -Sn 65536`).
 
 Supervision restarts the shell with exponential backoff (1 s, doubling, up to
 30 s). After 5 crashes within 2 minutes it stops and sends a notification with
 the path of the last Quickshell crash report. A clean exit (you quit the shell)
 is not restarted.
 
-## The `ano` CLI
+## The `anos` CLI
 
 | Command | What it does |
 |---|---|
-| `ano status [--json] [--frame]` | anod and shell state (version, uptime, supervisor, backend); `--frame` lists the surfaces fused into the connected frame |
-| `ano doctor [--json]` | checks required and optional dependencies, the config, sockets, the last crash, QML warnings/errors the running shell logged and competing wallpaper rotators. Exits 1 on any FAIL |
-| `ano reload` | reloads the shell |
-| `ano ipc <args…>` | passes through to `qs -c ano ipc`, e.g. `ano ipc call settings open`, `ano ipc show` |
-| `ano emit <event> [key=value …]` | sends a shell event to anod, which runs its hook (handy for testing hooks) |
-| `ano config validate [--file F] [--json]` | checks your config against the schema: wrong types are errors (exit 1), unknown keys are warnings |
-| `ano config migrate [--file F] [--prune-unknown] [--dry-run]` | rewrites old keys (`hud.enabled`, `activSpot`, `appearance.theme.static`, `bar.bars`, and `bars[0].autoHide`/`showBackground`, which shadowed the global switches). It writes a new `config.json.bak-YYYYMMDD-HHMMSS` first (never overwriting an older backup), follows a symlinked config, and keeps the file's permissions. `--prune-unknown` also removes keys the shell ignores |
-| `ano setup status [--fetch] [--json]` | the shell checkout (branch, commit, uncommitted changes), how far it is ahead/behind its remote, and the CLI, anod and user-config state |
-| `ano setup install [--repo URL] [--branch B]` | clones the shell into `~/.config/quickshell/ano` if it isn't there, builds anod + ano, then runs `ano doctor` |
-| `ano setup update [--force]` | fast-forwards the checkout from its remote (refuses with uncommitted changes or diverged local commits), then refreshes. `--force` stashes your changes (untracked files too), keeps any local commits on an `ano-backup/<time>` branch, resets to the remote's latest and refreshes; nothing is deleted |
-| `ano setup refresh` | rebuilds anod + ano, migrates your config (backup first), then restarts a running anod (keeping `--supervise`) or reloads a running shell |
-| `ano backup categories` | lists what can be backed up: `config`, `themes`, `atelier` (your pieces, plugins, lock screens, looks and rices), `data` (the defaults), plus opt-in `secrets`, `compositor` (hypr/niri configs), `wallpapers` and `avatar` |
-| `ano backup create [--only a,b] [--add a,b] [-o FILE]` | archives the default categories, only the ones named, or the defaults plus opt-in ones, to `~/.local/share/anoshell/backups/anoshell-<time>.tar.gz` (mode 0600; secrets keep 0600 inside) |
-| `ano backup list` | lists the backups in that folder with their categories |
-| `ano backup restore FILE [--only a,b] [--dry-run] [--no-snapshot]` | restores every category in the backup, or only the named ones. The files it will replace are first saved to `pre-restore-<time>.tar.gz`. It never writes outside your home, never overwrites a symlink, and follows a symlinked folder (stow-style dotfiles) only if it stays inside your home |
-| `ano atelier [type]` | opens Settings on the Atelier page (that type's tab): through the running shell (`atelier open`), else standalone Settings |
-| `ano atelier list [type] [--json]` / `ano atelier refresh` | local and catalog items (refresh fetches the catalogs first) |
-| `ano atelier install <type> <id> [--catalog URL] [--yes]` | verified install from a catalog; code content (pieces, plugins, lock screens) shows the audit findings and declared hosts/commands and asks y/N unless `--yes` |
-| `ano atelier remove <type> <id>` | removes a catalog install (never built-in items or your own files) |
-| `ano atelier wallhaven [query…] [--page N] [--purity sfw\|sketchy\|nsfw] [--sorting S]` / `ano atelier wallhaven-install <id>` | searches Wallhaven through anod (beyond SFW needs your key, saved with `secret.set` as `wallhaven`), or installs one into `<wallpaper folder>/hub/wallhaven-<id>.<ext>` with a receipt |
-| `ano atelier pack <dir\|file> [--type T] [--id ID] [--version V] [--url-base URL] [--out DIR]` | archives an item in the catalog format, checks it would install, prints its index entry with the SHA-256 |
-| `ano version` | prints the version |
+| `anos status [--json] [--frame]` | anod and shell state (version, uptime, supervisor, backend); `--frame` lists the surfaces fused into the connected frame |
+| `anos doctor [--json]` | checks required and optional dependencies, the config, sockets, the last crash, QML warnings/errors the running shell logged and competing wallpaper rotators. Exits 1 on any FAIL |
+| `anos reload` | reloads the shell |
+| `anos ipc <args…>` | passes through to `qs -c ano ipc`, e.g. `anos ipc call settings open`, `anos ipc show` |
+| `anos emit <event> [key=value …]` | sends a shell event to anod, which runs its hook (handy for testing hooks) |
+| `anos config validate [--file F] [--json]` | checks your config against the schema: wrong types are errors (exit 1), unknown keys are warnings |
+| `anos config migrate [--file F] [--prune-unknown] [--dry-run]` | rewrites old keys (`hud.enabled`, `activSpot`, `appearance.theme.static`, `bar.bars`, and `bars[0].autoHide`/`showBackground`, which shadowed the global switches). It writes a new `config.json.bak-YYYYMMDD-HHMMSS` first (never overwriting an older backup), follows a symlinked config, and keeps the file's permissions. `--prune-unknown` also removes keys the shell ignores |
+| `anos setup status [--fetch] [--json]` | the shell checkout (branch, commit, uncommitted changes), how far it is ahead/behind its remote, and the CLI, anod and user-config state |
+| `anos setup install [--repo URL] [--branch B]` | clones the shell into `~/.config/quickshell/ano` if it isn't there, builds anod + anos, then runs `anos doctor` |
+| `anos setup update [--force]` | fast-forwards the checkout from its remote (refuses with uncommitted changes or diverged local commits), then refreshes. `--force` stashes your changes (untracked files too), keeps any local commits on an `ano-backup/<time>` branch, resets to the remote's latest and refreshes; nothing is deleted |
+| `anos setup refresh` | rebuilds anod + anos, migrates your config (backup first), then restarts a running anod (keeping `--supervise`) or reloads a running shell |
+| `anos backup categories` | lists what can be backed up: `config`, `themes`, `atelier` (your pieces, plugins, lock screens, looks and rices), `data` (the defaults), plus opt-in `secrets`, `compositor` (hypr/niri configs), `wallpapers` and `avatar` |
+| `anos backup create [--only a,b] [--add a,b] [-o FILE]` | archives the default categories, only the ones named, or the defaults plus opt-in ones, to `~/.local/share/anoshell/backups/anoshell-<time>.tar.gz` (mode 0600; secrets keep 0600 inside) |
+| `anos backup list` | lists the backups in that folder with their categories |
+| `anos backup restore FILE [--only a,b] [--dry-run] [--no-snapshot]` | restores every category in the backup, or only the named ones. The files it will replace are first saved to `pre-restore-<time>.tar.gz`. It never writes outside your home, never overwrites a symlink, and follows a symlinked folder (stow-style dotfiles) only if it stays inside your home |
+| `anos atelier [type]` | opens Settings on the Atelier page (that type's tab): through the running shell (`atelier open`), else standalone Settings |
+| `anos atelier list [type] [--json]` / `anos atelier refresh` | local and catalog items (refresh fetches the catalogs first) |
+| `anos atelier install <type> <id> [--catalog URL] [--yes]` | verified install from a catalog; code content (pieces, plugins, lock screens) shows the audit findings and declared hosts/commands and asks y/N unless `--yes` |
+| `anos atelier remove <type> <id>` | removes a catalog install (never built-in items or your own files) |
+| `anos atelier wallhaven [query…] [--page N] [--purity sfw\|sketchy\|nsfw] [--sorting S]` / `anos atelier wallhaven-install <id>` | searches Wallhaven through anod (beyond SFW needs your key, saved with `secret.set` as `wallhaven`), or installs one into `<wallpaper folder>/hub/wallhaven-<id>.<ext>` with a receipt |
+| `anos atelier pack <dir\|file> [--type T] [--id ID] [--version V] [--url-base URL] [--out DIR]` | archives an item in the catalog format, checks it would install, prints its index entry with the SHA-256 |
+| `anos version` | prints the version |
 
-`ano setup` with no command, run in a terminal, opens an interactive menu
+`anos setup` with no command, run in a terminal, opens an interactive menu
 (Bubble Tea): pick an action, read its `--dry-run` plan, press Enter to run it.
 It runs the same subcommands, so scripts can keep using them directly.
 
@@ -132,7 +132,7 @@ started.
 `hooks.enable: false` turns all hooks off. Hooks read the config on every event,
 so edits apply without a restart. The logout, reboot and shutdown hooks get a
 0.5 s head start before the session ends, so keep them short. Try a hook with,
-for example, `ano emit theme_mode_changed themeMode=light`.
+for example, `anos emit theme_mode_changed themeMode=light`.
 
 ## Socket protocol (for scripts)
 
@@ -283,7 +283,7 @@ errors from Quickshell's log (`$XDG_RUNTIME_DIR/quickshell/by-pid/<pid>/log.log`
 shell's own, else the newest running `qs -c ano` is used): only WARN/ERROR lines of the `qml` and
 `scene` categories, deduplicated with counts, the newest 200, from the log's last 8 MiB →
 `{"log", "pid", "total", "errors", "entries": [{"level", "category", "message", "count", "first", "last"}],
-"dropped", "partial"}`. `ano doctor` warns when there are any.
+"dropped", "partial"}`. `anos doctor` warns when there are any.
 
 Atelier methods (Settings → Atelier; see `anod/internal/atelier`): `atelier.list` (`{"type"?}`, cache only:
 `{"revision", "items", "catalog", "catalogs"}`), `atelier.refresh` (the same after fetching every catalog

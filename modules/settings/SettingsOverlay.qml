@@ -85,7 +85,7 @@ Scope {
         }
     }
 
-    // `ano atelier [type]`: the Atelier page on a type's tab — in the overlay
+    // `anos atelier [type]`: the Atelier page on a type's tab — in the overlay
     // when it is open, else in standalone Settings (which reads the env below).
     function openAtelier(type: string): void {
         const tab = Atelier.types.some(t => t.id === type) ? type : ""

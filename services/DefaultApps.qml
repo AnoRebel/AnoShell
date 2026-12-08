@@ -7,13 +7,13 @@ import qs.modules.common
 
 /**
  * Launches the user's default apps (Config.options.apps.*). Keybinds and
- * shell actions route through here (or `ano run`), so changing an app never
+ * shell actions route through here (or `anos run`), so changing an app never
  * means regenerating binds:  qs -c ano ipc call apps run terminal
  *
  * An app value is a command line split on spaces (e.g. "kitty -1"). When its
  * program isn't installed, the first installed app of the catalogue
  * (assets/default-apps.json: kitty, then ghostty, alacritty, …) is used, the
- * same rule as `ano run`.
+ * same rule as `anos run`.
  */
 Singleton {
     id: root

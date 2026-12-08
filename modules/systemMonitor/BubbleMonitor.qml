@@ -92,7 +92,7 @@ Scope {
                     spacing: 0
                     StyledText { text: "Bubble Monitor"; font.pixelSize: Appearance.font.pixelSize.huge; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer0 }
                     StyledText {
-                        text: !SysMon.available ? "anod is not running: start the shell with \"ano start\" to see processes"
+                        text: !SysMon.available ? "anod is not running: start the shell with \"anos start\" to see processes"
                             : `${SysMon.processCount} processes · ${SysMon.cores} cores · zoom ${Math.round(world.zoom * 100)}%`
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colSubtext

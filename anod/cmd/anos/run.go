@@ -12,7 +12,7 @@ import (
 	"ano/anod/internal/config"
 )
 
-// runKinds maps `ano run <kind>` to its apps.* key.
+// runKinds maps `anos run <kind>` to its apps.* key.
 var runKinds = map[string]string{"terminal": "terminal", "browser": "browser", "files": "fileManager"}
 
 type appEntry struct {
@@ -110,28 +110,28 @@ func runCmd(args []string) int {
 		c := exec.Command(argv[0], argv[1:]...)
 		c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		if err := c.Start(); err != nil {
-			fmt.Fprintln(os.Stderr, "ano: launcher:", err)
+			fmt.Fprintln(os.Stderr, "anos: launcher:", err)
 			return 1
 		}
 		return 0
 	}
 	if len(args) == 0 || runKinds[args[0]] == "" {
-		fmt.Fprintln(os.Stderr, "usage: ano run [--print] terminal|browser|files|launcher [args…]")
+		fmt.Fprintln(os.Stderr, "usage: anos run [--print] terminal|browser|files|launcher [args…]")
 		return 2
 	}
 	key := runKinds[args[0]]
 	m, err := config.Effective()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano:", err)
+		fmt.Fprintln(os.Stderr, "anos:", err)
 		m = map[string]any{}
 	}
 	catalog, err := loadCatalog(config.ShellDir())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano: default-app catalogue:", err)
+		fmt.Fprintln(os.Stderr, "anos: default-app catalogue:", err)
 	}
 	argv, err := resolveApp(key, config.String(m, "apps."+key, ""), catalog, have)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano:", err)
+		fmt.Fprintln(os.Stderr, "anos:", err)
 		return 1
 	}
 	extra := args[1:]
@@ -147,6 +147,6 @@ func runCmd(args []string) int {
 	if err == nil {
 		err = syscall.Exec(path, argv, os.Environ()) // the app replaces ano: binds spawn it directly
 	}
-	fmt.Fprintln(os.Stderr, "ano:", err)
+	fmt.Fprintln(os.Stderr, "anos:", err)
 	return 1
 }

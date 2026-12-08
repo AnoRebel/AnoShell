@@ -1,6 +1,6 @@
 package main
 
-// ano start | stop | restart: one command for a compositor's startup line.
+// anos start | stop | restart: one command for a compositor's startup line.
 // start runs `anod --supervise`, which starts `qs -c ano`, restarts it after
 // crashes and raises its open-file limit.
 
@@ -57,25 +57,25 @@ func startCmd(args []string) int {
 			fmt.Printf("already running (anod %d, shell %d)\n", st.PID, st.Supervisor.PID)
 			return 0
 		}
-		fmt.Fprintf(os.Stderr, "ano: anod %d is running without the shell supervisor; use: ano restart\n", st.PID)
+		fmt.Fprintf(os.Stderr, "anos: anod %d is running without the shell supervisor; use: anos restart\n", st.PID)
 		return 1
 	}
 	anod, err := anodPath()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano:", err)
+		fmt.Fprintln(os.Stderr, "anos:", err)
 		return 1
 	}
 	argv := []string{anod, "--supervise"}
 	if !*detach {
 		// Replace ano so the compositor (or terminal) owns anod directly.
 		err = syscall.Exec(anod, argv, os.Environ())
-		fmt.Fprintln(os.Stderr, "ano:", err)
+		fmt.Fprintln(os.Stderr, "anos:", err)
 		return 1
 	}
 	c := exec.Command(anod, argv[1:]...)
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // outlives this terminal
 	if err := c.Start(); err != nil {                  // anod logs to ~/.local/state/ano/anod.log
-		fmt.Fprintln(os.Stderr, "ano:", err)
+		fmt.Fprintln(os.Stderr, "anos:", err)
 		return 1
 	}
 	c.Process.Release()
@@ -86,7 +86,7 @@ func startCmd(args []string) int {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	fmt.Fprintln(os.Stderr, "ano: anod didn't answer within 5 s; see ~/.local/state/ano/anod.log")
+	fmt.Fprintln(os.Stderr, "anos: anod didn't answer within 5 s; see ~/.local/state/ano/anod.log")
 	return 1
 }
 
@@ -102,7 +102,7 @@ func stopCmd() int {
 			time.Sleep(100 * time.Millisecond)
 		}
 		if _, ok := anodStatus(); ok {
-			fmt.Fprintln(os.Stderr, "ano: anod didn't stop within 5 s")
+			fmt.Fprintln(os.Stderr, "anos: anod didn't stop within 5 s")
 			return 1
 		}
 		stopped = true

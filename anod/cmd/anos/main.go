@@ -1,4 +1,4 @@
-// ano is the command-line front end for the ano shell and anod.
+// anos is the command-line front end for the ano shell and anod.
 package main
 
 import (
@@ -20,22 +20,22 @@ import (
 	"ano/anod/internal/version"
 )
 
-const usage = `usage: ano <command> [args]
+const usage = `usage: anos <command> [args]
 
   start [-d]                 start anod and the shell, restarting the shell after crashes
-                             (put "ano start" in your compositor's startup; -d: background)
+                             (put "anos start" in your compositor's startup; -d: background)
   stop                       stop the shell and anod
   restart                    stop, then start in the background
   status [--json]            anod and shell state
   doctor [--json]            check deps, config, sockets and crashes (exit 1 on failures)
   reload                     reload the shell (qs -c ano)
-  ipc <args…>                pass through to "qs -c ano ipc" (e.g. ano ipc call settings open)
+  ipc <args…>                pass through to "qs -c ano ipc" (e.g. anos ipc call settings open)
   emit <event> [k=v …]       send a shell event to anod (runs its hook); events:
                              ` + "%s" + `
   config validate [--file F] [--json]
   config migrate  [--file F] [--prune-unknown] [--dry-run]
-  setup status|install|update|refresh [flags]   manage the checkout and binaries (ano setup help)
-  backup categories|create|list|restore [flags]  back up and restore your setup (ano backup)
+  setup status|install|update|refresh [flags]   manage the checkout and binaries (anos setup help)
+  backup categories|create|list|restore [flags]  back up and restore your setup (anos backup)
   looks list|validate [FILE…] [--json]          list looks, or check look files (exit 1 on errors)
   wallpaper set IMAGE [--output O] [--mode dark|light]   apply (awww, colours, hooks) via anod
   wallpaper next|status [--json]                 next rotation image now / current wallpaper
@@ -50,7 +50,7 @@ const usage = `usage: ano <command> [args]
   welcome                                        run the first-start wizard again
   keybinds list [--json] | apply                 ano's keybind set / regenerate the compositor bind files
   keybinds migrate [--dry-run] | --revert        move the binds out of hyprland.lua / config.kdl into ano (backups first)
-  atelier [type] | list|refresh|install|remove|pack   the Atelier: open it, or manage catalog content (ano atelier help)
+  atelier [type] | list|refresh|install|remove|pack   the Atelier: open it, or manage catalog content (anos atelier help)
   version
 `
 
@@ -63,7 +63,7 @@ func main() {
 	var err error
 	switch cmd {
 	case "version", "--version", "-v":
-		fmt.Println("ano", versionString())
+		fmt.Println("anos", versionString())
 	case "status":
 		err = status(args)
 	case "doctor":
@@ -110,11 +110,11 @@ func main() {
 	case "help", "-h", "--help":
 		fmt.Printf(usage, eventList())
 	default:
-		fmt.Fprintf(os.Stderr, "ano: unknown command %q\n\n"+usage, cmd, eventList())
+		fmt.Fprintf(os.Stderr, "anos: unknown command %q\n\n"+usage, cmd, eventList())
 		os.Exit(2)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano:", err)
+		fmt.Fprintln(os.Stderr, "anos:", err)
 		os.Exit(1)
 	}
 }
@@ -139,7 +139,7 @@ func shellIPC(args ...string) int {
 		if errors.As(err, &ee) {
 			return ee.ExitCode()
 		}
-		fmt.Fprintln(os.Stderr, "ano:", err)
+		fmt.Fprintln(os.Stderr, "anos:", err)
 		return 1
 	}
 	return 0
@@ -244,7 +244,7 @@ func status(args []string) error {
 
 func emit(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: ano emit <event> [key=value …]")
+		return fmt.Errorf("usage: anos emit <event> [key=value …]")
 	}
 	data := map[string]string{}
 	for _, kv := range args[1:] {
@@ -264,7 +264,7 @@ func emit(args []string) error {
 
 func configCmd(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: ano config validate|migrate [flags]")
+		fmt.Fprintln(os.Stderr, "usage: anos config validate|migrate [flags]")
 		return 2
 	}
 	fs := flag.NewFlagSet("config "+args[0], flag.ExitOnError)
@@ -275,14 +275,14 @@ func configCmd(args []string) int {
 	fs.Parse(args[1:])
 	s, err := config.LoadSchema()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano:", err)
+		fmt.Fprintln(os.Stderr, "anos:", err)
 		return 1
 	}
 	switch args[0] {
 	case "validate":
 		m, err := config.Load(*file)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "ano:", err)
+			fmt.Fprintln(os.Stderr, "anos:", err)
 			return 1
 		}
 		issues := s.Validate(m)
@@ -307,7 +307,7 @@ func configCmd(args []string) int {
 			fmt.Println(l)
 		}
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "ano:", err)
+			fmt.Fprintln(os.Stderr, "anos:", err)
 			return 1
 		}
 		switch {
@@ -320,14 +320,14 @@ func configCmd(args []string) int {
 		}
 		return 0
 	}
-	fmt.Fprintf(os.Stderr, "ano: unknown config command %q\n", args[0])
+	fmt.Fprintf(os.Stderr, "anos: unknown config command %q\n", args[0])
 	return 2
 }
 
 // looksCmd lists the looks the shell can load, or validates files.
 func looksCmd(args []string) int {
 	if len(args) == 0 || (args[0] != "list" && args[0] != "validate") {
-		fmt.Fprintln(os.Stderr, "usage: ano looks list|validate [FILE…] [--json]")
+		fmt.Fprintln(os.Stderr, "usage: anos looks list|validate [FILE…] [--json]")
 		return 2
 	}
 	asJSON := slices.Contains(args, "--json")
@@ -369,7 +369,7 @@ func looksCmd(args []string) int {
 
 // wallpaperCmd drives anod's wallpaper pipeline.
 func wallpaperCmd(args []string) int {
-	usage := "usage: ano wallpaper set IMAGE [--output O] [--mode dark|light] | next | status [--json]"
+	usage := "usage: anos wallpaper set IMAGE [--output O] [--mode dark|light] | next | status [--json]"
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
@@ -377,7 +377,7 @@ func wallpaperCmd(args []string) int {
 	sock := ipc.DefaultSocketPath()
 	show := func(res any, err error) int {
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "ano wallpaper:", err)
+			fmt.Fprintln(os.Stderr, "anos wallpaper:", err)
 			return 1
 		}
 		b, _ := json.MarshalIndent(res, "", "  ")

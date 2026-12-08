@@ -82,12 +82,12 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: !Anod.available
         level: "warning"
-        text: "Displays are set through anod, which isn't running. Run `ano doctor`."
+        text: "Displays are set through anod, which isn't running. Run `anos doctor`."
     }
     NoticeBox {
         Layout.fillWidth: true
         visible: Anod.available && !root.included
-        text: "Changes apply now, but your compositor config doesn't load AnoShell's managed file yet, so they reset when the compositor restarts. `ano keybinds migrate` adds the include line (with a backup; --revert undoes it)."
+        text: "Changes apply now, but your compositor config doesn't load AnoShell's managed file yet, so they reset when the compositor restarts. `anos keybinds migrate` adds the include line (with a backup; --revert undoes it)."
     }
     NoticeBox {
         Layout.fillWidth: true

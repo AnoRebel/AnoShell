@@ -1,5 +1,5 @@
 {
-  "_comment": "Default-app catalogue for Settings and `ano run` (spec default-apps). Order is the preference order: with nothing chosen, or the chosen app missing, the first installed one is used. `command` is what runs; `packages` names the package per package manager (aur: via yay/paru).",
+  "_comment": "Default-app catalogue for Settings and `anos run` (spec default-apps). Order is the preference order: with nothing chosen, or the chosen app missing, the first installed one is used. `command` is what runs; `packages` names the package per package manager (aur: via yay/paru).",
   "terminal": [
     {
       "command": "kitty",

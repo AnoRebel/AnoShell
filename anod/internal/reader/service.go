@@ -128,7 +128,7 @@ func (s *Service) Open(kind string) (Status, error) {
 		}
 	}
 	if err != nil {
-		s.lastErr = fmt.Sprintf("the reader backend failed to start %d times: %v. Run `ano doctor`.", MaxStartAttempts, err)
+		s.lastErr = fmt.Sprintf("the reader backend failed to start %d times: %v. Run `anos doctor`.", MaxStartAttempts, err)
 		s.armIdle() // the server may be up for other panels, or for none
 		return s.status(), errors.New(s.lastErr)
 	}

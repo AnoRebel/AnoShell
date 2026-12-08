@@ -332,7 +332,7 @@ func (s *Server) Broadcast(name string, data any) {
 }
 
 // ErrNotRunning: nothing is listening on anod's socket.
-var ErrNotRunning = errors.New("anod isn't running: your compositor starts it at login, or run `anod &` (see `ano doctor`)")
+var ErrNotRunning = errors.New("anod isn't running: your compositor starts it at login, or run `anod &` (see `anos doctor`)")
 
 // Call is the client side: one request on a fresh connection, events skipped.
 func Call(path, method string, params any) (json.RawMessage, error) {

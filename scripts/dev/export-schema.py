@@ -5,7 +5,7 @@ usage: export-schema.py [--check]
   --check  exit 1 if the committed schema.json is stale (run in each wave's audit)
 
 The schema maps every leaf key to its QML type and lists the JsonObject paths;
-anod embeds it for `ano config validate` and `ano doctor`.
+anod embeds it for `anos config validate` and `anos doctor`.
 """
 import importlib.util
 import json

@@ -8,7 +8,7 @@ curl -fsSL https://anoshell-dev.anorebel.net/i | bash    # development (dev)
 ```
 
 `/i` is short for `/install.sh` (both work). On a terminal it opens a small
-wizard (the `ano` from the release, checksum-verified) that asks what to do,
+wizard (the `anos` from the release, checksum-verified) that asks what to do,
 then runs the installer:
 
 1. **Dependencies:** the required programs you're missing, from your package
@@ -18,14 +18,14 @@ then runs the installer:
 2. **The shell:** a git checkout at `~/.config/quickshell/ano` (`main`, `dev`,
    or a release tag with `--version v0.1.0`). An existing checkout is
    fast-forwarded, or left alone if it has your changes.
-3. **anod and `ano`** in `~/.local/bin` (built with Go when it's installed,
+3. **anod and `anos`** in `~/.local/bin` (built with Go when it's installed,
    otherwise the release binaries) and the AnoShell Settings launcher.
 4. **Compositors:** for each one installed (Hyprland, niri, sway, mango,
    labwc, Umbriel), whether to use AnoShell's bundled config. It is linked from
    the checkout; your own config is moved aside to `<file>.ano-backup-<time>`
-   and the uninstaller puts it back. The default is no: then add `ano start`
+   and the uninstaller puts it back. The default is no: then add `anos start`
    to your compositor's startup (step 3 below).
-5. `ano doctor`.
+5. `anos doctor`.
 
 Without a terminal (or with any flag) it asks nothing and installs no packages
 unless you say so:
@@ -47,8 +47,8 @@ curl -fsSL https://anoshell.anorebel.net/i | bash -s -- --yes --compositor niri
 | `--dry-run` | print the steps, change nothing |
 
 The scripts are in the repository too (`anod/installer/install.sh`,
-`uninstall.sh`), and `ano setup wizard install` / `ano setup script install …`
-run the copies built into `ano`. What the installer changes outside the checkout
+`uninstall.sh`), and `anos setup wizard install` / `anos setup script install …`
+run the copies built into `anos`. What the installer changes outside the checkout
 is listed in `~/.local/state/anoshell/install-manifest` for the uninstaller.
 
 The rest of this page is the same by hand.
@@ -59,16 +59,16 @@ The rest of this page is the same by hand.
 git clone https://github.com/AnoRebel/AnoShell.git ~/.config/quickshell/ano
 ```
 
-Quickshell finds it as the config `ano`. Install Quickshell and the packages
+Quickshell finds it as the config `anos`. Install Quickshell and the packages
 listed under *External Packages* in the [README](../README.md) (the required
 ones, plus any recommended or optional ones for the features you want).
 
 Clone the `dev` branch instead (`git clone -b dev …`) to follow development.
 
-## 2. Install anod and the `ano` CLI
+## 2. Install anod and the `anos` CLI
 
 ```sh
-~/.config/quickshell/ano/anod/install.sh          # builds anod + ano into ~/.local/bin
+~/.config/quickshell/ano/anod/install.sh          # builds anod + anos into ~/.local/bin
 ~/.config/quickshell/ano/anod/install.sh --test   # runs the Go tests first
 ```
 
@@ -106,15 +106,15 @@ ANO_RELEASE=v0.2.0 ~/.config/quickshell/ano/anod/install.sh --prebuilt
 One line in your compositor's startup does it:
 
 ```sh
-ano start
+anos start
 ```
 
 It runs anod, which starts the shell (`qs -c ano`), restarts it after crashes
-and raises its open-file limit. `ano stop` stops both, `ano restart` restarts
-them, and `ano start -d` starts them in the background from a terminal.
+and raises its open-file limit. `anos stop` stops both, `anos restart` restarts
+them, and `anos start -d` starts them in the background from a terminal.
 
 The bundled compositor configs already use it (and start just the shell when
-`ano` isn't installed):
+`anos` isn't installed):
 
 - **Hyprland:** `external/hyprland/hyprland.lua`.
 - **niri:** `external/niri/ano.kdl` (copy or symlink it to
@@ -129,10 +129,10 @@ The bundled compositor configs already use it (and start just the shell when
 
 Each file's header says how to check it
 ([compositors](compositors.md#bundled-configs)). Their Super+Ctrl+R runs
-`ano restart`.
+`anos restart`.
 
-Your own compositor config: `exec-once = ano start` (Hyprland),
-`spawn-at-startup "ano start"` (niri), `exec ano start` (sway). If its startup
+Your own compositor config: `exec-once = anos start` (Hyprland),
+`spawn-at-startup "anos start"` (niri), `exec anos start` (sway). If its startup
 `PATH` lacks `~/.local/bin`, give the full path. To run just the shell
 without anod: `qs -c ano`, after raising the open-file limit
 (`ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano`).
@@ -144,7 +144,7 @@ standalone Settings window.
 ## 4. Check the install
 
 ```sh
-ano doctor
+anos doctor
 ```
 
 It checks required and optional dependencies, your config, the sockets, the
@@ -153,14 +153,14 @@ last crash and competing wallpaper rotators, and exits 1 on any failure.
 ## Uninstalling
 
 ```sh
-curl -fsSL https://anoshell.anorebel.net/u | bash    # or: ano setup uninstall
+curl -fsSL https://anoshell.anorebel.net/u | bash    # or: anos setup uninstall
 ```
 
 It asks first (on a terminal, as a small wizard), then:
 
 - stops anod and the shell;
 - undoes AnoShell's changes to your own files: the include lines and moved
-  binds in your Hyprland/niri config (`ano keybinds migrate --revert`), its
+  binds in your Hyprland/niri config (`anos keybinds migrate --revert`), its
   marked blocks in kitty, Ghostty, foot, Alacritty and your shell's rc file, its
   block in `gtk.css` (a `gtk.css` that was a link becomes the link again), its
   Qt colour scheme lines, and the share-picker line in `xdph.conf`;
@@ -171,7 +171,7 @@ It asks first (on a terminal, as a small wizard), then:
   the hyprtoolkit, Kvantum and QtQuick Controls files it generated);
 - puts back the compositor configs the installer replaced;
 - removes the checkout (asking first if it has local changes or commits), anod,
-  `ano`, the Settings launcher and the caches.
+  `anos`, the Settings launcher and the caches.
 
 Your settings and history stay (`~/.config/anoshell`, `~/.local/state/anoshell`,
 `~/.local/share/anoshell`), so installing again picks them up; `--purge` removes
@@ -187,11 +187,11 @@ still undoes the changes to your files and leaves `/usr` alone.
 ## Updating
 
 ```sh
-ano setup update      # fast-forward the checkout, rebuild, migrate the config, reload
+anos setup update      # fast-forward the checkout, rebuild, migrate the config, reload
 ```
 
-`ano setup` with no arguments, in a terminal, opens an interactive menu for the
-same actions. On another machine where `ano` is already installed,
-`ano setup install` clones the shell into `~/.config/quickshell/ano` if it
-isn't there, builds anod and `ano`, and runs `ano doctor`. See
-[The `ano` CLI](cli.md) for every option.
+`anos setup` with no arguments, in a terminal, opens an interactive menu for the
+same actions. On another machine where `anos` is already installed,
+`anos setup install` clones the shell into `~/.config/quickshell/ano` if it
+isn't there, builds anod and `anos`, and runs `anos doctor`. See
+[The `anos` CLI](cli.md) for every option.

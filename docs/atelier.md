@@ -6,11 +6,11 @@ setup). Open it at **Settings → Atelier**,
 or from a terminal:
 
 ```sh
-ano atelier              # the Atelier page
-ano atelier wallpapers   # on the Wallpapers tab
+anos atelier              # the Atelier page
+anos atelier wallpapers   # on the Wallpapers tab
 ```
 
-With the shell's Settings overlay open, `ano atelier` switches it to the Atelier;
+With the shell's Settings overlay open, `anos atelier` switches it to the Atelier;
 otherwise it opens the standalone Settings window. The Atelier needs anod (the
 AnoShell daemon) running.
 
@@ -94,8 +94,8 @@ withdraws it. `changes` is optional: what's new in this version, a string
 (one line per newline) or a list of strings. It is shown as plain text, never
 as markup: at most 20 lines of 300 characters, control characters dropped; any
 other shape is ignored. The Atelier shows it as "What's new in 1.2.0" on the
-item and on the update confirmation, and `ano atelier install` prints it.
-`ano atelier pack` prints an entry to start from.
+item and on the update confirmation, and `anos atelier install` prints it.
+`anos atelier pack` prints an entry to start from.
 
 ### What an install does
 
@@ -159,6 +159,6 @@ pieces, wallpapers and keybinds.
 - **Export** saves what you have now as a rice: your appearance settings, your
   own theme or look, and the current wallpaper.
 
-To publish one, `ano atelier pack <folder> --url-base https://…/` writes the
+To publish one, `anos atelier pack <folder> --url-base https://…/` writes the
 archive and prints the catalog entry with its checksum (see
 [anod](anod.md) for the CLI and methods).

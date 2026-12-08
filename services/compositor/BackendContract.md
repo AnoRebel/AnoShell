@@ -33,7 +33,7 @@ Their reply parsing lives in `SwayModel.js` / `MangoModel.js` /
 | Property | Type | Meaning |
 |---|---|---|
 | `name` | string | `hyprland`, `niri`, `generic`, … |
-| `experimental` | bool | shown as a badge in Settings and `ano doctor`; only `generic` |
+| `experimental` | bool | shown as a badge in Settings and `anos doctor`; only `generic` |
 | `supports` | object | capability flags, listed below |
 | `focusedOutput` | string | name of the focused output |
 | `activeWorkspaceNumber` | int | 1-based number of the focused workspace on the focused output |

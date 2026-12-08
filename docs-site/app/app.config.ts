@@ -11,7 +11,7 @@ export default defineAppConfig({
   seo: {
     title: "AnoShell documentation",
     description:
-      "AnoShell: a Quickshell desktop shell for Hyprland and niri, with its companion daemon anod and the ano CLI.",
+      "AnoShell: a Quickshell desktop shell for Hyprland and niri, with its companion daemon anod and the anos CLI.",
   },
 
   toc: { title: "On this page" },
@@ -28,7 +28,7 @@ export default defineAppConfig({
     ],
     pages: [
       { slug: "overview", group: "guide", title: "Overview", description: "What AnoShell is: panel families, the connected frame and the pill." },
-      { slug: "installation", group: "guide", title: "Installation", description: "Clone the shell, install anod and the ano CLI, pick a release channel." },
+      { slug: "installation", group: "guide", title: "Installation", description: "Clone the shell, install anod and the anos CLI, pick a release channel." },
       { slug: "onboarding", group: "guide", title: "Welcome and presets", description: "The first-start wizard, layout presets and customizing from there." },
       { slug: "configuration", group: "guide", title: "Configuration", description: "Your config delta, the Settings pages, bar forms and groups." },
       { slug: "keybinds", group: "guide", title: "Keybinds", description: "One keybind set for every compositor, edited in Settings or the file." },
@@ -46,7 +46,7 @@ export default defineAppConfig({
       { slug: "terminal", group: "guide", title: "Terminal looks and prompts", description: "Translucency, padding and cursor for kitty, foot, Ghostty and Alacritty; prompt styles for zsh, bash and fish." },
       { slug: "workspaces", group: "guide", title: "Scrolling and the infinite desktop", description: "Scrolling workspaces and per-app column widths; a canvas of floating windows you pan around." },
       { slug: "reader", group: "guide", title: "Reader", description: "Novels, manga and anime: sources, library, playback and the Airing tab." },
-      { slug: "cli", group: "guide", title: "The ano CLI", description: "status, doctor, config, setup, backup and looks from a terminal." },
+      { slug: "cli", group: "guide", title: "The anos CLI", description: "status, doctor, config, setup, backup and looks from a terminal." },
       { slug: "compositors", group: "guide", title: "Compositors", description: "Hyprland, niri, and the experimental sway, mango, labwc, Umbriel and generic backends." },
       { slug: "anod", group: "internals", title: "anod", description: "The companion daemon: supervision, event hooks, socket protocol." },
       { slug: "contributing", group: "internals", title: "Contributing", description: "Checks, tests, running a test shell safely, and the conventions." },

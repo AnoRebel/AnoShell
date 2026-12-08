@@ -51,9 +51,9 @@ backend is picked from the session at start.
   Hyprland, KDE Connect, screen time
   with limits, screenshots (freeze-frame regions), text recognition (OCR) and screen recording,
   song recognition, lyrics ([extras](docs/extras.md), [configuration](docs/configuration.md)).
-- **anod and `ano`:** the companion daemon (wallpapers, hooks, keybinds,
-  displays, backups, the Atelier, the reader backend) and its CLI: `ano doctor`,
-  `ano backup`, `ano atelier`, `ano keybinds` ([anod](docs/anod.md), [CLI](docs/cli.md)).
+- **anod and `anos`:** the companion daemon (wallpapers, hooks, keybinds,
+  displays, backups, the Atelier, the reader backend) and its CLI: `anos doctor`,
+  `anos backup`, `anos atelier`, `anos keybinds` ([anod](docs/anod.md), [CLI](docs/cli.md)).
 - **Settings** for all of it, as an overlay or a standalone window, with a
   search over every option and previews you edit in place: drag the bar's
   modules, the bar, pill and dock, the lock screen's parts and the
@@ -66,19 +66,19 @@ Shell source lives at `~/.config/quickshell/ano/`. Generated state and user-writ
 ## Quick Start
 
 ```bash
-# One line: dependencies, the shell, anod + ano, optionally a compositor config
+# One line: dependencies, the shell, anod + anos, optionally a compositor config
 curl -fsSL https://anoshell.anorebel.net/i | bash        # dev channel: anoshell-dev.anorebel.net/i
 # Uninstall (keeps your settings unless --purge): curl -fsSL https://anoshell.anorebel.net/u | bash
 
 # Or by hand: the shell where Quickshell finds it, then the daemon and CLI
 git clone https://github.com/AnoRebel/AnoShell.git ~/.config/quickshell/ano
-~/.config/quickshell/ano/anod/install.sh     # anod + ano into ~/.local/bin
+~/.config/quickshell/ano/anod/install.sh     # anod + anos into ~/.local/bin
 
-# Launch it (from a terminal; in your compositor's startup it's just "ano start")
-ano start -d
+# Launch it (from a terminal; in your compositor's startup it's just "anos start")
+anos start -d
 
 # Check what's installed and what's missing
-ano doctor
+anos doctor
 
 # Settings on their own
 qs -n -p ~/.config/quickshell/ano/settings.qml
@@ -275,7 +275,7 @@ The Settings UI has 14 pages, opening on About, each owning a set of top-level c
 
 | Page         | Owns                                                                                     | What you'll find there |
 |--------------|------------------------------------------------------------------------------------------|------------------------|
-| About        | `user`                                                                                   | Presets, export/import, backup & restore (through anod, same archives as `ano backup`), avatar picker, system info, the shell's QML errors (Errors card; their count shows on About in the page list), credits, global "Reset every setting" card |
+| About        | `user`                                                                                   | Presets, export/import, backup & restore (through anod, same archives as `anos backup`), avatar picker, system info, the shell's QML errors (Errors card; their count shows on About in the page list), credits, global "Reset every setting" card |
 | General      | `audio`, `battery`, `time`, `notifications`, `interactions`, `sounds.*` (but `theme`), `session` | Volume protection, battery thresholds (with ordering warning), clock/date format with live preview, notification timeout/silent/max popups and per-app rules, logout & shutdown confirmation, scroll speed |
 | Modules      | `enabledPanels`, `panelFamily`, `osd`, `screenCorners`, `revolver`, `pet`, `altSwitcher`, `apps`, `focusTime`, `taskView`, `media`, `compositor`, `displayManager`, `display.primaryMonitor`, `sounds.theme`, `bar.morphingPanels` | Searchable + categorised module enable/disable, OSD indicators, hot corners, app launcher options, compositor fallback, panel-family picker, advanced toggles |
 | Bar          | `bar`, `bars`, `tray`                                                                    | A live preview of the bar, pill and dock you drag things in; edge picker, per-group module chips, click/scroll actions, layout sliders, weather, tray pinning |
@@ -328,8 +328,8 @@ Switch entire layout presets atomically. A family is the set of modules it hosts
 
 | Family   | Includes                                                                  | Best for                          |
 |----------|---------------------------------------------------------------------------|-----------------------------------|
-| `ano`    | Bar + Dock + both Sidebars + HUD + AI + Overview + Focus Time + Display Manager + everything | Default daily driver |
-| `hefty`  | Same as `ano` minus Focus Time/Display Manager; morphing panels always on | Maximalist visual                 |
+| `anos`    | Bar + Dock + both Sidebars + HUD + AI + Overview + Focus Time + Display Manager + everything | Default daily driver |
+| `hefty`  | Same as `anos` minus Focus Time/Display Manager; morphing panels always on | Maximalist visual                 |
 | `clean`  | Bar + Sidebars + clipboard/cheatsheet/calendar. No dock, hot corners, HUD | Focused work                      |
 | `minimal`| Bar + bare overlays only. No sidebars, no dock, no HUD                    | Lightweight / external launchers  |
 
@@ -510,7 +510,7 @@ All of the following are **disabled by default**. Enable from Settings → Servi
 | `vpn` | Generic VPN status + connect/disconnect for tailscale/netbird/warp/wireguard/custom | `providers[]`, `notifyOnChange` |
 | `calendar` | KHal/CalDAV pull into the calendar panel | `upcomingDays`, `externalSync.{enable, refreshMinutes, sources[]}` |
 | `lyrics` | Synced lyric overlay in MediaControls + AnoSpot | `enable`, `backend`, `dir` |
-| `apps` | Default apps for binds (`ano run …`) and shell actions ([configuration](docs/configuration.md#default-applications)) | `terminal`, `browser`, `fileManager`, `launcher` (`anoshell`/`custom`), `launcherCommand` |
+| `apps` | Default apps for binds (`anos run …`) and shell actions ([configuration](docs/configuration.md#default-applications)) | `terminal`, `browser`, `fileManager`, `launcher` (`anoshell`/`custom`), `launcherCommand` |
 | `nightLight` | wlsunset-backed warm-shift (Hyprland, niri, sway) | `enable` (on now), `schedule` (off/sun/times), `start`, `end`, `fade` (min), `dayTemp`, `nightTemp`, `latitude`, `longitude`, `gamma`, `outputs` |
 | `lock` | Who locks (`locker`: `shell` everywhere with the session lock protocol, or `external` running `externalCommand`), the lock screen package, the intro and arranged layouts ([lock screens](docs/lockscreens.md)) | `locker`, `externalCommand`, `screen`, `intro` (none/waves/padlock/portal), `layouts.<id>` |
 | `lock.notifications` | Mirror notifications onto the lock screen | `maxItems` |
@@ -569,7 +569,7 @@ qs -c ano ipc call <target> <method>
 | `clock` | `toggle`, `open`, `close`, `countdown seconds`, `stopwatch`, `dismiss`, `snooze`, `next` |
 | `shelf` | `toggle`, `open`, `close` (the pill's shelf) |
 | `performance` | `toggle`, `on`, `off` (performance mode by hand), `status` |
-| `sharePicker` | `pick`, `pending`, `cancel` (used by `ano share-pick`, not by hand) |
+| `sharePicker` | `pick`, `pending`, `cancel` (used by `anos share-pick`, not by hand) |
 | `clipboard` / `cliphistService` | `toggle`, `open`, `close` / direct cliphist actions |
 | `altSwitcher` | `show`, `hide`, `next`, `prev`, `activate` |
 | `search` | `toggle`, `open`, `close` |
@@ -626,7 +626,7 @@ Source files: `~/.config/hypr/Ano/hyprland/keybinds.conf` (defaults, tracked) an
 | `Ctrl+Super+B` | Anti-flashbang shader |
 | `Ctrl+Super+P` | Cycle panel family |
 | `Ctrl+Super+R` | Restart QuickShell |
-| `Super+R` | Launcher: AnoShell's, or your own command (Settings → Modules → Default Applications → Launcher; `ano run launcher`) |
+| `Super+R` | Launcher: AnoShell's, or your own command (Settings → Modules → Default Applications → Launcher; `anos run launcher`) |
 
 ### Pyprland
 | Key | Action |
@@ -728,7 +728,7 @@ Each AnoSpot widget/action and the underlying tool that makes it work:
 If any dependency is missing, the corresponding action shows a `notify-send` failure message but the rest of AnoSpot keeps working.
 
 ### System integration dependency map
-What each feature needs from the system (`ano doctor` checks the binaries):
+What each feature needs from the system (`anos doctor` checks the binaries):
 
 | Feature | Needs | Without it |
 |---------|-------|------------|
@@ -769,11 +769,11 @@ What each feature needs from the system (`ano doctor` checks the binaries):
 | Device event pills (`deviceEvents`) | BlueZ (Bluetooth), PipeWire (audio output), udev's `udevadm` (USB; systemd-udev or eudev) | that kind of event isn't shown |
 | Caps Lock / Num Lock OSD, lock screen Caps Lock warning | Hyprland: the bundled `Caps_Lock`/`Num_Lock` binds (non-consuming) and `hyprctl` (reads the main keyboard, so keyd and other virtual keyboards are fine); elsewhere: keyboard LEDs in `/sys/class/leds` (read only while locked; bind a key to `qs ipc call lockKeys refresh` for the OSD) | no lock-key OSD; no warning |
 | Package updates (`updates.enable`, bar module `updates`) | `pacman-contrib` (`checkupdates`); `paru` or `yay` for AUR counts; a terminal (Settings → Default apps) to run the update | no count / AUR not counted |
-| Shell errors (Settings → About → Errors, `ano doctor`) | anod running (reads Quickshell's log in `$XDG_RUNTIME_DIR/quickshell/by-pid/`) | the card says it needs anod; `ano doctor` reads the log itself |
-| Atelier (Settings → Atelier, `ano atelier`) | anod running (downloads, checksums and archives in Go, no extra binaries); catalogs need the network | the page says anod isn't running; catalogs show the cached index |
+| Shell errors (Settings → About → Errors, `anos doctor`) | anod running (reads Quickshell's log in `$XDG_RUNTIME_DIR/quickshell/by-pid/`) | the card says it needs anod; `anos doctor` reads the log itself |
+| Atelier (Settings → Atelier, `anos atelier`) | anod running (downloads, checksums and archives in Go, no extra binaries); catalogs need the network | the page says anod isn't running; catalogs show the cached index |
 | News piece (`news`) | `curl` to `news.google.com` (RSS, no key; local news sends the place you set); source icons: Google's favicon service (`www.google.com/s2/favicons`, sends only the source's site; off with the widget's "Source icons" setting) | the widget says it couldn't reach Google News; no icons |
 | Pieces: lyrics, world clock, palette, screen time | lyrics: as the Lyrics service (`lyrics.enable`; `curl` to lrclib.net / NetEase, `find` for local `.lrc`); world clock: `coreutils` (`date`), `sh` and `tzdata` (`/usr/share/zoneinfo`); palette: `wl-clipboard` (`wl-copy`); screen time: anod running and `screenTime.enable` | the piece says what's missing; the world clock marks an unknown zone; copying does nothing |
-| Clock | the system clock; keep it synchronised (`systemd-timesyncd`: `sudo timedatectl set-ntp true`, or chrony) — `ano doctor` warns when it isn't | the clock drifts |
+| Clock | the system clock; keep it synchronised (`systemd-timesyncd`: `sudo timedatectl set-ntp true`, or chrony) — `anos doctor` warns when it isn't | the clock drifts |
 | EasyEffects quick toggle and presets (`audio.easyEffects.enable`) | `easyeffects` ≥ 7 running (its CLI: `-b`, `--bypass-toggle`, `-p`, `-l`); the shell never starts it | the pill stays hidden |
 | Sound effects and battery sounds (`sounds.*`) | `pipewire` (`pw-play`); battery sounds: a sound theme (`sound-theme-freedesktop`) | silence |
 | Startup applications (`autostart.entries`) | anod running; a systemd user manager (`systemd-run`, `systemctl`), else `setsid` (util-linux) | nothing starts at login |
@@ -791,7 +791,7 @@ What each feature needs from the system (`ano doctor` checks the binaries):
 | Text recognition (Super+Shift+X, `screenshot ocr`) | `tesseract` and the data for each of `screenshot.ocrLanguages` (`tesseract-data-eng` by default); on Hyprland and other wlroots: `grim` + `slurp`; `wl-clipboard` | a notification names what's missing |
 | Clock panel alarms and world clocks (middle-click the bar clock, `qs ipc call clock toggle`) | `libnotify` (`notify-send` ≥ 0.7.10: the Snooze/Dismiss actions), `pipewire` (`pw-play`) and a sound theme with `alarm-clock-elapsed` (`sound-theme-freedesktop`) for `clock.alarmSound`; world clocks: `coreutils` (`date`, `test`) and `tzdata` (`/usr/share/zoneinfo`) | no alarm notification / a silent alarm / "Unknown time zone" |
 | Frame jelly (`appearance.connectedCorners.jelly`) | nothing (a spring in the frame shader) | — |
-| Screen-share picker (Hyprland; `sharePicker.enable`, Settings → Services → Screen sharing) | `xdg-desktop-portal-hyprland` with `custom_picker_binary` in `~/.config/hypr/xdph.conf` set to `scripts/share-picker` (the Settings button or `ano share-pick install` writes it, after a backup); `ano` (`~/.local/bin` or PATH); region: `slurp`; fallback: `hyprland-share-picker` (ships with xdph) | the stock picker opens |
+| Screen-share picker (Hyprland; `sharePicker.enable`, Settings → Services → Screen sharing) | `xdg-desktop-portal-hyprland` with `custom_picker_binary` in `~/.config/hypr/xdph.conf` set to `scripts/share-picker` (the Settings button or `anos share-pick install` writes it, after a backup); `anos` (`~/.local/bin` or PATH); region: `slurp`; fallback: `hyprland-share-picker` (ships with xdph) | the stock picker opens |
 | Actions (Settings → Actions, the ring on Super+Ctrl+X, `actions` IPC) | per step: open file/URL `xdg-utils` (`xdg-open`); shell command `sh`; brightness as for brightness (`brightnessctl`, or `ddcutil` for external monitors); power profile `power-profiles-daemon`; wallpaper anod (else `awww`) | that step fails, a notification names it, and the steps after it don't run |
 | Umbriel session | `umbriel` ≥ 0.1 (its CLI: `umbriel subscribe` for workspaces, windows and layouts, `umbriel msg` for actions) and `UMBRIEL_SOCKET`, which umbriel exports; shell blur from the layer rules in `external/umbriel/ano.toml` | the generic backend (ext-workspace, foreign-toplevel); no blur |
 | Dropdown terminal (Super+Shift+T, `dropTerminal`) | a terminal that sets its window class: `kitty`, `foot`, `alacritty`, `ghostty` or `wezterm` (Settings → Default apps); on Umbriel the `anodrop` scratchpad from `external/umbriel/ano.toml` | a notification says the terminal can't; on Umbriel without that file it doesn't hide |
@@ -805,7 +805,7 @@ Wallpaper → awww (apply) → matugen (Material You → colors.json) → Materi
                          → pywal (terminal colors + cava gradients)
                          → gtk.css block (anod, GTK 3/4 + libadwaita; appearance.theme.gtk)
                          → applycolor.sh (kitty/ghostty/foot/Qt)
-Wallpapers are applied by anod: `ano wallpaper set IMAGE` (awww, matugen colours, then `background.hooks`).
+Wallpapers are applied by anod: `anos wallpaper set IMAGE` (awww, matugen colours, then `background.hooks`).
 ```
 
 ## Widget Library (50+ components)
@@ -902,8 +902,8 @@ ano/
 │   ├── anoSpot/                    # LocalSend send/discover scripts
 │   └── focustime/export.py          # one-time import of the old FocusTime database into anod
 │
-├── anod/                           # Go daemon (anod) and CLI (ano); install.sh builds both
-│   └── installer/                  # install.sh / uninstall.sh: served as <docs site>/i and /u, embedded in ano setup
+├── anod/                           # Go daemon (anod) and CLI (anos); install.sh builds both
+│   └── installer/                  # install.sh / uninstall.sh: served as <docs site>/i and /u, embedded in anos setup
 ├── plugins/                        # C++ extension point placeholder
 ├── external/                       # Bundled compositor configs (Hyprland, niri, sway, mango, labwc, Umbriel)
 └── translations/                   # Future content

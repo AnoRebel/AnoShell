@@ -8,10 +8,10 @@
 
 # Legacy bars/notifiers out of the way, then the shell.
 pkill -x waybar; pkill -x swaync; pkill -x swayosd
-# The shell: `ano start` runs anod (docs/anod.md), which starts `qs -c ano`,
+# The shell: `anos start` runs anod (docs/anod.md), which starts `qs -c ano`,
 # restarts it after crashes and raises its open-file limit. Without ano
 # installed, just the shell with more than the default 1024 open files.
-( A=$(command -v ano || echo "$HOME/.local/bin/ano"); [ -x "$A" ] && exec "$A" start; ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano ) >/dev/null 2>&1 &
+( A=$(command -v anos || echo "$HOME/.local/bin/anos"); [ -x "$A" ] && exec "$A" start; ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano ) >/dev/null 2>&1 &
 systemctl --user start hyprpolkitagent >/dev/null 2>&1 &
 nm-applet --indicator >/dev/null 2>&1 &
 # Clipboard history (with QS IPC update)

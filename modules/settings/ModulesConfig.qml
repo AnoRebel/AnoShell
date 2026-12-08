@@ -717,14 +717,14 @@ ColumnLayout {
     SettingsCard {
         icon: "apps"
         title: "Default Applications"
-        subtitle: "Used by keybinds (ano run …) and every shell action that opens one"
+        subtitle: "Used by keybinds (anos run …) and every shell action that opens one"
         configKeys: ["apps"]
 
-        // Super+R in the bundled Hyprland config (ano run launcher).
+        // Super+R in the bundled Hyprland config (anos run launcher).
         ConfigRow {
             label: "Launcher"
             configKey: "apps.launcher"
-            sublabel: "What Super+R opens (ano run launcher)"
+            sublabel: "What Super+R opens (anos run launcher)"
             ChoiceRow {
                 model: [{ value: "anoshell", label: "AnoShell's", icon: "search" }, { value: "custom", label: "Custom", icon: "terminal" }]
                 current: Config.options?.apps?.launcher ?? "anoshell"

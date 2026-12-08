@@ -19,7 +19,7 @@ QtObject {
     }
     readonly property var results: {
         if (!active) return []
-        if (!Anod.available) return [{ icon: "keyboard", title: "Keybinds need anod", subtitle: "Start it with ano setup, or check ano doctor", run: () => false }]
+        if (!Anod.available) return [{ icon: "keyboard", title: "Keybinds need anod", subtitle: "Start it with anos setup, or check anos doctor", run: () => false }]
         const words = query.trim().toLowerCase().split(/\s+/).filter(w => w)
         return root.binds.filter(b => {
             const hay = `${b.chord} ${root.describe(b)}`.toLowerCase()

@@ -9,7 +9,7 @@ through anod's managed compositor file, so your own config is never edited.
 
 | Compositor | What the settings do |
 |---|---|
-| Hyprland | The workspaces you pick use Hyprland's built-in scrolling layout, in the direction you pick. The column width and per-app widths (`scrolling_width` window rules) apply too. Changes apply straight away (`hyprctl eval`), and the managed file `~/.config/hypr/ano-managed.lua` keeps them for the next start once your `hyprland.lua` loads it (`ano keybinds migrate`, or the `dofile` line in [displays](displays.md)). |
+| Hyprland | The workspaces you pick use Hyprland's built-in scrolling layout, in the direction you pick. The column width and per-app widths (`scrolling_width` window rules) apply too. Changes apply straight away (`hyprctl eval`), and the managed file `~/.config/hypr/ano-managed.lua` keeps them for the next start once your `hyprland.lua` loads it (`anos keybinds migrate`, or the `dofile` line in [displays](displays.md)). |
 | niri | Every workspace already scrolls. The column width becomes `layout { default-column-width }` and per-app widths become window rules in `~/.config/niri/ano-managed.kdl`. niri reloads it by itself once your `config.kdl` includes it. |
 | mango | The tags you pick use the `scroller` layout (`vertical_scroller` for Down). The width goes to `scroller_default_proportion` and per-app widths to `window_rule=scroller_proportion`, all in `~/.config/mango/ano-managed.conf`. The bundled config sources it, and anod reloads mango after each change. |
 | sway, labwc, Umbriel | No scrolling layout: the card says so. |

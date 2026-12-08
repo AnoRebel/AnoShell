@@ -19,7 +19,7 @@ until **Finish**. Enter moves to the next step.
 
 **Skip** (or Esc) keeps the defaults and only records that you've seen the
 wizard (`onboarding.seen`), so it won't open again. Run it again any time with
-`ano welcome` or Settings → About → **Run welcome again**.
+`anos welcome` or Settings → About → **Run welcome again**.
 
 ## Presets
 

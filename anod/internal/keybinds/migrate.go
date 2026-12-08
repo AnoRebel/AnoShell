@@ -42,7 +42,7 @@ type MigrateResult struct {
 func Migrate(p Paths, d Defaults, now time.Time, dryRun bool) (MigrateResult, error) {
 	res := MigrateResult{Backups: map[string]string{}, Moved: map[string]int{}}
 	if _, err := os.Stat(manifestPath(p)); err == nil {
-		return res, errors.New("already migrated (ano keybinds migrate --revert first)")
+		return res, errors.New("already migrated (anos keybinds migrate --revert first)")
 	}
 	stamp := now.Format("20060102-150405")
 	edits := map[string]string{} // file → new text

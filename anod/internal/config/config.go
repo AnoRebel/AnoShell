@@ -255,7 +255,7 @@ func (s *Schema) walk(m map[string]any, prefix string, out *[]Issue) {
 		}
 		msg := "unknown key (not in the schema; the shell ignores it)"
 		if hint, ok := renamed[p]; ok {
-			msg = "renamed to " + hint + "; run `ano config migrate`"
+			msg = "renamed to " + hint + "; run `anos config migrate`"
 		}
 		*out = append(*out, Issue{p, "warning", msg})
 	}

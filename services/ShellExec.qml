@@ -65,7 +65,7 @@ Singleton {
     function supportsNushell(): bool { return root.current === "nushell" }
 
     // Map a logical script stem (relative to scripts/) to its full path.
-    // Resolves against the ano config root via Quickshell.shellPath().
+    // Resolves against the anos config root via Quickshell.shellPath().
     function _scriptPath(stem: string, ext: string): string {
         return Quickshell.shellPath("scripts/" + stem + "." + ext);
     }

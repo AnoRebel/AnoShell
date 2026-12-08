@@ -23,7 +23,7 @@ import Quickshell
 ShellRoot {
     id: settingsRoot
 
-    // `ano atelier [type]` starts this with ANO_SETTINGS_PAGE=atelier ANO_ATELIER_TAB=<type>.
+    // `anos atelier [type]` starts this with ANO_SETTINGS_PAGE=atelier ANO_ATELIER_TAB=<type>.
     property int currentPage: Quickshell.env("ANO_SETTINGS_PAGE") === "atelier" ? Math.max(0, SettingsRegistry.pages.findIndex(p => p.name === "Atelier")) : 0
     Component.onCompleted: {
         const tab = Quickshell.env("ANO_ATELIER_TAB") ?? ""

@@ -201,7 +201,7 @@ func TestRetryLimit(t *testing.T) {
 	calls := 0
 	s.listen = func() (net.Listener, error) { calls++; return nil, errors.New("no sockets for you") }
 	_, err := s.Open("manga")
-	if err == nil || calls != MaxStartAttempts || !strings.Contains(err.Error(), "ano doctor") {
+	if err == nil || calls != MaxStartAttempts || !strings.Contains(err.Error(), "anos doctor") {
 		t.Fatalf("calls=%d err=%v", calls, err)
 	}
 	time.Sleep(700 * time.Millisecond) // nothing retries in the background

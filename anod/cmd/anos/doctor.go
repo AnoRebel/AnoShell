@@ -278,7 +278,7 @@ func runChecks() []check {
 		case len(errs) > 0:
 			add("fail", "config", "%s", strings.Join(errs, "; "))
 		case len(unknown) > 0:
-			add("warn", "config", "unknown keys: %s (ano config migrate --prune-unknown)", strings.Join(unknown, ", "))
+			add("warn", "config", "unknown keys: %s (anos config migrate --prune-unknown)", strings.Join(unknown, ", "))
 		case !fileExists(config.UserPath()):
 			add("ok", "config", "%s not written yet (defaults)", config.UserPath())
 		default:
@@ -325,7 +325,7 @@ func runChecks() []check {
 		case "other":
 			add("info", "screen-share picker", "xdph.conf uses another picker (%s); Settings → Services → Screen sharing sets AnoShell's", cur)
 		default:
-			add("info", "screen-share picker", "not set in xdph.conf (stock picker); Settings → Services → Screen sharing, or ano share-pick install")
+			add("info", "screen-share picker", "not set in xdph.conf (stock picker); Settings → Services → Screen sharing, or anos share-pick install")
 		}
 	}
 
@@ -403,7 +403,7 @@ func runChecks() []check {
 		// anod applies and rotates wallpapers now: another rotator changes the
 		// wallpaper behind its back (and can run twice).
 		copies := len(rotatorPIDs())
-		add("warn", "wallpaper rotator", "also running: %s (%d process(es)) — run `ano wallpaper migrate` to hand rotation to anod", strings.Join(found, ", "), copies)
+		add("warn", "wallpaper rotator", "also running: %s (%d process(es)) — run `anos wallpaper migrate` to hand rotation to anod", strings.Join(found, ", "), copies)
 	}
 	return out
 }

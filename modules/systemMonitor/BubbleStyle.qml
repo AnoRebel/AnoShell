@@ -28,7 +28,7 @@ Item {
     StyledText {
         anchors { left: parent.left; bottom: parent.bottom; margins: 8 }
         visible: !SysMon.available
-        text: "Processes need anod (ano start)"
+        text: "Processes need anod (anos start)"
         font.pixelSize: Appearance.font.pixelSize.smallest
         color: Appearance.colors.colSubtext
     }

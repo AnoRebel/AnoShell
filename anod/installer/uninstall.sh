@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# AnoShell uninstaller. Plain bash; `ano setup uninstall` runs this same script
-# (embedded in `ano`).
+# AnoShell uninstaller. Plain bash; `anos setup uninstall` runs this same script
+# (embedded in `anos`).
 #
 #   curl -fsSL https://anoshell.anorebel.net/u | bash
 #   bash uninstall.sh [--purge] [--yes] [--dry-run]
 #
 # By default it removes the program and keeps your settings:
 #   - undoes what AnoShell changed in your own files: its include lines in the
-#     Hyprland/niri configs (ano keybinds migrate --revert), its marked blocks in
+#     Hyprland/niri configs (anos keybinds migrate --revert), its marked blocks in
 #     kitty, Ghostty, foot, Alacritty and shell rc files, its block in gtk.css,
 #     its Qt colour scheme lines, the share picker line in xdph.conf;
 #   - resets the cursor and icon theme settings that point at AnoShell's
@@ -15,7 +15,7 @@
 #   - deletes files only it writes (ano-managed.* compositor includes, the
 #     hyprtoolkit/Kvantum/qtquickcontrols2 files it generated);
 #   - puts back the compositor configs the installer replaced;
-#   - removes the shell checkout, anod/ano, the Settings launcher and caches.
+#   - removes the shell checkout, anod/anos, the Settings launcher and caches.
 # --purge also removes your settings and history: $XDG_CONFIG_HOME/anoshell,
 # $XDG_STATE_HOME/{anoshell,ano}, $XDG_DATA_HOME/anoshell (asked separately).
 # Never touched: your *.ano-backup* / *.bak-* files (listed at the end),
@@ -84,7 +84,7 @@ packaged=0
 
 printf '%sAnoShell uninstaller%s\n' "$B" "$N"
 (( dry )) && note "dry run: nothing is changed"
-note "removes: the shell, anod/ano, the Settings launcher, AnoShell's changes to your files, its generated themes and caches"
+note "removes: the shell, anod/anos, the Settings launcher, AnoShell's changes to your files, its generated themes and caches"
 if (( purge )); then note "and (--purge): your AnoShell settings, state and history"
 else note "keeps: your settings and history ($C/anoshell, $XDG_STATE_HOME/anoshell, $XDG_DATA_HOME/anoshell); --purge removes them"; fi
 (( packaged )) && note "the shell itself came from a package: remove that with your package manager (e.g. sudo pacman -R anoshell)"
@@ -96,20 +96,20 @@ fi
 # ── 1. Stop it ────────────────────────────────────────────────────────────
 step "Stopping AnoShell"
 ano_cmd=""
-for c in "$bin/ano" "$(command -v ano 2>/dev/null || true)" /usr/bin/ano; do [[ -n "$c" && -x "$c" ]] && { ano_cmd="$c"; break; }; done
-if [[ -n "$ano_cmd" ]]; then run "$ano_cmd" stop >/dev/null 2>&1 || true; note "stopped"; else note "ano not found; nothing to stop"; fi
+for c in "$bin/anos" "$(command -v anos 2>/dev/null || true)" /usr/bin/anos "$bin/ano"; do [[ -n "$c" && -x "$c" ]] && { ano_cmd="$c"; break; }; done
+if [[ -n "$ano_cmd" ]]; then run "$ano_cmd" stop >/dev/null 2>&1 || true; note "stopped"; else note "anos not found; nothing to stop"; fi
 
 # ── 2. Undo its changes to your files (while settings and ano still exist) ──
 step "Undoing AnoShell's changes to your files"
 # Keybinds: the include lines and moved binds in hyprland.lua / niri config.kdl.
 if [[ -f "$C/anoshell/keybinds-migration.json" ]]; then
     if [[ -n "$ano_cmd" ]]; then
-        if (( dry )); then note "would run: ano keybinds migrate --revert"
+        if (( dry )); then note "would run: anos keybinds migrate --revert"
         elif "$ano_cmd" keybinds migrate --revert; then :
         elif ask "Your compositor config changed since the keybinds were moved. Revert anyway (your edited copy is kept as *.edited-<time>)?" n; then
             "$ano_cmd" keybinds migrate --revert --force || warn "keybinds revert failed: see ~/.config/anoshell/keybinds-migration.json"
-        else warn "keybinds left as they are; run \`ano keybinds migrate --revert --force\` before removing ano to undo them"; fi
-    else warn "keybinds were moved into ano-managed files but ano is missing: restore your compositor config from its *.ano-backup-<time> copy"; fi
+        else warn "keybinds left as they are; run \`anos keybinds migrate --revert --force\` before removing anos to undo them"; fi
+    else warn "keybinds were moved into ano-managed files but anos is missing: restore your compositor config from its *.ano-backup-<time> copy"; fi
 fi
 # Marked blocks: terminal colours and looks, prompt lines.
 strip_marked='
@@ -213,7 +213,9 @@ if (( ! packaged )) && [[ -d "$dir" ]]; then
     fi
     (( keep )) && note "kept ${dir/#$HOME/\~}" || rmf "$dir"
 fi
-rmf "$bin/ano"; rmf "$bin/anod"
+rmf "$bin/anos"; rmf "$bin/anod"
+# The CLI's name before 0.2, when it is ours.
+[[ -x "$bin/ano" ]] && grep -aq 'ano/anod/internal' "$bin/ano" 2>/dev/null && rmf "$bin/ano"
 rmf "$XDG_DATA_HOME/applications/anoshell-settings.desktop"
 rmf "$XDG_CACHE_HOME/anoshell"; rmf "$XDG_CACHE_HOME/quickshell/anoshell"; rmf "$XDG_CACHE_HOME/anospot"
 rmf "/tmp/quickshell-anoshell"
@@ -239,7 +241,7 @@ if (( ${#backups[@]} )); then
     note "backups of your configs from before AnoShell changed them (yours to keep or delete):"
     for b in "${backups[@]}"; do note "  ${b/#$HOME/\~}"; done
 fi
-mapfile -t refs < <(grep -rlsE 'quickshell/ano|ano start|qs -c ano' "$C"/{hypr,niri,sway,mango,labwc,umbriel} 2>/dev/null | grep -v '\.ano-backup\|\.bak-' || true)
+mapfile -t refs < <(grep -rlsE 'quickshell/ano|anos start|qs -c ano' "$C"/{hypr,niri,sway,mango,labwc,umbriel} 2>/dev/null | grep -v '\.ano-backup\|\.bak-' || true)
 if (( ${#refs[@]} )); then
     warn "these compositor files still start or use AnoShell; edit them:"
     for r in "${refs[@]}"; do note "  ${r/#$HOME/\~}"; done

@@ -1,4 +1,4 @@
-// keybinds-import (dev tool) reports what `ano keybinds migrate` would do
+// keybinds-import (dev tool) reports what `anos keybinds migrate` would do
 // with a pair of compositor configs: which of their binds stay as the user's
 // (chords the curated set leaves free) and which the curated set replaces.
 // The curated set itself (internal/keybinds/defaults.json) is edited by hand.

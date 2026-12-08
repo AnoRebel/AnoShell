@@ -290,7 +290,7 @@ func stripFieldCodes(a string) string {
 }
 
 // Resolve turns an entry into the command line to start and a display name.
-// A desktop entry that wants a terminal runs through `ano run terminal -e`.
+// A desktop entry that wants a terminal runs through `anos run terminal -e`.
 func Resolve(e Entry, dirs []string) (argv []string, name string, err error) {
 	if e.DesktopID == "" {
 		return []string{"sh", "-c", e.Command}, e.Command, nil

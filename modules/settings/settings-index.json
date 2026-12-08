@@ -1013,7 +1013,7 @@
   "page": 2,
   "card": "Default Applications",
   "label": "Default Applications",
-  "sublabel": "Used by keybinds (ano run …) and every shell action that opens one",
+  "sublabel": "Used by keybinds (anos run …) and every shell action that opens one",
   "keys": [
    "apps"
   ]
@@ -1022,7 +1022,7 @@
   "page": 2,
   "card": "",
   "label": "Launcher",
-  "sublabel": "What Super+R opens (ano run launcher)",
+  "sublabel": "What Super+R opens (anos run launcher)",
   "keys": [
    "apps.launcher"
   ]

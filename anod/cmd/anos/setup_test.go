@@ -38,7 +38,7 @@ func TestTUIScreens(t *testing.T) {
 		}
 	}
 	m.cur = actions[2]
-	m.Update(ranMsg{out: "→ build anod + ano\n  $ bash install.sh", dryRun: true})
+	m.Update(ranMsg{out: "→ build anod + anos\n  $ bash install.sh", dryRun: true})
 	if m.scr != scrReview || !strings.Contains(m.View().Content, "bash install.sh") {
 		t.Errorf("dry run: want the plan on the review screen, got screen %d", m.scr)
 	}
@@ -55,7 +55,7 @@ func TestTUIStreamsOutput(t *testing.T) {
 	m.cur, m.scr = actions[2], scrRunning
 	j := &job{lines: make(chan string, 4), done: make(chan error, 1)}
 	m.job = j
-	j.lines <- "→ build anod + ano"
+	j.lines <- "→ build anod + anos"
 	j.lines <- "installed"
 	close(j.lines)
 	j.done <- nil

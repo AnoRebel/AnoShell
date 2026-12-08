@@ -10,7 +10,7 @@ import "."
  * Keybinds — ano's one keybind set (anod `keybinds.*`, docs/keybinds.md):
  * search, add, change (press the new chord), remove, reset. A chord already
  * in use asks Replace or Cancel. Changes apply live once the binds are
- * migrated (ano keybinds migrate); before that they are saved but unused.
+ * migrated (anos keybinds migrate); before that they are saved but unused.
  */
 ColumnLayout {
     id: root
@@ -162,12 +162,12 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: !Anod.available
         level: "warning"
-        text: "Keybinds are kept by anod, which isn't running. Run `ano doctor`."
+        text: "Keybinds are kept by anod, which isn't running. Run `anos doctor`."
     }
     NoticeBox {
         Layout.fillWidth: true
         visible: Anod.available && root.loaded && !root.migrated
-        text: "Your compositor configs still have their own binds, so changes here are saved but not used yet. Run `ano keybinds migrate` (backs up first; `--revert` undoes it). See docs/keybinds.md."
+        text: "Your compositor configs still have their own binds, so changes here are saved but not used yet. Run `anos keybinds migrate` (backs up first; `--revert` undoes it). See docs/keybinds.md."
     }
     NoticeBox {
         Layout.fillWidth: true

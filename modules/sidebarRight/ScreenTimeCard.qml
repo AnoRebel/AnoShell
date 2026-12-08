@@ -60,7 +60,7 @@ Rectangle {
         StyledText {
             visible: root.apps.length === 0
             text: !ScreenTime.enabled ? "Screen time is off (Settings → Sidebars → Productivity)"
-                : !Anod.available ? "Needs anod (ano doctor)" : ScreenTime.idle ? "Idle: not counting" : "Nothing yet today"
+                : !Anod.available ? "Needs anod (anos doctor)" : ScreenTime.idle ? "Idle: not counting" : "Nothing yet today"
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: Appearance.colors.colSubtext

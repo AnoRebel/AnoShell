@@ -452,7 +452,7 @@
       "chord": "Super+Return",
       "action": "exec",
       "args": [
-        "ano run terminal"
+        "anos run terminal"
       ]
     },
     {
@@ -466,14 +466,14 @@
       "chord": "Super+E",
       "action": "exec",
       "args": [
-        "ano run files ~/Downloads"
+        "anos run files ~/Downloads"
       ]
     },
     {
       "chord": "Super+Z",
       "action": "exec",
       "args": [
-        "ano run browser"
+        "anos run browser"
       ]
     },
     {
@@ -522,7 +522,7 @@
       "chord": "Ctrl+Shift+Escape",
       "action": "exec",
       "args": [
-        "ano run terminal -e btop"
+        "anos run terminal -e btop"
       ]
     },
     {
@@ -536,7 +536,7 @@
       "chord": "Super+Shift+O",
       "action": "exec",
       "args": [
-        "ano run terminal -e avim ~/.config/hypr/hyprland.lua"
+        "anos run terminal -e avim ~/.config/hypr/hyprland.lua"
       ],
       "only": "hyprland"
     },
@@ -544,7 +544,7 @@
       "chord": "Super+Shift+O",
       "action": "exec",
       "args": [
-        "ano run terminal -e avim ~/.config/niri/config.kdl"
+        "anos run terminal -e avim ~/.config/niri/config.kdl"
       ],
       "only": "niri"
     },

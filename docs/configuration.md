@@ -28,14 +28,14 @@ column of the error, and the last good config keeps applying.
 }
 ```
 
-Check a hand-edited file with `ano config validate`, and bring an old one up
-to date with `ano config migrate` (see [The `ano` CLI](cli.md#config)).
+Check a hand-edited file with `anos config validate`, and bring an old one up
+to date with `anos config migrate` (see [The `anos` CLI](cli.md#config)).
 
 ## Settings
 
 ![Settings, General page](images/settings-general.webp)
 
-Open Settings with `ano ipc call settings toggle` (bound to `Super+,` in the
+Open Settings with `anos ipc call settings toggle` (bound to `Super+,` in the
 bundled Hyprland config), or as a standalone window with
 `qs -n -p ~/.config/quickshell/ano/settings.qml`. Both use the same pages and
 open on About. `anod/install.sh` also adds **AnoShell Settings** to your app
@@ -74,7 +74,7 @@ bundled Hyprland and niri configs float it.
   logged, deduplicated with counts (newest first; Refresh, and every 10 s
   while it's open). Their number shows next to About in the page list. It
   reads Quickshell's log through anod (`shell.errors`), so it needs anod;
-  `ano doctor` reports the same count.
+  `anos doctor` reports the same count.
 - **Previews you can edit** sit at the top of some pages and change the real
   shell as you go (written once, when you let go):
   - **Bar** and **AnoSpot**: a miniature of your screen with the bar, pill and
@@ -237,9 +237,9 @@ The panel is the `anoNetworkOrbit` module (Overlays, in the ano and hefty
 families). Its IPC target is `networkOrbit`:
 
 ```sh
-ano ipc call networkOrbit open wifi     # wifi | bt | vpn | eth
-ano ipc call networkOrbit toggle bt     # "" toggles whatever tab is open
-ano ipc call networkOrbit close
+anos ipc call networkOrbit open wifi     # wifi | bt | vpn | eth
+anos ipc call networkOrbit toggle bt     # "" toggles whatever tab is open
+anos ipc call networkOrbit close
 ```
 
 ### Wired & tethering
@@ -298,11 +298,11 @@ change.
 ## Default applications
 
 Settings → Modules → **Default Applications** (`apps`): the terminal, browser
-and file manager the bundled keybinds and the shell open through `ano run
+and file manager the bundled keybinds and the shell open through `anos run
 terminal|browser|files` (`apps.terminal`, `apps.browser`, `apps.fileManager`;
 any command line, or a pick from the installed ones; a missing one falls back
 to the first installed of the usual ones), and the **Launcher** Super+R opens
-in the bundled Hyprland config (`ano run launcher`):
+in the bundled Hyprland config (`anos run launcher`):
 
 - **AnoShell's** (`apps.launcher` `anoshell`, the default): its own launcher.
 - **Custom** (`custom`): `apps.launcherCommand`, for example
@@ -310,9 +310,9 @@ in the bundled Hyprland config (`ano run launcher`):
   is split on spaces and run directly, not through a shell. Empty, AnoShell's
   opens.
 
-To use it from your own compositor config, bind a key to `ano run launcher`
-(the full path, `~/.local/bin/ano`, if that compositor's startup `PATH` lacks
-it). `ano run --print launcher` shows what it would run.
+To use it from your own compositor config, bind a key to `anos run launcher`
+(the full path, `~/.local/bin/anos`, if that compositor's startup `PATH` lacks
+it). `anos run --print launcher` shows what it would run.
 
 ## Overview and switchers
 
@@ -365,7 +365,7 @@ Bioma pieces:
 after you dismiss or clear it, so you can look it up later (the History
 button on the notification card, Settings → General → Notification history,
 `qs -c ano ipc call notificationHistory toggle` or `search "<text>"`, and
-`ano notifications history`). anod writes it; without anod nothing is kept.
+`anos notifications history`). anod writes it; without anod nothing is kept.
 
 - `enable` (on).
 - `path` (`""`): the folder, `~` allowed; empty is

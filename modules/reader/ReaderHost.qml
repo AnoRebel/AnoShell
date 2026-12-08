@@ -20,7 +20,7 @@ import qs.modules.reader.novel
  * unloads it and tells anod (Reader.close); a minimised one stays open, so
  * anod's backend keeps its images valid.
  *
- *   qs -c ano ipc call reader toggle manga    (or: ano reader manga)
+ *   qs -c ano ipc call reader toggle manga    (or: anos reader manga)
  */
 Scope {
     id: root

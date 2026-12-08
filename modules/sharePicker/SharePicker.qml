@@ -11,11 +11,11 @@ import qs.services
 
 /**
  * The screen-share picker (Hyprland). xdg-desktop-portal-hyprland runs
- * scripts/share-picker → `ano share-pick`, which calls `sharePicker pick
+ * scripts/share-picker → `anos share-pick`, which calls `sharePicker pick
  * <json>` here with what the portal offers ({ id, reply, allowToken,
  * windows: [{ id, class, title, address }], outputs: [{ name, x, y, w, h }] })
  * and waits for {"choice", "restore"} in the `reply` file ("" = cancelled).
- * `ano share-pick` checks the choice against the offer and prints the line
+ * `anos share-pick` checks the choice against the offer and prints the line
  * the portal reads. Until a request comes this is just the IPC target.
  *
  * Keys: ←↑→↓ choose, Enter shares, Tab / Shift+Tab switch tabs, Esc cancels.

@@ -66,7 +66,7 @@ func findRotatorAutostarts(home string) []rotatorEdit {
 			}
 		}
 		if err := sc.Err(); err != nil {
-			fmt.Fprintf(os.Stderr, "ano: reading %s: %v\n", f, err)
+			fmt.Fprintf(os.Stderr, "anos: reading %s: %v\n", f, err)
 		}
 		fh.Close()
 	}
@@ -176,7 +176,7 @@ func stopRotators() int {
 	return n
 }
 
-// wallpaperMigrate: `ano wallpaper migrate [--yes] [--dry-run]`.
+// wallpaperMigrate: `anos wallpaper migrate [--yes] [--dry-run]`.
 func wallpaperMigrate(args []string) int {
 	yes, dry := false, false
 	for _, a := range args {
@@ -217,10 +217,10 @@ func wallpaperMigrate(args []string) int {
 		fmt.Println("backup:", b)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano wallpaper migrate:", err)
+		fmt.Fprintln(os.Stderr, "anos wallpaper migrate:", err)
 		return 1
 	}
 	fmt.Printf("Stopped %d running copy(ies) of the old rotator.\n", stopRotators())
-	fmt.Println("Done. anod's rotation is on; `ano wallpaper next` changes it now.")
+	fmt.Println("Done. anod's rotation is on; `anos wallpaper next` changes it now.")
 	return 0
 }

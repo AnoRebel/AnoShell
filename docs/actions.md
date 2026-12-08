@@ -90,4 +90,4 @@ drawn from the same entries.
 
 Open-file steps need `xdg-utils`; brightness needs `brightnessctl` (or
 `ddcutil` for external monitors); the power profile needs
-`power-profiles-daemon`. `ano doctor` checks `xdg-open` and `sh`.
+`power-profiles-daemon`. `anos doctor` checks `xdg-open` and `sh`.

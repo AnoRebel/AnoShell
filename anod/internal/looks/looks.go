@@ -1,5 +1,5 @@
 // Package looks validates look files (ano/looks/schema.md). The rules mirror
-// services/Looks.qml validate(), so `ano looks validate` and the shell agree.
+// services/Looks.qml validate(), so `anos looks validate` and the shell agree.
 package looks
 
 import (

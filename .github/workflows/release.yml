@@ -1,4 +1,4 @@
-# Builds and tests anod + ano on every push and pull request, and publishes
+# Builds and tests anod + anos on every push and pull request, and publishes
 # release channels that `anod/install.sh` downloads on machines without Go:
 #   main   -> rolling "channel-stable" release (latest stable; marked Latest)
 #   dev    -> rolling "channel-dev" pre-release (development builds)

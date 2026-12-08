@@ -598,7 +598,7 @@ ColumnLayout {
             label: "Keep a history"
             configKey: "notifications.history.enable"
             sublabel: Anod.available ? `${historyCard.stats.count ?? 0} kept, ${((historyCard.stats.bytes ?? 0) / 1048576).toFixed(1)} MB in ${historyCard.stats.files ?? 0} file(s)`
-                : "Needs anod (start the shell with \"ano start\"); without it nothing is kept"
+                : "Needs anod (start the shell with \"anos start\"); without it nothing is kept"
             checked: historyCard.hcfg?.enable ?? true
             onCheckedChanged: if (checked !== (historyCard.hcfg?.enable ?? true)) Config.setNestedValue("notifications.history.enable", checked)
         }

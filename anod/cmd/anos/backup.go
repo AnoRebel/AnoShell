@@ -12,7 +12,7 @@ import (
 	"ano/anod/internal/backup"
 )
 
-const backupUsage = `usage: ano backup <command> [flags]
+const backupUsage = `usage: anos backup <command> [flags]
 
   categories                         what can be backed up (default ones marked *)
   create  [--only a,b] [--add a,b] [-o FILE]
@@ -36,7 +36,7 @@ func backupCmd(args []string) int {
 	out := fs.String("o", "", "archive path (create)")
 	dry := fs.Bool("dry-run", false, "list what would be restored (restore)")
 	noSnap := fs.Bool("no-snapshot", false, "don't save the replaced files first (restore)")
-	// Flags may follow the archive path: ano backup restore FILE --only config
+	// Flags may follow the archive path: anos backup restore FILE --only config
 	var pos []string
 	rest := args[1:]
 	for len(rest) > 0 {
@@ -57,7 +57,7 @@ func backupCmd(args []string) int {
 	}
 	now := time.Now()
 	stamp := now.Format("20060102-150405")
-	fail := func(err error) int { fmt.Fprintln(os.Stderr, "ano backup:", err); return 1 }
+	fail := func(err error) int { fmt.Fprintln(os.Stderr, "anos backup:", err); return 1 }
 
 	switch args[0] {
 	case "categories":
@@ -168,10 +168,10 @@ func backupCmd(args []string) int {
 			if snap != "" && len(files) > 0 {
 				fmt.Println("replaced files saved to", snap)
 			}
-			fmt.Println("reload to apply: ano reload (and your compositor's reload for compositor configs)")
+			fmt.Println("reload to apply: anos reload (and your compositor's reload for compositor configs)")
 		}
 		return 0
 	}
-	fmt.Fprintf(os.Stderr, "ano: unknown backup command %q\n\n%s", args[0], backupUsage)
+	fmt.Fprintf(os.Stderr, "anos: unknown backup command %q\n\n%s", args[0], backupUsage)
 	return 2
 }

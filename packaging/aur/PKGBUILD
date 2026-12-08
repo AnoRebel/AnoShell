@@ -1,8 +1,8 @@
 # Maintainer: AnoRebel <https://github.com/AnoRebel>
 #
 # AnoShell from the main branch. The shell goes where Quickshell looks for
-# configs (/etc/xdg/quickshell/ano), anod and ano into /usr/bin; start it with
-# `ano start` in the compositor's startup. A ~/.config/quickshell/ano checkout
+# configs (/etc/xdg/quickshell/ano), anod and anos into /usr/bin; start it with
+# `anos start` in the compositor's startup. A ~/.config/quickshell/ano checkout
 # takes precedence over this one.
 
 pkgname=anoshell-git
@@ -97,7 +97,7 @@ build() {
   export CGO_LDFLAGS="${LDFLAGS}"
   export GOFLAGS="-buildmode=pie -trimpath -mod=readonly -modcacherw"
   local cmd
-  for cmd in anod ano; do
+  for cmd in anod anos; do
     go build -o "build/$cmd" \
       -ldflags "-linkmode external -extldflags '${LDFLAGS}' -X ano/anod/internal/version.Version=$pkgver" \
       "./cmd/$cmd"

@@ -11,7 +11,7 @@
 # go through QuickShell IPC: qs -c ano ipc call <target> <method>
 # Settings → Keybinds doesn't edit this file yet: change the [keybinds] table
 # by hand. Docs: https://anoshell.anorebel.net (Compositors). Check what's
-# installed with `ano doctor`.
+# installed with `anos doctor`.
 #
 # Your own settings: put them in ~/.config/umbriel/local.toml (loaded last,
 # optional).
@@ -27,10 +27,10 @@ files = ["local.toml"]
 autostart = [
   # Legacy bars/notifiers out of the way, then the shell.
   "pkill -x waybar; pkill -x swaync; pkill -x swayosd; true",
-  # The shell: `ano start` runs anod (docs/anod.md), which starts `qs -c ano`,
+  # The shell: `anos start` runs anod (docs/anod.md), which starts `qs -c ano`,
   # restarts it after crashes and raises its open-file limit. Without ano
   # installed, just the shell with more than the default 1024 open files.
-  "A=$(command -v ano || echo \"$HOME/.local/bin/ano\"); [ -x \"$A\" ] && exec \"$A\" start; ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano",
+  "A=$(command -v anos || echo \"$HOME/.local/bin/anos\"); [ -x \"$A\" ] && exec \"$A\" start; ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano",
   "systemctl --user start hyprpolkitagent",
   "nm-applet --indicator",
   # Clipboard history (with QS IPC update)
@@ -139,7 +139,7 @@ blur_ignore_alpha = 0.05
 "Mod+Shift+F" = { action = "spawn qs -c ano ipc call focusTime toggle", repeat = false }
 "Mod+L" = { action = "spawn qs -c ano ipc call lock lock", repeat = false }
 "Mod+Ctrl+P" = { action = "spawn qs -c ano ipc call panelFamily cycle", repeat = false }
-"Mod+Ctrl+R" = { action = "spawn A=$(command -v ano || echo \"$HOME/.local/bin/ano\"); \"$A\" restart", repeat = false }
+"Mod+Ctrl+R" = { action = "spawn A=$(command -v anos || echo \"$HOME/.local/bin/anos\"); \"$A\" restart", repeat = false }
 
 # Screenshots (AnoShell's capture; grim fallbacks)
 "Mod+Shift+S" = { action = "spawn qs -c ano ipc call screenshot region || grim -g \"$(slurp)\" - | wl-copy", repeat = false }
@@ -164,10 +164,10 @@ blur_ignore_alpha = 0.05
 "Mod+Shift+P" = { action = "spawn qs -c ano ipc call mpris playPause || playerctl play-pause", repeat = false }
 "Mod+Shift+N" = { action = "spawn qs -c ano ipc call mpris next || playerctl next", repeat = false }
 
-# Apps (default apps go through `ano run`, apps.* in Settings)
-"Mod+Return" = { action = "spawn ano run terminal", repeat = false }
-"Mod+E" = { action = "spawn ano run files ~/Downloads", repeat = false }
-"Mod+Z" = { action = "spawn ano run browser", repeat = false }
+# Apps (default apps go through `anos run`, apps.* in Settings)
+"Mod+Return" = { action = "spawn anos run terminal", repeat = false }
+"Mod+E" = { action = "spawn anos run files ~/Downloads", repeat = false }
+"Mod+Z" = { action = "spawn anos run browser", repeat = false }
 "Mod+D" = { action = "spawn vicinae toggle", repeat = false }
 "Mod+R" = { action = "spawn ~/.config/rofi/scripts/launcher.sh", repeat = false }
 "Mod+Period" = { action = "spawn wofi-emoji", repeat = false }

@@ -11,19 +11,19 @@ import (
 	"ano/anod/internal/keybinds"
 )
 
-// keybindsCmd: ano keybinds list|apply|migrate [--dry-run|--revert].
+// keybindsCmd: anos keybinds list|apply|migrate [--dry-run|--revert].
 func keybindsCmd(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: ano keybinds list [--json] | apply | migrate [--dry-run] | migrate --revert [--force]")
+		fmt.Fprintln(os.Stderr, "usage: anos keybinds list [--json] | apply | migrate [--dry-run] | migrate --revert [--force]")
 		return 2
 	}
 	p := keybinds.DefaultPaths()
 	d, err := keybinds.LoadDefaults()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "ano: defaults:", err)
+		fmt.Fprintln(os.Stderr, "anos: defaults:", err)
 		return 1
 	}
-	fail := func(err error) int { fmt.Fprintln(os.Stderr, "ano:", err); return 1 }
+	fail := func(err error) int { fmt.Fprintln(os.Stderr, "anos:", err); return 1 }
 	// apply and migrate read, change and write keybinds.json: hold the lock
 	// anod holds for Settings, so neither loses the other's change.
 	if args[0] != "list" {
@@ -111,9 +111,9 @@ func keybindsCmd(args []string) int {
 		if err := keybinds.Reload(); err != nil {
 			return fail(err)
 		}
-		fmt.Println("done; undo with: ano keybinds migrate --revert")
+		fmt.Println("done; undo with: anos keybinds migrate --revert")
 		return 0
 	}
-	fmt.Fprintf(os.Stderr, "ano: unknown keybinds command %q\n", args[0])
+	fmt.Fprintf(os.Stderr, "anos: unknown keybinds command %q\n", args[0])
 	return 2
 }

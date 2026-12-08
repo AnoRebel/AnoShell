@@ -70,4 +70,4 @@ the Clipboard tab lists first.
 
 `wl-clipboard` (copying), `libnotify` (`notify-send`, the failure notices), a
 terminal for terminal pins, and for `??` an AI provider set up in the left
-sidebar. `ano doctor` checks the first two when the scratchpad is on.
+sidebar. `anos doctor` checks the first two when the scratchpad is on.

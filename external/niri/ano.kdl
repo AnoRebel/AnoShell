@@ -10,8 +10,8 @@
 // All UI interactions (sidebars, overview, settings, OSD, notifications)
 // go through QuickShell IPC: qs -c ano ipc call <target> <method>
 // Binds edited in Settings → Keybinds land in an ano-managed include after
-// `ano keybinds migrate` (reversible). Docs: https://anoshell.anorebel.net
-// Check what's installed with `ano doctor`.
+// `anos keybinds migrate` (reversible). Docs: https://anoshell.anorebel.net
+// Check what's installed with `anos doctor`.
 // =============================================================================
 
 // ─── Input ───────────────────────────────────────────────────────────────────
@@ -179,10 +179,10 @@ cursor {
 // Ano QuickShell — main shell (replaces waybar + swaync + swayosd)
 // Guard: kill any lingering legacy bars/notifiers before spawning the shell.
 spawn-sh-at-startup "pkill -x waybar; pkill -x swaync; pkill -x swayosd; true"
-// The shell: `ano start` runs anod (docs/anod.md), which starts `qs -c ano`,
+// The shell: `anos start` runs anod (docs/anod.md), which starts `qs -c ano`,
 // restarts it after crashes and raises its open-file limit. Without ano
 // installed, just the shell with more than the default 1024 open files.
-spawn-sh-at-startup "A=$(command -v ano || echo \"$HOME/.local/bin/ano\"); [ -x \"$A\" ] && exec \"$A\" start; ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano"
+spawn-sh-at-startup "A=$(command -v anos || echo \"$HOME/.local/bin/anos\"); [ -x \"$A\" ] && exec \"$A\" start; ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano"
 
 // XWayland support for Niri — runs as a background daemon, no visible window.
 // Required for X11 apps (Discord, Steam, older Electron) to work under Niri.
@@ -209,7 +209,7 @@ spawn-sh-at-startup "wl-paste --type text --watch bash -c 'cliphist store && qs 
 spawn-sh-at-startup "wl-paste --type image --watch bash -c 'cliphist store && qs -c ano ipc call cliphistService update'"
 
 // Wallpaper: awww draws it; rotation, colours and hooks are anod's
-// (background.randomize / background.hooks; `ano wallpaper next`).
+// (background.randomize / background.hooks; `anos wallpaper next`).
 spawn-at-startup "awww-daemon"
 
 // Additional services
@@ -297,7 +297,7 @@ binds {
     // TERMINAL & APPS
     // ══════════════════════════════════════════════════════════════════════
 
-    // Default apps go through `ano run` (apps.* in Settings): changing one needs no bind edit.
+    // Default apps go through `anos run` (apps.* in Settings): changing one needs no bind edit.
     Mod+Return { spawn "ano" "run" "terminal"; }
     Ctrl+Alt+T { spawn "ghostty"; }
 
@@ -311,7 +311,7 @@ binds {
     Mod+Space { toggle-window-floating; }
 
     // Applications
-    Mod+E { spawn-sh "ano run files ~/Downloads"; }
+    Mod+E { spawn-sh "anos run files ~/Downloads"; }
     Ctrl+Alt+B { spawn "neovide" "--neovim-bin" "avim"; }
     Mod+Z { spawn "ano" "run" "browser"; }
 
@@ -349,7 +349,7 @@ binds {
 
     Ctrl+Shift+Escape { spawn "kitty" "-e" "btop"; }
     Ctrl+Alt+U { spawn "pavucontrol"; }
-    Mod+Shift+O { spawn-sh "ano run terminal -e \"${EDITOR:-nano}\" ~/.config/niri/ano.kdl"; }
+    Mod+Shift+O { spawn-sh "anos run terminal -e \"${EDITOR:-nano}\" ~/.config/niri/ano.kdl"; }
 
     // ══════════════════════════════════════════════════════════════════════
     // FOCUS NAVIGATION

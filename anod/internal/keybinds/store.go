@@ -41,7 +41,7 @@ func AllHelpers(d Defaults, o Overrides) string {
 	if o.HyprHelpers == "" {
 		return d.Helpers
 	}
-	return d.Helpers + "\n\n-- From your hyprland.lua (kept by ano keybinds migrate):\n" + o.HyprHelpers
+	return d.Helpers + "\n\n-- From your hyprland.lua (kept by anos keybinds migrate):\n" + o.HyprHelpers
 }
 
 func configHome() string {
@@ -268,7 +268,7 @@ func ChordUsers(binds []Bind, chord, submap string) []Bind {
 }
 
 // IncludeHyprland is the one line migration adds to hyprland.lua.
-const IncludeHyprland = `pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed-binds.lua") -- ano keybinds (ano keybinds migrate --revert undoes this)`
+const IncludeHyprland = `pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed-binds.lua") -- anos keybinds (anos keybinds migrate --revert undoes this)`
 
 // IncludeHyprlandManaged and IncludeNiriManaged pull in anod's other managed
 // file (displays, cursor: Settings → Displays), added by the same migration.
@@ -276,7 +276,7 @@ const IncludeHyprlandManaged = `pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (
 const IncludeNiriManaged = `include optional=true "ano-managed.kdl" // ano displays and cursor`
 
 // IncludeNiri is the one line migration adds at the end of config.kdl.
-const IncludeNiri = `include optional=true "ano-managed-binds.kdl" // ano keybinds (ano keybinds migrate --revert undoes this)`
+const IncludeNiri = `include optional=true "ano-managed-binds.kdl" // anos keybinds (anos keybinds migrate --revert undoes this)`
 
 func hasLine(src, line string) bool {
 	for _, l := range strings.Split(src, "\n") {

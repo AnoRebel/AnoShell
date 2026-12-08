@@ -26,7 +26,7 @@ with the reason shown, until you turn on `actions.enableDangerous`.
 { "name": "Restart Wi-Fi", "icon": "wifi", "command": ["nmcli", "radio", "wifi", "off"], "dangerous": false }
 ```
 
-`ano doctor` warns when a provider is on but its tool is missing.
+`anos doctor` warns when a provider is on but its tool is missing.
 
 ## Productivity
 
@@ -296,7 +296,7 @@ the languages of `screenshot.ocrLanguages` (default `["eng"]`; Settings →
 Modules → Screenshots), each needing its `tesseract-data-<code>` package. The
 picture is deleted once it's read. No text, no tesseract or a missing language
 each give a notification saying which, and leave the clipboard alone;
-`ano doctor` checks tesseract and the languages.
+`anos doctor` checks tesseract and the languages.
 
 ## Screen recording
 
@@ -332,10 +332,10 @@ screencopy {
 
 Settings → Services → Screen sharing writes that line when you press **Set in
 xdph.conf** (never on its own; the old file is kept as `xdph.conf.bak-<time>`),
-as does `ano share-pick install`. Restart the portal afterwards
+as does `anos share-pick install`. Restart the portal afterwards
 (`systemctl --user restart xdg-desktop-portal-hyprland`) or log in again.
 
-How it works: `scripts/share-picker` runs `ano share-pick`, which reads the
+How it works: `scripts/share-picker` runs `anos share-pick`, which reads the
 portal's `XDPH_*` lists, asks the shell (`qs -c ano ipc call sharePicker pick`)
 and waits up to 60 s for the answer, then prints the one
 `[SELECTION]<flags>/<choice>` line the portal reads (`screen:<output>`,
@@ -344,7 +344,7 @@ choice is checked against what the portal offered. The portal waits while a
 picker is open, so the wait is bounded; no answer in time means "cancelled".
 If the shell isn't running, `sharePicker.enable` is off, or the shell reloads
 mid-pick, the stock `hyprland-share-picker` opens instead, so sharing keeps
-working. `ano doctor` says whether xdph.conf points at the picker.
+working. `anos doctor` says whether xdph.conf points at the picker.
 
 ## Screen time
 

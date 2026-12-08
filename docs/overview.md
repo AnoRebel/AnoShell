@@ -7,10 +7,10 @@ an overview, a lock screen, settings and more, written in QML. It runs on
 (`compositor.backend` is `auto` by default; set it to `hyprland`, `niri` or
 `generic` to force one).
 
-The shell runs as the Quickshell config `ano` (`qs -c ano`) from
+The shell runs as the Quickshell config `anos` (`qs -c ano`) from
 `~/.config/quickshell/ano`. Next to it, an optional companion daemon,
 [anod](anod.md), handles what has to outlive a shell crash, and the
-[`ano` CLI](cli.md) manages the install from a terminal. The shell never
+[`anos` CLI](cli.md) manages the install from a terminal. The shell never
 depends on anod: without it, everything native keeps working and daemon
 features show as unavailable.
 
@@ -28,13 +28,13 @@ loads or unloads the modules that differ.
 
 | Family | Hosts |
 |---|---|
-| `ano` (default) | everything: bar, overlays, both sidebars, dock, HUD, task view, control panel, Network Orbit, media controls, weather, wallpaper selector, screen corners, Focus Time, Display Manager |
+| `anos` (default) | everything: bar, overlays, both sidebars, dock, HUD, task view, control panel, Network Orbit, media controls, weather, wallpaper selector, screen corners, Focus Time, Display Manager |
 | `hefty` | the same minus Focus Time and Display Manager; morphing panels always on |
 | `clean` | the core plus the sidebars, clipboard, cheatsheet and calendar; no dock or HUD |
 | `minimal` | the core only: bar, overview, notifications, OSD, session screen, settings, search, window switcher, lock screen and the pill |
 
 Set `panelFamily` in your config, pick it in Settings → Modules, cycle with
-`Ctrl+Super+P` (in the bundled Hyprland and niri configs), or run `ano ipc call panelFamily cycle`. Inside any family you
+`Ctrl+Super+P` (in the bundled Hyprland and niri configs), or run `anos ipc call panelFamily cycle`. Inside any family you
 can switch individual modules off on the Modules page; a module loads only
 when its family hosts it, you haven't switched it off, its own feature key is
 on, and the compositor supports it.
@@ -82,7 +82,7 @@ chrome: no bar and no dock.
 
 - [Installation](installation.md): clone the shell and install anod and the CLI.
 - [Configuration](configuration.md): your config file, Settings, bar forms and groups.
-- [The `ano` CLI](cli.md): status, doctor, setup and backups.
+- [The `anos` CLI](cli.md): status, doctor, setup and backups.
 - [Reader](reader.md): the novel, manga and anime panels.
 - [Keybinds](keybinds.md): one keybind set for Hyprland and niri.
 - [Displays and cursor](displays.md): arrangement, modes, profiles, cursor.

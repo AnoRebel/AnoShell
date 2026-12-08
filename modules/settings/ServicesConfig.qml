@@ -133,13 +133,13 @@ ColumnLayout {
         subtitle: "AnoShell's picker when an app asks to share a screen, window or region"
         configKeys: ["sharePicker"]
 
-        // `ano share-pick status`: ano | other | stock | missing, then the path set.
+        // `anos share-pick status`: ano | other | stock | missing, then the path set.
         property string xdph: ""
         property string xdphPath: ""
         property string installLog: ""
         readonly property string picker: `${Directories.shellRoot}/scripts/share-picker`
         // ano may live outside xdph's (and the shell's) PATH: ~/.local/bin by default.
-        readonly property string _ano: 'A=$(command -v ano || echo "$HOME/.local/bin/ano"); exec "$A" share-pick'
+        readonly property string _ano: 'A=$(command -v anos || echo "$HOME/.local/bin/anos"); exec "$A" share-pick'
         Component.onCompleted: if (visible) xdphStatus.running = true
         Process {
             id: xdphStatus
@@ -175,7 +175,7 @@ ColumnLayout {
             level: shareCard.xdph === "ano" ? "info" : "warning"
             text: shareCard.xdph === "ano" ? "xdph.conf points at AnoShell's picker."
                 : shareCard.xdph === "other" ? `xdph.conf uses another picker: ${shareCard.xdphPath}. The button below replaces it (after a backup).`
-                : shareCard.xdph === "" ? "Checking ~/.config/hypr/xdph.conf… (needs the ano command)"
+                : shareCard.xdph === "" ? "Checking ~/.config/hypr/xdph.conf… (needs the anos command)"
                 : "The portal (xdg-desktop-portal-hyprland) only shows this picker once ~/.config/hypr/xdph.conf names it: screencopy { custom_picker_binary = … }. Settings writes that only when you press the button, and backs the file up first."
         }
         RowLayout {

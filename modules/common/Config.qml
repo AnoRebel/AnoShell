@@ -382,7 +382,7 @@ Singleton {
     // arrays and scalars replace target's value.
     // A key the schema doesn't have (typo, old or newer key) or a value of the
     // wrong type is skipped with a warning; before, the throw aborted the merge
-    // and every later user setting was silently lost. `ano config validate`
+    // and every later user setting was silently lost. `anos config validate`
     // lists such keys.
     function _deepMergeInto(target, override, prefix) {
         if (!override || typeof override !== "object" || Array.isArray(override))
@@ -1543,7 +1543,7 @@ Singleton {
                 property string terminal: "kitty"
                 property string fileManager: "nemo"
                 property string browser: "zen-browser"
-                // Super+R (ano run launcher): "anoshell" (its launcher) | "custom" (launcherCommand).
+                // Super+R (anos run launcher): "anoshell" (its launcher) | "custom" (launcherCommand).
                 property string launcher: "anoshell"
                 property string launcherCommand: ""   // e.g. ~/.config/rofi/scripts/launcher.sh (~ and $HOME expand)
             }
@@ -2089,7 +2089,7 @@ Singleton {
         }
     }
 
-    // Read and change settings from scripts (and the ano CLI) in-process, as
+    // Read and change settings from scripts (and the anos CLI) in-process, as
     // Settings does. Values are JSON:
     //   qs -c ano ipc call config get dock.position        -> "auto"
     //   qs -c ano ipc call config set dock.position '"top"'

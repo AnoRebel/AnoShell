@@ -225,7 +225,7 @@ Singleton {
         command: ["setpriv", "--pdeathsig", "TERM", "--", "gdbus", "monitor", "--session", "--dest", root._dest]
         stdout: SplitParser { onRead: line => { root._monFails = 0; root._onLine(line) } }
         // gdbus exits if the bus restarts: watch again, giving up after a few
-        // quick failures (no gdbus: ano doctor says so).
+        // quick failures (no gdbus: anos doctor says so).
         onRunningChanged: if (!running && root.enabled && ++root._monFails <= 5) remonitor.start()
     }
     property int _monFails: 0

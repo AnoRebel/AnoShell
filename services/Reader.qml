@@ -34,7 +34,7 @@ Singleton {
     function open(kind) {
         if (root.state(kind) === "starting") return
         if (!Anod.available) {
-            root.error = "AnoShell's daemon (anod) isn't running, so the reader can't start. Run `ano doctor`."
+            root.error = "AnoShell's daemon (anod) isn't running, so the reader can't start. Run `anos doctor`."
             root._set(kind, "error")
             return
         }
@@ -46,7 +46,7 @@ Singleton {
                 return
             }
             if (err || !res?.url) {
-                root.error = err?.message ?? "The reader backend did not start. Run `ano doctor`."
+                root.error = err?.message ?? "The reader backend did not start. Run `anos doctor`."
                 root._set(kind, "error")
                 return
             }

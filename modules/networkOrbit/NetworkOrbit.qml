@@ -15,7 +15,7 @@ import qs.modules.networkOrbit
  * Non-modal like the control panel: input only on the card, Escape closes
  * (or cancels a password prompt), Tab cycles the tabs.
  *
- *   ano ipc call networkOrbit toggle wifi      (wifi | bt | vpn | eth | "")
+ *   anos ipc call networkOrbit toggle wifi      (wifi | bt | vpn | eth | "")
  */
 Scope {
     id: root

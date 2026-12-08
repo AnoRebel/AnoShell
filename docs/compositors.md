@@ -51,7 +51,7 @@ for ext-image-capture first. Their reply parsing is tested against recorded repl
 `scripts/dev/test-umbriel-model.js`).
 
 `generic` (any other compositor) shows an "experimental" badge in Settings
-and `ano doctor`: it has only what the shared protocols give.
+and `anos doctor`: it has only what the shared protocols give.
 
 ## Bundled configs
 

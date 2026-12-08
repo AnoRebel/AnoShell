@@ -7,7 +7,7 @@ import qs.modules.common.widgets
 import qs.services
 import "."
 
-// Backup & restore (Settings → About): the same archives as `ano backup`,
+// Backup & restore (Settings → About): the same archives as `anos backup`,
 // through anod (backup.categories/list/create/restore). A restore is two
 // steps: Preview lists the files it would write, Restore writes them and
 // keeps the ones it replaces in a pre-restore archive.
@@ -110,7 +110,7 @@ SettingsCard {
     StyledText {
         visible: !Anod.available
         Layout.fillWidth: true; wrapMode: Text.Wrap
-        text: "Needs AnoShell's daemon (anod); `ano backup` does the same from a terminal."
+        text: "Needs AnoShell's daemon (anod); `anos backup` does the same from a terminal."
         color: Appearance.colors.colSubtext
     }
 

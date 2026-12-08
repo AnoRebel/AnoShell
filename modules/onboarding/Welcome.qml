@@ -12,7 +12,7 @@ import qs.modules.settings
 
 /**
  * Welcome — the first-run wizard (spec onboarding-ux). Shown once on a fresh
- * config (no user changes, onboarding.seen false); `ano welcome` or Settings
+ * config (no user changes, onboarding.seen false); `anos welcome` or Settings
  * → About runs it again. Every choice previews live on the real shell through
  * Config.preview (nothing written); Finish keeps them, Skip writes only
  * onboarding.seen. Display and cursor use the Settings controls themselves.

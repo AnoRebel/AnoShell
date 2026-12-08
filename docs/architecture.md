@@ -1,7 +1,7 @@
 # AnoShell architecture
 
 How the shell is put together, and the Quickshell 0.3 and compositor
-constraints that shaped it. For the daemon and the `ano` CLI, see
+constraints that shaped it. For the daemon and the `anos` CLI, see
 [anod.md](anod.md).
 
 ## Layout of the tree

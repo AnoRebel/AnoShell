@@ -17,11 +17,11 @@ They are off by default. Turn them on in Settings → Modules → Reader, or set
 
 | Keybind (bundled configs) | Command | Panel |
 | --- | --- | --- |
-| Ctrl+Super+N | `ano reader novel` | novels (right edge) |
-| Ctrl+Super+M | `ano reader manga` | manga (left edge) |
-| Ctrl+Super+A | `ano reader anime` | anime (left edge) |
+| Ctrl+Super+N | `anos reader novel` | novels (right edge) |
+| Ctrl+Super+M | `anos reader manga` | manga (left edge) |
+| Ctrl+Super+A | `anos reader anime` | anime (left edge) |
 
-`ano reader <kind>` toggles; add `open` or `close` to be explicit. Underneath
+`anos reader <kind>` toggles; add `open` or `close` to be explicit. Underneath
 it is `qs -c ano ipc call reader toggle <kind>` (`open`, `close` and
 `minimize` too).
 
@@ -50,8 +50,8 @@ server only while a reader is in use:
 - One source failing (the site changed, or it is down) shows
   "source unavailable" in that panel only.
 
-`ano reader status` shows whether it is running, which panels are open, and
-whether something is playing. `ano doctor` checks it when the readers are on.
+`anos reader status` shows whether it is running, which panels are open, and
+whether something is playing. `anos doctor` checks it when the readers are on.
 
 ### Playback
 

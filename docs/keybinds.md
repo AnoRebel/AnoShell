@@ -9,7 +9,7 @@ so a chord does the same thing on both.
   on. On Hyprland they render as `hl.bind(…)`, on niri as `binds { … }`.
 - **Compositor-only actions:** a niri column operation or a Hyprland global
   shortcut are kept as that compositor's own action and generated only there.
-  `ano keybinds list` shows which compositor each bind is for.
+  `anos keybinds list` shows which compositor each bind is for.
 
 ![Settings → Keybinds](images/settings-keybinds.webp)
 
@@ -92,11 +92,11 @@ is reported as an error with niri's message, and the previous file stays.
 
 | Command | |
 |---|---|
-| `ano keybinds list [--json]` | the effective set |
-| `ano keybinds apply` | regenerate `~/.config/hypr/ano-managed-binds.lua` and `~/.config/niri/ano-managed-binds.kdl` (and reload Hyprland) |
-| `ano keybinds migrate --dry-run` | show what a migration would do; writes nothing |
-| `ano keybinds migrate` | move the binds out of your configs (below) |
-| `ano keybinds migrate --revert` | put your configs back exactly as they were |
+| `anos keybinds list [--json]` | the effective set |
+| `anos keybinds apply` | regenerate `~/.config/hypr/ano-managed-binds.lua` and `~/.config/niri/ano-managed-binds.kdl` (and reload Hyprland) |
+| `anos keybinds migrate --dry-run` | show what a migration would do; writes nothing |
+| `anos keybinds migrate` | move the binds out of your configs (below) |
+| `anos keybinds migrate --revert` | put your configs back exactly as they were |
 
 anod's socket offers the same to Settings: `keybinds.list`, `keybinds.set`
 (`{"chord", "bind" | null, "replace"?}`; a chord already in use answers a
@@ -113,7 +113,7 @@ key triggers.
 ## Migration
 
 Until you migrate, your compositor configs keep their own binds and the
-generated files are unused. `ano keybinds migrate`:
+generated files are unused. `anos keybinds migrate`:
 
 1. Backs up `~/.config/hypr/hyprland.lua`, any file it `require`s that has
    binds, and `~/.config/niri/config.kdl` (next to them, with a timestamp).

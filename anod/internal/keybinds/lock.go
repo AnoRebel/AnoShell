@@ -7,7 +7,7 @@ import (
 )
 
 // Lock takes an exclusive advisory lock beside keybinds.json, so anod
-// (Settings, Atelier rices) and the ano CLI don't interleave a
+// (Settings, Atelier rices) and the anos CLI don't interleave a
 // read-change-write and lose each other's change. Hold it from the read
 // through Generate; call the returned func to release.
 func Lock(p Paths) (func(), error) {

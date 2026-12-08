@@ -133,10 +133,10 @@ skipped: the colours don't follow the wallpaper.
 - From a terminal:
 
 ```sh
-ano wallpaper set ~/Pictures/Wallpapers/forest.png
-ano wallpaper set ~/Pictures/Wallpapers/forest.png --output HDMI-A-1 --mode light
-ano wallpaper next      # the next rotation image, now
-ano wallpaper status    # what's shown, and the rotation settings
+anos wallpaper set ~/Pictures/Wallpapers/forest.png
+anos wallpaper set ~/Pictures/Wallpapers/forest.png --output HDMI-A-1 --mode light
+anos wallpaper next      # the next rotation image, now
+anos wallpaper status    # what's shown, and the rotation settings
 ```
 
 While Settings is open the wallpaper softens a little: with the Shell engine
@@ -151,7 +151,7 @@ Wallpaper engine).
 
 `background.wallpaperDir` (Settings → Appearance → Wallpaper Picker, or the
 picker's gear) is the one folder everything uses: the picker deals from it,
-Wallhaven downloads land in it, rotation picks from it and `ano backup
+Wallhaven downloads land in it, rotation picks from it and `anos backup
 create --add wallpapers` archives it. Empty (the default) means `Wallpapers` in your
 Pictures folder (`XDG_PICTURES_DIR`, usually `~/Pictures/Wallpapers`).
 
@@ -178,8 +178,8 @@ Each screen gets a different image; colours and hooks follow the first one. Ever
 image is shown once before any repeats, and that holds across restarts.
 
 If you used `awww_randomize_multi.sh` (or a similar script) from your compositor
-config, it now fights anod's rotation. `ano doctor` warns while one runs, and
-`ano wallpaper migrate` replaces it: it shows the lines it will change, asks,
+config, it now fights anod's rotation. `anos doctor` warns while one runs, and
+`anos wallpaper migrate` replaces it: it shows the lines it will change, asks,
 backs the files up, comments the lines out, and turns rotation on with the same
 folder and interval.
 
@@ -190,7 +190,7 @@ shell string) with:
 
 | Key | Meaning |
 |---|---|
-| `name` | shown in logs and in `ano wallpaper set`'s report |
+| `name` | shown in logs and in `anos wallpaper set`'s report |
 | `enable` | `false` skips it |
 | `command` | the program and its arguments; `{image}` (for a video wallpaper, a still frame of it), `{mode}` (`dark`/`light`), `{colors}` (the colours file) and `{shell}` (the shell's own folder) are filled in |
 | `timeoutSeconds` | killed after this long (default 20) |
@@ -220,7 +220,7 @@ you which wallpaper was applied:
 { "name": "notify", "enable": true, "command": ["notify-send", "Wallpaper", "{image}"], "timeoutSeconds": 5 }
 ```
 
-Run `ano wallpaper set …` and the report lists `notify` with `"ok": true`, or
+Run `anos wallpaper set …` and the report lists `notify` with `"ok": true`, or
 why it was skipped.
 
 ## Video wallpapers

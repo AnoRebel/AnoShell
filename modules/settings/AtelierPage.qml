@@ -18,7 +18,7 @@ import "."
  * asks. Rices apply their look; keybinds and compositor layers only when
  * ticked, and Undo puts the previous setup back.
  *
- *   ano atelier [type]   ·   qs -c ano ipc call atelier open wallpapers
+ *   anos atelier [type]   ·   qs -c ano ipc call atelier open wallpapers
  */
 ColumnLayout {
     id: root

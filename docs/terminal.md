@@ -42,7 +42,7 @@ foot** (`appearance.theme.terminals`) add their own block.
 
 Blur is the compositor's: anod writes a window rule for the terminals into its
 managed file (`~/.config/hypr/ano-managed.lua`, `~/.config/niri/ano-managed.kdl`,
-pulled in by `ano keybinds migrate` or one line of your own, see
+pulled in by `anos keybinds migrate` or one line of your own, see
 [keybinds](keybinds.md)).
 
 - **Hyprland** blurs translucent windows whenever its own blur is on

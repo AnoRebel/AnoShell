@@ -47,7 +47,7 @@ Singleton {
     property int _gen: 0
     function refresh() {
         if (!root.active) return
-        if (!Anod.available) { root.error = "anod is not running: start the shell with \"ano start\" to see the history"; return }
+        if (!Anod.available) { root.error = "anod is not running: start the shell with \"anos start\" to see the history"; return }
         const gen = ++root._gen
         root.loading = true
         Anod.call("notifhistory.query", root._query(""), (res, err) => {
