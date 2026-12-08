@@ -3,7 +3,8 @@
 AnoShell keeps **one keybind set** for every compositor. Each bind maps a key
 chord to an action. From that set anod writes the bind files for Hyprland,
 niri, sway, mango and Umbriel, so a chord does the same thing on each of them.
-labwc keeps its bundled binds: its `rc.xml` can't include another file.
+labwc's `rc.xml` can't include another file, so it gets the same default
+chords in a generated block of the bundled `rc.xml`, but not your edits.
 
 - **Neutral actions:** close a window, focus or move left/right/up/down, go to
   or move a window to workspace N, toggle a shell panel, run a command, and so

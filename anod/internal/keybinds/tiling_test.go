@@ -16,6 +16,22 @@ func TestBundledTilingBinds(t *testing.T) {
 		t.Fatal(err)
 	}
 	binds := Effective(d, Overrides{})
+	// labwc: the marked block inside the bundled rc.xml.
+	rc := "../../../external/labwc/rc.xml"
+	if src, err := os.ReadFile(rc); err == nil {
+		const begin, end = "    <!-- AnoShell's shared binds: generated from the defaults (anod/internal/keybinds); edit there -->\n", "    <!-- end of shared binds -->\n"
+		s := string(src)
+		i, j := strings.Index(s, begin), strings.Index(s, end)
+		if i < 0 || j < i {
+			t.Fatalf("rc.xml: shared-binds markers missing")
+		}
+		want := s[:i+len(begin)] + LabwcXML(binds) + s[j:]
+		if os.Getenv("ANO_UPDATE_BINDS") == "1" {
+			os.WriteFile(rc, []byte(want), 0o644)
+		} else if want != s {
+			t.Errorf("rc.xml shared binds are out of date: run ANO_UPDATE_BINDS=1 go test ./internal/keybinds -run TestBundledTilingBinds")
+		}
+	}
 	for _, c := range []struct{ path, text string }{
 		{"../../../external/sway/ano-binds.conf", SwayConf(binds)},
 		{"../../../external/mango/ano-binds.conf", MangoConf(binds)},

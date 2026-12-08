@@ -275,3 +275,80 @@ func UmbrielTOML(binds []Bind) string {
 	}
 	return b.String()
 }
+
+// labwc (a stacking compositor: no directional focus or columns). Its rc.xml
+// can't include another file, so only the bundled config gets these, from the
+// defaults (TestBundledTilingBinds keeps its marked block current).
+var labwcActs = map[string]func([]string) string{
+	"exec":                nil,
+	"shell":               nil,
+	"window.close":        lit(`<action name="Close" />`),
+	"window.fullscreen":   lit(`<action name="ToggleFullscreen" />`),
+	"window.maximize":     lit(`<action name="ToggleMaximize" />`),
+	"window.resize.left":  lit(`<action name="ResizeRelative" right="-40" />`),
+	"window.resize.right": lit(`<action name="ResizeRelative" right="40" />`),
+	"window.resize.up":    lit(`<action name="ResizeRelative" bottom="-40" />`),
+	"window.resize.down":  lit(`<action name="ResizeRelative" bottom="40" />`),
+	"session.quit":        lit(`<action name="Exit" />`),
+	"workspace.focus":     func(a []string) string { return `<action name="GoToDesktop" to="` + xmlAttr(arg(a, 0)) + `" />` },
+	"workspace.relative": func(a []string) string {
+		if strings.Contains(arg(a, 0), "-") {
+			return `<action name="GoToDesktop" to="left" />`
+		}
+		return `<action name="GoToDesktop" to="right" />`
+	},
+	"window.toWorkspace": func(a []string) string {
+		return `<action name="SendToDesktop" to="` + xmlAttr(arg(a, 0)) + `" follow="yes" />`
+	},
+	"window.toWorkspaceSilent": func(a []string) string {
+		return `<action name="SendToDesktop" to="` + xmlAttr(arg(a, 0)) + `" follow="no" />`
+	},
+	"window.move.left":  lit(`<action name="SnapToEdge" direction="left" />`),
+	"window.move.right": lit(`<action name="SnapToEdge" direction="right" />`),
+	"window.move.up":    lit(`<action name="SnapToEdge" direction="up" />`),
+	"window.move.down":  lit(`<action name="SnapToEdge" direction="down" />`),
+}
+
+func xmlAttr(s string) string {
+	return strings.NewReplacer(`&`, "&amp;", `"`, "&quot;", `<`, "&lt;", `>`, "&gt;").Replace(s)
+}
+
+// LabwcXML renders the binds as rc.xml <keybind> lines (indented for <keyboard>).
+func LabwcXML(binds []Bind) string {
+	var b strings.Builder
+	seen := map[string]bool{}
+	letters := map[string]string{"Super": "W", "Ctrl": "C", "Alt": "A", "Shift": "S"}
+	for _, x := range binds {
+		mods, key, ok := tilingChord(x.Chord)
+		if !ok || x.Submap != "" || x.Action == "hyprland" || x.Action == "niri" || (x.Only != "" && x.Only != "labwc") {
+			continue
+		}
+		fn, known := labwcActs[x.Action]
+		if !known {
+			continue
+		}
+		parts := []string{}
+		for _, m := range mods {
+			parts = append(parts, letters[m])
+		}
+		chord := strings.Join(append(parts, key), "-")
+		if seen[chord] {
+			continue
+		}
+		seen[chord] = true
+		act := ""
+		switch x.Action {
+		case "exec", "shell":
+			cmd := arg(x.Args, 0)
+			if x.Action == "shell" {
+				cmd = qsIPC(x.Args)
+			}
+			// labwc runs Execute without a shell.
+			act = `<action name="Execute" command="` + xmlAttr("sh -c '"+strings.ReplaceAll(cmd, "'", `'\''`)+"'") + `" />`
+		default:
+			act = fn(x.Args)
+		}
+		b.WriteString(`    <keybind key="` + xmlAttr(chord) + `">` + act + "</keybind>\n")
+	}
+	return b.String()
+}
