@@ -39,10 +39,10 @@ XDG_CONFIG_HOME=$T/config XDG_STATE_HOME=$T/state XDG_DATA_HOME=$T/data \
 ```
 
 Every XDG path must be absolute: Qt and GLib ignore a relative one and fall
-back to `~/.config`. A first start also adopts the AnoShell icon theme and
-cursor through `gsettings`; put a no-op `gsettings` first on `PATH` (or set
-`icons.adopted` and `cursor.adopted` in the test config) to keep it off your
-desktop. Stop a test shell by its PID, not `pkill -f "qs -c ano"` (which
+back to `~/.config`. dconf isn't covered by XDG paths: anything a test shell
+or anod sets through `gsettings` (colour scheme, a picked cursor or icon
+theme) lands on your real desktop, so run test shells and anod with
+`GSETTINGS_BACKEND=memory`. Stop a test shell by its PID, not `pkill -f "qs -c ano"` (which
 matches more than you mean).
 
 `scripts/dev/budget.sh` measures a running shell's idle CPU and memory, and

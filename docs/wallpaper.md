@@ -65,8 +65,8 @@ rules outside the block are kept. GTK apps opened afterwards use it.
 - Turning the switch off removes the block, puts a link back as it was and
   restores a backed-up file.
 
-Folder icons are drawings in the icon theme, not CSS. AnoShell Tint, put on
-at the first start (Settings → Displays → Icons), recolours your icon theme's
+Folder icons are drawings in the icon theme, not CSS. AnoShell Tint, once you
+pick it (Settings → Displays → Icons), recolours your icon theme's
 folders with the palette and switches GTK apps to it live.
 
 ### Qt apps

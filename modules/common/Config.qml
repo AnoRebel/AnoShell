@@ -1147,7 +1147,7 @@ Singleton {
             property JsonObject cursor: JsonObject {
                 property string theme: ""
                 property int size: 24
-                property bool adopted: false // the AnoShell cursor went on at first start
+                property bool adopted: false // unused (first-start switch removed); kept so older configs validate
                 // Hyprland: the pointer moves to what keyboard focus picks (off: cursor:no_warps).
                 property bool warp: true
             }
@@ -1190,9 +1190,8 @@ Singleton {
             // Desktop icon theme (GTK + qt5ct/qt6ct): "" leaves it alone. The
             // palette ones (anoshell-icons, anoshell-icons-primary) draw folders
             // and file types in the wallpaper's colours and inherit the rest
-            // from `base` (services/PaletteThemes.qml). On the first start
-            // the desktop's theme becomes `base` and anoshell-icons-tint goes
-            // on; `adopted` records that it happened, once.
+            // from `base` (services/PaletteThemes.qml). Nothing is switched on
+            // until you pick one; `adopted` is unused, kept so older configs validate.
             property JsonObject icons: JsonObject {
                 property string theme: ""
                 property string base: "Papirus-Dark"

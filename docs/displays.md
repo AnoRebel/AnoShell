@@ -77,10 +77,8 @@ a cursor theme loaded by name, so each has two empty slots,
 `anoshell-cursor.a` and `.b`, and the shell moves between them after a
 rebuild; that's the name you'll see in gsettings.
 
-**On the first start** the shell puts AnoShell on at the cursor size your
-desktop already uses, so the pointer follows the wallpaper from the start
-(once: `cursor.adopted`; a theme you pick afterwards, "" included, is
-kept). Hyprland and GTK apps switch live; niri reads it from the managed
+Nothing changes until you pick a cursor here: the shell leaves your
+desktop's cursor alone. Once you pick one, Hyprland and GTK apps switch live; niri reads it from the managed
 file; XWayland and some Electron apps draw their own cursor and pick it up
 when they next start.
 
@@ -113,10 +111,8 @@ such as Papirus's `folder-red-*` are left out. A first build takes a few
 seconds. They're rebuilt and slot-switched like the cursors. "Leave icons to my desktop
 settings" sets `icons.theme` to `""`.
 
-**On the first start** the shell puts AnoShell Tint on, over the icon theme
-your desktop had (that becomes `icons.base`), so folders follow the wallpaper
-from the start. That happens once (`icons.adopted`); whatever you pick
-afterwards, including "Leave icons to my desktop settings", is kept. GTK apps
+Nothing changes until you pick an icon theme here: the shell leaves your
+desktop's icons alone. Once you pick one, GTK apps
 switch live, and so do Qt apps through qt6ct/qt5ct (about 3 s later); the
 shell itself reads it when it starts.
 
