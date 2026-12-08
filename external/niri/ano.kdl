@@ -184,9 +184,8 @@ spawn-sh-at-startup "pkill -x waybar; pkill -x swaync; pkill -x swayosd; true"
 // installed, just the shell with more than the default 1024 open files.
 spawn-sh-at-startup "A=$(command -v anos || echo \"$HOME/.local/bin/anos\"); [ -x \"$A\" ] && exec \"$A\" start; ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano"
 
-// XWayland support for Niri — runs as a background daemon, no visible window.
-// Required for X11 apps (Discord, Steam, older Electron) to work under Niri.
-spawn-sh-at-startup "xwayland-satellite &"
+// XWayland: niri 25.08+ starts xwayland-satellite itself when it's installed
+// (X11 apps: Discord, Steam, older Electron). Nothing to spawn here.
 
 // D-Bus / XDG integration
 spawn-sh-at-startup "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP"

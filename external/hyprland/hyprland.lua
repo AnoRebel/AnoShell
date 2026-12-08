@@ -113,7 +113,8 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd(ANO_START)
 
 	-- Core components
-	hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
+	-- No keyring is started here: use your Secret Service (oo7: systemctl --user
+	-- enable --now oo7-daemon.service). `anos doctor` checks one answers.
 	-- hypridle: with the shell locking, its hypridle.conf wants
 	--   general { lock_cmd = qs -c ano ipc call lock lock; before_sleep_cmd = loginctl lock-session }
 	-- (loginctl lock-session reaches the shell too).

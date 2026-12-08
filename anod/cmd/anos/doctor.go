@@ -398,6 +398,10 @@ func runChecks() []check {
 		}
 	}
 
+	// Secret Service: AnoShell starts no keyring; apps (browsers, mail, Git
+	// credential helpers) want one. oo7 is the suggested one.
+	out = append(out, secretServiceCheck())
+
 	// Competing wallpaper rotators.
 	if found := runningMatching(rotators); len(found) > 0 {
 		// anod applies and rotates wallpapers now: another rotator changes the
@@ -477,4 +481,26 @@ func missingOcrLanguages(eff map[string]any) []string {
 		}
 	}
 	return missing
+}
+
+// secretServiceCheck reports who answers org.freedesktop.secrets on the
+// session bus: running, activatable on first use, or nobody.
+func secretServiceCheck() check {
+	const name = "secret service (keyring)"
+	if !have("busctl") {
+		return check{"info", name, "busctl not found; can't check"}
+	}
+	if o, err := exec.Command("busctl", "--user", "status", "--no-pager", "org.freedesktop.secrets").Output(); err == nil {
+		for l := range strings.SplitSeq(string(o), "\n") {
+			if c, ok := strings.CutPrefix(l, "Comm="); ok {
+				return check{"ok", name, c + " answers"}
+			}
+		}
+		return check{"ok", name, "running"}
+	}
+	if o, err := exec.Command("busctl", "--user", "list", "--activatable", "--no-legend", "--no-pager").Output(); err == nil &&
+		strings.Contains(string(o), "org.freedesktop.secrets ") {
+		return check{"ok", name, "starts on first use"}
+	}
+	return check{"warn", name, "none: apps can't store passwords. Install oo7 and run: systemctl --user enable --now oo7-daemon.service"}
 }
