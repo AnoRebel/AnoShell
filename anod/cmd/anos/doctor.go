@@ -401,6 +401,9 @@ func runChecks() []check {
 	// Secret Service: AnoShell starts no keyring; apps (browsers, mail, Git
 	// credential helpers) want one. oo7 is the suggested one.
 	out = append(out, secretServiceCheck())
+	if c, ok := jsHeapCheck(); ok {
+		out = append(out, c)
+	}
 
 	// Competing wallpaper rotators.
 	if found := runningMatching(rotators); len(found) > 0 {
@@ -503,4 +506,37 @@ func secretServiceCheck() check {
 		return check{"ok", name, "starts on first use"}
 	}
 	return check{"warn", name, "none: apps can't store passwords. Install oo7 and run: systemctl --user enable --now oo7-daemon.service"}
+}
+
+// jsHeapCheck counts the shell's "JSGCHeap (deleted)" mappings: Qt's JS engine
+// leaves one (about 0.5 MB) behind for some torn-down components, so a large
+// count means memory grew from opening and closing panels; restarting the shell
+// (anos restart) gives it back. Found by inir.
+func jsHeapCheck() (check, bool) {
+	ents, err := os.ReadDir("/proc")
+	if err != nil {
+		return check{}, false
+	}
+	for _, e := range ents {
+		cmd, err := os.ReadFile("/proc/" + e.Name() + "/cmdline")
+		if err != nil || !strings.HasPrefix(string(cmd), "qs\x00") || !strings.Contains(string(cmd), "\x00ano") {
+			continue
+		}
+		maps, err := os.ReadFile("/proc/" + e.Name() + "/maps")
+		if err != nil {
+			return check{}, false
+		}
+		n := 0
+		for l := range strings.SplitSeq(string(maps), "\n") {
+			if strings.Contains(l, "JSGCHeap") && strings.HasSuffix(l, "(deleted)") {
+				n++
+			}
+		}
+		const name = "shell memory (Qt JS heap leftovers)"
+		if n > 200 {
+			return check{"warn", name, fmt.Sprintf("%d leftover JS heap mappings (about %d MB): anos restart gives it back", n, n/2)}, true
+		}
+		return check{"ok", name, fmt.Sprintf("%d leftover JS heap mappings", n)}, true
+	}
+	return check{}, false
 }
