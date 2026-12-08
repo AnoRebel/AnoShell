@@ -549,7 +549,7 @@ qs -c ano ipc call <target> <method>
 |--------|---------|
 | `bar` | `toggle`, `open`, `close` |
 | `sidebarLeft` / `sidebarRight` | `toggle`, `open`, `close` |
-| `anoview` | `toggle [layout]`, `open`, `close` |
+| `anoview` | `toggle`, `open`, `openLayout <layout>`, `close` |
 | `overviewWorkspacesToggle` | `toggle` (workspace-strip overview) |
 | `settings` / `settingsStandalone` | `toggle`, `open` / `open` |
 | `audio` | `toggleMute`, `toggleMicMute`, `increment`, `decrement` |

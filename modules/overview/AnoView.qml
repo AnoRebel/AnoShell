@@ -28,8 +28,11 @@ Scope {
             id: viewLoader
             required property var modelData
             // Built in the background (incubated) and shown once ready: building
-            // it synchronously on the keypress stalled its opening ~200 ms.
-            activeAsync: GlobalStates.overviewOpen
+            // it synchronously on the keypress stalled its opening ~200 ms. Kept
+            // for 90 s after closing (WarmKeeper), so a reopen skips the build
+            // (rebuilding on every open dropped frames as it appeared).
+            activeAsync: keeper.warm
+            property WarmKeeper keeper: WarmKeeper { wanted: GlobalStates.overviewOpen }
 
             component: PanelWindow {
                 id: root
@@ -43,7 +46,8 @@ Scope {
 
                 anchors { top: true; bottom: true; left: true; right: true }
                 color: "transparent"
-                visible: GlobalStates.overviewOpen
+                // Mapped until the dim has faded out (closing used to unmap at once).
+                visible: GlobalStates.overviewOpen || dim.opacity > 0.01
 
                 WlrLayershell.layer: WlrLayer.Overlay
                 WlrLayershell.exclusiveZone: -1
@@ -52,6 +56,7 @@ Scope {
 
                 // Dim background
                 Rectangle {
+                    id: dim
                     anchors.fill: parent
                     color: "#88000000"
                     opacity: GlobalStates.overviewOpen ? 1 : 0
@@ -96,7 +101,16 @@ Scope {
                 // landing mid-animation dropped frames, 8 a second did constantly).
                 property bool settled: false
                 Timer { running: GlobalStates.overviewOpen && !root.settled; interval: 400; onTriggered: root.settled = true }
-                Connections { target: GlobalStates; function onOverviewOpenChanged() { if (!GlobalStates.overviewOpen) root.settled = false } }
+                onSettledChanged: if (settled) root.refreshThumbs()   // a kept view shows fresh previews at once
+                Connections {
+                    target: GlobalStates
+                    function onOverviewOpenChanged() {
+                        if (!GlobalStates.overviewOpen) { root.settled = false; return }
+                        // A kept view opens like a new one: no selection, empty search.
+                        exposeArea.currentIndex = -1
+                        searchBox.reset()
+                    }
+                }
                 Timer {
                     interval: 1000; repeat: true
                     running: GlobalStates.overviewOpen && root.settled
@@ -104,7 +118,7 @@ Scope {
                 }
 
                 // Window tracking is leased while this overview window exists
-                // (it is created on open and destroyed on close).
+                // (built on open, released 90 s after closing).
                 Component.onCompleted: CompositorService.acquireWindows("overview")
                 Component.onDestruction: CompositorService.releaseWindows("overview")
 
@@ -240,11 +254,13 @@ Scope {
     // IPC
     IpcHandler {
         target: "anoview"
-        function toggle(layout: string): void {
-            if (layout) Config.setNestedValue("overview.layout", layout)
-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen
-        }
-        function open(layout: string): void {
+        // Quickshell's IPC needs every declared argument, so the plain calls
+        // take none (a `toggle(layout)` made `anoview toggle` — every Super+Tab
+        // bind — fail with "too few arguments").
+        function toggle(): void { GlobalStates.overviewOpen = !GlobalStates.overviewOpen }
+        function open(): void { GlobalStates.overviewOpen = true }
+        /// Open with a layout (saved as overview.layout).
+        function openLayout(layout: string): void {
             if (layout) Config.setNestedValue("overview.layout", layout)
             GlobalStates.overviewOpen = true
         }
