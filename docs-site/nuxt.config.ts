@@ -57,6 +57,10 @@ export default defineNuxtConfig({
   // Social images are drawn only while prerendering, which this site doesn't do.
   ogImage: { enabled: false },
 
+  routeRules: {
+    "/images/**": { headers: { "cache-control": "public, max-age=300, must-revalidate" } },
+  },
+
   nitro: {
     /*
      * Rendered on request, not prerendered: a prerendered page would carry the
@@ -69,7 +73,10 @@ export default defineNuxtConfig({
     // The installer scripts, served by server/routes/{install.sh,i,uninstall.sh,u}.
     serverAssets: [{ baseName: "installer", dir: fileURLToPath(new URL("../anod/installer", import.meta.url)) }],
     publicAssets: [
-      { dir: fileURLToPath(new URL("../docs/images", import.meta.url)), baseURL: "/images", maxAge: 60 * 60 * 24 * 7 },
+      // Their names don't change when they're retaken, so no long-lived
+      // "immutable" caching (a week-old copy hid a retaken clip): maxAge 0
+      // and the routeRules header below, which revalidates after 5 minutes.
+      { dir: fileURLToPath(new URL("../docs/images", import.meta.url)), baseURL: "/images", maxAge: 0 },
     ],
   },
 });

@@ -83,39 +83,64 @@ PanelWindow {
 
                     SettingsSearchButton { Layout.bottomMargin: 6 }
 
-                    Repeater {
-                        model: SettingsRegistry.pages
+                    // The pages scroll when they don't fit (14 of them were
+                    // taller than the card, hiding the last one and Reload).
+                    StyledFlickable {
+                        id: navFlick
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        contentHeight: navColumn.implicitHeight
+                        clip: true
+                        // Keep the current page's entry in view.
+                        function reveal() {
+                            const b = navRepeater.itemAt(GlobalStates.settingsPage)
+                            if (!b || navFlick.height <= 0) return
+                            const max = Math.max(0, navFlick.contentHeight - navFlick.height)
+                            if (b.y < navFlick.contentY) navFlick.contentY = Math.max(0, b.y - 8)
+                            else if (b.y + b.height > navFlick.contentY + navFlick.height)
+                                navFlick.contentY = Math.min(max, b.y + b.height - navFlick.height + 8)
+                        }
+                        Connections { target: GlobalStates; function onSettingsPageChanged() { Qt.callLater(navFlick.reveal) } }
+                        onHeightChanged: Qt.callLater(navFlick.reveal)
+                        ColumnLayout {
+                            id: navColumn
+                            width: parent.width
+                            spacing: 4
+                            Repeater {
+                                id: navRepeater
+                                model: SettingsRegistry.pages
 
-                        RippleButton {
-                            required property var modelData
-                            required property int index
-                            Layout.fillWidth: true
-                            implicitHeight: 40
-                            buttonRadius: Appearance?.rounding.small ?? 8
-                            toggled: GlobalStates.settingsPage === index
-                            colBackgroundToggled: Appearance?.colors.colSecondaryContainer ?? "#E8DEF8"
-
-                            contentItem: RowLayout {
-                                anchors { leftMargin: 12; rightMargin: 12 }
-                                spacing: 8
-                                MaterialSymbol {
-                                    text: modelData.icon; iconSize: 20
-                                    fill: GlobalStates.settingsPage === index ? 1 : 0
-                                    color: GlobalStates.settingsPage === index ? Appearance?.m3colors.m3onSecondaryContainer : Appearance?.m3colors.m3onBackground
-                                }
-                                StyledText {
-                                    text: modelData.name
-                                    font.pixelSize: Appearance?.font.pixelSize.small ?? 14
+                                RippleButton {
+                                    required property var modelData
+                                    required property int index
                                     Layout.fillWidth: true
-                                }
-                                SettingsErrorBadge { visible: modelData.name === "Home" && count > 0 }
-                            }
+                                    implicitHeight: 40
+                                    buttonRadius: Appearance?.rounding.small ?? 8
+                                    toggled: GlobalStates.settingsPage === index
+                                    colBackgroundToggled: Appearance?.colors.colSecondaryContainer ?? "#E8DEF8"
 
-                            onClicked: GlobalStates.settingsPage = index
+                                    contentItem: RowLayout {
+                                        anchors { leftMargin: 12; rightMargin: 12 }
+                                        spacing: 8
+                                        MaterialSymbol {
+                                            text: modelData.icon; iconSize: 20
+                                            fill: GlobalStates.settingsPage === index ? 1 : 0
+                                            color: GlobalStates.settingsPage === index ? Appearance?.m3colors.m3onSecondaryContainer : Appearance?.m3colors.m3onBackground
+                                        }
+                                        StyledText {
+                                            text: modelData.name
+                                            font.pixelSize: Appearance?.font.pixelSize.small ?? 14
+                                            Layout.fillWidth: true
+                                        }
+                                        SettingsErrorBadge { visible: modelData.name === "Home" && count > 0 }
+                                    }
+
+                                    onClicked: GlobalStates.settingsPage = index
+                                }
+                            }
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
 
                     // Reload button
                     RippleButton {
@@ -137,6 +162,10 @@ PanelWindow {
                 id: pageFlickable
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                // Inside the card's edge, so a page is cut (and fades) clear
+                // of the border instead of running into it.
+                Layout.topMargin: 10
+                Layout.bottomMargin: 10
                 contentHeight: contentColumn.implicitHeight
                 clip: true
 
@@ -149,6 +178,7 @@ PanelWindow {
                         id: pageLoader
                         Layout.fillWidth: true
                         Layout.margins: 20
+                        Layout.topMargin: 10
                         sourceComponent: {
                             switch (SettingsRegistry.pages[GlobalStates.settingsPage]?.name) {
                                 case "General": return generalPage
