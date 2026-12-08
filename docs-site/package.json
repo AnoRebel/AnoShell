@@ -11,9 +11,9 @@
     "test": "bun test lib"
   },
   "dependencies": {
-    "@nuxt/content": "3.16.2",
-    "@videojs/html": "10.3.0",
-    "docus": "5.15.0",
-    "nuxt": "4.6.1"
+    "@nuxt/content": "3.17.0",
+    "@videojs/html": "10.8.0",
+    "docus": "5.15.1",
+    "nuxt": "4.7.1"
   }
 }

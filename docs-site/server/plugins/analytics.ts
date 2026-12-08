@@ -1,3 +1,5 @@
+import { defineNitroPlugin } from "nitropack/runtime";
+
 /**
  * Umami and Rybbit, when their site ids are set (Dokploy's environment, read
  * when the container starts, as in the portfolio and mapcn sites). Unset → no

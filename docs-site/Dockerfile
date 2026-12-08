@@ -8,11 +8,11 @@
 # the branch the image was built from, which is also the branch its links into
 # the repository point at. No secrets are needed, at build or at run time.
 
-FROM node:24.22.0-bookworm-slim AS build
+FROM node:26.14.0-bookworm-slim AS build
 
 # Bun installs; Node runs the build, because the content layer indexes the
 # pages with node:sqlite.
-COPY --from=oven/bun:1.4.3-debian /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=oven/bun:1.4.5-debian /usr/local/bin/bun /usr/local/bin/bun
 
 WORKDIR /src/docs-site
 COPY docs-site/package.json docs-site/bun.lock ./
@@ -32,7 +32,7 @@ ARG DOCS_VERSION=main
 ENV DOCS_VERSION=$DOCS_VERSION
 RUN bun run build
 
-FROM node:24.22.0-bookworm-slim
+FROM node:26.14.0-bookworm-slim
 
 WORKDIR /app
 # The server writes its content index under .data on first start.

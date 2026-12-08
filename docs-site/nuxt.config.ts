@@ -24,6 +24,9 @@ export default defineNuxtConfig({
 
   compatibilityDate: "2026-10-01",
 
+  // Our server files import explicitly (nuxt/server, nitropack/runtime). experimental.nitroAutoImports
+  // stays on: Docus is a layer, and its server/plugins/agent-discovery.ts (5.15.1) relies on it.
+
   site: {
     name: "AnoShell",
     url: versions.find((entry) => entry.version === version)?.url,
