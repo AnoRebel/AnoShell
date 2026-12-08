@@ -132,7 +132,8 @@ Each file's header says how to check it
 ([compositors](compositors.md#bundled-configs)). Their Super+Ctrl+R runs
 `anos restart`.
 
-Your own compositor config: `exec-once = anos start` (Hyprland),
+Your own compositor config: `hl.exec_cmd("anos start")` (Hyprland's Lua
+config; `exec-once = anos start` in hyprlang),
 `spawn-at-startup "anos start"` (niri), `exec anos start` (sway). If its startup
 `PATH` lacks `~/.local/bin`, give the full path. To run just the shell
 without anod: `qs -c ano`, after raising the open-file limit
@@ -150,6 +151,17 @@ anos doctor
 
 It checks required and optional dependencies, your config, the sockets, the
 last crash and competing wallpaper rotators, and exits 1 on any failure.
+
+AnoShell starts no keyring of its own: apps that store passwords (browsers,
+mail, Git credential helpers) need a Secret Service running, and `anos doctor`
+warns when none answers. [oo7](https://github.com/linux-credentials/oo7) is a
+small one with a user service:
+
+```sh
+systemctl --user enable --now oo7-daemon.service
+```
+
+gnome-keyring or KeePassXC's Secret Service work as well; run one, not two.
 
 ## Uninstalling
 

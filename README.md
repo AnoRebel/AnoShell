@@ -227,7 +227,7 @@ Ctrl+K → "lyrics"         → lyrics.dir                   → Services · Lyr
 Ctrl+K → "wallpaper rot"  → background.randomize         → Appearance · Wallpaper Rotation
 ```
 
-Each page also has a per-page "Reset" affordance in its header (only visible when that page has overridden any keys), and AboutPage has a global "Reset every setting" card. Both reset paths target only the user delta at `~/.config/anoshell/config.json`; bundled defaults are never written to.
+Each page also has a per-page "Reset" affordance in its header (only visible when that page has overridden any keys), and the Home page (`AboutPage.qml`) has a global "Reset every setting" card. Both reset paths target only the user delta at `~/.config/anoshell/config.json`; bundled defaults are never written to.
 
 ### How config persistence works
 
@@ -271,18 +271,18 @@ You can edit the user file directly if you prefer JSON over the GUI. The shell w
 
 ### Settings pages
 
-The Settings UI has 14 pages, opening on About, each owning a set of top-level config keys. The "Reset" header button on each page only clears keys it owns; the global "Reset every setting" card on the About page wipes the entire user delta.
+The Settings UI has 14 pages, opening on Home, each owning a set of top-level config keys. Search (`Ctrl+K`, or just start typing) takes plain words — "make the bar smaller", "square corners" — as well as config keys. The "Reset" header button on each page only clears keys it owns; the global "Reset every setting" card on the Home page wipes the entire user delta.
 
 | Page         | Owns                                                                                     | What you'll find there |
 |--------------|------------------------------------------------------------------------------------------|------------------------|
-| About        | `user`                                                                                   | Presets, export/import, backup & restore (through anod, same archives as `anos backup`), avatar picker, system info, the shell's QML errors (Errors card; their count shows on About in the page list), credits, global "Reset every setting" card |
+| Home         | `user`                                                                                   | Quick settings (dark/light, patterns, rounded corners, text size, wallpaper), presets, export/import, backup & restore (through anod, same archives as `anos backup`), avatar picker, system info, the shell's QML errors (Errors card; their count shows on Home in the page list), credits, global "Reset every setting" card |
 | General      | `audio`, `battery`, `time`, `notifications`, `interactions`, `sounds.*` (but `theme`), `session` | Volume protection, battery thresholds (with ordering warning), clock/date format with live preview, notification timeout/silent/max popups and per-app rules, logout & shutdown confirmation, scroll speed |
 | Modules      | `enabledPanels`, `panelFamily`, `osd`, `screenCorners`, `revolver`, `pet`, `altSwitcher`, `apps`, `focusTime`, `taskView`, `media`, `compositor`, `displayManager`, `display.primaryMonitor`, `sounds.theme`, `bar.morphingPanels` | Searchable + categorised module enable/disable, OSD indicators, hot corners, app launcher options, compositor fallback, panel-family picker, advanced toggles |
 | Bar          | `bar`, `bars`, `tray`                                                                    | A live preview of the bar, pill and dock you drag things in; edge picker, per-group module chips, click/scroll actions, layout sliders, weather, tray pinning |
 | Dock         | `dock`                                                                                   | Position, style (pill/macOS), sizing, hover-reveal, window previews, pinned apps and their order |
 | Sidebars     | `sidebar`                                                                                | Behavior toggles (instant open, keep loaded), right-sidebar widget picker with empty-state warning, quick-slider sub-toggles |
 | AnoSpot      | `anoSpot`                                                                                | Position, per-widget visibility, click bindings, event border animation, drag/drop config + custom drop actions |
-| Appearance   | `appearance`, `background`, `animations`                                                 | Theme source (Material You / static) with hover-preview, font picker, bezel preview, animation speed, wallpaper rotation |
+| Appearance   | `appearance`, `background`, `animations`                                                 | Theme source (Material You / static) with hover-preview, Corners (on/off, roundness, a size per place), Fonts (six families, text size, a font per place), bezel preview, animation speed, wallpaper rotation |
 | Overview     | `overview`, `scrolling`                                                                  | AnoView layout selector (11 cards); scrolling workspaces; infinite desktop |
 | Services     | `ai`, `autostart`, `gameMode`, `performance`, `powerProfiles`, `network`, `vpn`, `nightLight`, `lyrics`, `calendar`, `resources`, `light`, `shell`, `weather` | Toggle and configure every optional service (see Optional services below) |
 | Displays     | `cursor`, `icons`                                                                        | Monitor arrangement, mode, scale, rotation, VRR and profiles (through anod), cursor and icon themes |

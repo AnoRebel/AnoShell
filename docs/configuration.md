@@ -38,14 +38,14 @@ to date with `anos config migrate` (see [The `anos` CLI](cli.md#config)).
 Open Settings with `anos ipc call settings toggle` (bound to `Super+,` in the
 bundled Hyprland config), or as a standalone window with
 `qs -n -p ~/.config/quickshell/ano/settings.qml`. Both use the same pages and
-open on About. `anod/install.sh` also adds **AnoShell Settings** to your app
+open on Home. `anod/install.sh` also adds **AnoShell Settings** to your app
 launcher (`~/.local/share/applications/anoshell-settings.desktop`). The
 standalone window has its own app id, `anoshell-settings`, and icon; the
 bundled Hyprland and niri configs float it.
 
 | Page | Config keys it owns |
 |---|---|
-| About | `user` |
+| Home | `user` |
 | General | `audio`, `battery`, `time`, `notifications`, `interactions`, `sounds.battery`, `sounds.volume`, `sounds.login`, `sounds.notifications`, `sounds.panels`, `sounds.alerts`, `sounds.alertThreshold`, `sounds.alertGap`, `session` |
 | Modules | `disabledPanels`, `panelFamily`, `familyTransitionAnimation`, `osd`, `screenCorners`, `revolver`, `altSwitcher`, `apps`, `focusTime`, `taskView`, `media`, `compositor`, `hacks`, `displayManager`, `display.primaryMonitor`, `sounds.theme`, `bar.morphingPanels` |
 | Bar | `bar`, `bars`, `tray` |
@@ -60,19 +60,30 @@ bundled Hyprland and niri configs float it.
 | Atelier | `atelier` |
 | Actions | `actions` |
 
+- **Home** comes first, with **Quick settings**: dark or light, patterns on
+  surfaces (off: plain colour everywhere), rounded corners, text size and a
+  wallpaper picker. Your profile, the shell's details and the credits follow.
+
+  ![Settings, Home page](images/settings-home.webp)
 - **Search** at the top of the page list (or `Ctrl+K`) searches every setting
-  by its label, description or config key, ignoring case, punctuation and
-  spaces ("wifi" finds Wi-Fi); Enter jumps to the card that owns it. Typing a
-  letter or digit while no field has focus starts a search with it.
+  and card in plain words: "make the bar smaller" puts Bar height first,
+  "square corners" finds the corner switch, "dark mode" the mode. Filler words
+  are dropped, common words find their setting's terms, and a card's own title
+  ("Bar layout") goes straight to the card. Config keys work too, ignoring
+  case, punctuation and spaces ("wifi" finds Wi-Fi). Enter jumps to the card
+  that owns the result. Typing a letter or digit while no field has focus
+  starts a search with it.
+
+  ![Settings search: "make the bar smaller"](images/settings-search.webp)
 - `Ctrl+1` … `Ctrl+9` jump to a page; `Esc` closes.
 - `Ctrl+Z` undoes the last change made while Settings is open, resets
   included (up to 50), and a toast names the key. A key that was at its
   default goes back out of your file. A text field with focus undoes its own
   text first. `qs -c ano ipc call config undo` does the same, and
   `config reset <key>` puts one key back to its default.
-- **About → Errors** lists the QML warnings and errors the running shell
+- **Home → Errors** lists the QML warnings and errors the running shell
   logged, deduplicated with counts (newest first; Refresh, and every 10 s
-  while it's open). Their number shows next to About in the page list. It
+  while it's open). Their number shows next to Home in the page list. It
   reads Quickshell's log through anod (`shell.errors`), so it needs anod;
   `anos doctor` reports the same count.
 - **Previews you can edit** sit at the top of some pages and change the real
@@ -94,8 +105,47 @@ bundled Hyprland and niri configs float it.
 
   [Watch the bar dragged to another edge in the preview (WebM)](images/bar-preview.webm)
 - Each page's **Reset** clears only the keys that page owns from your delta.
-  **Reset every setting** on the About page clears the whole delta. Neither
+  **Reset every setting** on the Home page clears the whole delta. Neither
   writes defaults into your file.
+
+
+### Corners and fonts
+
+**Appearance → Corners** sets how round everything is: **Rounded corners**
+off makes every corner square (pills and switches stay round), **Roundness**
+scales every corner on top of the look's own shape, and **By place** gives
+panels, popups and menus, desktop pieces, the bar, the dock and app windows a
+size of their own (far left: follow the setting above). App windows means the
+compositor's window rounding, which anod sets on Hyprland, niri and mango
+(`appearance.radius`).
+
+![Settings → Appearance → Corners](images/settings-corners.webp)
+
+**Appearance → Fonts** works the same way: a main, title, numbers, monospace,
+reading and expressive font, one **Text size** for every text in the shell,
+and **By place** fonts for the bar, panels, popups and menus, desktop
+pieces and the dock (empty: the main font). Each picker lists your installed fonts, shows
+each in its own face, and flags a name that isn't installed (aliases such as
+`JetBrainsMono NF` count) (`appearance.fonts`).
+
+![Settings → Appearance → Fonts](images/settings-fonts.webp)
+
+### Memory
+
+Panels are built when you open them and freed when you're done with them,
+so a long session doesn't keep every panel you ever opened in memory:
+
+- The sidebars, the control panel and the overview stay built while open and
+  for 90 seconds after closing, so reopening them is instant; then they're
+  freed. When the system runs low on memory (under 768 MB or 10% available,
+  whichever is more) a closed one is freed at once.
+- Settings is freed 30 seconds after it closes.
+- **Sidebars → Keep left / right sidebar loaded** keeps a sidebar built all
+  the time, for instant opens at the cost of its memory
+  (`sidebar.keepLeftSidebarLoaded`, `sidebar.keepRightSidebarLoaded`).
+- `anos doctor` warns when the shell has piled up memory over a long session
+  (Qt's JavaScript heap leaving freed blocks behind) and suggests
+  `anos restart`.
 
 ## Bars
 
