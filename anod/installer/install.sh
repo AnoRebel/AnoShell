@@ -271,6 +271,16 @@ link_bundled() { # link_bundled NAME
         run ln -s -- "$src" "$dst"
     done < <(comp_files "$1")
 }
+# sway / mango: the bundled configs include anod's generated binds; seed the
+# default set now so the first login has them (anod rewrites it from Settings).
+seed_binds() { # seed_binds NAME
+    local f
+    case "$1" in sway|mango) ;; *) return 0 ;; esac
+    f="$XDG_CONFIG_HOME/$1/ano-managed-binds.conf"
+    [[ -e "$f" ]] && return 0
+    run mkdir -p "$(dirname "$f")"
+    run cp -- "$dir/external/$1/ano-binds.conf" "$f" && record file "$f"
+}
 # Your own config keeps working with AnoShell's settings (displays, cursor,
 # corners, scrolling) through one include at its END, so ours wins. Added once,
 # with a marker line; uninstall.sh removes exactly these lines.
@@ -306,7 +316,7 @@ if (( ${#compositors[@]} )) || (( ask_compositors )); then
     if (( ${#compositors[@]} )); then
         for c in "${compositors[@]}"; do
             [[ -n "${comp_cmd[$c]:-}" ]] || { warn "unknown compositor $c"; continue; }
-            link_bundled "$c"
+            link_bundled "$c"; seed_binds "$c"
         done
     else
         found=0
@@ -314,7 +324,7 @@ if (( ${#compositors[@]} )) || (( ask_compositors )); then
             have "${comp_cmd[$c]}" || continue
             found=1
             if ask "Use AnoShell's bundled $c config? (yours is moved aside and restored by uninstall.sh)" n; then
-                link_bundled "$c"
+                link_bundled "$c"; seed_binds "$c"
             else
                 note "$c: add \`anos start\` to its startup yourself (docs: Installation)"
             fi

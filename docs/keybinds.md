@@ -1,12 +1,21 @@
 # Keybinds
 
 AnoShell keeps **one keybind set** for every compositor. Each bind maps a key
-chord to an action. From that set anod writes Hyprland's and niri's bind files,
-so a chord does the same thing on both.
+chord to an action. From that set anod writes the bind files for Hyprland,
+niri, sway and mango, so a chord does the same thing on each of them.
 
 - **Neutral actions:** close a window, focus or move left/right/up/down, go to
   or move a window to workspace N, toggle a shell panel, run a command, and so
-  on. On Hyprland they render as `hl.bind(…)`, on niri as `binds { … }`.
+  on. On Hyprland they render as `hl.bind(…)`, on niri as `binds { … }`, on
+  sway as `bindsym` lines (`~/.config/sway/ano-managed-binds.conf`) and on
+  mango as `bind=` lines (`~/.config/mango/ano-managed-binds.conf`). The
+  bundled sway and mango configs include those files and keep only their own
+  extras (media keys with fallbacks, layout toggles); anod writes them on
+  first start, and the installer seeds them when it links a bundled config.
+- **Not on sway / mango:** pointer and scroll-wheel binds, and actions the
+  compositor lacks (sway: maximize and the scrolling-column actions; mango:
+  centring, tabs and the column actions). A mango command can't contain a
+  comma; such a bind is left out with a comment.
 - **Compositor-only actions:** a niri column operation or a Hyprland global
   shortcut are kept as that compositor's own action and generated only there.
   `anos keybinds list` shows which compositor each bind is for.

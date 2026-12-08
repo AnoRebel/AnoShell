@@ -152,7 +152,7 @@ ColumnLayout {
 
     SettingsPageHeader {
         title: "Keybinds"
-        subtitle: "Keyboard layouts, and one set of keybinds for Hyprland and niri · search, add, change, remove, reset"
+        subtitle: "Keyboard layouts, and one set of keybinds for Hyprland, niri, sway and mango · search, add, change, remove, reset"
         configRoots: ["keyboard"]
     }
 

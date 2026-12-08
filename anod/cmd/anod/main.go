@@ -555,7 +555,23 @@ func main() {
 	srv.Handle("reader.status", func(json.RawMessage) (any, error) { return rd.Status(), nil })
 	srv.Handle("reader.stop", func(json.RawMessage) (any, error) { rd.StopPlayback(); return true, nil })
 
-	// Keybinds (Settings → Keybinds): one set, rendered for Hyprland and niri.
+	// sway / mango: the bundled configs include the generated binds; write
+	// them on first start so a first login has the shared set.
+	go func() {
+		d, err := keybinds.LoadDefaults()
+		if err != nil {
+			return
+		}
+		p := keybinds.DefaultPaths()
+		o, _ := keybinds.LoadOverrides(p.Overrides)
+		if wrote, err := keybinds.EnsureTiling(p, keybinds.Effective(d, o)); err != nil {
+			log.Printf("keybinds: %v", err)
+		} else if wrote {
+			_ = keybinds.Reload()
+		}
+	}()
+
+	// Keybinds (Settings → Keybinds): one set, rendered for Hyprland, niri, sway and mango.
 	kbApply := func(o keybinds.Overrides) (any, error) {
 		d, err := keybinds.LoadDefaults()
 		if err != nil {

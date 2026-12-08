@@ -164,7 +164,7 @@ xd="$C/hypr/xdph.conf"
 # Compositor includes it writes. Hyprland's and niri's includes are optional
 # (pcall / optional=true) and mango's source_optional; a sway include is the
 # user's own line, so that file stays while something includes it.
-for m in "$C/hypr/ano-managed.lua" "$C/hypr/ano-managed-binds.lua" "$C/niri/ano-managed.kdl" "$C/niri/ano-managed-binds.kdl" "$C/mango/ano-managed.conf"; do rmf "$m"; done
+for m in "$C/hypr/ano-managed.lua" "$C/hypr/ano-managed-binds.lua" "$C/niri/ano-managed.kdl" "$C/niri/ano-managed-binds.kdl" "$C/mango/ano-managed.conf" "$C/mango/ano-managed-binds.conf" "$C/sway/ano-managed-binds.conf"; do rmf "$m"; done
 if [[ -f "$C/sway/ano-managed.conf" ]]; then
     if grep -rqs --exclude=ano-managed.conf 'ano-managed.conf' "$C/sway"; then warn "${C/#$HOME/\~}/sway/ano-managed.conf kept: your sway config includes it (remove the include, then the file)"
     else rmf "$C/sway/ano-managed.conf"; fi

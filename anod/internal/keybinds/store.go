@@ -54,21 +54,25 @@ func configHome() string {
 
 // Paths are the files ano owns or touches.
 type Paths struct {
-	Overrides string // ~/.config/anoshell/keybinds.json
-	HyprBinds string // ~/.config/hypr/ano-managed-binds.lua
-	NiriBinds string // ~/.config/niri/ano-managed-binds.kdl
-	HyprMain  string // ~/.config/hypr/hyprland.lua
-	NiriMain  string // ~/.config/niri/config.kdl
+	Overrides  string // ~/.config/anoshell/keybinds.json
+	HyprBinds  string // ~/.config/hypr/ano-managed-binds.lua
+	NiriBinds  string // ~/.config/niri/ano-managed-binds.kdl
+	SwayBinds  string // ~/.config/sway/ano-managed-binds.conf
+	MangoBinds string // ~/.config/mango/ano-managed-binds.conf
+	HyprMain   string // ~/.config/hypr/hyprland.lua
+	NiriMain   string // ~/.config/niri/config.kdl
 }
 
 func DefaultPaths() Paths {
 	c := configHome()
 	return Paths{
-		Overrides: filepath.Join(c, "anoshell", "keybinds.json"),
-		HyprBinds: filepath.Join(c, "hypr", "ano-managed-binds.lua"),
-		NiriBinds: filepath.Join(c, "niri", "ano-managed-binds.kdl"),
-		HyprMain:  filepath.Join(c, "hypr", "hyprland.lua"),
-		NiriMain:  filepath.Join(c, "niri", "config.kdl"),
+		Overrides:  filepath.Join(c, "anoshell", "keybinds.json"),
+		HyprBinds:  filepath.Join(c, "hypr", "ano-managed-binds.lua"),
+		NiriBinds:  filepath.Join(c, "niri", "ano-managed-binds.kdl"),
+		SwayBinds:  filepath.Join(c, "sway", "ano-managed-binds.conf"),
+		MangoBinds: filepath.Join(c, "mango", "ano-managed-binds.conf"),
+		HyprMain:   filepath.Join(c, "hypr", "hyprland.lua"),
+		NiriMain:   filepath.Join(c, "niri", "config.kdl"),
 	}
 }
 
@@ -164,7 +168,22 @@ func Generate(p Paths, binds []Bind, helpers string) (hyprChanged, niriChanged b
 			return
 		}
 	}
-	niriChanged, err = write(p.NiriBinds, kdl)
+	if niriChanged, err = write(p.NiriBinds, kdl); err != nil {
+		return
+	}
+	// sway and mango: written where that compositor has a config folder
+	// (never creating one for a compositor you don't use).
+	for _, f := range []struct{ path, text string }{{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, MangoConf(binds)}} {
+		if f.path == "" {
+			continue
+		}
+		if _, serr := os.Stat(filepath.Dir(f.path)); serr != nil {
+			continue
+		}
+		if _, err = write(f.path, f.text); err != nil {
+			return
+		}
+	}
 	return
 }
 
@@ -226,6 +245,9 @@ func Migrated(p Paths) bool {
 // re-reads its config; niri watches included files itself. Before migration
 // the files aren't included, so there is nothing to reload.
 func Reload() error {
+	if os.Getenv("SWAYSOCK") != "" { // sway's binds are always ours (bundled config includes them)
+		return exec.Command("swaymsg", "reload").Run()
+	}
 	if !Migrated(DefaultPaths()) {
 		return nil
 	}
@@ -285,4 +307,27 @@ func hasLine(src, line string) bool {
 		}
 	}
 	return false
+}
+
+// EnsureTiling writes the sway / mango bind files that are missing (where
+// that compositor has a config folder) and reports whether it wrote any: the
+// bundled configs include them, so a first login gets the shared binds.
+func EnsureTiling(p Paths, binds []Bind) (bool, error) {
+	wrote := false
+	for _, f := range []struct{ path, text string }{{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, MangoConf(binds)}} {
+		if f.path == "" {
+			continue
+		}
+		if _, err := os.Stat(filepath.Dir(f.path)); err != nil {
+			continue
+		}
+		if _, err := os.Stat(f.path); err == nil {
+			continue
+		}
+		if err := writeAtomic(f.path, []byte(f.text), 0o644); err != nil {
+			return wrote, err
+		}
+		wrote = true
+	}
+	return wrote, nil
 }
