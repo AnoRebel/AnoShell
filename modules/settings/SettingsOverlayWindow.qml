@@ -53,12 +53,11 @@ PanelWindow {
             anchors.fill: parent
             spacing: 0
 
-            // Navigation rail
-            Rectangle {
+            // Navigation rail: no fill of its own, so the card's colour and
+            // pattern run under both sides (a flat block here broke them).
+            Item {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 200
-                color: Appearance?.colors.colLayer1 ?? "#E5E1EC"
-                radius: settingsCard.radius
 
                 ColumnLayout {
                     anchors { fill: parent; margins: 10 }

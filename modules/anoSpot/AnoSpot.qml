@@ -206,10 +206,6 @@ Scope {
             }
             readonly property bool holdsScratchpad: grownTarget === "scratchpad"
             onHoldsScratchpadChanged: if (!holdsScratchpad) Scratchpad.open = false
-            // The envelope's width while big: the widest grow since it started
-            // (grownTarget empties before the shrink has finished).
-            property real _bigW: 0
-            onGrownTargetChanged: if (grownTarget) _bigW = Math.max(_bigW, grownW) // switching targets: still springing from the wider one
             readonly property real grownH: Math.min(_maxH, (grownLoader.item?.implicitHeight ?? 200) + 32)
             // Springs between resting and grown geometry.
             // Transient (volume, notification, …): on the focused screen only.
@@ -223,28 +219,32 @@ Scope {
             property real _h: grown ? grownH : root.isVertical ? (transientShown ? Math.max(length, 120) : length) : root.heightPx
             // Only while growing/shrinking: resting length already springs.
             property bool _growing: false
-            onGrownChanged: { if (grown) _big = true; _growing = true; growSettle.restart() }
+            onGrownChanged: { _growing = true; growSettle.restart() }
             onTransientShownChanged: { _growing = true; growSettle.restart() }
             // The tween's length plus a margin (was a 1.4 s guess).
-            Timer { id: growSettle; interval: AnimationConfig.scaledDuration(450) + 60; onTriggered: { spotWindow._growing = false; if (!spotWindow.grown) { spotWindow._big = false; spotWindow._bigW = 0 } else spotWindow._bigW = spotWindow.grownW } }
+            Timer { id: growSettle; interval: AnimationConfig.scaledDuration(450) + 60; onTriggered: spotWindow._growing = false }
             // Always animated (after the first appearance): gating on _growing lost
             // the race with the new size in the same turn, so the morph jumped.
             // Grow on the expressive curve, shrink on the accelerate one.
             Behavior on _w { id: wMotion; enabled: spotWindow._animated; MotionSpring { token: Math.abs(wMotion.targetValue - (root.isVertical ? root.heightPx : spotWindow.length)) < 0.5 ? "settle" : "liquid" } }
             Behavior on _h { id: hMotion; enabled: spotWindow._animated; MotionSpring { token: Math.abs(hMotion.targetValue - (root.isVertical ? spotWindow.length : root.heightPx)) < 0.5 ? "settle" : "liquid" } }
-            readonly property real cornerRadius: grown ? Appearance.rounding.windowRounding : Math.min(_w, _h) / 2
+            // Grown: the panels' rounding. Shrinking: the rounding grows with the
+            // shrinking size up to the pill's round ends, with no jump to an oval.
+            readonly property real cornerRadius: Math.min(Math.min(_w, _h) / 2,
+                grown ? Appearance.rounding.windowRounding : Math.max(Appearance.rounding.windowRounding, root.heightPx / 2))
 
             // ── Envelope ────────────────────────────────────────────────────
-            // The window keeps a fixed size while the pill animates inside it
-            // (pillBody): resizing a Wayland surface every frame is a configure
-            // round trip per frame, which made every pill animation stutter.
-            // It only changes when a grow starts (to the grow size) and after
-            // a shrink has settled (back to the resting size).
-            property bool _big: false
+            // The window keeps one fixed size, big enough for the largest grow,
+            // while the pill animates inside it (pillBody); the input mask is
+            // the pill, so the rest is click-through. Resizing a Wayland
+            // surface every frame stuttered, and resizing it once at the start
+            // of a grow showed a blank frame (the surface moved before its new
+            // content), so it never resizes now.
             readonly property real _screenAlong: (root.isVertical ? modelData?.height : modelData?.width) ?? 1080
             readonly property real _maxAlong: Math.min(Math.max(root.widthPx, 460), _screenAlong - 40)
-            readonly property real _envW: !root.isVertical ? Math.max(_maxAlong, _big ? _bigW : 0) : (_big ? Math.max(_maxAlong, _bigW) : root.heightPx)
-            readonly property real _envH: !root.isVertical ? (_big ? _maxH : root.heightPx) : (_big ? _maxH : _maxAlong)
+            readonly property real _maxGrownW: Math.min(760, (modelData?.width ?? 1280) - 32)
+            readonly property real _envW: Math.max(_maxAlong, _maxGrownW)
+            readonly property real _envH: !root.isVertical ? _maxH : Math.max(_maxH, _maxAlong)
             // Exclusive while grown, so Escape works right after the click that
             // grew it (OnDemand only focuses on a later click).
             WlrLayershell.keyboardFocus: grown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -596,6 +596,16 @@ Scope {
 
                 // Resting faces (status, media, spectrum, lyrics): swipe or
                 // shift-wheel to switch; the capsule morphs to the face.
+                // The faces keep the resting pill's box, pinned to the edge, so
+                // on a grow they fade out where they were instead of riding to
+                // the middle of the growing card.
+                Item {
+                    id: faceBox
+                    width: root.isVertical ? Math.min(parent.width, root.heightPx) : Math.min(parent.width, spotWindow.length)
+                    height: root.isVertical ? Math.min(parent.height, spotWindow.length) : Math.min(parent.height, root.heightPx)
+                    x: root.position === "right" ? parent.width - width : root.position === "left" ? 0 : Math.round((parent.width - width) / 2)
+                    y: root.position === "bottom" ? parent.height - height : root.position === "top" ? 0 : Math.round((parent.height - height) / 2)
+                }
                 AnoSpotFaces {
                     id: faceView
                     opacity: spotWindow.grown || spotWindow.transientShown ? 0 : 1
@@ -606,7 +616,7 @@ Scope {
                         PauseAnimation { duration: faceView.opacity < 0.5 ? AnimationConfig.scaledDuration(90) : 0 }
                         NumberAnimation { duration: AnimationConfig.scaledDuration(faceView.opacity < 0.5 ? 160 : 90) }
                     } }
-                    anchors.fill: parent
+                    anchors.fill: faceBox
                     anchors.margins: 6
                     // Reserve space for the drag handle on the leading edge
                     anchors.leftMargin: !root.isVertical && root.draggable ? 18 : 6
