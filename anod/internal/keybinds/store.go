@@ -54,25 +54,27 @@ func configHome() string {
 
 // Paths are the files ano owns or touches.
 type Paths struct {
-	Overrides  string // ~/.config/anoshell/keybinds.json
-	HyprBinds  string // ~/.config/hypr/ano-managed-binds.lua
-	NiriBinds  string // ~/.config/niri/ano-managed-binds.kdl
-	SwayBinds  string // ~/.config/sway/ano-managed-binds.conf
-	MangoBinds string // ~/.config/mango/ano-managed-binds.conf
-	HyprMain   string // ~/.config/hypr/hyprland.lua
-	NiriMain   string // ~/.config/niri/config.kdl
+	Overrides    string // ~/.config/anoshell/keybinds.json
+	HyprBinds    string // ~/.config/hypr/ano-managed-binds.lua
+	NiriBinds    string // ~/.config/niri/ano-managed-binds.kdl
+	SwayBinds    string // ~/.config/sway/ano-managed-binds.conf
+	MangoBinds   string // ~/.config/mango/ano-managed-binds.conf
+	UmbrielBinds string // ~/.config/umbriel/ano-managed-binds.toml
+	HyprMain     string // ~/.config/hypr/hyprland.lua
+	NiriMain     string // ~/.config/niri/config.kdl
 }
 
 func DefaultPaths() Paths {
 	c := configHome()
 	return Paths{
-		Overrides:  filepath.Join(c, "anoshell", "keybinds.json"),
-		HyprBinds:  filepath.Join(c, "hypr", "ano-managed-binds.lua"),
-		NiriBinds:  filepath.Join(c, "niri", "ano-managed-binds.kdl"),
-		SwayBinds:  filepath.Join(c, "sway", "ano-managed-binds.conf"),
-		MangoBinds: filepath.Join(c, "mango", "ano-managed-binds.conf"),
-		HyprMain:   filepath.Join(c, "hypr", "hyprland.lua"),
-		NiriMain:   filepath.Join(c, "niri", "config.kdl"),
+		Overrides:    filepath.Join(c, "anoshell", "keybinds.json"),
+		HyprBinds:    filepath.Join(c, "hypr", "ano-managed-binds.lua"),
+		NiriBinds:    filepath.Join(c, "niri", "ano-managed-binds.kdl"),
+		SwayBinds:    filepath.Join(c, "sway", "ano-managed-binds.conf"),
+		MangoBinds:   filepath.Join(c, "mango", "ano-managed-binds.conf"),
+		UmbrielBinds: filepath.Join(c, "umbriel", "ano-managed-binds.toml"),
+		HyprMain:     filepath.Join(c, "hypr", "hyprland.lua"),
+		NiriMain:     filepath.Join(c, "niri", "config.kdl"),
 	}
 }
 
@@ -171,9 +173,9 @@ func Generate(p Paths, binds []Bind, helpers string) (hyprChanged, niriChanged b
 	if niriChanged, err = write(p.NiriBinds, kdl); err != nil {
 		return
 	}
-	// sway and mango: written where that compositor has a config folder
+	// sway, mango and Umbriel (which reloads by itself): written where that compositor has a config folder
 	// (never creating one for a compositor you don't use).
-	for _, f := range []struct{ path, text string }{{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, MangoConf(binds)}} {
+	for _, f := range []struct{ path, text string }{{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, MangoConf(binds)}, {p.UmbrielBinds, UmbrielTOML(binds)}} {
 		if f.path == "" {
 			continue
 		}
@@ -314,7 +316,7 @@ func hasLine(src, line string) bool {
 // bundled configs include them, so a first login gets the shared binds.
 func EnsureTiling(p Paths, binds []Bind) (bool, error) {
 	wrote := false
-	for _, f := range []struct{ path, text string }{{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, MangoConf(binds)}} {
+	for _, f := range []struct{ path, text string }{{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, MangoConf(binds)}, {p.UmbrielBinds, UmbrielTOML(binds)}} {
 		if f.path == "" {
 			continue
 		}

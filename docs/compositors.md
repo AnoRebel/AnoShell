@@ -29,7 +29,7 @@ window focus/close and the dropdown terminal, and the shell runs on each of
 them: tested headless (sway, labwc, mango, Umbriel), panels, Settings and
 overview included. They don't have everything Hyprland and niri have: no
 runtime blur rules, cursor zoom or screen shader. Settings → Keybinds edits
-Hyprland, niri, sway and mango (labwc and Umbriel keep their bundled binds). What each adds (checked against their current docs,
+Hyprland, niri, sway, mango and Umbriel (labwc keeps its bundled binds). What each adds (checked against their current docs,
 2026-11-20):
 
 | | niri | sway | mango | Umbriel |

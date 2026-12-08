@@ -19,6 +19,7 @@ func TestBundledTilingBinds(t *testing.T) {
 	for _, c := range []struct{ path, text string }{
 		{"../../../external/sway/ano-binds.conf", SwayConf(binds)},
 		{"../../../external/mango/ano-binds.conf", MangoConf(binds)},
+		{"../../../external/umbriel/ano-binds.toml", UmbrielTOML(binds)},
 	} {
 		if os.Getenv("ANO_UPDATE_BINDS") == "1" {
 			if err := os.WriteFile(c.path, []byte(c.text), 0o644); err != nil {
@@ -69,6 +70,12 @@ func TestSwayMangoLines(t *testing.T) {
 		os.WriteFile(f, []byte(sway), 0o644)
 		if out, err := exec.Command("sway", "-C", "-c", f).CombinedOutput(); err != nil {
 			t.Errorf("sway -C rejects the binds: %v\n%s", err, out)
+		}
+	}
+	umb := UmbrielTOML(binds)
+	for _, want := range []string{`"Mod+Q" = { action = "window-close", repeat = false }`, `"Mod+3" = { action = "window-move-to-workspace 3", repeat = false }`, `"Mod+Return" = { action = "spawn foot -e sh -c \"a; b\"", repeat = false }`} {
+		if !strings.Contains(umb, want) {
+			t.Errorf("umbriel: missing %s in\n%s", want, umb)
 		}
 	}
 }

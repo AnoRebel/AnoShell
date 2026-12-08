@@ -286,7 +286,7 @@ The Settings UI has 14 pages, opening on About, each owning a set of top-level c
 | Overview     | `overview`, `scrolling`                                                                  | AnoView layout selector (11 cards); scrolling workspaces; infinite desktop |
 | Services     | `ai`, `autostart`, `gameMode`, `performance`, `powerProfiles`, `network`, `vpn`, `nightLight`, `lyrics`, `calendar`, `resources`, `light`, `shell`, `weather` | Toggle and configure every optional service (see Optional services below) |
 | Displays     | `cursor`, `icons`                                                                        | Monitor arrangement, mode, scale, rotation, VRR and profiles (through anod), cursor and icon themes |
-| Keybinds     | `keyboard`                                                                               | Search, record, add, change or remove binds (Hyprland, niri, sway, mango); keyboard layouts |
+| Keybinds     | `keyboard`                                                                               | Search, record, add, change or remove binds (Hyprland, niri, sway, mango, Umbriel); keyboard layouts |
 | Atelier      | `atelier`                                                                                | Themes, looks, pieces, plugins, lock screens, wallpapers and rices: browse, preview, install, use, undo |
 | Actions      | `actions`                                                                                | Macros: build, reorder, test and run step lists; the ring on Super+Ctrl+X (see docs/actions.md) |
 
@@ -773,7 +773,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Freeing closed panels (sidebars, control panel; Settings after 30 s) | `/proc/meminfo` (released at once when the system runs low) | kept for 90 s after closing |
 | Shell memory check (`anos doctor`) | `/proc/<qs pid>/maps` | check skipped when the shell isn't running |
 | Secret Service check (`anos doctor`) | `busctl` (systemd); a Secret Service such as oo7 (`oo7-daemon.service`) or gnome-keyring | warns with the oo7 hint |
-| Shared keybinds on sway / mango | anod writes `~/.config/{sway,mango}/ano-managed-binds.conf`; `swaymsg` reloads sway | the bundled config's own extras only; mango picks changes up on Super+R |
+| Shared keybinds on sway / mango / Umbriel | anod writes `~/.config/{sway,mango}/ano-managed-binds.conf` and `~/.config/umbriel/ano-managed-binds.toml`; `swaymsg` reloads sway, Umbriel reloads itself | the bundled config's own extras only; mango picks changes up on Super+R |
 | Atelier (Settings → Atelier, `anos atelier`) | anod running (downloads, checksums and archives in Go, no extra binaries); catalogs need the network | the page says anod isn't running; catalogs show the cached index |
 | News piece (`news`) | `curl` to `news.google.com` (RSS, no key; local news sends the place you set); source icons: Google's favicon service (`www.google.com/s2/favicons`, sends only the source's site; off with the widget's "Source icons" setting) | the widget says it couldn't reach Google News; no icons |
 | Pieces: lyrics, world clock, palette, screen time | lyrics: as the Lyrics service (`lyrics.enable`; `curl` to lrclib.net / NetEase, `find` for local `.lrc`); world clock: `coreutils` (`date`), `sh` and `tzdata` (`/usr/share/zoneinfo`); palette: `wl-clipboard` (`wl-copy`); screen time: anod running and `screenTime.enable` | the piece says what's missing; the world clock marks an unknown zone; copying does nothing |

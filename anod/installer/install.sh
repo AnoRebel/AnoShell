@@ -271,15 +271,15 @@ link_bundled() { # link_bundled NAME
         run ln -s -- "$src" "$dst"
     done < <(comp_files "$1")
 }
-# sway / mango: the bundled configs include anod's generated binds; seed the
+# sway / mango / Umbriel: the bundled configs include anod's generated binds; seed the
 # default set now so the first login has them (anod rewrites it from Settings).
 seed_binds() { # seed_binds NAME
-    local f
-    case "$1" in sway|mango) ;; *) return 0 ;; esac
-    f="$XDG_CONFIG_HOME/$1/ano-managed-binds.conf"
+    local f ext=conf
+    case "$1" in sway|mango) ;; umbriel) ext=toml ;; *) return 0 ;; esac
+    f="$XDG_CONFIG_HOME/$1/ano-managed-binds.$ext"
     [[ -e "$f" ]] && return 0
     run mkdir -p "$(dirname "$f")"
-    run cp -- "$dir/external/$1/ano-binds.conf" "$f" && record file "$f"
+    run cp -- "$dir/external/$1/ano-binds.$ext" "$f" && record file "$f"
 }
 # Your own config keeps working with AnoShell's settings (displays, cursor,
 # corners, scrolling) through one include at its END, so ours wins. Added once,
