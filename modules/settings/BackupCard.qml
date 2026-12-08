@@ -7,7 +7,7 @@ import qs.modules.common.widgets
 import qs.services
 import "."
 
-// Backup & restore (Settings → About): the same archives as `anos backup`,
+// Backup & restore (Settings → Home): the same archives as `anos backup`,
 // through anod (backup.categories/list/create/restore). A restore is two
 // steps: Preview lists the files it would write, Restore writes them and
 // keeps the ones it replaces in a pre-restore archive.

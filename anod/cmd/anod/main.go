@@ -722,7 +722,7 @@ func main() {
 	}
 	registerAtelier(srv, hb)
 
-	// Settings → About → Errors: the running shell's QML warnings and errors
+	// Settings → Home → Errors: the running shell's QML warnings and errors
 	// from Quickshell's log ({pid?}: the asking shell's own process id).
 	srv.HandleSlow("shell.errors", func(p json.RawMessage) (any, error) {
 		var req struct {

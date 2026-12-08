@@ -19,11 +19,11 @@ until **Finish**. Enter moves to the next step.
 
 **Skip** (or Esc) keeps the defaults and only records that you've seen the
 wizard (`onboarding.seen`), so it won't open again. Run it again any time with
-`anos welcome` or Settings → About → **Run welcome again**.
+`anos welcome` or Settings → Home → **Run welcome again**.
 
 ## Presets
 
-Settings → About → **Presets** holds whole setups: family, bar style, look and
+Settings → Home → **Presets** holds whole setups: family, bar style, look and
 glass.
 
 | Preset | |

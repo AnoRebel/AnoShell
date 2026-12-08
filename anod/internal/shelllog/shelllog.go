@@ -1,7 +1,7 @@
 // Package shelllog reads the running shell's QML warnings and errors from
 // Quickshell's own log ($XDG_RUNTIME_DIR/quickshell/by-pid/<pid>/log.log, a
 // link into by-id/<instance>/). Stock Quickshell has no in-process API for
-// its log, so anod reads the file for Settings → About → Errors and
+// its log, so anod reads the file for Settings → Home → Errors and
 // `anos doctor`.
 package shelllog
 

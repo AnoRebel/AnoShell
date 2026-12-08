@@ -1137,7 +1137,7 @@ Singleton {
                 property bool softenWallpaper: true
             }
 
-            // First-run welcome: shown once on a fresh config (Settings → About runs it again).
+            // First-run welcome: shown once on a fresh config (Settings → Home runs it again).
             property JsonObject onboarding: JsonObject {
                 property bool seen: false
             }

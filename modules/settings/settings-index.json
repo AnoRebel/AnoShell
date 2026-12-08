@@ -1,6 +1,45 @@
 [
  {
   "page": 0,
+  "card": "Quick settings",
+  "label": "Quick settings",
+  "sublabel": "The things you change most; everything else is a page away or a search away (Ctrl+K)",
+  "keys": [
+   "appearance.colors.darkMode",
+   "appearance.lookTextures",
+   "appearance.radius.enable",
+   "appearance.fonts.scale"
+  ]
+ },
+ {
+  "page": 0,
+  "card": "",
+  "label": "Patterns on surfaces",
+  "sublabel": "Off: plain colour everywhere",
+  "keys": [
+   "appearance.lookTextures"
+  ]
+ },
+ {
+  "page": 0,
+  "card": "",
+  "label": "Rounded corners",
+  "sublabel": "Off: square corners (sizes per place: Appearance → Corners)",
+  "keys": [
+   "appearance.radius.enable"
+  ]
+ },
+ {
+  "page": 0,
+  "card": "",
+  "label": "Text size",
+  "sublabel": "",
+  "keys": [
+   "appearance.fonts.scale"
+  ]
+ },
+ {
+  "page": 0,
   "card": "User Profile",
   "label": "User Profile",
   "sublabel": "Avatar, display name, and account settings",

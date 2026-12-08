@@ -8,7 +8,7 @@ import qs.services
 
 /**
  * ShellErrors: the running shell's QML warnings and errors since it started
- * (Settings → About → Errors, and the count on About in the Settings rail).
+ * (Settings → Home → Errors, and the count on About in the Settings rail).
  * Quickshell has no in-process API for its log, so anod reads
  * $XDG_RUNTIME_DIR/quickshell/by-pid/<pid>/log.log (`shell.errors`): only
  * WARN/ERROR lines of the qml and scene categories, deduplicated with counts,

@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
+import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -20,9 +21,58 @@ ColumnLayout {
     property bool _confirmingResetAll: false
 
     SettingsPageHeader {
-        title: "About"
-        subtitle: "User profile, shell info, system details, credits"
+        title: "Home"
+        subtitle: "Quick settings, your profile, the shell, your system and credits"
         configRoots: ["user"]
+    }
+
+    // ═══ Quick settings ═══
+    // The few things people change most, so Home is useful on its own; each
+    // also lives on its own page (search finds them by plain words).
+    SettingsCard {
+        icon: "bolt"
+        title: "Quick settings"
+        subtitle: "The things you change most; everything else is a page away or a search away (Ctrl+K)"
+        configKeys: ["appearance.colors.darkMode", "appearance.lookTextures", "appearance.radius.enable", "appearance.fonts.scale"]
+        collapsible: false
+
+        ConfigRow {
+            label: "Mode"
+            configKey: "appearance.colors.darkMode"
+            sublabel: "Dark or light shell"
+            ChoiceRow {
+                model: [{ value: "dark", label: "Dark", icon: "dark_mode" }, { value: "light", label: "Light", icon: "light_mode" }]
+                current: (Config.options?.appearance?.colors?.darkMode ?? true) ? "dark" : "light"
+                onChose: value => Wallpapers.pickColors({ mode: value })
+            }
+        }
+        ConfigSwitch {
+            label: "Patterns on surfaces"
+            configKey: "appearance.lookTextures"
+            sublabel: "Off: plain colour everywhere"
+            checked: Config.options?.appearance?.lookTextures ?? true
+            onCheckedChanged: Config.setNestedValue("appearance.lookTextures", checked)
+        }
+        ConfigSwitch {
+            label: "Rounded corners"
+            configKey: "appearance.radius.enable"
+            sublabel: "Off: square corners (sizes per place: Appearance → Corners)"
+            checked: Config.options?.appearance?.radius?.enable ?? true
+            onCheckedChanged: Config.setNestedValue("appearance.radius.enable", checked)
+        }
+        ConfigSlider {
+            label: "Text size"
+            configKey: "appearance.fonts.scale"
+            from: 0.8; to: 1.4; stepSize: 0.05
+            value: Config.options?.appearance?.fonts?.scale ?? 1
+            onValueChanged: Config.setNestedValue("appearance.fonts.scale", Math.round(value * 20) / 20)
+            valueText: `${Math.round(value * 100)}%`
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            RippleButton { buttonText: "Change wallpaper"; onClicked: GlobalStates.wallpaperSelectorOpen = true }
+        }
     }
 
     // ═══ User Profile ═══

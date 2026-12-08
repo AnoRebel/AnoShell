@@ -278,7 +278,7 @@ Reader methods (see [reader.md](reader.md)): `reader.open` (`{"kind"}`:
 `url`, token included; slow), `reader.close` (`{"kind"}`), `reader.status`
 and `reader.stop` (ends playback).
 
-`shell.errors` (`{"pid"?}`, Settings → About → Errors) reads the running shell's QML warnings and
+`shell.errors` (`{"pid"?}`, Settings → Home → Errors) reads the running shell's QML warnings and
 errors from Quickshell's log (`$XDG_RUNTIME_DIR/quickshell/by-pid/<pid>/log.log`; `pid` is the asking
 shell's own, else the newest running `qs -c ano` is used): only WARN/ERROR lines of the `qml` and
 `scene` categories, deduplicated with counts, the newest 200, from the log's last 8 MiB →

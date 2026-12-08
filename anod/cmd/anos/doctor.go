@@ -240,7 +240,7 @@ func runChecks() []check {
 		add("warn", "shell", "not running (%v)", err)
 	}
 	if r, err := shelllog.Errors(0); err == nil && r.Total > 0 {
-		add("warn", "shell errors", "%d QML warning(s)/error(s) since the shell started (%d distinct, %d errors): see Settings → About → Errors or %s",
+		add("warn", "shell errors", "%d QML warning(s)/error(s) since the shell started (%d distinct, %d errors): see Settings → Home → Errors or %s",
 			r.Total, len(r.Entries)+r.Dropped, r.Errors, r.Log)
 	}
 	sock := ipc.DefaultSocketPath()

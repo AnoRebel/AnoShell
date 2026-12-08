@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import qs.modules.common
 import "."
+import "search.js" as Search
 
 /**
  * Registry powering the Settings command palette.
@@ -45,7 +46,7 @@ Singleton {
     // (top-level keys + dotted-path overrides) so the palette can resolve a
     // typed key to its page.
     readonly property var pages: [
-        { name: "About",      icon: "info",            configRoots: ["user"] },
+        { name: "Home",       icon: "home",            configRoots: ["user"] },
         { name: "General",    icon: "tune",            configRoots: ["audio", "battery", "time", "notifications", "interactions", "sounds.battery", "session", "polkit"] },
         { name: "Modules",    icon: "extension",       configRoots: ["disabledPanels", "enabledPanels", "panelFamily", "familyTransitionAnimation", "osd", "deviceEvents", "screenCorners", "altSwitcher", "apps", "focusTime", "taskView", "media", "compositor", "hacks", "displayManager", "display.primaryMonitor", "sounds.theme", "bar.morphingPanels", "reader", "search", "livePins", "widgets"] },
         { name: "Bar",        icon: "dock_to_bottom",  configRoots: ["bar", "bars", "tray"] },
@@ -237,37 +238,9 @@ Singleton {
             });
             return;
         }
-        // Every token must appear somewhere in the haystack (AND across tokens,
-        // case-insensitive substring match — already lower-cased on store).
-        // Punctuation and spacing don't count either: "wifi" finds "Wi-Fi",
-        // "hotcorner" finds "hot corners" (both sides squashed to [a-z0-9]).
-        const squash = t => t.replace(/[^a-z0-9]+/g, "");
-        const sq = tokens.map(squash);
-        const matches = root.entries.filter(e => {
-            if (e._squashed === undefined) e._squashed = squash(e.haystack);
-            for (let i = 0; i < tokens.length; i++)
-                if (e.haystack.indexOf(tokens[i]) < 0 && (sq[i].length === 0 || e._squashed.indexOf(sq[i]) < 0)) return false;
-            return true;
-        });
-        // Rank: the label typed exactly, then a label holding every token, then
-        // a key path holding every token; shorter key wins ties.
-        const whole = sq.join("");
-        const labelRank = e => {
-            const l = squash(String(e.label ?? "").toLowerCase());
-            return l.length === 0 ? 0 : l === whole ? 2 : sq.every(t => l.indexOf(t) >= 0) ? 1 : 0;
-        };
-        matches.sort((a, b) => {
-            const lr = labelRank(b) - labelRank(a);
-            if (lr !== 0) return lr;
-            // Prefer entries whose key path itself contains all tokens
-            const aKey = a.key.toLowerCase();
-            const bKey = b.key.toLowerCase();
-            const aHits = tokens.every(t => aKey.indexOf(t) >= 0) ? 1 : 0;
-            const bHits = tokens.every(t => bKey.indexOf(t) >= 0) ? 1 : 0;
-            if (aHits !== bHits) return bHits - aHits;
-            return a.key.length - b.key.length;
-        });
-        root.results = matches.slice(0, 100);
+        // Plain words: filler dropped, synonyms matched, ranked by matched
+        // words (search.js; scripts/dev/test-settings-search.js).
+        root.results = Search.rank(root.entries, root.query, 100);
     }
 
     // Refresh the index when the config becomes ready (initial load) or

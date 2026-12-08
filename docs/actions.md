@@ -43,7 +43,7 @@ The steps before it have already run.
 | Power profile | power-profiles-daemon's profile | power saver, balanced, performance |
 | Performance mode | The shell's performance mode, by hand (still on while a game holds GameMode) | on / off |
 | Wallpaper | Applies a wallpaper the usual way (anod: colours and hooks) | image or video path |
-| Apply preset | A preset from Settings → About → Presets (bundled or yours), read when the step runs | preset |
+| Apply preset | A preset from Settings → Home → Presets (bundled or yours), read when the step runs | preset |
 | Apply look | Liquid, Ink, Neo-tech, Clay or one of yours | look |
 | Wait | Pauses before the next step | seconds |
 | Shell command | Runs your command with `sh -c`, detached, in its own unit | command |

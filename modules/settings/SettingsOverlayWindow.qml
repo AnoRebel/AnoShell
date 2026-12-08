@@ -109,7 +109,7 @@ PanelWindow {
                                     font.pixelSize: Appearance?.font.pixelSize.small ?? 14
                                     Layout.fillWidth: true
                                 }
-                                SettingsErrorBadge { visible: modelData.name === "About" && count > 0 }
+                                SettingsErrorBadge { visible: modelData.name === "Home" && count > 0 }
                             }
 
                             onClicked: GlobalStates.settingsPage = index
@@ -165,7 +165,7 @@ PanelWindow {
                                 case "Keybinds": return keybindsPage
                                 case "Atelier": return atelierPage
                                 case "Actions": return actionsPage
-                                case "About": return aboutPage
+                                case "Home": return aboutPage
                                 default: return generalPage
                             }
                         }

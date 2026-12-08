@@ -13,7 +13,7 @@ import qs.modules.settings
 /**
  * Welcome — the first-run wizard (spec onboarding-ux). Shown once on a fresh
  * config (no user changes, onboarding.seen false); `anos welcome` or Settings
- * → About runs it again. Every choice previews live on the real shell through
+ * → Home runs it again. Every choice previews live on the real shell through
  * Config.preview (nothing written); Finish keeps them, Skip writes only
  * onboarding.seen. Display and cursor use the Settings controls themselves.
  */
@@ -127,7 +127,7 @@ Scope {
                         visible: root.step === 0
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: "A few choices to set AnoShell up. Each one shows on your shell as you pick it; nothing is saved until Finish. Skip keeps the defaults, and Settings → About runs this again."
+                        text: "A few choices to set AnoShell up. Each one shows on your shell as you pick it; nothing is saved until Finish. Skip keeps the defaults, and Settings → Home runs this again."
                     }
                     ChoiceRow {
                         visible: root.step === 1
