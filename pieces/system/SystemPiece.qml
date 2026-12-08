@@ -48,13 +48,17 @@ Item {
 
     GridLayout {
         anchors.fill: parent
-        columns: Math.max(1, Math.floor(root.width / 90))
+        // Never more columns than tiles, so the row spans the piece evenly.
+        columns: Math.max(1, Math.min(root.tiles.length, Math.floor(root.width / 90)))
         rowSpacing: 8; columnSpacing: 8
         Repeater {
             model: root.tiles
             ColumnLayout {
                 required property var modelData
-                Layout.fillWidth: true; Layout.fillHeight: true
+                // Equal columns whatever the label width ("Memory" vs "CPU"),
+                // content centred in its cell.
+                Layout.fillWidth: true; Layout.preferredWidth: 1
+                Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 spacing: 4
                 CircularProgress {
                     Layout.alignment: Qt.AlignHCenter
