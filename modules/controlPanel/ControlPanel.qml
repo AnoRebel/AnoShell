@@ -30,10 +30,18 @@ Scope {
         function close(): void { GlobalStates.controlPanelOpen = false }
     }
 
+    // Built while open and 90 s after closing, then freed (WarmKeeper).
+    WarmKeeper { id: keeper; wanted: GlobalStates.controlPanelOpen }
+    LazyLoader {
+    active: keeper.warm
     PanelWindow {
         id: cpWindow
+        // Follows the open state from the frame after it is built, so a fresh
+        // window still animates in instead of appearing at full size.
+        property bool shown: false
+        Component.onCompleted: Qt.callLater(() => cpWindow.shown = Qt.binding(() => GlobalStates.controlPanelOpen))
         // Mapped until the card's exit animation ends (closing used to unmap at once).
-        visible: GlobalStates.controlPanelOpen || cpCard.opacity > 0.01
+        visible: cpWindow.shown || GlobalStates.controlPanelOpen || cpCard.opacity > 0.01
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "quickshell:controlPanel"
@@ -60,9 +68,9 @@ Scope {
             color: Appearance?.m3colors.m3background ?? "#1C1B1F"
             clip: true
 
-            opacity: GlobalStates.controlPanelOpen ? 1 : 0
+            opacity: cpWindow.shown ? 1 : 0
             transform: Translate {
-                y: GlobalStates.controlPanelOpen ? 0 : -20
+                y: cpWindow.shown ? 0 : -20
                 Behavior on y { id: yMotion; NumberAnimation { duration: AnimationConfig.scaledDuration(250); easing.type: Easing.BezierSpline; easing.bezierCurve: Math.abs(yMotion.targetValue) < 0.5 ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel } }
             }
             Behavior on opacity { id: opacityMotion; NumberAnimation { duration: AnimationConfig.scaledDuration(200); easing.type: Easing.BezierSpline; easing.bezierCurve: (opacityMotion.targetValue > 0.5 ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel) } }
@@ -80,5 +88,5 @@ Scope {
             }
         }
     }
-
+    }
 }

@@ -2021,7 +2021,7 @@
   "page": 5,
   "card": "",
   "label": "Keep left sidebar loaded",
-  "sublabel": "Faster re-open at the cost of ~20MB memory",
+  "sublabel": "Off: built when you open it and freed 90 s after you close it (about 60 MB). On: always in memory",
   "keys": [
    "sidebar.keepLeftSidebarLoaded"
   ]
@@ -2030,7 +2030,7 @@
   "page": 5,
   "card": "",
   "label": "Keep right sidebar loaded",
-  "sublabel": "Faster re-open at the cost of ~15MB memory",
+  "sublabel": "Off: built when you open it and freed 90 s after you close it (about 90 MB). On: always in memory",
   "keys": [
    "sidebar.keepRightSidebarLoaded"
   ]

@@ -1612,8 +1612,9 @@ Singleton {
             // Sidebars
             property JsonObject sidebar: JsonObject {
                 property bool instantOpen: false
-                property bool keepLeftSidebarLoaded: true
-                property bool keepRightSidebarLoaded: true
+                // Off: built on open, released 90 s after closing (WarmKeeper).
+                property bool keepLeftSidebarLoaded: false
+                property bool keepRightSidebarLoaded: false
                 // When true (default), a sidebar opens only on the focused
                 // monitor; false opens it on every monitor at once.
                 property bool onlyOnFocusedMonitor: true

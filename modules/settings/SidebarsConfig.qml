@@ -42,11 +42,10 @@ ColumnLayout {
                 Layout.fillWidth: true
                 label: "Keep left sidebar loaded"
                 configKey: "sidebar.keepLeftSidebarLoaded"
-                sublabel: "Faster re-open at the cost of ~20MB memory"
-                checked: Config.options?.sidebar?.keepLeftSidebarLoaded ?? true
+                sublabel: "Off: built when you open it and freed 90 s after you close it (about 60 MB). On: always in memory"
+                checked: Config.options?.sidebar?.keepLeftSidebarLoaded ?? false
                 onCheckedChanged: Config.setNestedValue("sidebar.keepLeftSidebarLoaded", checked)
             }
-            RestartRequiredBadge {}
         }
 
         RowLayout {
@@ -56,11 +55,10 @@ ColumnLayout {
                 Layout.fillWidth: true
                 label: "Keep right sidebar loaded"
                 configKey: "sidebar.keepRightSidebarLoaded"
-                sublabel: "Faster re-open at the cost of ~15MB memory"
-                checked: Config.options?.sidebar?.keepRightSidebarLoaded ?? true
+                sublabel: "Off: built when you open it and freed 90 s after you close it (about 90 MB). On: always in memory"
+                checked: Config.options?.sidebar?.keepRightSidebarLoaded ?? false
                 onCheckedChanged: Config.setNestedValue("sidebar.keepRightSidebarLoaded", checked)
             }
-            RestartRequiredBadge {}
         }
     }
 

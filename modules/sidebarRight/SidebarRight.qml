@@ -133,7 +133,10 @@ Scope {
                 id: contentLoader
                 // Parked (closed, slid away): not drawn at all, so nothing in it renders.
                 visible: !sidebarRoot.parked
-                active: GlobalStates.sidebarRightOpen || (Config?.options?.sidebar?.keepRightSidebarLoaded ?? true)
+                // Kept built while open and a while after (WarmKeeper), or always with
+                // sidebar.keepRightSidebarLoaded.
+                active: contentKeeper.warm || (Config?.options?.sidebar?.keepRightSidebarLoaded ?? false)
+                WarmKeeper { id: contentKeeper; wanted: GlobalStates.sidebarRightOpen }
                 anchors {
                     top: parent.top; right: parent.right; bottom: parent.bottom
                     // Ignoring zones, the window covers the screen: add the insets.
