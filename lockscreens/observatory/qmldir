@@ -1,0 +1,5 @@
+ObservatorySurface 1.0 ObservatorySurface.qml
+singleton Observatory 1.0 Observatory.qml
+Astrolabe 1.0 Astrolabe.qml
+Orb 1.0 Orb.qml
+StarChart 1.0 StarChart.qml

@@ -14,7 +14,8 @@ Singleton {
 
     readonly property var m3: Appearance.m3colors
 
-    // His "Orbitron" (display) isn't installed with AnoShell: the shell's title font stands in.
+    // His "Orbitron" (display) isn't installed with AnoShell: the shell's title font stands in
+    // (the Pause Menu package brings its own copy, lockscreens/arcade/Hud.qml).
     readonly property string display: Appearance.font.family.title
     readonly property string mono: Appearance.font.family.monospace
     readonly property string icons: Appearance.font.family.iconMaterial

@@ -18,11 +18,8 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property string display: "IM FELL English"
-    readonly property string caps: "IM FELL English SC"
-    readonly property string book: "EB Garamond"
-    readonly property string engraved: "Marcellus SC"
-    readonly property string symbols: "Noto Sans Symbols"
+    // His type (IM FELL English, its SC, EB Garamond, Marcellus SC, the planets' and signs'
+    // symbols) comes with the Astrolabe package: lockscreens/observatory/Observatory.qml.
 
     readonly property color brass: LockTheme.accentOf("brass")
     readonly property color enamel: LockTheme.accent2Of("brass")
