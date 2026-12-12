@@ -74,13 +74,12 @@ func (g *gameSvc) liveFrom(cpu func() float64, last *stats.Sample) game.Live {
 			}
 			return []float64{*last.Temp.C}
 		}
-		src.RootFree = func() float64 {
-			for _, d := range last.Disks {
-				if d.Mount == "/" && d.Size > 0 {
-					return 100 * float64(d.Size-d.Used) / float64(d.Size)
-				}
+		src.RootFree = nil // unknown unless the sample has "/": no made-up penalty
+		for _, d := range last.Disks {
+			if d.Mount == "/" && d.Size > 0 {
+				free := 100 * float64(d.Size-d.Used) / float64(d.Size)
+				src.RootFree = func() float64 { return free }
 			}
-			return 0
 		}
 	}
 	src.FailedUnits = g.failedUnits
@@ -326,6 +325,9 @@ func (g *gameSvc) scanUpdates() {
 	if err != nil {
 		return
 	}
+	if st.BootID == "" {
+		return // bootCheck hasn't set the baseline: never backfill history
+	}
 	off := st.PacmanOffset
 	if off > fi.Size() || off < 0 {
 		off = 0 // rotated
@@ -360,6 +362,8 @@ func countUpgrades(r io.Reader, start int64) (n int, next int64) {
 			break
 		}
 		switch {
+		case bytes.Contains(line, []byte("[PACMAN] Running")): // a new command: an unfinished upgrade was aborted
+			pending = -1
 		case bytes.Contains(line, []byte("starting full system upgrade")):
 			pending = pos
 		case pending >= 0 && bytes.Contains(line, []byte("transaction completed")):

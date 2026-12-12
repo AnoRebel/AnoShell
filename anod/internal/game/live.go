@@ -14,7 +14,11 @@ import (
 
 // Item is one equipment slot: "armor" (compositor), "weapon" (terminal +
 // shell) or "trinket" (editor).
-type Item struct{ Slot, Name, Detail string }
+type Item struct {
+	Slot   string `json:"slot"`
+	Name   string `json:"name"`
+	Detail string `json:"detail"`
+}
 
 // Live is the real machine state shown as a game character.
 // MP and Stamina are -1 when unknown (meminfo unreadable, no CPU sampler);
@@ -22,11 +26,14 @@ type Item struct{ Slot, Name, Detail string }
 // MaxLives == 0 means faillock is disabled (deny = 0): the shell treats
 // MaxLives 0 as "no limit" and Lives is then 0 as well.
 type Live struct {
-	HP, MP, Stamina int
-	HPSource        string // "battery" | "health"
-	Lives, MaxLives int
-	Class           string
-	Equipment       []Item
+	HP        int    `json:"hp"`
+	MP        int    `json:"mp"`
+	Stamina   int    `json:"stamina"`
+	HPSource  string `json:"hpSource"` // "battery" | "health"
+	Lives     int    `json:"lives"`
+	MaxLives  int    `json:"maxLives"`
+	Class     string `json:"class"`
+	Equipment []Item `json:"equipment"`
 }
 
 // Sources are the inputs for Live. Every field is optional; missing data

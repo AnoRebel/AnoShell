@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"ano/anod/internal/game"
+	"ano/anod/internal/stats"
 )
 
 func newGameSvc(t *testing.T) *gameSvc {
@@ -110,6 +111,7 @@ func trophyIDs(st game.State) string {
 
 func TestGameUpdatesFromPacmanLog(t *testing.T) {
 	g := newGameSvc(t)
+	g.store.Mutate(func(s *game.State) { s.BootID = "x" }) // baseline set, as bootCheck does
 	g.scanUpdates() // absent file: nothing
 	log1 := "[a] [PACMAN] Running 'pacman -Syu'\n[a] [PACMAN] starting full system upgrade\n[a] [ALPM] transaction completed\n" +
 		"[b] [PACMAN] starting full system upgrade\n[b] [ALPM] transaction completed\n" +
@@ -173,5 +175,68 @@ func TestVersionToken(t *testing.T) {
 		if got := versionToken(in); got != want {
 			t.Errorf("%q: %q want %q", in, got, want)
 		}
+	}
+}
+
+func TestGameProfileKeysAreLowerCamel(t *testing.T) {
+	g := newGameSvc(t)
+	g.sources.Env = func(k string) string {
+		return map[string]string{"XDG_CURRENT_DESKTOP": "niri", "SHELL": "/bin/zsh", "EDITOR": "nvim"}[k]
+	}
+	res, err := g.profile(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(res)
+	var m map[string]map[string]any
+	json.Unmarshal(b, &m)
+	for _, k := range []string{"hp", "mp", "stamina", "hpSource", "lives", "maxLives", "class", "equipment"} {
+		if _, ok := m["live"][k]; !ok {
+			t.Errorf("live.%s missing: %s", k, b)
+		}
+	}
+	eq, _ := m["live"]["equipment"].([]any)
+	if len(eq) == 0 {
+		t.Fatalf("no equipment: %s", b)
+	}
+	for _, k := range []string{"slot", "name", "detail"} {
+		if _, ok := eq[0].(map[string]any)[k]; !ok {
+			t.Errorf("equipment.%s missing", k)
+		}
+	}
+	raw := json.RawMessage(`{"lockedAt":"2026-03-10T12:00:00Z","unlockedAt":"2026-03-10T12:10:00Z","failures":0,"corrections":1,"typeMs":900,"length":8,"livesLeft":3,"maxLives":3}`)
+	res, err = g.unlock(raw)
+	if err != nil || res.(game.Reward).XP <= 0 {
+		t.Fatalf("lowerCamel unlock: %v %+v", err, res)
+	}
+}
+
+func TestGameFirstProfileDoesNotBackfill(t *testing.T) {
+	g := newGameSvc(t) // no bootCheck ran
+	os.WriteFile(g.pacman, []byte("[PACMAN] starting full system upgrade\n[ALPM] transaction completed\n"), 0o644)
+	g.profile(nil)
+	if st, _ := g.store.Load(); st.Updates != 0 {
+		t.Errorf("backfilled %d updates", st.Updates)
+	}
+}
+
+func TestGameUnknownRootFreeIsNotPenalised(t *testing.T) {
+	g := newGameSvc(t)
+	g.sources.BatteryDir = t.TempDir()
+	zero := 0.0
+	if hp := g.liveFrom(nil, &stats.Sample{Temp: stats.Temp{C: &zero}}).HP; hp != 100 {
+		t.Errorf("HP %d without a / disk in the sample, want 100", hp)
+	}
+}
+
+func TestGameAbortedUpgradeIsNotCredited(t *testing.T) {
+	g := newGameSvc(t)
+	os.WriteFile(g.pacman, []byte("[PACMAN] Running 'pacman -Syu'\n[PACMAN] starting full system upgrade\n"+
+		"[PACMAN] Running 'pacman -S foo'\n[ALPM] transaction completed\n"), 0o644)
+	g.scanUpdates() // fresh state: offset init is a no-op here, so rewind it
+	g.store.Mutate(func(s *game.State) { s.BootID, s.PacmanOffset = "x", 0 })
+	g.scanUpdates()
+	if st, _ := g.store.Load(); st.Updates != 0 {
+		t.Errorf("credited %d", st.Updates)
 	}
 }

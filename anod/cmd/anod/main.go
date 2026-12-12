@@ -1058,7 +1058,7 @@ func main() {
 			},
 		}
 		gm.sources.Terminal = cfgStr("apps.terminal")
-		go gm.bootCheck()
+		gm.bootCheck() // before the handlers: a first profile must not backfill old upgrades
 		srv.Handle("game.profile", gm.profile)
 		srv.Handle("game.unlock", gm.unlock)
 		srv.Handle("game.event", gm.event)

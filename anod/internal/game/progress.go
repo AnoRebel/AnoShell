@@ -55,8 +55,14 @@ type State struct {
 
 // Attempt describes one successful unlock.
 type Attempt struct {
-	LockedAt, UnlockedAt                                       time.Time
-	Failures, Corrections, TypeMs, Length, LivesLeft, MaxLives int
+	LockedAt    time.Time `json:"lockedAt"`
+	UnlockedAt  time.Time `json:"unlockedAt"`
+	Failures    int       `json:"failures"`
+	Corrections int       `json:"corrections"`
+	TypeMs      int       `json:"typeMs"`
+	Length      int       `json:"length"`
+	LivesLeft   int       `json:"livesLeft"`
+	MaxLives    int       `json:"maxLives"`
 }
 
 type RewardLine struct {
