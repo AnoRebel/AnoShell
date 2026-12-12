@@ -689,7 +689,7 @@ Source files: `~/.config/hypr/Ano/hyprland/keybinds.conf` (defaults, tracked) an
 | `python3` | Scripts (general + AnoSpot LocalSend discovery/send) |
 | `xdg-utils` (`xdg-open`) | AnoSpot Open / Reveal actions |
 
-Sway (1.12+), Mango (0.18), labwc (0.20) and Umbriel (0.1) sessions have their own backends and bundled configs (`external/sway/ano.conf`, `external/mango/ano.conf`, `external/labwc/`, `external/umbriel/ano.toml`); see [docs/compositors.md](docs/compositors.md). Sway needs `swaymsg` (part of sway), Umbriel its `umbriel` CLI (part of umbriel); Mango and labwc need nothing extra (labwc users with a `<privilegedInterfaces>` block must allow the protocols listed there).
+Sway (1.12+), Mango (0.18), labwc (0.20) and Umbriel (1.0) sessions have their own backends and bundled configs (`external/sway/ano.conf`, `external/mango/ano.conf`, `external/labwc/`, `external/umbriel/ano.toml`); see [docs/compositors.md](docs/compositors.md). Sway needs `swaymsg` (part of sway), Umbriel its `umbriel` CLI (part of umbriel); Mango and labwc need nothing extra (labwc users with a `<privilegedInterfaces>` block must allow the protocols listed there).
 
 For the Niri session specifically, **niri ≥ 26.04** is required — `~/.config/niri/ano.kdl` uses the `background-effect { blur }` and window-rule `popups { … }` blocks introduced in 26.04 for visual parity with Hyprland-Ano.
 
@@ -756,7 +756,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Pointer warp switch, niri xray (`cursor.warp`, `niri.xray`) | anod's managed file included in the Hyprland / niri config | the switch has no effect |
 | Prompt styles (`terminal.prompt`) | `jq`; `git` for the branch; a Nerd Font for Segments; optional `starship` | no branch / boxes for the separators / the shell's own prompt code |
 | Scrolling workspaces (`scrolling`) | Hyprland (built-in scrolling layout), niri or mango; anod running; anod's managed file in your compositor config (mango: the bundled config sources it) | unavailable on sway, labwc, Umbriel / nothing applied |
-| Infinite desktop (Super+Ctrl tap on Hyprland, Super+Ctrl+I) | Hyprland, niri, sway or mango (their own IPC; sway: `swaymsg`); edge push: Hyprland | unavailable on labwc, Umbriel |
+| Infinite desktop (Super+Ctrl tap on Hyprland, Super+Ctrl+I) | Hyprland, niri, sway, mango or Umbriel (their own IPC; sway: `swaymsg`, Umbriel: `umbriel`); edge push: Hyprland | unavailable on labwc |
 | Desktop pet (`pet`) | nothing for the pet itself; window-top floors: Hyprland or sway; walking to the pointer: Hyprland; `sound`: `pipewire` (`pw-play`) | it stays on the bottom edge / doesn't follow the pointer / silent |
 | Corner revolver (`revolver`) | `loginctl` (systemd-logind) for Lock; Shuffle wallpaper: anod's rotation, else `find` in the rotation folder; the other chambers use the shell's own panels and services | Lock does nothing |
 | Gauge piece | CPU, memory, temperature (`/sys/class/thermal`) and disk (`df`) from the shell's resource sampling; battery: `upowerd` | that reading shows `--` |
@@ -797,7 +797,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Frame jelly (`appearance.connectedCorners.jelly`) | nothing (a spring in the frame shader) | — |
 | Screen-share picker (Hyprland; `sharePicker.enable`, Settings → Services → Screen sharing) | `xdg-desktop-portal-hyprland` with `custom_picker_binary` in `~/.config/hypr/xdph.conf` set to `scripts/share-picker` (the Settings button or `anos share-pick install` writes it, after a backup); `anos` (`~/.local/bin` or PATH); region: `slurp`; fallback: `hyprland-share-picker` (ships with xdph) | the stock picker opens |
 | Actions (Settings → Actions, the ring on Super+Ctrl+X, `actions` IPC) | per step: open file/URL `xdg-utils` (`xdg-open`); shell command `sh`; brightness as for brightness (`brightnessctl`, or `ddcutil` for external monitors); power profile `power-profiles-daemon`; wallpaper anod (else `awww`) | that step fails, a notification names it, and the steps after it don't run |
-| Umbriel session | `umbriel` ≥ 0.1 (its CLI: `umbriel subscribe` for workspaces, windows and layouts, `umbriel msg` for actions) and `UMBRIEL_SOCKET`, which umbriel exports; shell blur from the layer rules in `external/umbriel/ano.toml` | the generic backend (ext-workspace, foreign-toplevel); no blur |
+| Umbriel session | `umbriel` ≥ 1.0 (its CLI: `umbriel subscribe` for workspaces, windows, layouts and outputs, `umbriel msg` for actions, `umbriel config set` for gaps and the display overlay) and `UMBRIEL_SOCKET`, which umbriel exports; shaped blur through ext-background-effect-v1 (`appearance.blur.client_requests`, on in `external/umbriel/ano.toml`), other shell blur from that file's layer rules | the generic backend (ext-workspace, foreign-toplevel); no blur |
 | Dropdown terminal (Super+Shift+T, `dropTerminal`) | a terminal that sets its window class: `kitty`, `foot`, `alacritty`, `ghostty` or `wezterm` (Settings → Default apps); on Umbriel the `anodrop` scratchpad from `external/umbriel/ano.toml` | a notification says the terminal can't; on Umbriel without that file it doesn't hide |
 | Live pins (Super+Alt+P, `livePins`) | window capture: Hyprland (hyprland-toplevel-export) | not offered on other compositors |
 
@@ -885,7 +885,7 @@ ano/
 │   ├── wallpaperSelector/          # Wallpaper card deck (local / favourites / Wallhaven)
 │   ├── lock/                       # Session lock, intros, arranged elements + layout editor, opt-in notifications/OSK/status row
 │   ├── focusTime/                  # App-usage tracker UI
-│   ├── displayManager/             # Hyprland-only monitor config
+│   ├── displayManager/             # Monitor overlay (Hyprland, niri, sway, Umbriel)
 │   ├── revolver/                   # Corner revolver (quick actions on a cylinder)
 │   ├── pet/                        # Desktop pet (duck, cat, dog)
 │   ├── infiniteDesktop/            # Infinite desktop drag surface, pan overlay, canvas map

@@ -1,5 +1,5 @@
 # =============================================================================
-# AnoShell — Umbriel configuration (umbriel >= 0.1.0)
+# AnoShell — Umbriel configuration (umbriel >= 1.0.0)
 #
 # Usage: copy or symlink this to ~/.config/umbriel/config.toml
 #   cp ~/.config/quickshell/ano/external/umbriel/ano.toml ~/.config/umbriel/config.toml
@@ -74,16 +74,23 @@ default_extent_fraction = 0.5
 [appearance]
 border_width = 2
 
+# Client blur requests (ext-background-effect-v1): the shell's shaped blur
+# (notification cards, the connected frame, the reader) asks for it itself.
+[appearance.blur]
+client_requests = true
+
 [appearance.shadow]
 softness = 8
 offset_x = 0
 offset_y = 2
 
 # ─── Layer rules: AnoShell surfaces ──────────────────────────────────────────
-# Umbriel has no ext-background-effect-v1, so shell blur comes from these
-# rules (later rules override earlier ones). Same split as the bundled
-# Hyprland config: translucent surfaces blur; opaque cards and surfaces that
-# draw their own shapes don't (the blur can't be seen there and costs frames).
+# Surfaces that send a blur region (ext-background-effect-v1: notifPopup,
+# anoScreen, reader) are blurred inside it whatever these rules say; every
+# other surface follows the rules (later rules override earlier ones). Same
+# split as the bundled Hyprland config: translucent surfaces blur; opaque
+# cards and surfaces that draw their own shapes don't (the blur can't be
+# seen there and costs frames).
 
 [[layer_rule]]
 match.namespace = "^quickshell"
@@ -94,7 +101,7 @@ blur_popups = true
 # Surfaces that open over windows blur what's behind them live (the bar and
 # desktop surfaces keep the cached wallpaper blur).
 [[layer_rule]]
-match.namespace = "^quickshell:(sidebarLeft|sidebarRight|dock|anospot)$"
+match.namespace = "^quickshell:(sidebarLeft|sidebarRight|dock|anospot|notifPopup|reader)$"
 blur_optimized = false
 
 [[layer_rule]]
@@ -104,6 +111,12 @@ blur = false
 [[layer_rule]]
 match.namespace = "^quickshell:anospot$"
 blur_ignore_alpha = 0.3
+
+# Inside a requested region only a rule's blur_ignore_alpha applies: the
+# region already is the shape, so blur all of it (as on Hyprland and niri).
+[[layer_rule]]
+match.namespace = "^quickshell:(anoScreen|notifPopup|reader)$"
+blur_ignore_alpha = 0.0
 
 [[layer_rule]]
 match.namespace = "^rofi$"

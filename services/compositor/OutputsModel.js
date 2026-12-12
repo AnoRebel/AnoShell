@@ -1,6 +1,6 @@
 .pragma library
-// Outputs for the display overlay (supports.outputConfig) from niri's and sway's own
-// reports, in the shape Hyprland's j/monitors gives: { name, width, height,
+// Outputs for the display overlay (supports.outputConfig) from niri's, sway's and
+// Umbriel's own reports, in the shape Hyprland's j/monitors gives: { name, width, height,
 // refreshRate, scale, x, y, focused, transform, vrr, availableModes: ["WxH@R.RRHz"] },
 // and the commands that apply an overlay config { name, width, height, rate, scale, x, y }
 // (x null = leave the position). Checked by scripts/dev/test-outputs-model.js.
@@ -34,6 +34,21 @@ function sway(list) {
     return out.sort((a, b) => a.name < b.name ? -1 : 1)
 }
 
+// Umbriel: the `outputs` event / `umbriel outputs --json` (refresh in mHz, 0 for a
+// nested or virtual output; disabled outputs left out).
+function umbriel(list) {
+    const out = []
+    for (const o of list ?? []) {
+        if (!o || o.enabled === false || !o.position) continue
+        const cur = (o.modes ?? []).find(m => m.current) ?? { width: o.logical_size?.width ?? 0, height: o.logical_size?.height ?? 0, refresh_mhz: 0 }
+        out.push({ name: o.name, width: cur.width, height: cur.height, refreshRate: (cur.refresh_mhz ?? 0) / 1000,
+            scale: o.scale ?? 1, x: o.position.x ?? 0, y: o.position.y ?? 0, focused: !!o.focused, transform: o.transform ?? "normal",
+            vrr: !!o.adaptive_sync,
+            availableModes: (o.modes ?? []).map(m => `${m.width}x${m.height}@${((m.refresh_mhz ?? 0) / 1000).toFixed(2)}Hz`) })
+    }
+    return out.sort((a, b) => a.name < b.name ? -1 : 1)
+}
+
 const NAME = /^[A-Za-z0-9._-]+$/
 function _ok(c) {
     return c && NAME.test(String(c.name)) && Number.isInteger(+c.width) && Number.isInteger(+c.height) && +c.width > 0 && +c.height > 0
@@ -63,4 +78,25 @@ function swayApply(configs) {
         out.push(s)
     }
     return out.join("; ")
+}
+
+// Umbriel: runtime overrides, flat [key, TOML value, key, value, …] for
+// `umbriel config set <key> <value>` in order (mode, scale, then position);
+// [] when a config is malformed. Optional transform (Umbriel's names) and enabled.
+const TRANSFORMS = ["normal", "90", "180", "270", "flipped", "flipped-90", "flipped-180", "flipped-270"]
+function umbrielApply(configs) {
+    const out = []
+    for (const c of configs ?? []) {
+        if (!_ok(c)) return []
+        const k = `output."${c.name}".`
+        out.push(k + "mode", `"${+c.width}x${+c.height}${+c.rate > 0 ? `@${(+c.rate).toFixed(3)}` : ""}"`)
+        out.push(k + "scale", String(+c.scale))
+        if (c.x !== null && c.x !== undefined) out.push(k + "position", `[${Math.round(c.x)}, ${Math.round(c.y)}]`)
+        if (c.transform !== undefined) {
+            if (!TRANSFORMS.includes(String(c.transform))) return []
+            out.push(k + "transform", `"${c.transform}"`)
+        }
+        if (c.enabled !== undefined) out.push(k + "enabled", c.enabled ? "true" : "false")
+    }
+    return out
 }

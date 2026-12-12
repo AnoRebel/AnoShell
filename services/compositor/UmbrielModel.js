@@ -1,9 +1,9 @@
 .pragma library
 
 // `umbriel subscribe` lines → the backend contract (UmbrielBackend). Shapes
-// recorded from umbriel 0.1.0 (scripts/dev/fixtures/umbriel), tested in
+// recorded from umbriel 0.1.0 and 1.0.0 (scripts/dev/fixtures/umbriel), tested in
 // scripts/dev/test-umbriel-model.js. Every event carries the whole state of
-// its kind: { event: "windows" | "workspaces" | "keyboard_layout" | …, data }.
+// its kind: { event: "windows" | "workspaces" | "keyboard_layout" | "outputs" | …, data }.
 
 // One line: { event, data }, or null for a partial or malformed line.
 function parse(line) {
@@ -92,4 +92,15 @@ function canvas(wins, outputs) {
         .map(w => ({ id: String(w.id), x: w.x || 0, y: w.y || 0, width: w.w || 0, height: w.h || 0,
                      floating: !!w.floating, focused: !!w.active, appId: w.app_id || "" }))
     return { workspace: ws, output: mon.name, view: view, others: outs.filter(o => o !== mon).map(rect), windows: list }
+}
+
+// [left, top, right, bottom] that layer-shell exclusive zones take from an
+// output (`outputs` entry: usable_area inside position + logical_size, both
+// layout px), or null for an unknown or disabled output.
+function reserved(outputs, name) {
+    const o = (outputs || []).find(o => o && o.name === name)
+    const p = o && o.position, l = o && o.logical_size, u = o && o.usable_area
+    if (!p || !l || !u || !(l.width > 0) || !(l.height > 0)) return null
+    const k = v => Math.max(0, Math.round(v))
+    return [k(u.x - p.x), k(u.y - p.y), k(p.x + l.width - u.x - u.width), k(p.y + l.height - u.y - u.height)]
 }

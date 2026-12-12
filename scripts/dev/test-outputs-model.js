@@ -1,7 +1,7 @@
 // Check for services/compositor/OutputsModel.js. Run: node scripts/dev/test-outputs-model.js
 const fs = require('fs'), path = require('path')
 const src = fs.readFileSync(path.join(__dirname, '../../services/compositor/OutputsModel.js'), 'utf8').replace('.pragma library', '')
-const M = new Function(src + ';return {niri, sway, niriApply, swayApply};')()
+const M = new Function(src + ';return {niri, sway, umbriel, niriApply, swayApply, umbrielApply};')()
 const a = (c, m) => { if (!c) throw new Error(m) }
 
 // niri's JSON shape (niri msg -j outputs, 26.04).
@@ -30,4 +30,19 @@ a(M.niriApply([Object.assign({}, cfg, { x: null })]).length === 2, "niri: no pos
 a(M.swayApply([cfg]) === "output DP-1 mode 1920x1080@60.000Hz scale 1 position 0 0", "sway command: " + M.swayApply([cfg]))
 a(M.swayApply([Object.assign({}, cfg, { name: "DP-1; exec rm" })]) === "" && M.niriApply([Object.assign({}, cfg, { width: "1920x" })]).length === 0, "malformed refused")
 a(M.swayApply([Object.assign({}, cfg, { rate: 0 })]).startsWith("output DP-1 mode 1920x1080 scale"), "rate 0: sway picks")
+
+// Umbriel 1.0 (`umbriel outputs --json`, nested WL-1 plus a disabled DP-2).
+const u = M.umbriel([
+    { name: "WL-1", enabled: true, focused: true, scale: 1.5, transform: "normal", adaptive_sync: true, position: { x: 0, y: 0 },
+      logical_size: { width: 844, height: 493 }, modes: [{ width: 1266, height: 740, refresh_mhz: 0, current: true, preferred: false },
+      { width: 1920, height: 1080, refresh_mhz: 59951, current: false, preferred: true }] },
+    { name: "DP-2", enabled: false, position: { x: 0, y: 0 }, logical_size: { width: 0, height: 0 }, modes: [] },
+])
+a(u.length === 1 && u[0].width === 1266 && u[0].refreshRate === 0 && u[0].scale === 1.5 && u[0].focused && u[0].vrr && u[0].transform === "normal", "umbriel fields")
+a(u[0].availableModes.join() === "1266x740@0.00Hz,1920x1080@59.95Hz", "umbriel modes: " + u[0].availableModes)
+const ua = M.umbrielApply([Object.assign({}, cfg, { name: "HDMI-A-1", scale: 1.25 })])
+a(JSON.stringify(ua) === JSON.stringify(['output."HDMI-A-1".mode', '"1920x1080@60.000"', 'output."HDMI-A-1".scale', '1.25', 'output."HDMI-A-1".position', '[0, 0]']), "umbriel sets: " + ua)
+a(M.umbrielApply([Object.assign({}, cfg, { rate: 0, x: null })]).join("|") === 'output."DP-1".mode|"1920x1080"|output."DP-1".scale|1', "umbriel: rate 0, no position")
+a(M.umbrielApply([Object.assign({}, cfg, { transform: "90", enabled: false })]).slice(-4).join("|") === 'output."DP-1".transform|"90"|output."DP-1".enabled|false', "umbriel transform/enabled")
+a(M.umbrielApply([Object.assign({}, cfg, { name: 'DP-1".x' })]).length === 0 && M.umbrielApply([Object.assign({}, cfg, { transform: "sideways" })]).length === 0, "umbriel malformed refused")
 console.log("outputs model: ok")

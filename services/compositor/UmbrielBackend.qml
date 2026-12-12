@@ -3,18 +3,21 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "UmbrielModel.js" as UmbrielModel
+import "OutputsModel.js" as OutputsModel
 
 /**
- * Umbriel backend (written against umbriel 0.1.0; tested nested, see
+ * Umbriel backend (written against umbriel 1.0.0; tested nested, see
  * BackendContract.md and docs/compositors.md).
  *
- * One `umbriel subscribe windows,workspaces,keyboard_layout` process drives
- * everything: it prints the whole state of a kind as a JSON line at start and
- * on every change (UmbrielModel.js). Actions are `umbriel msg <action> …`
- * argv. The CLI finds the compositor through $UMBRIEL_SOCKET, which umbriel
- * exports to everything it starts. Workspaces are per output, numbered from 1.
- * No ext-background-effect: blur comes from the layer rules in
- * external/umbriel/ano.toml.
+ * One `umbriel subscribe windows,workspaces,keyboard_layout,outputs` process
+ * drives everything: it prints the whole state of a kind as a JSON line at
+ * start and on every change (UmbrielModel.js). Actions are `umbriel msg
+ * <action> …` argv; runtime settings (gaps, outputs) `umbriel config set`
+ * overrides, which last until umbriel exits. The CLI finds the compositor
+ * through $UMBRIEL_SOCKET, which umbriel exports to everything it starts.
+ * Workspaces are per output, numbered from 1. Blur: ext-background-effect-v1
+ * (with appearance.blur.client_requests on) for surfaces that set a
+ * blurRegion; the layer rules in external/umbriel/ano.toml for the rest.
  */
 GenericBackend {
     id: root
@@ -22,18 +25,22 @@ GenericBackend {
 
     name: "umbriel"
     supports: ({
-        workspaces: true, perOutputWorkspaces: true, windowCapture: false, blurProtocol: false, layerBlurRules: false,
-        outerGaps: true, cursorZoom: false, screenShader: false, dpms: true, outputConfig: false, exit: true,
+        workspaces: true, perOutputWorkspaces: true, windowCapture: false, blurProtocol: true, layerBlurRules: false,
+        outerGaps: true, cursorZoom: false, screenShader: false, dpms: true, outputConfig: true, exit: true,
         keyboardLayouts: true, moveToWorkspace: true, infiniteDesktop: true
     })
 
     property var _workspaces: []
     property var _windows: []
+    property var _outputs: []
 
     focusedOutput: UmbrielModel.focusedOutput(root._workspaces) || (Quickshell.screens[0]?.name ?? "")
     workspaces: UmbrielModel.workspaces(root._workspaces)
     fullscreenOutputs: UmbrielModel.fullscreen(root._windows)
     coveredOutputs: UmbrielModel.covered(root._windows)
+    // The display overlay's outputs (Hyprland's shape, OutputsModel.js).
+    readonly property var outputs: OutputsModel.umbriel(root._outputs)
+    function reservedOf(outputName) { return UmbrielModel.reserved(root._outputs, outputName) }
     windows: {
         if (root.windowLeases === 0) return []
         const toplevels = Array.from(ToplevelManager.toplevels?.values ?? [])
@@ -47,7 +54,7 @@ GenericBackend {
     // identical lines are dropped.
     property var _last: ({})
     property var _subscribe: Process {
-        command: ["umbriel", "subscribe", "windows,workspaces,keyboard_layout"]
+        command: ["umbriel", "subscribe", "windows,workspaces,keyboard_layout,outputs"]
         running: true
         stdout: SplitParser {
             onRead: line => {
@@ -56,6 +63,7 @@ GenericBackend {
                 root._last[o.event] = line
                 if (o.event === "workspaces" && Array.isArray(o.data)) root._workspaces = o.data
                 else if (o.event === "windows" && Array.isArray(o.data)) root._windows = o.data
+                else if (o.event === "outputs" && Array.isArray(o.data)) { root._outputs = o.data; return }
                 else if (o.event === "keyboard_layout") {
                     const l = UmbrielModel.layouts(o.data)
                     root.keyboardLayout = l.current
@@ -108,6 +116,22 @@ GenericBackend {
             + 'for s in top bottom left right; do umbriel config set "layout.struts.$s" "$(($1 - g))"; done', "sh", String(n)])
         return true
     }
+    // Display overlay without anod (anod has no Umbriel display backend):
+    // runtime overrides, until umbriel exits. One `config set` per value, in
+    // order; each key and value is an argument. Umbriel refuses a value that
+    // produces any error or warning (exit 1, the reason on stderr): the rest
+    // is skipped and a notification says why.
+    function applyOutputs(configs) {
+        const sets = OutputsModel.umbrielApply(configs)
+        if (!sets.length) return false
+        if (root._applyProc.running) return false
+        root._applyProc.command = ["sh", "-c", 'while [ $# -ge 2 ]; do if ! e=$(umbriel config set "$1" "$2" 2>&1); then '
+            + 'echo "UmbrielBackend: applyOutputs: $e" >&2; notify-send -a AnoShell -i video-display -- "Display settings not applied" "$e"; exit 1; fi; shift 2; done',
+            "sh"].concat(sets)
+        root._applyProc.running = true
+        return true
+    }
+    property var _applyProc: Process {}
 
     // ── Infinite desktop (services/InfiniteDesktop.qml) ─────────────────────
     // A fresh read each time (the window events may lag a move). Floating windows

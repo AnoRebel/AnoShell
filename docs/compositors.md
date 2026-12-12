@@ -12,7 +12,7 @@ backend from the session, or from `compositor.backend` when you force one
 | `sway` | `SWAYSOCK` | supported (sway ≥ 1.12) |
 | `mango` | `MANGO_INSTANCE_SIGNATURE` | supported (mango ≥ 0.18) |
 | `labwc` | `LABWC_PID` | supported (labwc ≥ 0.20) |
-| `umbriel` | `UMBRIEL_SOCKET` | supported (umbriel ≥ 0.1) |
+| `umbriel` | `UMBRIEL_SOCKET` | supported (umbriel ≥ 1.0) |
 | `generic` | anything else | experimental |
 
 `UMBRIEL_SOCKET` with `XDG_CURRENT_DESKTOP=umbriel` comes before everything,
@@ -28,14 +28,17 @@ fullscreen detection, the window list (overview, Alt+Tab, dock previews),
 window focus/close and the dropdown terminal, and the shell runs on each of
 them: tested headless (sway, labwc, mango, Umbriel), panels, Settings and
 overview included. They don't have everything Hyprland and niri have: no
-runtime blur rules, cursor zoom or screen shader. Settings → Keybinds edits
+runtime blur rules, cursor zoom or screen shader (Umbriel has the blur
+protocol, so shaped blur works there). Settings → Keybinds edits
 Hyprland, niri, sway, mango and Umbriel (labwc keeps its bundled binds). What each adds (checked against their current docs,
 2026-11-20):
 
 | | niri | sway | mango | Umbriel |
 |---|---|---|---|---|
-| Display settings (overlay, Settings → Displays) | `niri msg output` | `output …`; kept in `~/.config/sway/ano-managed.conf` (the installer adds the include at the end of your sway config) | — | — |
+| Display settings (overlay, Settings → Displays) | `niri msg output` | `output …`; kept in `~/.config/sway/ano-managed.conf` (the installer adds the include at the end of your sway config) | — | the overlay only: `umbriel config set` overrides, until umbriel exits (anod doesn't manage Umbriel outputs, so no "Keep?" prompt or profiles) |
 | Screen-sharing indicator | `CastsChanged` events | — | — | — |
+| Shaped blur (ext-background-effect-v1) | yes | — | — | yes (umbriel ≥ 1.0) |
+| Reserved space (`reservedOf`) | — | yes | — | `usable_area` |
 | Pointer position (pet chasing) | — | — | `get cursorpos` | — |
 | Outer gaps (connected mode) | — | `gaps outer` | `setoption gap_outer_*` | struts: outer = `layout.gap` + strut |
 | Move to workspace (dock menu) | yes | yes | `tagsilent` | focus, then move |
@@ -139,16 +142,18 @@ Written against mango 0.18.3 ([IPC](https://mangowm.github.io/docs/ipc/),
 
 ## Umbriel
 
-Written against umbriel 0.1.0 (`umbriel --help`, `umbriel msg --help`,
-[docs](https://docs.noctalia.dev/umbriel/)), run nested in Hyprland.
+Written against umbriel 1.0.0 (`umbriel --help`, `umbriel msg --help`,
+`umbriel config schema --json`, [docs](https://github.com/noctalia-dev/umbriel/tree/v1.0.0/docs/user)),
+run nested in Hyprland.
 
 - Umbriel exports `UMBRIEL_SOCKET` (`$XDG_RUNTIME_DIR/umbriel-<display>.sock`)
   and `XDG_CURRENT_DESKTOP=umbriel` to everything it starts; the `umbriel`
   CLI finds the compositor through the first.
-- One `umbriel subscribe windows,workspaces,keyboard_layout` process drives
-  the backend: it prints a JSON line `{"event": …, "data": …}` holding the
-  whole state of that kind at start and on every change (identical repeats
-  are dropped). If it exits (umbriel restarted), it's started again after 2 s.
+- One `umbriel subscribe windows,workspaces,keyboard_layout,outputs` process
+  drives the backend: it prints a JSON line `{"event": …, "data": …}` holding
+  the whole state of that kind at start and on every change (identical
+  repeats are dropped). If it exits (umbriel restarted), it's started again
+  after 2 s.
 - Workspaces are per output, numbered from 1 (`index`), like niri's; umbriel
   keeps an empty one at the end. A window's `active` flag marks the focused
   window (`focused` only means focused within its workspace). Geometry is in
@@ -160,19 +165,39 @@ Written against umbriel 0.1.0 (`umbriel --help`, `umbriel msg --help`,
   `workspace-next`/`workspace-previous`, `session-quit skip-confirmation`,
   `dpms-off`/`dpms-on`, `keyboard-layout-next` (Umbriel only steps forward:
   back is forward n−1 times), `window-focus <id>`, `window-close <id>`.
-- No ext-background-effect-v1 and no runtime layer rules, so shell blur
-  comes from the layer rules in the bundled `external/umbriel/ano.toml`
-  (copy or link it to `~/.config/umbriel/config.toml`; it starts the shell
-  and anod, and has the AnoShell keybinds with `qs -c ano ipc call …`).
-  Gaps, cursor zoom, screen shaders and output configuration are config
-  only; window capture isn't offered (Quickshell captures windows through
+- Runtime settings are `umbriel config set` overrides, which last until
+  umbriel exits: outer gaps (connected mode) through `layout.struts.*`, and
+  the display overlay through `output."NAME".mode`/`scale`/`position`
+  (`transform`/`enabled` when given). Umbriel refuses a value that gives any
+  error or warning; the rest of that batch is skipped and a notification
+  shows Umbriel's reason. anod has no Umbriel display backend, so the
+  overlay applies directly (no "Keep these settings?" prompt, no profiles)
+  and Settings → Displays stays unavailable; persistent output settings go
+  in `[output."NAME"]` in your config.
+- Outputs (`outputs` event) feed the display overlay; `reservedOf` is each
+  output's `usable_area` inside its position and logical size.
+- Blur: Umbriel 1.0 implements ext-background-effect-v1 while
+  `appearance.blur.enabled` and `appearance.blur.client_requests` are on (the
+  bundled config sets the latter), so surfaces that send a blur region
+  (notification cards, the connected frame, the reader) get shaped blur, and
+  the region wins over a layer rule. Everything else still blurs through the
+  layer rules in the bundled `external/umbriel/ano.toml` (copy or link it to
+  `~/.config/umbriel/config.toml`; it starts the shell and anod, and has the
+  AnoShell keybinds with `qs -c ano ipc call …`).
+- Settings → Keybinds edits Umbriel's binds too: anod writes the shared ones
+  to `~/.config/umbriel/ano-managed-binds.toml`, which the bundled config
+  includes (Umbriel reloads by itself). Umbriel-only extras stay in the
+  bundled `[keybinds]` table; check hand edits with `umbriel config validate`.
+- Not wired, and why: no screen-sharing indicator (Umbriel's `screencast`
+  event carries screencast *target* commands — window, output, follow,
+  clear — not capture started/stopped); no cursor zoom (Umbriel has none);
+  no screen shader (Umbriel's effect presets use their own GLSL entry point
+  and are declared in its config; AnoShell's shaders are Hyprland-style);
+  window capture isn't offered (Quickshell captures windows through
   Hyprland's toplevel export only).
-- Settings → Keybinds (anod's keybind store) doesn't edit Umbriel's config
-  yet: change the `[keybinds]` table by hand and check it with
-  `umbriel config validate`.
 - In a nested umbriel 0.1.0, `dpms-off` left the compositor unable to
-  answer `outputs` queries, and `dpms-on` then hung; not tried on a real
-  session.
+  answer `outputs` queries, and `dpms-on` then hung; not retried on 1.0 or
+  on a real session.
 
 ## labwc
 

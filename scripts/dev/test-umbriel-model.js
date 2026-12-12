@@ -3,7 +3,7 @@
 // plus a virtual HEADLESS-9). Run: node scripts/dev/test-umbriel-model.js
 const fs = require('fs'), path = require('path')
 const src = fs.readFileSync(path.join(__dirname, '../../services/compositor/UmbrielModel.js'), 'utf8').replace('.pragma library', '')
-const M = new Function(src + ';return {parse, workspaces, focusedOutput, fullscreen, covered, windows, layouts, msg, validId, canvas};')()
+const M = new Function(src + ';return {parse, workspaces, focusedOutput, fullscreen, covered, windows, layouts, msg, validId, canvas, reserved};')()
 const lines = fs.readFileSync(path.join(__dirname, 'fixtures/umbriel/subscribe.jsonl'), 'utf8').split('\n').filter(Boolean)
 const ev = name => lines.map(M.parse).find(o => o && o.event === name).data
 const a = (c, m) => { if (!c) throw new Error(m) }
@@ -52,5 +52,15 @@ a(M.parse('{"data":[') === null && M.parse('{"x":1}') === null, 'partial or even
     a(M.canvas(wins, []) === null, 'canvas: no outputs')
     const second = M.canvas(wins, outs.map(o => Object.assign({}, o, { focused: o.name === 'HEADLESS-9' })))
     a(second.view.x === 1280 && second.windows.length === 0 && second.others[0].x === 0, 'canvas: usable area is global')
+}
+// Reserved space: `umbriel outputs --json` from umbriel 1.0.0 nested (WL-1 with a
+// 40 px strut and the connected frame, 30 px; a virtual output "stream").
+{
+    const outs = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/umbriel/outputs-1.0.json'), 'utf8'))
+    a(JSON.stringify(M.reserved(outs, 'stream')) === '[30,30,30,36]', 'reserved: stream ' + JSON.stringify(M.reserved(outs, 'stream')))
+    a(JSON.stringify(M.reserved(outs, 'WL-1')) === '[70,30,30,0]', 'reserved: WL-1 (second output starts at its own x)')
+    a(M.reserved(outs, 'nope') === null && M.reserved(null, 'WL-1') === null, 'reserved: unknown output')
+    const off = outs.map(o => Object.assign({}, o, { logical_size: { width: 0, height: 0 }, usable_area: { x: 0, y: 0, width: 0, height: 0 } }))
+    a(M.reserved(off, 'WL-1') === null, 'reserved: disabled output (zero size)')
 }
 console.log('umbriel model ok')

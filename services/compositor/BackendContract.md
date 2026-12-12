@@ -63,12 +63,12 @@ Hyprland, niri, mango), `infiniteDesktop` (the canvas functions below: Hyprland,
 | `setLayerBlur(namespaceRegex, enabled, ignoreAlpha)` | layer-rule fallback where `ext-background-effect-v1` is missing |
 | `setCursorZoom(factor)` | |
 | `setScreenShader(path)` | full-screen GLSL shader; `""` clears |
-| `applyOutputs(configs)` | `[{ name, width, height, rate, scale, x, y }]`, x/y `null` = auto; reads `outputs` (Hyprland's j/monitors shape; niri and sway map theirs in OutputsModel.js). Without anod; with it, anod's `display.apply` (Hyprland, niri, sway) |
+| `applyOutputs(configs)` | `[{ name, width, height, rate, scale, x, y }]`, x/y `null` = auto; reads `outputs` (Hyprland's j/monitors shape; niri, sway and Umbriel map theirs in OutputsModel.js). Without anod; with it, anod's `display.apply` (Hyprland, niri, sway). Umbriel always applies through the backend: `umbriel config set 'output."NAME".…'` runtime overrides, until umbriel exits; a refused value stops the batch and a notification says why |
 | `switchKeyboardLayout(delta)` | |
 | `focusedWindowGeometry(cb)` | optional: `cb({x, y, width, height} \| null)` in layout coordinates; Hyprland, sway, mango, umbriel |
 | `cursorPos(cb)` | optional: `cb({x, y} \| null)`, the pointer in layout coordinates; Hyprland, mango (`get cursorpos`) |
-| `reservedOf(outputName)` | optional: `[left, top, right, bottom]` other clients reserve; Hyprland, sway |
-| `signal screencast(open, owner, name)` | optional: capture opened/closed (owner `monitor`, `window`, region); Hyprland (`screencastv2`), niri 26.04+ (`CastsChanged`/`CastStartedOrChanged`/`CastStopped`) |
+| `reservedOf(outputName)` | optional: `[left, top, right, bottom]` other clients reserve; Hyprland, sway, Umbriel (`usable_area` inside the output's rect) |
+| `signal screencast(open, owner, name)` | optional: capture opened/closed (owner `monitor`, `window`, region); Hyprland (`screencastv2`), niri 26.04+ (`CastsChanged`/`CastStartedOrChanged`/`CastStopped`). Not Umbriel: its `screencast` event carries target commands, not capture start/stop |
 | `moveWindowToWorkspaceById(id, number)` | move a window to workspace `number` on its output without following it (`supports.moveToWorkspace`): Hyprland `hl.dsp.window.move{follow=false}`, niri `MoveWindowToWorkspace` by index, sway `move container to workspace number`, mango `tagsilent`, Umbriel focus then `window-move-to-workspace-silent` |
 | `canvasState(cb)` | infinite desktop (`supports.infiniteDesktop`): `cb({ workspace, output, view, others, windows: [{ id, x, y, width, height, floating, focused, appId }] } \| null)` for the focused output's workspace; `view` its usable area, `others` the other outputs; layout coordinates. Hyprland, niri, sway, mango |
 | `floatWindows(rects)` / `placeWindows(list)` / `tileWindows(ids)` | float at `{id, x, y, width, height}`, move to `{id, x, y}` (absolute), tile again. Hyprland: one `eval` each, moves coalesced (newest wins while one is in flight); niri: floating positions relative to the working area, learnt from where a window lands; mango: moves go relative (`movewin` reads a leading `-` as relative) |
@@ -81,8 +81,9 @@ Unsupported operations return `false` and log once; they never throw.
 Surfaces request blur with Quickshell's `BackgroundEffect.blurRegion` when
 `supports.blurProtocol` is true (ext-background-effect-v1). The blur then follows
 the region's shape, rounded corners included. Verified on Hyprland 0.56.2 with a
-probe layer that no blur layer rule matched. niri 26.04 also implements the
-protocol. `CompositorService.requestBlur(ns, enabled, ignoreAlpha)` is the
+probe layer that no blur layer rule matched. niri 26.04 and Umbriel 1.0 also
+implement the protocol (Umbriel: while `appearance.blur.client_requests` is on;
+a region overrides its layer rules, surfaces without one still follow them). `CompositorService.requestBlur(ns, enabled, ignoreAlpha)` is the
 fallback: a no-op where the protocol exists, a layer rule (`setLayerBlur`) where
 it doesn't.
 

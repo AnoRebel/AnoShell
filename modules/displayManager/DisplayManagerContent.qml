@@ -122,7 +122,8 @@ Item {
     property bool applying: false
     function applyConfigs(configs) {
         window.applyError = ""
-        if (!Anod.available) {
+        // anod's display backends: Hyprland, niri, sway; elsewhere (Umbriel) the compositor's own apply.
+        if (!Anod.available || !["hyprland", "niri", "sway"].includes(CompositorService.backendName)) {
             if (CompositorService.applyOutputs(configs)) GlobalStates.displayManagerOpen = false
             else window.applyError = "The compositor didn't take these settings."
             return
@@ -452,7 +453,7 @@ Item {
                             model: window.resolutionChoices
                             delegate: Rectangle {
                                 Layout.fillWidth: true; Layout.preferredHeight: 48; radius: Appearance.rounding.small
-                                property bool isSel: monitorsModel.count > 0 && monitorsModel.get(activeEditIndex).resW === modelData.resW && monitorsModel.get(activeEditIndex).resH === modelData.resH
+                                property bool isSel: monitorsModel.count > 0 && monitorsModel.get(activeEditIndex)?.resW === modelData.resW && monitorsModel.get(activeEditIndex)?.resH === modelData.resH
                                 property color accentColor: modelData.accent
                                 color: isSel ? Qt.alpha(accentColor, 0.15) : (resMa.containsMouse ? window.surface0 : window.mantle)
                                 border.color: isSel ? accentColor : (resMa.containsMouse ? window.surface1 : "transparent"); border.width: isSel ? 2 : 1
@@ -503,7 +504,7 @@ Item {
                         property var rateColors: [accentRed, accentMauve, accentBlue, accentBlue, accentTeal, accentGreen, accentPink, accentYellow]
                         property int currentIndex: {
                             if (monitorsModel.count === 0) return 0;
-                            let currentVal = parseInt(monitorsModel.get(activeEditIndex).rate) || 60;
+                            let currentVal = parseInt(monitorsModel.get(activeEditIndex)?.rate) || 60;
                             let closestIdx = 0, minDiff = 9999;
                             for (let i = 0; i < rates.length; i++) { let diff = Math.abs(rates[i] - currentVal); if (diff < minDiff) { minDiff = diff; closestIdx = i; } }
                             return closestIdx;
