@@ -39,40 +39,15 @@ ColumnLayout {
     Component.onCompleted: { root._lease(visible); root._reloadAvatar() }
     Component.onDestruction: root._lease(false)
 
-    // Every trophy, mirroring anod/internal/game/trophies.go (the profile lists only earned ones).
-    // hidden: shows "???" until earned.
-    readonly property var catalog: [
-        { id: "player_one", name: "Player One", desc: "Unlock for the first time", icon: "sports_esports" },
-        { id: "night_owl", name: "Night Owl", desc: "Unlock between midnight and 5 AM", icon: "nightlight" },
-        { id: "early_bird", name: "Early Bird", desc: "Unlock between 5 and 7 AM", icon: "wb_twilight" },
-        { id: "weekend", name: "Weekend Warrior", desc: "Unlock on a Saturday or Sunday", icon: "weekend" },
-        { id: "blink", name: "Changed My Mind", desc: "Unlock within 10 seconds of locking", icon: "timer" },
-        { id: "well_rested", name: "Well Rested", desc: "Come back after 2+ hours away", icon: "bedtime" },
-        { id: "speed_demon", name: "Speed Demon", desc: "Type your passcode at 8+ keys per second", icon: "bolt" },
-        { id: "clutch", name: "Clutch", desc: "Unlock with a single life left", icon: "favorite" },
-        { id: "perfectionist", name: "Perfectionist", desc: "10 flawless unlocks in a row", icon: "verified" },
-        { id: "on_fire", name: "On Fire", desc: "Reach a 7-day streak", icon: "local_fire_department" },
-        { id: "unstoppable", name: "Unstoppable", desc: "Reach a 30-day streak", icon: "all_inclusive" },
-        { id: "centurion", name: "Centurion", desc: "Unlock 100 times", icon: "military_tech" },
-        { id: "gatekeeper", name: "Gatekeeper", desc: "Unlock 1,000 times", icon: "shield" },
-        { id: "double_digits", name: "Double Digits", desc: "Reach level 10", icon: "stars" },
-        { id: "veteran", name: "Veteran", desc: "Reach level 25", icon: "workspace_premium" },
-        { id: "legend", name: "Legend", desc: "Reach level 50", icon: "diamond" },
-        { id: "uptime_week", name: "Long Haul", desc: "Stay up for a whole week", icon: "schedule" },
-        { id: "hundred_hours", name: "Hundred Hours", desc: "100 hours of active use", icon: "hourglass_top" },
-        { id: "full_update", name: "Fully Patched", desc: "Install a full system update", icon: "system_update" },
-        { id: "focus_50", name: "In The Zone", desc: "Complete 50 focus sessions", icon: "center_focus_strong" },
-        { id: "inbox_zero", name: "Inbox Zero", desc: "Clear every notification", icon: "inbox" },
-        { id: "pi", name: "Pi O'Clock", desc: "Unlock at 3:14", icon: "pi", hidden: true },
-        { id: "respawn", name: "Respawn", desc: "Come back after a reboot", icon: "restart_alt", hidden: true },
-    ]
+    // Every trophy (anod's catalog; hidden ones show "???" until earned).
+    readonly property var catalog: root.p?.catalog ?? []
     function _earned(id) { return (root.st?.trophies ?? []).some(t => t.id === id) }
     readonly property int earnedCount: catalog.filter(t => root._earned(t.id)).length
 
     SettingsPageHeader {
         title: "Player"
         subtitle: "Your level, live stats, equipment and trophies from the lock screen game"
-        configRoots: ["user"]
+        configRoots: []
     }
 
     // ═══ Card ═══
@@ -360,13 +335,14 @@ ColumnLayout {
         onAccepted: {
             root._avatarError = ""
             avatarCopy.src = FileUtils.trimFileProtocol(String(selectedFile))
+            if (avatarCopy.src === Directories.userAvatarPathFace) { avatarCopy.running = true; return } // already it
             avatarBackup.running = true
         }
     }
     Process {
         id: avatarBackup
-        // No ~/.face yet is fine: the backup just doesn't happen.
-        command: ["cp", "--", Directories.userAvatarPathFace, `${Directories.userAvatarPathFace}.bak`]
+        // Only the first change keeps the original (-n: never overwrite an existing .bak); no ~/.face yet is fine.
+        command: ["cp", "-n", "--", Directories.userAvatarPathFace, `${Directories.userAvatarPathFace}.bak`]
         onExited: avatarCopy.running = true
     }
     Process {

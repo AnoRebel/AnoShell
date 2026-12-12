@@ -243,7 +243,7 @@ Scope {
         target: root; property: "rite"; to: 0
         onFinished: { root.chosen = ""; root._returning = false }
     }
-    NumberAnimation { id: introAnim; target: root; property: "intro"; easing.type: Easing.OutCubic }
+    NumberAnimation { id: introAnim; target: root; property: "intro"; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
 
     Variants {
         model: Quickshell.screens

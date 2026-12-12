@@ -12,6 +12,8 @@ type Trophy struct {
 	Desc     string `json:"desc"`
 	Icon     string `json:"icon"`
 	EarnedAt string `json:"earnedAt,omitempty"`
+	// Hidden trophies show as "???" until earned.
+	Hidden bool `json:"hidden"`
 }
 
 // Defs lists every trophy. The first 16 are dhrruvsharma's; the rest come from
@@ -38,8 +40,8 @@ var Defs = []Trophy{
 	{ID: "full_update", Name: "Fully Patched", Desc: "Install a full system update", Icon: "system_update"},
 	{ID: "focus_50", Name: "In The Zone", Desc: "Complete 50 focus sessions", Icon: "center_focus_strong"},
 	{ID: "inbox_zero", Name: "Inbox Zero", Desc: "Clear every notification", Icon: "inbox"},
-	{ID: "pi", Name: "Pi O'Clock", Desc: "Unlock at 3:14", Icon: "pi"},
-	{ID: "respawn", Name: "Respawn", Desc: "Come back after a reboot", Icon: "restart_alt"},
+	{ID: "pi", Name: "Pi O'Clock", Desc: "Unlock at 3:14", Icon: "pi", Hidden: true},
+	{ID: "respawn", Name: "Respawn", Desc: "Come back after a reboot", Icon: "restart_alt", Hidden: true},
 }
 
 type rank struct {

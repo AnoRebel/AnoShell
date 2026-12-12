@@ -34,6 +34,7 @@ STUB="$RIG/game-stub.json"
 stub() { # stub <unlockDelayMs>
     cat > "$STUB" <<EOF
 {"profile":{"state":{"xp":120,"level":2,"rank":"Novice","nextLevelXP":200,"streak":1,"unlocks":3,"trophies":[]},
+  "catalog":[],
   "live":{"hp":80,"mp":60,"stamina":-1,"hpSource":"battery","lives":3,"maxLives":3,"class":"Arch · sway","equipment":[]},
   "user":{"name":"tester","realName":"","avatar":""}},
  "unlockReward":{"xp":12,"lines":[{"label":"Unlocked","xp":12}],"levelUp":false,"newTrophies":[]},

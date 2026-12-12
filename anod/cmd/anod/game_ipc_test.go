@@ -112,7 +112,7 @@ func trophyIDs(st game.State) string {
 func TestGameUpdatesFromPacmanLog(t *testing.T) {
 	g := newGameSvc(t)
 	g.store.Mutate(func(s *game.State) { s.BootID = "x" }) // baseline set, as bootCheck does
-	g.scanUpdates() // absent file: nothing
+	g.scanUpdates()                                        // absent file: nothing
 	log1 := "[a] [PACMAN] Running 'pacman -Syu'\n[a] [PACMAN] starting full system upgrade\n[a] [ALPM] transaction completed\n" +
 		"[b] [PACMAN] starting full system upgrade\n[b] [ALPM] transaction completed\n" +
 		"[c] [PACMAN] starting full system upgrade\n"
@@ -155,7 +155,7 @@ func TestGameProfileShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := res.(map[string]any)
-	for _, k := range []string{"state", "live", "user"} {
+	for _, k := range []string{"state", "live", "user", "catalog"} {
 		if _, ok := m[k]; !ok {
 			t.Errorf("missing %s", k)
 		}
@@ -188,14 +188,16 @@ func TestGameProfileKeysAreLowerCamel(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(res)
-	var m map[string]map[string]any
+	var m struct {
+		Live map[string]any `json:"live"`
+	}
 	json.Unmarshal(b, &m)
 	for _, k := range []string{"hp", "mp", "stamina", "hpSource", "lives", "maxLives", "class", "equipment"} {
-		if _, ok := m["live"][k]; !ok {
+		if _, ok := m.Live[k]; !ok {
 			t.Errorf("live.%s missing: %s", k, b)
 		}
 	}
-	eq, _ := m["live"]["equipment"].([]any)
+	eq, _ := m.Live["equipment"].([]any)
 	if len(eq) == 0 {
 		t.Fatalf("no equipment: %s", b)
 	}
@@ -238,5 +240,32 @@ func TestGameAbortedUpgradeIsNotCredited(t *testing.T) {
 	g.scanUpdates()
 	if st, _ := g.store.Load(); st.Updates != 0 {
 		t.Errorf("credited %d", st.Updates)
+	}
+}
+
+func TestGameProfileCatalogHasHiddenFlag(t *testing.T) {
+	g := newGameSvc(t)
+	res, err := g.profile(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(res)
+	var m struct {
+		Catalog []map[string]any `json:"catalog"`
+	}
+	json.Unmarshal(b, &m)
+	if len(m.Catalog) != len(game.Defs) {
+		t.Fatalf("catalog has %d trophies, want %d", len(m.Catalog), len(game.Defs))
+	}
+	hidden := map[string]bool{}
+	for _, tr := range m.Catalog {
+		if h, ok := tr["hidden"]; !ok {
+			t.Fatalf("hidden missing on %v", tr["id"])
+		} else if h == true {
+			hidden[tr["id"].(string)] = true
+		}
+	}
+	if len(hidden) != 2 || !hidden["pi"] || !hidden["respawn"] {
+		t.Errorf("hidden trophies = %v, want pi and respawn", hidden)
 	}
 }

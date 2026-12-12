@@ -185,9 +185,10 @@ func (g *gameSvc) profile(json.RawMessage) (any, error) {
 	}
 	name, real := g.userName()
 	return map[string]any{
-		"state": st,
-		"live":  g.live(),
-		"user":  map[string]string{"name": name, "realName": real, "avatar": g.avatar()},
+		"state":   st,
+		"catalog": game.Defs,
+		"live":    g.live(),
+		"user":    map[string]string{"name": name, "realName": real, "avatar": g.avatar()},
 	}, nil
 }
 
