@@ -204,7 +204,12 @@ Item {
         NumberAnimation { to: 0.75; duration: 420; easing.type: Easing.InOutSine }
     }
 
-    onTotalityChanged: glow = totality ? 0.4 : 1
+    // AnoShell: the clouds left over a lockout clear with it (his kept them until the next try).
+    onTotalityChanged: {
+        glow = totality ? 0.4 : 1;
+        if (!totality && !deniedFx.running)
+            cloud = 0;
+    }
 
     // ── The sky ──────────────────────────────────────────────────────
     Rectangle {
@@ -259,6 +264,8 @@ Item {
             scale: dome.sc
             transformOrigin: Item.TopLeft
             now: dome.minute
+            // AnoShell: no planet or star name under the hour's column (in the chart's units).
+            keepClear: Qt.rect((hours.x - 90 * dome.sc) / dome.sc, (hours.y - 20 * dome.sc) / dome.sc, (hours.width + 110 * dome.sc) / dome.sc, (hours.height + 40 * dome.sc) / dome.sc)
             strength: 1 - dome.cloud * 0.6
             veil: 1
             pxScale: dome.sc
@@ -282,9 +289,11 @@ Item {
         onEscapePressed: dome.ctx.clearInput()
     }
 
-    // Clouds drift in with a wrong passcode.
+    // Clouds drift in with a wrong passcode. AnoShell: only while they roll in and out (his drifted
+    // for as long as any cloud stayed, redrawing the astrolabe every frame through a lockout); the
+    // clouds a lockout leaves stand still.
     NumberAnimation on drift {
-        running: dome.cloud > 0.01 && !dome.still
+        running: deniedFx.running && !dome.still
         from: 0
         to: 3
         duration: 6000
@@ -451,7 +460,7 @@ Item {
                 : "Sight the stars"
             font.family: Observatory.display
             font.pixelSize: 44 * dome.sc
-            color: c.denying || dome.totality ? Sky.danger : dome.granted ? Sky.lamp : Sky.parchment
+            color: dome.granted ? Sky.lamp : c.denying || dome.totality ? Sky.danger : Sky.parchment
         }
 
         Book {

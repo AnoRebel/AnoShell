@@ -187,8 +187,9 @@ HudPanel {
         id: info
         anchors.left: ringBox.right
         anchors.leftMargin: 22 * card.sc
-        anchors.right: levelBox.left
-        anchors.rightMargin: 16 * card.sc
+        // AnoShell: the full width when the level box is hidden (no stats without anod).
+        anchors.right: levelBox.visible ? levelBox.left : parent.right
+        anchors.rightMargin: (levelBox.visible ? 16 : 26) * card.sc
         anchors.verticalCenter: parent.verticalCenter
         spacing: 7 * card.sc
 

@@ -31,6 +31,12 @@ Item {
     property color inkColor: Sky.parchment
     property color starColor: "#f6eed8"
     property color brassColor: Sky.brass
+    // AnoShell: an area (the chart's units) where no planet or star name is drawn: the lock's text.
+    property rect keepClear: Qt.rect(0, 0, 0, 0)
+
+    function clearAt(x, y) {
+        return !(x >= keepClear.x && x <= keepClear.x + keepClear.width && y >= keepClear.y && y <= keepClear.y + keepClear.height);
+    }
 
     readonly property real line: pxScale < 1 ? 1 / pxScale : 1
     readonly property real lstDeg: Sky.lst(now)
@@ -219,7 +225,7 @@ Item {
         Label {
             required property int modelData
             readonly property var at: chart.pos[modelData] ?? [0, 0, false]
-            visible: at[2] && at[1] > 30
+            visible: at[2] && at[1] > 30 && chart.clearAt(at[0], at[1])
             x: at[0] + chart.starSize(Sky.stars[modelData][4]) / 2 + 6
             y: at[1] - height / 2 + 1
             text: Sky.stars[modelData][1]
@@ -275,7 +281,7 @@ Item {
             required property int index
             readonly property var p: chart.planetList[index]
             readonly property var at: p ? chart.place(p.ra, p.dec) : [0, 0, false]
-            visible: at[2]
+            visible: at[2] && chart.clearAt(at[0], at[1])
             x: at[0]
             y: at[1]
             opacity: chart.boot * (0.7 + 0.3 * chart.night) * chart.strength

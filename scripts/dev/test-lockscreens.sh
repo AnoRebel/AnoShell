@@ -56,7 +56,9 @@ cat > "$RIG/game-stub.json" <<'EOF'
 EOF
 : > "$RIG/qs.log"
 # /etc/hostname reads "mainframe" for the shell (a private mount namespace): no real host name in a shot.
-ANOSHELL_SHOT="${SHOTS:-}" ANOSHELL_GAME_STUB="$RIG/game-stub.json" setsid unshare -rm sh -c 'mount --bind "$1" /etc/hostname && exec qs -c ano' sh "$RIG/hostname" >>"$RIG/qs.log" 2>&1 &
+# TZ=UTC: themes that reckon a site from the time zone (the observing site, sunrise, planetary
+# hours) put it at Greenwich, so no shot tells where the host is.
+TZ=UTC ANOSHELL_SHOT="${SHOTS:-}" ANOSHELL_GAME_STUB="$RIG/game-stub.json" setsid unshare -rm sh -c 'mount --bind "$1" /etc/hostname && exec qs -c ano' sh "$RIG/hostname" >>"$RIG/qs.log" 2>&1 &
 QS=$!
 ipc() { qs ipc --pid "$QS" call lock "$@"; }
 for _ in $(seq 200); do ipc status >/dev/null 2>&1 && break; sleep 0.1; done

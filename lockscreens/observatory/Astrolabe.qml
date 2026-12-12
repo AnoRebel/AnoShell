@@ -54,7 +54,7 @@ Item {
     }
 
     // No time in it: drawn into a layer, so it's only redrawn when the rete turns or the light,
-    // the bloom or the cloud changes.
+    // the bloom, the cloud or its drift changes (the drift runs only while clouds roll in or out).
     ShaderEffect {
         anchors.centerIn: parent
         width: astro.radius * 2 * inset
