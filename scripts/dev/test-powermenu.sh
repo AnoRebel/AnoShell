@@ -7,7 +7,9 @@
 # shell confirms dry-run first. Keys go to the rig's compositor only.
 # Run: bash scripts/dev/test-powermenu.sh [id...]   (RIG=<dir> keeps the rig's files and logs there)
 #   no ids: the fixture checks (scripts/dev/fixtures/powermenu-*), then every bundled package;
-#   ids: only those packages. Both layouts: the packages run with 6 actions (hibernate), then
+#   ids: only those packages. "ready in N ms" is the host's own time from creating the package to
+#   its ctx.ready() ("[power] ready <id> <ms> ms" in the log), checked against the host's 3 s.
+#   Both layouts: the packages run with 6 actions (hibernate), then
 #   again in a fresh rig with 5 ($RIG/five); ANOSHELL_POWER_HIBERNATE=yes|no runs only that one.
 #   Per package: it's ready within the host's 3 s, has 6 actions
 #   (ANOSHELL_POWER_HIBERNATE=no: 5), the arrows move the lit action, R starts the reboot ceremony
@@ -31,7 +33,7 @@ ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
 FIRST=stub; [[ $# -gt 0 ]] && FIRST=$1
 printf '{"onboarding":{"seen":true},"session":{"powerMenu":"%s"},"background":{"wallpaperPath":"%s"}}\n' "$FIRST" "$RIG/wall.png" > "$RIG/cfg/anoshell/config.json"
 echo mainframe > "$RIG/hostname"
-for f in stub throw stall slow eager; do
+for f in stub throw stall slow eager late; do
     rm -rf "$RIG/cfg/anoshell/powermenus/$f"
     cp -r "$ROOT/scripts/dev/fixtures/powermenu-$f" "$RIG/cfg/anoshell/powermenus/$f"
 done
@@ -182,6 +184,21 @@ since | grep -qE '\[power\] (run|ceremony|beat)' && fail "slow: a key before rea
 key Escape
 closed || fail "slow: Esc didn't close"
 echo "ok: keys before the package is ready do nothing"
+since | grep -q '\[power\] ready slow [0-9]* ms' || fail "slow: no host ready time logged"
+
+# 6b. A package ready only after 4 s, past the host's 3 s: the ring opens and keeps the keys, and the
+#     package's late ready() never counts.
+ipc config set session.powerMenu '"late"' >/dev/null
+sleep 0.5
+open_menu
+wait_log '\[power\] fallback: late' 5 || fail "late: no fallback"
+status | grep -q '"ring":true' || fail "late: the ring isn't showing $(status)"
+sleep 1.5 # past the package's own 4 s
+since | grep -q '\[power\] ready late' && fail "late: its ready() counted after the fallback"
+status | grep -q '"ring":true' || fail "late: the ring went away $(status)"
+key Escape
+closed || fail "late: Esc didn't close the ring"
+echo "ok: a package ready after 4 s falls back to the ring; its late ready() doesn't count"
 
 # 7. A package can't choose on its own; after a real key it can.
 ipc config set session.powerMenu '"eager"' >/dev/null
@@ -205,7 +222,6 @@ set_slack() {
 }
 slack() { awk -v x="$1" -v s="$SLACK" 'BEGIN { printf "%d", x * s + 0.5 }'; }
 field() { status | grep -o "\"$1\":[^,}]*" | cut -d: -f2- | tr -d '"'; }
-now_ms() { date +%s%3N; }
 # The rig's software renderer can take ~0.5 s a frame on shader-heavy packages, and a key from a new
 # wtype (a new virtual keyboard) is then sometimes lost: keys that must land are checked and sent
 # once more, never more.
@@ -231,17 +247,17 @@ rite_cancel() { # rite_cancel <letter> <key>
 }
 
 package() {
-    local id=$1 t0 ms n ceremony
+    local id=$1 ms n ceremony
     set_slack
     [[ -f "$ROOT/powermenus/$id/powermenu.json" ]] || fail "$id: no powermenus/$id/powermenu.json"
     ipc config set session.powerMenu "\"$id\"" >/dev/null
     sleep 0.5
     echo "[powertest] package $id" >> "$RIG/qs.log"
     open_menu
-    t0=$(now_ms)
-    for _ in $(seq 70); do [[ "$(field ready)" == true ]] && break; sleep 0.05; done
-    ms=$(( $(now_ms) - t0 ))
-    [[ "$(field ready)" == true ]] || fail "$id: not ready within 3.5 s: $(status)"
+    wait_log "\[power\] ready $id [0-9]* ms" "$(slack 4)" || fail "$id: no ready logged: $(status)"
+    ms=$(since | grep -o "\[power\] ready $id [0-9]* ms" | head -1 | grep -o '[0-9]* ms' | grep -o '[0-9]*')
+    (( ms < 3000 )) || fail "$id: ready after $ms ms, past the host's 3 s"
+    [[ "$(field ready)" == true ]] || fail "$id: logged ready but status says $(status)"
     [[ "$(field menu)" == "$id" && "$(field fallback)" == false ]] || fail "$id: $(status)"
     since | grep -q '\[power\] fallback' && fail "$id: fell back"
     n=$(status | grep -o '"actions":\[[^]]*\]' | grep -o '"[a-z]*"' | grep -vc actions)

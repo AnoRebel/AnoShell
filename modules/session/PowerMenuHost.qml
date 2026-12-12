@@ -15,6 +15,7 @@ FocusScope {
     property string url: ""            // the package's entry, "" when not shown
     property string world: ""          // the desktop as the menu opened
     property bool ready: false
+    property double _setAt: 0          // when the package was created, for the ready log
 
     readonly property PowerMenuContext ctx: PowerMenuContext {
         actions: host.menu.pkgActions
@@ -23,7 +24,12 @@ FocusScope {
         rite: host.menu.rite
         intro: host.menu.intro
         world: host.world
-        onReadied: if (!host.ready && host.url !== "") { host.ready = true; host.menu.packageReady = true }
+        onReadied: if (!host.ready && host.url !== "") {
+            host.ready = true
+            host.menu.packageReady = true
+            // From setSource to ready(), as the host sees it (scripts/dev/test-powermenu.sh checks it).
+            console.log(`[power] ready ${host.menu.entry?.id ?? ""} ${Date.now() - host._setAt} ms`)
+        }
         onChooseRequested: key => host.menu.packageChoose(key) // only after a key or click of yours
         onCancelRequested: host.menu.cancel()
         onCloseRequested: host.menu.close()
@@ -36,6 +42,7 @@ FocusScope {
         host.ready = false
         host.ctx.riteMs = 1800
         host.menu.riteMs = 1800 // a previous package's request doesn't carry over
+        host._setAt = Date.now()
         pkg.setSource(host.url, host.url ? { ctx: host.ctx } : {})
     }
     Loader {

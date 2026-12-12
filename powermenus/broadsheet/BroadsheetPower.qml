@@ -101,8 +101,10 @@ PowerScene {
             x: scene.margin
             y: 34 * scene.sc
             width: 230 * scene.sc
-            // His "WEATHER: FAIR / CLEAR NIGHT" was the clock, not the sky: said as the shift it is.
-            text: Press.edition(scene.menu.now) + "\n" + (scene.menu.now.getHours() < 18 ? "DAY SHIFT" : "NIGHT SHIFT") + " ON THE DESK"
+            // His "WEATHER: FAIR / CLEAR NIGHT" was the clock, not the sky: said as the shift it is
+            // (day 06:00–17:59, night the rest).
+            readonly property int hour: scene.menu.now.getHours()
+            text: Press.edition(scene.menu.now) + "\n" + (hour >= 6 && hour < 18 ? "DAY SHIFT" : "NIGHT SHIFT") + " ON THE DESK"
             font.family: Press.body
             font.pixelSize: 12 * scene.sc
             font.bold: true
