@@ -29,13 +29,14 @@ Singleton {
     readonly property FontLoader _bookItalic: FontLoader { source: "fonts/Spectral-Italic.ttf" }
     readonly property FontLoader _caps: FontLoader { source: "fonts/SpectralSC-Regular.ttf" }
     readonly property FontLoader _arcane: FontLoader { source: "fonts/Metamorphous-Regular.ttf" }
-    readonly property FontLoader _symbols: FontLoader { source: "fonts/NotoSansSymbols-Regular-subset.ttf" }
+    // The planets' signs, shared with the Astrolabe lock (modules/lock/dh/fonts/).
+    readonly property AnoShellSymbols _symbols: AnoShellSymbols {}
 
     readonly property string display: LockTheme.font("Pirata One", Appearance.font.family.title, _display)
     readonly property string book: LockTheme.font("Spectral", Appearance.font.family.reading, _book)
     readonly property string caps: LockTheme.font("Spectral SC", Appearance.font.family.reading, _caps)
     readonly property string arcane: LockTheme.font("Metamorphous", Appearance.font.family.title, _arcane)
-    readonly property string symbols: LockTheme.font("Noto Sans Symbols", Appearance.font.family.main, _symbols)
+    readonly property string symbols: LockTheme.font("AnoShell Symbols", Appearance.font.family.main, _symbols.regular)
 
     // ── Colours ─────────────────────────────────────────────────────────
     // The theme's accents: the witchfire, and bone. (On a light scheme the
@@ -187,5 +188,10 @@ Singleton {
             if (level >= ranks[i][0])
                 name = ranks[i][1];
         return name;
+    }
+
+    // "an Initiate", "a Hexer".
+    function withArticle(word) {
+        return (/^[AEIOU]/i.test(word) ? "an " : "a ") + word;
     }
 }

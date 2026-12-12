@@ -15,3 +15,5 @@ singleton Clocks 1.0 Clocks.qml
 AdwaitaSans 1.0 AdwaitaSans.qml
 ScaleTicks 1.0 ScaleTicks.qml
 singleton Sky 1.0 Sky.qml
+JetBrainsMono 1.0 JetBrainsMono.qml
+AnoShellSymbols 1.0 AnoShellSymbols.qml

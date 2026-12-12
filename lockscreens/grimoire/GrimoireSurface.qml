@@ -347,7 +347,7 @@ Item {
         Words {
             readonly property var c: rite.ctx
             text: rite.granted
-                ? (rite.reward ? "+" + Math.round(rite.reward.total * Math.min(1, rite.rewardIn * 1.3)) + " souls bound, " + c.userName + (rite.promote > 0 ? "  ·  now a " + Hex.rank(rite.shownLevel) : "") : "welcome back, " + c.userName)
+                ? (rite.reward ? "+" + Math.round(rite.reward.total * Math.min(1, rite.rewardIn * 1.3)) + " souls bound, " + c.userName + (rite.promote > 0 ? "  ·  now " + Hex.withArticle(Hex.rank(rite.shownLevel)) : "") : "welcome back, " + c.userName)
                 : c.message.length > 0 ? c.message
                 : rite.broken ? (c.lockoutForever ? "only an admin can mend it" : "it mends in " + c.lockoutLeft)
                 : c.capsLock ? "caps lock is on"
@@ -662,7 +662,7 @@ Item {
                     Words {
                         anchors.baseline: nameText.baseline
                         visible: Services.LockStats.available // stats come from anod
-                        text: "a " + Hex.rank(rite.shownLevel) + " of the " + Clocks.ordinal(rite.shownLevel) + " circle"
+                        text: Hex.withArticle(Hex.rank(rite.shownLevel)) + " of the " + Clocks.ordinal(rite.shownLevel) + " circle"
                         font.pixelSize: 19 * rite.sc
                         font.italic: true
                         color: rite.promote > 0 ? Hex.flameHi : Hex.witchfire

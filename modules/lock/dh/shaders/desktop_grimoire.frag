@@ -9,8 +9,9 @@
 // corners, unevenly, as far as a candle's light doesn't reach, deepest in
 // the bottom corners where the candle and the moon stand. Still: drawn
 // once (and again only while `boot` runs, as the ash settles in). The lock
-// screen and the power menu reuse it with `drift` running (px the embers
-// have risen) and `chrome` 0 (no haze, no dark corners). Premultiplied.
+// screen (GrimoireSurface.qml) reuses it with `drift` running (px the embers
+// have risen) and `chrome` 1 (with the haze and the dark corners; 0 leaves
+// them out). Premultiplied.
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
