@@ -555,11 +555,13 @@ Scope {
 
     // ── Preview ─────────────────────────────────────────────────────────
     property int previewRewardMs: 0
+    // The preview's field length (ctx.typedLength there; `typed` in status, for tests).
+    property int previewTyped: 0
     PanelWindow {
         id: previewWin
         visible: LockScreens.previewId !== ""
         // Closed (Escape, 60 s), maybe during the read-out: the next preview's lock screen asks afresh.
-        onVisibleChanged: if (!visible) { if (!root.held) root._cancelReward(); root.previewRewardMs = 0 }
+        onVisibleChanged: if (!visible) { if (!root.held) root._cancelReward(); root.previewRewardMs = 0; root.previewTyped = 0 }
         screen: Quickshell.screens.find(s => s.name === CompositorService.focusedMonitorName) ?? Quickshell.screens[0]
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
@@ -581,6 +583,8 @@ Scope {
                     screen: previewWin.screen
                     leaving: !!root.reward
                     reward: root.reward
+                    typedLength: root.previewTyped
+                    onTypedLengthReported: length => root.previewTyped = length
                     // Nothing is checked: the reward path plays with a sample (no XP), then the preview ends.
                     onSubmitted: {
                         if (root.reward || root._rewardWait) return
@@ -609,6 +613,7 @@ Scope {
             radius: height / 2
             color: Qt.rgba(0, 0, 0, 0.6)
             z: 10
+            visible: Quickshell.env("ANOSHELL_SHOT") !== "1" // package preview pictures (scripts/dev/test-lockscreens.sh)
             Text {
                 id: note
                 anchors.centerIn: parent
@@ -641,7 +646,8 @@ Scope {
             return JSON.stringify({ enabled: root.lockEnabled, locker: Config.options?.lock?.locker ?? "shell", locked: root.held,
                 secure: sessionLock.secure, intro: root.introKind, stills: Object.keys(root.stills).length, leaving: root.leaving, outroMs: root.outroMs,
                 rewardMs: root.rewardMs, reward: !!root.reward, game: Game.profile !== null, preview: LockScreens.previewId,
-                screen: LockScreens.selected, using: LockScreens.current?.id ?? "default" })
+                screen: LockScreens.selected, using: LockScreens.current?.id ?? "default",
+                typed: root.held ? root.typedLength : root.previewTyped, previewRewardMs: root.previewRewardMs })
         }
     }
 }

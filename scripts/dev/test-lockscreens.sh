@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Rig test for lock screen packages: each id is previewed (never a real lock, nothing goes to PAM)
+# in a headless sway with its own shell, XDG dirs, D-Bus session (no media from your session),
+# HOME (a stub avatar), USER "tester", a generated wallpaper, and anod replaced by
+# ANOSHELL_GAME_STUB. Keys go to the rig's compositor only.
+# Per id: it loads within 3 s (no fallback), typing reaches ctx.typedLength, and (if it asks for
+# the reward read-out) a stubbed reward shows and a key skips it. Shots: $RIG/<id>.png (typed),
+# $RIG/<id>-reward.png. With SHOTS=1 the first is also copied to lockscreens/<id>/preview.png
+# (without the preview's note; WAIT=<s> before typing, e.g. 10, lets slow intros finish).
+# Run: bash scripts/dev/test-lockscreens.sh zen terminal ...   (RIG=<dir> keeps the rig there)
+set -euo pipefail
+[[ $# -gt 0 ]] || { echo "usage: $0 <lock screen id>..."; exit 2; }
+# Its own D-Bus session, so no player from yours shows in a shot.
+[[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session -- bash "$0" "$@"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+RIG="${RIG:-$(mktemp -d)}"
+mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell,state,data,cache,run,home}
+chmod 700 "$RIG/run"
+ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
+[[ -f "$RIG/wall.png" ]] || magick -size 1440x900 -seed 7 plasma:"#2b4a6f"-"#c98a5a" -blur 0x18 "$RIG/wall.png"
+[[ -f "$RIG/home/.face" ]] || magick -size 256x256 xc:"#5b7fa8" -gravity center -fill white -pointsize 150 -annotate 0 T "png:$RIG/home/.face"
+printf '{"onboarding":{"seen":true},"background":{"wallpaperPath":"%s"}}\n' "$RIG/wall.png" > "$RIG/cfg/anoshell/config.json"
+echo mainframe > "$RIG/hostname"
+printf 'output HEADLESS-1 resolution 1440x900 position 0,0\ndefault_border none\n' > "$RIG/sway.conf"
+
+export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
+export HOME="$RIG/home" USER=tester LOGNAME=tester
+export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
+unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
+
+SWAY="" QS=""
+cleanup() { for p in $QS $SWAY; do kill "$p" 2>/dev/null || true; done; }
+trap cleanup EXIT
+fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; tail -n 30 "$RIG/qs.log" 2>/dev/null; exit 1; }
+
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman setsid sway -c "$RIG/sway.conf" -d >"$RIG/sway.log" 2>&1 &
+SWAY=$!
+for _ in $(seq 100); do [[ -S "$RIG/run/wayland-1" ]] && break; sleep 0.1; done
+[[ -S "$RIG/run/wayland-1" ]] || fail "sway didn't start"
+ln -sf "$RIG/run/wayland-1" "$RIG/run/wayland-rig"
+
+cat > "$RIG/game-stub.json" <<'EOF'
+{"profile":{"state":{"xp":280,"level":2,"rank":"ROOKIE","nextLevelXP":300,"streak":4,"unlocks":31,"trophies":[{"id":"player_one","name":"Player One","desc":"Unlock for the first time","icon":"sports_esports"}]},
+  "catalog":[{"id":"player_one"},{"id":"night_owl"},{"id":"early_bird"},{"id":"weekend"},{"id":"blink"},{"id":"centurion"}],
+  "live":{"hp":80,"mp":60,"stamina":-1,"hpSource":"battery","lives":3,"maxLives":3,"class":"Arch · sway","equipment":[]},
+  "user":{"name":"tester","realName":"","avatar":""}},
+ "unlockReward":{"xp":48,"lines":[{"label":"Unlocked","xp":12},{"label":"Daily bonus","xp":36}],"levelUp":true,
+  "newTrophies":[{"id":"night_owl","name":"Night Owl","desc":"Unlock between midnight and 5 AM","icon":"nightlight"}]},
+ "unlockDelayMs":0}
+EOF
+: > "$RIG/qs.log"
+# /etc/hostname reads "mainframe" for the shell (a private mount namespace): no real host name in a shot.
+ANOSHELL_SHOT="${SHOTS:-}" ANOSHELL_GAME_STUB="$RIG/game-stub.json" setsid unshare -rm sh -c 'mount --bind "$1" /etc/hostname && exec qs -c ano' sh "$RIG/hostname" >>"$RIG/qs.log" 2>&1 &
+QS=$!
+ipc() { qs ipc --pid "$QS" call lock "$@"; }
+for _ in $(seq 200); do ipc status >/dev/null 2>&1 && break; sleep 0.1; done
+ipc status >/dev/null 2>&1 || fail "the shell didn't answer IPC"
+sleep 4 # lock screen packages are compile-checked before they count as usable
+
+OFF=0
+mark() { OFF=$(wc -l < "$RIG/qs.log"); }
+since() { tail -n +$((OFF + 1)) "$RIG/qs.log"; }
+wait_log() { # wait_log <pattern> <seconds>
+    local n=$(( $2 * 20 ))
+    for _ in $(seq "$n"); do since | grep -q -- "$1" && return 0; sleep 0.05; done
+    return 1
+}
+field() { ipc status | grep -o "\"$1\":[^,}]*" | cut -d: -f2- | tr -d '"'; }
+released_ms() { since | grep -o '\[lock\] released after [0-9]* ms' | tail -1 | grep -o '[0-9]*' | head -1; }
+
+grep -E "\[lockscreens\] ($(IFS='|'; echo "$*"))\b" "$RIG/qs.log" && fail "a package didn't compile (above)"
+for id in "$@"; do
+    mark
+    ipc preview "$id" >/dev/null
+    sleep "${WAIT:-3.5}" # past the host's 3 s ready check, and the intro (longer for shots: the rig draws slowly)
+    [[ "$(field preview)" == "$id" ]] || fail "$id: the preview didn't open"
+    since | grep -q "\[lock\] $id: .*built-in" && fail "$id: fell back to the built-in lock screen"
+    wtype -s 500 abc
+    sleep 0.6
+    [[ "$(field typed)" == 3 ]] || fail "$id: typed 3, ctx.typedLength is $(field typed)"
+    grim "$RIG/$id.png"
+    if [[ "${SHOTS:-}" == 1 ]]; then cp "$RIG/$id.png" "$ROOT/lockscreens/$id/preview.png"; fi
+    wants=$(field previewRewardMs)
+    wtype -s 300 -k Return
+    if [[ "$wants" != 0 ]]; then
+        wait_log '\[lock\] reward shown' 2 || fail "$id: no reward shown"
+        sleep 0.8
+        grim "$RIG/$id-reward.png"
+        wtype -s 300 -k space
+        wait_log '\[lock\] released' 2 || fail "$id: not released on a key"
+        ms=$(released_ms); [[ -n "$ms" && "$ms" -lt 2400 ]] || fail "$id: a key didn't end the read-out (${ms:-?} ms)"
+        echo "ok: $id loads, types, reward shown and skipped ($ms ms)"
+    else
+        wait_log '\[lock\] released' 2 || fail "$id: not released"
+        echo "ok: $id loads, types, released (no read-out asked)"
+    fi
+    [[ "$(field preview)" == "" ]] || fail "$id: preview still open"
+done
+
+# No QML warnings from the packages or the shared pieces.
+if grep -E "lockscreens/($(IFS='|'; echo "$*"))/|modules/lock/dh/|LockScreen\.qml" "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
+    fail "QML warnings above"
+fi
+echo PASS
