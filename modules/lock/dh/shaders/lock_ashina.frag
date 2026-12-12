@@ -80,10 +80,12 @@ void main() {
     float halo = exp(-max(0.0, r - ubuf.moonR) / (ubuf.moonR * 1.6)) * 0.42 + exp(-max(0.0, r - ubuf.moonR) / (ubuf.moonR * 0.35)) * 0.35;
     g += ubuf.moonColor.rgb * halo * n * 0.5;
     float disc = smoothstep(ubuf.moonR + 1.5, ubuf.moonR - 1.5, r);
-    vec2 mq = dm / max(ubuf.moonR, 1.0);
-    float maria = fbm(mq * 2.2 + 4.0) * 0.8 + fbm(mq * 6.0) * 0.2;
-    vec3 moon = ubuf.moonColor.rgb * (1.02 - smoothstep(0.45, 0.75, maria) * 0.2 - smoothstep(0.6, 1.0, length(mq)) * 0.12);
-    g = mix(g, moon, disc * n);
+    if (disc > 0.0) { // the maria's two fbm only where the moon is
+        vec2 mq = dm / max(ubuf.moonR, 1.0);
+        float maria = fbm(mq * 2.2 + 4.0) * 0.8 + fbm(mq * 6.0) * 0.2;
+        vec3 moon = ubuf.moonColor.rgb * (1.02 - smoothstep(0.45, 0.75, maria) * 0.2 - smoothstep(0.6, 1.0, length(mq)) * 0.12);
+        g = mix(g, moon, disc * n);
+    }
     vec2 q = vec2(uv.x * aspect, uv.y) * 2.4;
     float wisp = fbm(q + vec2(fbm(q * 0.6 + 2.0) * 1.3, 0.0));
     float low = smoothstep(0.55, 1.0, uv.y + (wisp - 0.5) * 0.2);

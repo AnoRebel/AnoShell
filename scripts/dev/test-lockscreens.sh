@@ -46,7 +46,7 @@ for _ in $(seq 100); do [[ -S "$RIG/run/wayland-1" ]] && break; sleep 0.1; done
 ln -sf "$RIG/run/wayland-1" "$RIG/run/wayland-rig"
 
 cat > "$RIG/game-stub.json" <<'EOF'
-{"profile":{"state":{"xp":280,"level":2,"rank":"ROOKIE","nextLevelXP":300,"streak":4,"unlocks":31,"trophies":[{"id":"player_one","name":"Player One","desc":"Unlock for the first time","icon":"sports_esports"}]},
+{"profile":{"state":{"xp":280,"level":2,"rank":"ROOKIE","nextLevelXP":300,"streak":4,"bestStreak":6,"bestKps":7.2,"unlocks":31,"trophies":[{"id":"player_one","name":"Player One","desc":"Unlock for the first time","icon":"sports_esports"}]},
   "catalog":[{"id":"player_one"},{"id":"night_owl"},{"id":"early_bird"},{"id":"weekend"},{"id":"blink"},{"id":"centurion"}],
   "live":{"hp":80,"mp":60,"stamina":-1,"hpSource":"battery","lives":3,"maxLives":3,"unlockTime":600,"class":"Arch · sway","equipment":[]},
   "user":{"name":"tester","realName":"","avatar":""}},
@@ -98,11 +98,11 @@ one() {
     sleep 0.6
     for _ in $(seq "$(slack 12)"); do [[ "$(field typed)" == 3 ]] && break; sleep 0.05; done
     [[ "$(field typed)" == 3 ]] || fail "$id: typed 3, ctx.typedLength is $(field typed)"
-    grim "$RIG/$id.png"
+    grim "$RIG/$id.png" || fail "$id: grim failed"
     # cwebp -q 85 where installed, else ImageMagick at the same quality.
     if [[ "${SHOTS:-}" == 1 ]]; then
         if command -v cwebp >/dev/null; then cwebp -quiet -q 85 "$RIG/$id.png" -o "$ROOT/lockscreens/$id/preview.webp"
-        else magick "$RIG/$id.png" -quality 85 "$ROOT/lockscreens/$id/preview.webp"; fi
+        else magick "$RIG/$id.png" -quality 85 "$ROOT/lockscreens/$id/preview.webp"; fi || fail "$id: preview.webp not written"
     fi
     # A wrong password (played by the preview, never PAM): a life goes at once, not at the next live push.
     if grep -q 'DhContext' "$ROOT/lockscreens/$id/main.qml"; then
@@ -111,7 +111,7 @@ one() {
         ipc previewDenied >/dev/null; ipc previewDenied >/dev/null
         wait_log '\[dh\] denied: lives 0/3' 1 || fail "$id: three wrong passwords didn't lock out"
         sleep 0.8
-        grim "$RIG/$id-lockout.png"
+        grim "$RIG/$id-lockout.png" || fail "$id: grim failed"
         wtype -s 300 abc # a password again, for the unlock below
         sleep 0.4
     fi
@@ -120,12 +120,12 @@ one() {
     if [[ "$wants" != 0 ]]; then
         # The rig's software renderer can take ~0.5 s a frame on shader-heavy packages, and then a key
         # from a new wtype (a new virtual keyboard) is sometimes lost: one more press, never more.
-        wait_log '\[lock\] reward shown' 2 || { [[ "$(field reward)" == false ]] && wtype -s 300 -k Return; true; }
+        wait_log '\[lock\] reward shown' 2 || { [[ "$(field reward)" == false ]] && echo "note: $id: re-pressed Return" && wtype -s 300 -k Return; true; }
         wait_log '\[lock\] reward shown' 2 || { echo "slow: $id: no reward shown"; return 3; }
         sleep 0.8
-        grim "$RIG/$id-reward.png"
+        grim "$RIG/$id-reward.png" || fail "$id: grim failed"
         wtype -s 300 -k space
-        wait_log '\[lock\] released' 1 || wtype -s 100 -k space # lost (above): once more, still inside the limit
+        wait_log '\[lock\] released' 1 || { echo "note: $id: re-pressed space"; wtype -s 100 -k space; } # lost (above): once more
         wait_log '\[lock\] released' 2 || fail "$id: not released on a key"
         since | grep -q '\[lock\] reward ran out' && { echo "slow: $id: the read-out ran out before a key ended it"; return 3; }
         ms=$(released_ms); [[ -n "$ms" && "$ms" -lt $(slack 2400) ]] || { echo "slow: $id: a key took too long to end the read-out (${ms:-?} ms, limit $(slack 2400), slack x$SLACK)"; return 3; }
@@ -140,7 +140,8 @@ for id in "$@"; do
     rc=0; one "$id" || rc=$?
     [[ $rc == 0 ]] && continue
     [[ $rc == 3 ]] || fail "$id: failed ($rc)"
-    for _ in $(seq 100); do [[ "$(field preview)" == "" ]] && break; sleep 0.05; done # the read-out's own end
+    for _ in $(seq "$(slack 100)"); do [[ "$(field preview)" == "" ]] && break; sleep 0.05; done # the read-out's own end
+    [[ "$(field preview)" == "" ]] || fail "$id: preview still open, can't retry"
     echo "retrying $id once"
     rc=0; one "$id" || rc=$?
     [[ $rc == 0 ]] || fail "$id: too slow twice (above)"

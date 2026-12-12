@@ -16,11 +16,10 @@ Singleton {
 
     // The package's own copies of its fonts (fonts/, licences beside them); LockTheme.font()
     // prefers them. Qt keeps a loaded font for the rest of the session.
-    // Playfair Display ships as its upstream variable fonts (Reserved Font Name: unmodified); its
-    // Black is asked for with `blackAxes` (Qt doesn't pick a variable app font's weight itself).
-    readonly property FontLoader _masthead: FontLoader { source: "fonts/PlayfairDisplay[wght].ttf" }
-    readonly property FontLoader _mastheadItalic: FontLoader { source: "fonts/PlayfairDisplay-Italic[wght].ttf" }
-    readonly property var blackAxes: ({ "wght": 900 })
+    // Playfair Display ships as the two upstream static files it uses, Black and Italic, unmodified
+    // (Reserved Font Name), from aaronbell/Playfair-Display at the commit Google Fonts pins.
+    readonly property FontLoader _masthead: FontLoader { source: "fonts/PlayfairDisplay-Black.otf" }
+    readonly property FontLoader _mastheadItalic: FontLoader { source: "fonts/PlayfairDisplay-Italic.otf" }
     readonly property FontLoader _headline: FontLoader { source: "fonts/Anton-Regular.ttf" }
     readonly property FontLoader _body: FontLoader { source: "fonts/OldStandard-Regular.ttf" }
     readonly property FontLoader _bodyItalic: FontLoader { source: "fonts/OldStandard-Italic.ttf" }

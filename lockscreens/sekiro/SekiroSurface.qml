@@ -261,6 +261,9 @@ Item {
     ShaderEffect {
         anchors.fill: parent
         visible: capture.ready || wallpaper.status === Image.Ready
+        // No time input: as a layer it's drawn again only when a uniform changes, not on every
+        // frame the ambient clock asks for.
+        layer.enabled: true
 
         property variant source: capture.ready ? capture.image : wallpaper
         property real itemWidth: width

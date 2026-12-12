@@ -241,7 +241,6 @@ Item {
                     font.family: Press.masthead
                     font.pixelSize: 36 * paper.sc
                     font.weight: Font.Black
-                    font.variableAxes: Press.blackAxes
                     color: Press.ink
                 }
 
@@ -288,7 +287,6 @@ Item {
             font.family: Press.masthead
             font.pixelSize: 108 * paper.sc
             font.weight: Font.Black
-            font.variableAxes: Press.blackAxes
             color: Press.ink
         }
 
@@ -1076,7 +1074,6 @@ Item {
                     font.family: Press.masthead
                     font.pixelSize: 34 * paper.sc
                     font.weight: Font.Black
-                    font.variableAxes: Press.blackAxes
                     color: Press.spotInk
                 }
 
