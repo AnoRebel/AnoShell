@@ -10,3 +10,5 @@ HoldArea 1.0 HoldArea.qml
 RollDigit 1.0 RollDigit.qml
 Spark 1.0 Spark.qml
 CaptureImage 1.0 CaptureImage.qml
+singleton ThemeShapes 1.0 ThemeShapes.qml
+singleton Clocks 1.0 Clocks.qml

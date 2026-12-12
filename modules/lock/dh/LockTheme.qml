@@ -45,6 +45,73 @@ Singleton {
         return 1 - Math.pow(1 - x, 3);
     }
 
+    // A font a theme names, when fontconfig has it; else `fallback` (one of the shell's fonts).
+    // His themes use display faces AnoShell doesn't ship (`anos doctor` lists them).
+    readonly property var _families: Qt.fontFamilies()
+    function font(family, fallback) {
+        return _families.indexOf(family) >= 0 ? family : fallback;
+    }
+
+    // His desktop themes' tones of the wallpaper's accents (his services/DesktopTheme.qml
+    // accentOf/accent2Of), on Appearance's colours: "dusty", "gilt", "neon", "jewel".
+    function accentOf(tone) {
+        const p = m3.m3primary;
+        switch (tone) {
+        case "neon":
+            return _neon(_hue(p, 0.86));
+        case "gilt":
+            return Qt.tint(Qt.hsla(0.118, 0.62, _dk ? 0.62 : 0.4, 1), alpha(p, 0.08));
+        case "jewel":
+            return _jewel(_hue(p, 0.62));
+        case "dusty":
+            return _weathered(p);
+        default:
+            return Qt.color(p);
+        }
+    }
+    function accent2Of(tone) {
+        const p = m3.m3primary, t = m3.m3tertiary;
+        switch (tone) {
+        case "neon": {
+            const a = _hue(p, 0.86), b = _hue(t, 0.52);
+            return _neon(_hueGap(a, b) < 0.2 ? (a + 0.42) % 1 : b);
+        }
+        case "gilt": {
+            // A jewel beside the gold: never gold itself.
+            const golden = h => h > 0.06 && h < 0.18;
+            const hp = _hue(p, -1), ht = _hue(t, -1);
+            const h = hp >= 0 && !golden(hp) ? hp : ht >= 0 && !golden(ht) ? ht : 0.47;
+            return Qt.hsla(h, 0.58, _dk ? 0.5 : 0.34, 1);
+        }
+        case "jewel": {
+            const g = _hue(p, 0.62), b = _hue(t, 0.95);
+            return _jewel(_hueGap(g, b) < 0.12 ? (g + 0.36) % 1 : b);
+        }
+        case "dusty":
+            return Qt.tint(Qt.hsla(0.118, 0.82, _dk ? 0.56 : 0.42, 1), alpha(t, 0.1));
+        default:
+            return Qt.color(t);
+        }
+    }
+    // His tones read the scheme itself (light or dark), not the HUD's flipped `dark`.
+    readonly property bool _dk: Qt.color(m3.m3background).hslLightness < 0.5
+    function _hue(c, fallback) {
+        const q = Qt.color(c);
+        return q.hslHue < 0 || q.hslSaturation < 0.06 ? fallback : q.hslHue;
+    }
+    function _hueGap(a, b) {
+        const d = Math.abs(a - b);
+        return Math.min(d, 1 - d);
+    }
+    function _neon(h) { return Qt.hsla(h, 1, _dk ? 0.62 : 0.42, 1) }
+    function _jewel(h) { return Qt.hsla(h, 0.74, _dk ? 0.6 : 0.42, 1) }
+    function _weathered(c) {
+        const q = Qt.color(c);
+        const m = Qt.hsla(_hue(c, 0.07), Math.min(0.42, 0.14 + q.hslSaturation * 0.3), _dk ? 0.58 : 0.4, 1);
+        // Sun-bleached and dusted: a warm, chalky cast.
+        return Qt.tint(m, Qt.rgba(0.75, 0.52, 0.28, 0.22));
+    }
+
     // A shader of his, compiled here (modules/lock/dh/shaders/<name>.frag.qsb): packages may
     // live outside the shell, so they ask for it by name.
     function shader(name) {

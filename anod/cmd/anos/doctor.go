@@ -232,9 +232,12 @@ func runChecks() []check {
 		add("warn", "power menu: busctl", "not found: hibernate can't be offered in power menu packages")
 	}
 
-	// Fonts of the lock screens ported from dhrruvsharma (lockscreens/zen, cosmos, wabisabi).
+	// Fonts of the lock screens ported from dhrruvsharma (lockscreens/zen, cosmos, wabisabi, wasteland, …).
 	for _, f := range lockFonts {
 		out = append(out, fontCheck(f[0], f[1]))
+	}
+	for _, g := range lockFontSets {
+		out = append(out, fontSetCheck(g.name, g.families))
 	}
 
 	// Shell and daemon.
@@ -575,6 +578,37 @@ func jsHeapCheck() (check, bool) {
 var lockFonts = [][2]string{
 	{"Adwaita Sans", "lock screens Still (zen) and Astral (cosmos)"},
 	{"Noto Serif CJK JP", "the kanji of lock screen Ensō (wabisabi)"},
+}
+
+// Lock screens with several optional display fonts: one row each, naming the missing ones
+// (each falls back to one of the shell's own fonts).
+var lockFontSets = []struct {
+	name     string
+	families []string
+}{
+	{"Blast Door (wasteland)", []string{"Stardos Stencil", "Big Shoulders Stencil", "Barlow Semi Condensed", "Barlow Condensed", "Special Elite"}},
+	{"Express Elevator (artdeco)", []string{"Poiret One", "Limelight", "Josefin Sans"}},
+	{"Black ICE (cyberpunk)", []string{"KogniGear", "Electroharmonix", "Fragile Bombers", "JetBrainsMono Nerd Font", "Noto Sans CJK JP"}},
+	{"Rose Window (gothic)", []string{"UnifrakturMaguntia", "Grenze Gotisch", "Cinzel", "Alegreya"}},
+}
+
+// fontSetCheck is fontCheck for a lock screen's set of fonts: ok when fontconfig has them all.
+func fontSetCheck(screen string, families []string) check {
+	name := "fonts: lock screen " + screen
+	if !have("fc-list") {
+		return check{"info", name, "fc-list not found; can't check"}
+	}
+	var missing []string
+	for _, f := range families {
+		o, err := exec.Command("fc-list", ":family="+f, "family").Output()
+		if err != nil || strings.TrimSpace(string(o)) == "" {
+			missing = append(missing, f)
+		}
+	}
+	if len(missing) == 0 {
+		return check{"ok", name, "found"}
+	}
+	return check{"warn", name, "not installed: " + strings.Join(missing, ", ") + " (the shell's fonts stand in)"}
 }
 
 // fontCheck asks fontconfig for one family: warn when it's missing (optional, Qt falls back).

@@ -1,0 +1,5 @@
+WastelandSurface 1.0 WastelandSurface.qml
+singleton Waste 1.0 Waste.qml
+ScrapPlate 1.0 ScrapPlate.qml
+Rivet 1.0 Rivet.qml
+HazardStripes 1.0 HazardStripes.qml

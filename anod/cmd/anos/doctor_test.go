@@ -128,4 +128,12 @@ func TestDoctorReportsLockFonts(t *testing.T) {
 	if c := row("font: Noto Serif CJK JP"); c.Level != "warn" || !strings.Contains(c.Msg, "Ensō") {
 		t.Fatalf("missing: %+v", c)
 	}
+	// A set: ok with all of them, else the missing ones are named.
+	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Poiret*|*Limelight*|*Josefin*|*Cinzel*) echo x;; esac\n"), 0o755)
+	if c := row("fonts: lock screen Express Elevator (artdeco)"); c.Level != "ok" {
+		t.Fatalf("set installed: %+v", c)
+	}
+	if c := row("fonts: lock screen Rose Window (gothic)"); c.Level != "warn" || !strings.Contains(c.Msg, "UnifrakturMaguntia, Grenze Gotisch, Alegreya") || strings.Contains(c.Msg, "Cinzel") {
+		t.Fatalf("set missing: %+v", c)
+	}
 }

@@ -45,8 +45,11 @@ Ported from dhrruvsharma's quickshell config (GPL-3.0), with his shared lock pie
 `modules/lock/dh/` (`DhContext` gives his themes the context they expect, over `ctx`): **Still**
 (`zen`: a thin clock and a glass field over the blurred wallpaper), **Mainframe** (`terminal`: a
 phosphor CRT console you log in to; the unlock prints its XP as log lines), **Astral** (`cosmos`:
-your passcode charts a constellation in deep space) and **Ensō** (`wabisabi`: washi paper, an ensō
-brushed a keystroke at a time). They show your stats and the unlock's reward with anod, hold to
+your passcode charts a constellation in deep space), **Ensō** (`wabisabi`: washi paper, an ensō
+brushed a keystroke at a time), **Blast Door** (`wasteland`: a bunker's rusted shutter, code lamps
+and a Geiger counter for the lives), **Express Elevator** (`artdeco`: gold-and-lacquer lift doors,
+a floor a keystroke), **Black ICE** (`cyberpunk`: a breach into a neon city) and **Rose Window**
+(`gothic`: a cathedral's rose window lit a pane a keystroke). They show your stats and the unlock's reward with anod, hold to
 confirm sleep, reboot and power off, and fade in from black (packages get no still of the
 desktop). Each one's description says what stands in for what his had.
 
