@@ -73,7 +73,8 @@ The safety rules of the built-in ring hold for every package:
 
 - **The shell runs every action**, not the package: it owns the ceremony's
   timer and calls `loginctl`, `systemctl` or the compositor itself, telling
-  anod first (its logout/reboot/shutdown hooks). A package that throws or stops
+  anod first (its logout/reboot/shutdown hooks; the lock screens' power buttons
+  go the same way). A package that throws or stops
   drawing mid-ceremony can't run, hold or skip an action.
 - A double click or a bounced key isn't a second press (presses less than
   0.4 s apart count once), and the click that chose can't also cancel.

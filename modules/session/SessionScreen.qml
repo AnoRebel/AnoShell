@@ -29,22 +29,11 @@ import "."
 Scope {
     id: root
 
-    // Tell anod (its logout/reboot/shutdown hook) first, giving the hook a
-    // short head start before the session ends; immediate without anod.
-    property var _pendingAction: null
-    readonly property bool dryRun: Quickshell.env("ANOSHELL_POWER_DRYRUN") === "1"
+    // Tell anod (its logout/reboot/shutdown hook) first: PowerMenus.endSession, shared with the
+    // lock screens' power buttons.
+    readonly property bool dryRun: PowerMenus.dryRun
     Component.onCompleted: if (root.dryRun) console.log("[power] dry run: actions are logged, not run")
-    function endSession(event, action) {
-        if (!Anod.available) { action(); return }
-        Anod.emit(event, {})
-        root._pendingAction = action
-        endSessionTimer.restart()
-    }
-    Timer {
-        id: endSessionTimer
-        interval: 500
-        onTriggered: { const a = root._pendingAction; root._pendingAction = null; if (a) a() }
-    }
+    function endSession(event, action) { PowerMenus.endSession(event, action) }
 
     // The actions, in ring order. confirm: needs a second press (session.confirm*).
     readonly property var actions: [

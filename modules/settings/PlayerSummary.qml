@@ -12,7 +12,7 @@ RowLayout {
     property int avatarSize: 96
     readonly property var p: Game.profile
     readonly property var st: p?.state ?? null
-    readonly property var live: p?.live ?? null
+    readonly property var live: Game.live
     Layout.fillWidth: true
     spacing: 20
 

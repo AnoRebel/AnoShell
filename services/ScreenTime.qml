@@ -48,6 +48,10 @@ Singleton {
     property var _pending: ({})        // "app\u0000title" → seconds not sent yet
     property var _focusPending: ({})   // the same, for FocusTime
     property int _gamePending: 0       // active seconds for the game layer (game.active), counted once per tick
+    // At most this much active time waits for anod (a normal minute holds 60 s): time saved up
+    // while anod is down would go to today when it's back (another day's hours, a streak day
+    // that wasn't), so the rest is dropped.
+    readonly property int _gameBacklogMax: 300
     readonly property bool focusEnabled: Config.ready && (Config.options?.focusTime?.enable ?? true)
     readonly property var _focusExclude: (Config.options?.focusTime?.excludeApps ?? []).map(a => String(a).toLowerCase())
     readonly property bool _anyEnabled: root.enabled || root.focusEnabled
@@ -76,7 +80,7 @@ Singleton {
         running: root._anyEnabled
         onTriggered: {
             if (!root._active) return
-            root._gamePending += 15 // whichever of screen time and FocusTime is on: never counted twice
+            root._gamePending = Math.min(root._gameBacklogMax, root._gamePending + 15) // whichever of screen time and FocusTime is on: never counted twice
             const t = ToplevelManager.activeToplevel
             const key = `${t?.appId || "unknown"}\u0000${t?.title ?? ""}`
             if (root.enabled) {
@@ -122,7 +126,7 @@ Singleton {
         root._gamePending = 0
         for (let rest = g; rest > 0; rest -= 120) {
             const secs = Math.min(120, rest)
-            Anod.call("game.active", { seconds: secs }, (r, e) => { if (e) root._gamePending = Math.min(3600, root._gamePending + secs) }) // an older anod: at most an hour kept
+            Anod.call("game.active", { seconds: secs }, (r, e) => { if (e) root._gamePending = Math.min(root._gameBacklogMax, root._gamePending + secs) }) // an older anod: kept, capped
         }
         if (left > 1) done() // nothing sent: no refresh
     }

@@ -215,6 +215,14 @@ Item {
         }
     }
 
+    // The running kernel's version for the header (its numeric part, e.g. 6.12.4), "" if unreadable.
+    property string kernel: ""
+    FileView {
+        path: "/proc/sys/kernel/osrelease"
+        printErrors: false
+        onLoaded: term.kernel = text().trim().split("-")[0]
+    }
+
     FileView {
         path: "/proc/uptime"
         printErrors: false
@@ -317,7 +325,7 @@ Item {
             font.family: term.mono
             font.pixelSize: term.fontPx
             color: term.phHi
-            readonly property string leftPart: term.host.toUpperCase() + "-OS 6.6 LTS  ·  SECURE CONSOLE  ·  tty1"
+            readonly property string leftPart: term.host.toUpperCase() + (term.kernel ? "  ·  LINUX " + term.kernel : "") + "  ·  SECURE CONSOLE  ·  tty1"
             readonly property string rightPart: Qt.formatDateTime(term.ctx.now, "ddd yyyy-MM-dd  hh:mm:ss").toUpperCase()
             text: leftPart + " ".repeat(Math.max(1, term.cols - leftPart.length - rightPart.length)) + rightPart
         }

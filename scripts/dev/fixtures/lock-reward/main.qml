@@ -1,7 +1,7 @@
 import QtQuick
 
 // Fixture for scripts/dev/test-game.sh: a bare field that asks for the unlock reward read-out
-// (ctx.wantReward) and logs what ctx.game holds.
+// (ctx.wantReward), shows the stats (ctx.wantStats) and logs what ctx.game holds.
 Item {
     id: root
     property var ctx
@@ -9,6 +9,7 @@ Item {
     readonly property string game: root.ctx.game ? "level " + root.ctx.game.state.level : "none"
     onGameChanged: console.log(`[rewardtest] game: ${root.game}`)
     Component.onCompleted: {
+        root.ctx.wantStats()
         root.ctx.wantReward(3000)
         console.log(`[rewardtest] loaded, game: ${root.game}`)
     }

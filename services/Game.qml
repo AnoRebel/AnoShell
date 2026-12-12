@@ -7,7 +7,8 @@ import Quickshell.Io
 
 /**
  * The player's stats and progress, from anod (game.*): `profile` is
- * { state, live, user } (anod/internal/game), null without anod. Fetched when
+ * { state, catalog, live, user } (anod/internal/game), null without anod, and
+ * `live` the current HP/MP/Stamina/lives (profile.live is only the fetch's). Fetched when
  * something showing stats opens (hold(true)), with a lease for the live
  * HP/MP/Stamina/lives while one holds it; nothing runs otherwise.
  *
@@ -59,14 +60,16 @@ Singleton {
             if (!Anod.available) { if (!root._stubPath) root._set(null); return }
             if (root._holds > 0) { root.refresh(); root._watch(true) }
         }
+        // Only `live` changes on a push: `profile` (state, trophies, catalog) keeps its identity,
+        // so trophy lists bound to it don't rebuild every 2 s.
         function onEvent(name, data) {
             if (name !== "game" || root._holds === 0 || !root.profile) return
             root.live = data
-            root.profile = Object.assign({}, root.profile, { live: data })
         }
     }
 
-    // Something worth XP happened: "todo" | "focus" | "update" | "boot".
+    // Something worth XP happened: "todo" | "focus" | "inbox_zero". ("boot", "update" and
+    // "uptime_week" are anod's own: refused over IPC.)
     function event(kind: string): void {
         if (root._stubPath) { console.log(`[game] event ${kind} (stub)`); return }
         Anod.call("game.event", { kind })

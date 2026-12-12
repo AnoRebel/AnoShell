@@ -68,7 +68,7 @@ FocusScope {
         sourceComponent: DefaultLockSurface { ctx: host.ctx }
     }
 
-    // The reward read-out (ctx.reward): any key or click ends it. Over the package and with the
+    // The reward read-out (ctx.reward): any key press (not a held key's repeats) or click ends it. Over the package and with the
     // keys, so its field can't swallow them.
     readonly property bool _rewarding: !!host.ctx.reward
     on_RewardingChanged: if (host._rewarding) rewardCatcher.forceActiveFocus()
@@ -77,7 +77,9 @@ FocusScope {
         anchors.fill: parent
         z: 100
         visible: host._rewarding
-        Keys.onPressed: event => { host.ctx.skipReward(); event.accepted = true }
+        // Auto-repeat is swallowed, not a skip: an Enter held a little long after the password
+        // mustn't end the read-out it just started.
+        Keys.onPressed: event => { if (!event.isAutoRepeat) host.ctx.skipReward(); event.accepted = true }
         MouseArea { anchors.fill: parent; onPressed: host.ctx.skipReward() }
     }
 

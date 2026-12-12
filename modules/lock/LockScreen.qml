@@ -81,6 +81,7 @@ Scope {
         root.introKind = root.introWanted ? root.intro : "none"
         root.outroMs = 0
         root.rewardMs = 0
+        root.statsWanted = false
         persist.held = true
         markerProc.command = ["sh", "-c", 'mkdir -p "$(dirname "$1")" && printf 1 > "$1"', "sh", root.markerPath]
         markerProc.running = true
@@ -142,11 +143,14 @@ Scope {
         root._typeMs = root._firstKeyAt ? Date.now() - root._firstKeyAt : 0
     }
     function _failedTry() { root._failures++; root._firstKeyAt = 0; root._lastLen = 0 }
+    // Lives for Clutch: faillock's deny minus this lock's failures, never a pushed value (up to 2 s
+    // old, or reset by faillock after the success). maxLives 0 (no live stats: the built-in lock
+    // screen holds no game lease) lets anod read deny from faillock.conf itself.
     function _attempt() {
-        const live = Game.live
+        const maxLives = Math.max(0, Game.live?.maxLives ?? 0)
         return { lockedAt: root._lockedAt || new Date().toISOString(), unlockedAt: new Date().toISOString(),
             failures: root._failures, corrections: root._corrections, typeMs: root._typeMs, length: root._length,
-            livesLeft: Math.max(0, live?.lives ?? 0), maxLives: Math.max(0, live?.maxLives ?? 0) }
+            livesLeft: Math.max(0, maxLives - root._failures), maxLives: maxLives }
     }
     // A right password (or finger): report it, then the read-out or the plain outro.
     function _succeeded() {
@@ -220,8 +224,12 @@ Scope {
             if (done) done(false)
         }
     }
-    // Stats for ctx.game while a lock screen shows (the lock or its preview).
-    readonly property bool _wantsGame: root.held || LockScreens.previewId !== ""
+    // Stats for ctx.game only while a lock screen that shows them (ctx.wantStats) is up, the lock
+    // or its preview: the built-in one and the plain packages hold no game lease, so nothing is
+    // sampled for hours behind them.
+    property bool statsWanted: false
+    property bool previewStatsWanted: false
+    readonly property bool _wantsGame: (root.held && root.statsWanted) || (LockScreens.previewId !== "" && root.previewStatsWanted)
     property bool _gameHeld: false
     function _syncGame(want) { if (want !== root._gameHeld) { root._gameHeld = want; Game.hold(want) } }
     on_WantsGameChanged: root._syncGame(root._wantsGame)
@@ -497,8 +505,9 @@ Scope {
                     onOutroRequested: ms => root.outroMs = Math.min(600, Math.max(root.outroMs, ms))
                     onRewardRequested: ms => root.rewardMs = Math.min(3000, Math.max(root.rewardMs, ms))
                     onRewardSkipRequested: root._endReward()
-                    // The built-in lock screen asks for neither (one screen falling back is enough).
-                    onFellBack: { root.outroMs = 0; root.rewardMs = 0 }
+                    onStatsRequested: root.statsWanted = true
+                    // The built-in lock screen asks for none of these (one screen falling back is enough).
+                    onFellBack: { root.outroMs = 0; root.rewardMs = 0; root.statsWanted = false }
                 }
                 Connections { target: auth; function onFailed() { lockHost.ctx.failed() } }
                 Connections { target: root; function onRewardEnded() { lockHost.ctx.rewardDone() } }
@@ -565,7 +574,7 @@ Scope {
         id: previewWin
         visible: LockScreens.previewId !== ""
         // Closed (Escape, 60 s), maybe during the read-out: the next preview's lock screen asks afresh.
-        onVisibleChanged: if (!visible) { if (!root.held) root._cancelReward(); root.previewRewardMs = 0; root.previewTyped = 0 }
+        onVisibleChanged: if (!visible) { if (!root.held) root._cancelReward(); root.previewRewardMs = 0; root.previewTyped = 0; root.previewStatsWanted = false }
         screen: Quickshell.screens.find(s => s.name === CompositorService.focusedMonitorName) ?? Quickshell.screens[0]
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
@@ -600,7 +609,8 @@ Scope {
                         })
                     }
                     onRewardRequested: ms => root.previewRewardMs = Math.min(3000, Math.max(root.previewRewardMs, ms))
-                    onFellBack: root.previewRewardMs = 0
+                    onStatsRequested: root.previewStatsWanted = true
+                    onFellBack: { root.previewRewardMs = 0; root.previewStatsWanted = false }
                     onRewardSkipRequested: root._endReward()
                 }
                 Connections { target: root; function onRewardEnded() { previewHost.ctx.rewardDone() } }
@@ -652,7 +662,7 @@ Scope {
         function status(): string {
             return JSON.stringify({ enabled: root.lockEnabled, locker: Config.options?.lock?.locker ?? "shell", locked: root.held,
                 secure: sessionLock.secure, intro: root.introKind, stills: Object.keys(root.stills).length, leaving: root.leaving, outroMs: root.outroMs,
-                rewardMs: root.rewardMs, reward: !!root.reward, game: Game.profile !== null, preview: LockScreens.previewId,
+                rewardMs: root.rewardMs, reward: !!root.reward, game: Game.profile !== null, gameHeld: root._gameHeld, preview: LockScreens.previewId,
                 screen: LockScreens.selected, using: LockScreens.current?.id ?? "default",
                 typed: root.previewTyped, previewRewardMs: root.previewRewardMs })
         }

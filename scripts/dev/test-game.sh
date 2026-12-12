@@ -73,6 +73,7 @@ stub 0
 start_qs "$STUB"
 open_preview rewardtest
 ipc status | grep -q '"game":true' || fail "status: Game.profile from the stub"
+ipc status | grep -q '"gameHeld":true' || fail "status: no game lease for a lock screen that asked (wantStats)"
 type_password
 since | grep -q '\[rewardtest\].*game: level 2' || fail "ctx.game from the stub"
 wait_log '\[lock\] reward shown' 2 || fail "no reward shown"
@@ -89,8 +90,11 @@ wait_log '\[lock\] released' 2 || fail "not released on a key"
 ms=$(released_ms); [[ -n "$ms" && "$ms" -lt 2000 ]] || fail "a key didn't release early (${ms:-?} ms)"
 echo "ok: a key skips the read-out ($ms ms)"
 
-# 3. A lock screen that never asked (the built-in one): no hold, no read-out.
-preview_submit default
+# 3. A lock screen that never asked (the built-in one): no hold, no read-out, and no game lease
+#    (it shows no stats, so nothing is sampled behind it).
+open_preview default
+ipc status | grep -q '"gameHeld":false' || fail "built-in: holds the game lease though it shows no stats"
+type_password
 wait_log '\[lock\] released' 2 || fail "built-in: not released"
 since | grep -q '\[lock\] reward ' && fail "built-in: a reward line though it never asked"
 echo "ok: built-in lock screen, no read-out"

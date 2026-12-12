@@ -148,7 +148,8 @@ once.
 hidden (`seat * hide_cursor 1` in its sway config) and anod running on the
 rig's own runtime dir, so pages that need it have data. A small script
 restarts the rig shell fresh for each shot, opens the page over IPC
-(`qs ipc --pid … call settings page <n>`, or `settings palette "<card>"` to
+(`qs ipc --pid … call settings page <n>`: 0 is Home, 1 Player, 2 General, so
+indexes from before the Player page are one higher now; or `settings palette "<card>"` to
 land on a card), waits for animations to settle, then `grim` and
 `magick full.png -crop WxH+X+Y +repage page.png`. Committed images are
 `.webp` (`cwebp -q 85`). Nothing personal may show: use the rig's stub user,

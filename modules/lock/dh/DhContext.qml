@@ -52,6 +52,7 @@ Item {
 
     Component.onCompleted: {
         introTimer.start();
+        ctx?.wantStats(); // every ported theme shows lives (and most the player's stats)
         ctx?.wantOutro(Math.min(600, outroMs));
         if (wantsReward)
             ctx?.wantReward(rewardCapMs);
@@ -353,14 +354,24 @@ Item {
     }
 
     // ── System actions (his hold-to-confirm buttons) ─────────────────
-    function _run(cmd) {
+    // As the session menu runs them (SessionScreen.run): reboot and power off tell anod first
+    // (its rebooting / shutting_down hooks, S.PowerMenus.endSession), sleep at once. Never in a
+    // preview; with ANOSHELL_POWER_DRYRUN=1 only logged.
+    function _run(key, cmd, event) {
         if (preview) {
             console.log(`[lock] preview: ${cmd.join(" ")} not run`);
             return;
         }
-        Quickshell.execDetached(cmd);
+        if (S.PowerMenus.dryRun) {
+            console.log(`[power] run ${key} (lock screen)`);
+            return;
+        }
+        if (event)
+            S.PowerMenus.endSession(event, () => Quickshell.execDetached(cmd));
+        else
+            Quickshell.execDetached(cmd);
     }
-    function suspend() { _run(["systemctl", "suspend"]) }
-    function reboot() { _run(["systemctl", "reboot"]) }
-    function poweroff() { _run(["systemctl", "poweroff"]) }
+    function suspend() { _run("sleep", ["systemctl", "suspend"], "") }
+    function reboot() { _run("reboot", ["systemctl", "reboot"], "rebooting") }
+    function poweroff() { _run("shutdown", ["systemctl", "poweroff"], "shutting_down") }
 }

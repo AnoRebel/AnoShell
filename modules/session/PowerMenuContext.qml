@@ -28,8 +28,9 @@ QtObject {
     property int riteMs: 1800
     property real intro: 0             // 0 → 1 as the menu opens, back to 0 as it closes
     property string world: ""          // the desktop as the menu opened (an image URL), "" if it couldn't be grabbed
-    // The player (services/Game.qml): { state, live, user } from anod, null without it.
-    readonly property var game: Game.profile
+    // The player (services/Game.qml): { state, live, user } from anod, null without it; game.live
+    // follows the 2 s pushes (Game.live).
+    readonly property var game: Game.profile ? Object.assign({}, Game.profile, { live: Game.live }) : null
 
     signal readied()                   // the host's; packages call ready()
     signal chooseRequested(string key) // the host's; packages call choose()

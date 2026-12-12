@@ -96,6 +96,12 @@ one() {
     sleep "${WAIT:-3.5}" # past the host's 3 s ready check, and the intro (longer for shots: the rig draws slowly)
     [[ "$(field preview)" == "$id" ]] || fail "$id: the preview didn't open"
     since | grep -q "\[lock\] $id: .*built-in" && fail "$id: fell back to the built-in lock screen"
+    # The game lease only for a lock screen that shows stats (ctx.wantStats: the dhrruvsharma ports).
+    if grep -q 'DhContext' "$ROOT/lockscreens/$id/main.qml"; then
+        [[ "$(field gameHeld)" == true ]] || fail "$id: shows stats but holds no game lease"
+    else
+        [[ "$(field gameHeld)" == false ]] || fail "$id: shows no stats but holds the game lease"
+    fi
     wtype -s 500 abc
     sleep 0.6
     for _ in $(seq "$(slack 12)"); do [[ "$(field typed)" == 3 ]] && break; sleep 0.05; done
@@ -137,6 +143,7 @@ one() {
         echo "ok: $id loads, types, released (no read-out asked)"
     fi
     [[ "$(field preview)" == "" ]] || fail "$id: preview still open"
+    [[ "$(field gameHeld)" == false ]] || fail "$id: the game lease outlived the preview"
 }
 for id in "$@"; do
     rc=0; one "$id" || rc=$?

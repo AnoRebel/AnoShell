@@ -57,7 +57,7 @@ ColumnLayout {
             anchors { fill: parent; margins: 12 }
             spacing: 10
             PlayerSummary { showStreak: false; avatarSize: 72 }
-            StatBars { live: Game.profile?.live ?? null }
+            StatBars { live: Game.live }
         }
         MouseArea {
             anchors.fill: parent

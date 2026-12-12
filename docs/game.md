@@ -46,7 +46,7 @@ Level *L* starts at 50 · *L* · (*L* − 1) XP: level 2 at 100, level 10 at
 
 | Source | XP | Limit |
 |---|---|---|
-| Active time at the machine | 60 an hour | counted while Screen time or FocusTime is on (FocusTime is on by default), once even with both; idle and locked time don't count |
+| Active time at the machine | 60 an hour | counted while Screen time or FocusTime is on (FocusTime is on by default), once even with both; idle and locked time don't count; while anod is stopped at most 5 minutes wait for it |
 | Unlocking after at least 5 minutes locked | 20, plus bonuses (below) | 8 paying unlocks a day |
 | A to-do ticked off | 10 | 10 a day |
 | A focus session of 15 minutes or more run to its end | 25 | 16 a day |
@@ -56,7 +56,8 @@ Level *L* starts at 50 · *L* · (*L* − 1) XP: level 2 at 100, level 10 at
 Unlock bonuses: **Daily bonus** 25 (the first paying unlock of the day),
 **Flawless** 10 (no wrong tries or corrections), **Lightning fingers** 15 (8+
 keys a second) or **Quick hands** 8 (5+), **New record** 10 (your fastest
-typing yet), **Clutch** 15 (got in with one life left) or **Comeback** 5 (after
+typing yet), **Clutch** 15 (got in with one life left: faillock's `deny` minus this lock's
+wrong tries) or **Comeback** 5 (after
 a wrong try), **Well rested** 30 (2+ hours away) or **Rested** 12 (30+
 minutes). A streak multiplies the unlock's XP by 5 % per day past the first,
 up to +50 %.
@@ -144,8 +145,11 @@ don't overwrite that backup). If `user.avatarPath` was set, it's cleared so
 Nothing runs in the background for the game: the shell's screen-time ticks
 (which run while Screen time or FocusTime is on) send the active seconds once a
 minute, and anod checks the uptime for Long Haul when they arrive. Stats are fetched once when
-a lock screen, power menu, the Player page or Home opens; the live values are
-pushed every 2 seconds only while one of them stays open.
+a lock screen that shows them, a power menu, the Player page or Home opens; the
+live values are pushed every 2 seconds only while one of them stays open. Lock
+screens that show no stats (the built-in one, Simple, Minimal, Bioma Gate) ask
+for nothing, so a night locked behind them samples nothing; one that shows them
+keeps its live values coming for as long as the screen is locked.
 
 ## `anos doctor`
 
@@ -153,14 +157,18 @@ pushed every 2 seconds only while one of them stays open.
 |---|---|
 | `game` | your level and XP; warns when there's no progress yet or the file can't be read |
 | `power menu: busctl` | warns when `busctl` is missing (power menu packages can't offer hibernate) |
-| `font: ESPACION`, `fonts: lock screen Black ICE (cyberpunk)` | warns when fonts the packages can't bundle aren't installed (another font stands in) |
+| `font: ESPACION`, `fonts: lock screen Black ICE (cyberpunk)` | info when fonts the packages can't bundle aren't installed (another font stands in; only Astral and Black ICE use them) |
 
 ## Privacy
 
 Everything stays on your machine. The progress is one file,
 `~/.local/state/anoshell/game.json` (`$XDG_STATE_HOME`), with the previous good
-copy beside it as `game.json.bak`; a damaged file is set aside as
-`game.json.corrupt` and anod carries on from the backup. anod reads the files
+copy beside it as `game.json.bak`, refreshed at most once a day (and written to
+disk at once), so a bad save can't roll it over. A damaged or empty file
+(`null`, `{}`) is set aside as `game.json.corrupt` and anod carries on from the
+backup; both that and a fresh start over a lost file are logged
+(anod's log, `~/.local/state/ano/anod.log`). A new install starts at level 1 with 0 XP and
+no trophies. anod reads the files
 named above and runs `systemctl --failed` (at most once a minute) and the
 `--version` checks; nothing is sent anywhere. Your password never reaches
 anod: the lock reports only its length, how long typing took, corrections and

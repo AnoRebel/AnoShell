@@ -21,7 +21,7 @@ ColumnLayout {
 
     readonly property var p: Game.profile
     readonly property var st: p?.state ?? null
-    readonly property var live: p?.live ?? null
+    readonly property var live: Game.live
     property string _avatarError: ""
 
     // The lease: live stats are pushed only while this page is on screen.
@@ -214,7 +214,8 @@ ColumnLayout {
         onAccepted: {
             root._avatarError = ""
             avatarCopy.src = FileUtils.trimFileProtocol(String(selectedFile))
-            if (avatarCopy.src === Directories.userAvatarPathFace) { avatarCopy.running = true; return } // already it
+            // ~/.face itself: nothing to copy (cp would fail with "same file"); just show it.
+            if (avatarCopy.src === Directories.userAvatarPathFace) { root._avatarDone(); return }
             avatarBackup.running = true
         }
     }
@@ -234,9 +235,12 @@ ColumnLayout {
                 root._avatarError = `Couldn't copy the picture: ${avatarCopyErr.text.trim() || `cp exited ${code}`}`
                 return
             }
-            if ((Config.options?.user?.avatarPath ?? "").trim() !== "") Config.setNestedValue("user.avatarPath", "")
-            summary.reloadAvatar()
-            Game.refresh()
+            root._avatarDone()
         }
+    }
+    function _avatarDone() {
+        if ((Config.options?.user?.avatarPath ?? "").trim() !== "") Config.setNestedValue("user.avatarPath", "")
+        summary.reloadAvatar()
+        Game.refresh()
     }
 }
