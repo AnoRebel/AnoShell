@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -50,5 +52,31 @@ func TestAnyBoolValue(t *testing.T) {
 	}
 	if !anyBool(m, "lock.locker=external|pet.sound") || anyBool(m, "lock.missing=shell") {
 		t.Fatal("alternatives and missing keys")
+	}
+}
+
+func TestDoctorReportsGameFile(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	find := func() check {
+		for _, c := range runChecks() {
+			if c.Name == "game" {
+				return c
+			}
+		}
+		t.Fatal("no game row")
+		return check{}
+	}
+	if c := find(); c.Level != "warn" || !strings.Contains(c.Msg, "no progress yet") {
+		t.Errorf("absent: %+v", c)
+	}
+	p := filepath.Join(os.Getenv("XDG_STATE_HOME"), "anoshell", "game.json")
+	os.MkdirAll(filepath.Dir(p), 0o755)
+	os.WriteFile(p, []byte(`{"xp":120}`), 0o644)
+	if c := find(); c.Level != "ok" || !strings.Contains(c.Msg, "level 2, 120 XP") {
+		t.Errorf("present: %+v", c)
+	}
+	os.WriteFile(p, []byte(`{nope`), 0o644)
+	if c := find(); c.Level != "warn" {
+		t.Errorf("corrupt: %+v", c)
 	}
 }

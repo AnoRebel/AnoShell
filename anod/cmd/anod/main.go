@@ -30,6 +30,7 @@ import (
 	"ano/anod/internal/display"
 	"ano/anod/internal/downloads"
 	"ano/anod/internal/events"
+	"ano/anod/internal/game"
 	"ano/anod/internal/gpu"
 	"ano/anod/internal/hooks"
 	"ano/anod/internal/ipc"
@@ -391,13 +392,14 @@ func main() {
 	// System statistics for the shell (bar, sidebar, pieces): sampled only while
 	// a shell view holds a lease, at the shortest leased interval, pushed as
 	// "stats" events. A closed connection drops its leases (OnDisconnect below).
+	gm := &gameSvc{}
 	statsHub := stats.NewHub(&stats.Reader{Sensor: func() string {
 		m, err := config.Effective()
 		if err != nil {
 			return ""
 		}
 		return config.String(m, "resources.temperatureSensor", "")
-	}}, func(s stats.Sample) { srv.Broadcast("stats", s) })
+	}}, func(s stats.Sample) { srv.Broadcast("stats", s); gm.onSample(s) })
 	// GPUs ride along in each sample (internal/gpu); gpu.cards lists them for Settings.
 	var gpuMu sync.Mutex
 	gpus := &gpu.Sampler{Want: func() string {
@@ -998,7 +1000,13 @@ func main() {
 		if err := json.Unmarshal(p, &req); err != nil {
 			return nil, ipc.Errorf(ipc.CodeBadInput, "want {app, title, seconds}")
 		}
-		return true, st.Add(time.Now(), req.App, req.Title, req.Seconds)
+		if err := st.Add(time.Now(), req.App, req.Title, req.Seconds); err != nil {
+			return nil, err
+		}
+		if _, err := gm.store.AddActive(req.Seconds); err != nil {
+			log.Printf("game: active time: %v", err)
+		}
+		return true, nil
 	})
 	srv.Handle("screentime.day", func(p json.RawMessage) (any, error) {
 		var req struct {
@@ -1014,6 +1022,49 @@ func main() {
 		return st.DaySummary(req.Date)
 	})
 	srv.Handle("screentime.week", func(json.RawMessage) (any, error) { return st.Week(time.Now()) })
+
+	// Game layer (game.*): XP, levels and trophies for the lock screen and the
+	// profile card; progress lives in $XDG_STATE_HOME/anoshell/game.json.
+	{
+		cfgStr := func(key string) string {
+			m, err := config.Effective()
+			if err != nil {
+				return ""
+			}
+			return config.String(m, key, "")
+		}
+		home, _ := os.UserHomeDir()
+		gm.store = &game.Store{Path: filepath.Join(xdgState(), "anoshell", "game.json")}
+		gm.hub, gm.pacman, gm.bootID = statsHub, "/var/log/pacman.log", "/proc/sys/kernel/random/boot_id"
+		gm.push = func(l game.Live) { srv.Broadcast("game", l) }
+		gm.failed = countFailedUnits
+		gm.userName = currentUser
+		gm.avatar = func() string {
+			if p := cfgStr("user.avatarPath"); p != "" {
+				return p
+			}
+			if _, err := os.Stat(filepath.Join(home, ".face")); err == nil {
+				return filepath.Join(home, ".face")
+			}
+			return ""
+		}
+		name, _ := currentUser()
+		gm.sources = game.Sources{
+			Faillock: "/var/run/faillock/" + name, FaillockConf: "/etc/security/faillock.conf",
+			BatteryDir: "/sys/class/power_supply", Meminfo: "/proc/meminfo", OSRelease: "/etc/os-release",
+			Version: game.CachedVersion(runVersion),
+			Uptime: func() time.Duration {
+				return procUptime("/proc", strings.SplitN(os.Getenv("XDG_CURRENT_DESKTOP"), ":", 2)[0], time.Now())
+			},
+		}
+		gm.sources.Terminal = cfgStr("apps.terminal")
+		go gm.bootCheck()
+		srv.Handle("game.profile", gm.profile)
+		srv.Handle("game.unlock", gm.unlock)
+		srv.Handle("game.event", gm.event)
+		srv.HandleConn("game.watch", gm.watch)
+		srv.HandleConn("game.unwatch", gm.unwatch)
+	}
 
 	// FocusTime (focusTime.*): the same store kind in its own folder, kept for
 	// good (no screenTime.keepDays), fed by the shell; replaces focus_daemon.py.
@@ -1082,6 +1133,7 @@ func main() {
 	})
 	srv.OnDisconnect = func(conn uint64) {
 		statsHub.Drop(conn)
+		gm.drop(conn)
 		evs.Drop(conn)
 		shaderMu.Lock()
 		defer shaderMu.Unlock()

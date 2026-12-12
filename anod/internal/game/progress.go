@@ -418,3 +418,16 @@ func (s *Store) Event(kind string) (State, error) {
 	}, false)
 	return st, s.save(st)
 }
+
+// Mutate edits the saved state under the store lock (the daemon's bookkeeping:
+// boot id, log offsets). It grants no XP.
+func (s *Store) Mutate(f func(*State)) (State, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.load()
+	if err != nil {
+		return st, err
+	}
+	f(&st)
+	return st, s.save(st)
+}

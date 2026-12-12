@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"ano/anod/internal/config"
+	"ano/anod/internal/game"
 	"ano/anod/internal/gpu"
 	"ano/anod/internal/ipc"
 	"ano/anod/internal/shelllog"
@@ -257,6 +259,23 @@ func runChecks() []check {
 		} else {
 			add("ok", "notification history", "%d kept in %s", st.Count, st.Dir)
 		}
+	}
+
+	// Game progress: read directly, since Store.Load would move a corrupt file aside.
+	stateHome := os.Getenv("XDG_STATE_HOME")
+	if stateHome == "" {
+		home, _ := os.UserHomeDir()
+		stateHome = filepath.Join(home, ".local", "state")
+	}
+	gamePath := filepath.Join(stateHome, "anoshell", "game.json")
+	if b, err := os.ReadFile(gamePath); errors.Is(err, os.ErrNotExist) {
+		add("warn", "game", "no progress yet (%s)", gamePath)
+	} else if err != nil {
+		add("warn", "game", "can't read %s: %v", gamePath, err)
+	} else if gs := (game.State{}); json.Unmarshal(b, &gs) != nil {
+		add("warn", "game", "%s is corrupt (anod starts over from game.json.bak)", gamePath)
+	} else {
+		add("ok", "game", "level %d, %d XP", game.LevelFor(gs.XP), gs.XP)
 	}
 
 	// Config.

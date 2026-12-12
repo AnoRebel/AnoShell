@@ -1,0 +1,461 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"log"
+	"os"
+	"os/exec"
+	"os/user"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"ano/anod/internal/game"
+	"ano/anod/internal/ipc"
+	"ano/anod/internal/stats"
+)
+
+// gameSvc serves game.*: progress (internal/game.Store) and the live "character"
+// sheet. CPU, temperatures and free space come from the stats hub's samples
+// while a game lease holds a stats lease; one-shot profiles read /proc/stat twice.
+type gameSvc struct {
+	store    *game.Store
+	hub      *stats.Hub // nil in tests
+	push     func(game.Live)
+	tick     time.Duration // default 2 s
+	pacman   string        // /var/log/pacman.log
+	bootID   string        // /proc/sys/kernel/random/boot_id
+	proc     string        // "/proc"
+	sources  game.Sources  // static parts; CPU etc. are filled per call
+	userName func() (name, real string)
+	avatar   func() string
+	failed   func() int
+
+	mu      sync.Mutex
+	leases  map[uint64]uint64 // conn -> stats lease id (0 without a hub)
+	last    *stats.Sample
+	stop    chan struct{}
+	pacMu   sync.Mutex
+	failMu  sync.Mutex
+	failAt  time.Time
+	failN   int
+	running bool
+}
+
+func (g *gameSvc) tickEvery() time.Duration {
+	if g.tick > 0 {
+		return g.tick
+	}
+	return 2 * time.Second
+}
+
+// onSample keeps the newest stats sample.
+func (g *gameSvc) onSample(s stats.Sample) {
+	g.mu.Lock()
+	g.last = &s
+	g.mu.Unlock()
+}
+
+func (g *gameSvc) liveFrom(cpu func() float64, last *stats.Sample) game.Live {
+	src := g.sources
+	src.CPU = cpu
+	if last != nil {
+		src.Temps = func() []float64 {
+			if last.Temp.C == nil {
+				return nil
+			}
+			return []float64{*last.Temp.C}
+		}
+		src.RootFree = func() float64 {
+			for _, d := range last.Disks {
+				if d.Mount == "/" && d.Size > 0 {
+					return 100 * float64(d.Size-d.Used) / float64(d.Size)
+				}
+			}
+			return 0
+		}
+	}
+	src.FailedUnits = g.failedUnits
+	return src.Live()
+}
+
+// live: from the latest stats sample while leased, else a 250 ms /proc/stat delta.
+func (g *gameSvc) live() game.Live {
+	g.mu.Lock()
+	last, leased := g.last, len(g.leases) > 0
+	g.mu.Unlock()
+	if leased && last != nil && last.CPU.Total != nil {
+		v := *last.CPU.Total * 100
+		return g.liveFrom(func() float64 { return v }, last)
+	}
+	v, ok := g.cpuDelta(250 * time.Millisecond)
+	if !ok {
+		return g.liveFrom(nil, nil)
+	}
+	return g.liveFrom(func() float64 { return v }, nil)
+}
+
+func (g *gameSvc) cpuDelta(wait time.Duration) (float64, bool) {
+	read := func() (busy, total uint64, ok bool) {
+		b, err := os.ReadFile(filepath.Join(g.procDir(), "stat"))
+		if err != nil {
+			return
+		}
+		line, _, _ := strings.Cut(string(b), "\n")
+		f := strings.Fields(line)
+		if len(f) < 5 || f[0] != "cpu" {
+			return
+		}
+		var idle uint64
+		for i, s := range f[1:] {
+			n, _ := strconv.ParseUint(s, 10, 64)
+			if i >= 8 { // guest times are already inside user/nice
+				break
+			}
+			total += n
+			if i == 3 || i == 4 {
+				idle += n
+			}
+		}
+		return total - idle, total, true
+	}
+	b1, t1, ok := read()
+	if !ok {
+		return 0, false
+	}
+	time.Sleep(wait)
+	b2, t2, ok := read()
+	if !ok || t2 <= t1 {
+		return 0, false
+	}
+	return 100 * float64(b2-b1) / float64(t2-t1), true
+}
+
+func (g *gameSvc) procDir() string {
+	if g.proc != "" {
+		return g.proc
+	}
+	return "/proc"
+}
+
+func (g *gameSvc) failedUnits() int {
+	g.failMu.Lock()
+	defer g.failMu.Unlock()
+	if time.Since(g.failAt) < 60*time.Second {
+		return g.failN
+	}
+	n := 0
+	if g.failed != nil {
+		n = g.failed()
+	}
+	g.failAt, g.failN = time.Now(), n
+	return n
+}
+
+func countFailedUnits() int {
+	n := 0
+	for _, args := range [][]string{{"--failed", "--no-legend", "--plain"}, {"--user", "--failed", "--no-legend", "--plain"}} {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		out, err := exec.CommandContext(ctx, "systemctl", args...).Output()
+		cancel()
+		if err != nil {
+			continue
+		}
+		for _, ln := range strings.Split(string(out), "\n") {
+			if strings.TrimSpace(ln) != "" {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+func (g *gameSvc) profile(json.RawMessage) (any, error) {
+	g.scanUpdates()
+	st, err := g.store.Load()
+	if err != nil {
+		return nil, ipc.Errorf(ipc.CodeFailed, "%v", err)
+	}
+	name, real := g.userName()
+	return map[string]any{
+		"state": st,
+		"live":  g.live(),
+		"user":  map[string]string{"name": name, "realName": real, "avatar": g.avatar()},
+	}, nil
+}
+
+func (g *gameSvc) unlock(raw json.RawMessage) (any, error) {
+	var a game.Attempt
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return nil, ipc.Errorf(ipc.CodeBadInput, "want an attempt with RFC 3339 times: %v", err)
+	}
+	r, err := g.store.Unlock(a)
+	if err != nil {
+		return nil, ipc.Errorf(ipc.CodeFailed, "%v", err)
+	}
+	return r, nil
+}
+
+func (g *gameSvc) event(raw json.RawMessage) (any, error) {
+	var p struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.Unmarshal(raw, &p); err != nil || p.Kind == "" {
+		return nil, ipc.Errorf(ipc.CodeBadInput, "want {kind}")
+	}
+	st, err := g.store.Event(p.Kind)
+	if err != nil {
+		return nil, ipc.Errorf(ipc.CodeBadInput, "%v", err)
+	}
+	return st, nil
+}
+
+// watch leases the 2 s "game" push for a connection (one lease per connection).
+func (g *gameSvc) watch(conn uint64, _ json.RawMessage) (any, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if _, ok := g.leases[conn]; ok {
+		return true, nil
+	}
+	var id uint64
+	if g.hub != nil {
+		id = g.hub.Watch(conn, 2000, false)
+	}
+	if g.leases == nil {
+		g.leases = map[uint64]uint64{}
+	}
+	g.leases[conn] = id
+	if !g.running {
+		g.running, g.stop = true, make(chan struct{})
+		go g.loop(g.stop)
+	}
+	return true, nil
+}
+
+func (g *gameSvc) unwatch(conn uint64, _ json.RawMessage) (any, error) {
+	g.drop(conn)
+	return true, nil
+}
+
+// drop ends a connection's lease; the push loop stops with the last one.
+func (g *gameSvc) drop(conn uint64) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	id, ok := g.leases[conn]
+	if !ok {
+		return
+	}
+	delete(g.leases, conn)
+	if g.hub != nil && id != 0 {
+		g.hub.Unwatch(id)
+	}
+	if len(g.leases) == 0 && g.running {
+		close(g.stop)
+		g.running, g.last = false, nil
+	}
+}
+
+func (g *gameSvc) loop(stop chan struct{}) {
+	t := time.NewTicker(g.tickEvery())
+	defer t.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+			if g.push != nil {
+				g.push(g.live())
+			}
+		}
+	}
+}
+
+// bootCheck fires the "boot" event once per boot. On the very first run it also
+// starts the pacman offset at the end of the log, so past upgrades earn nothing.
+func (g *gameSvc) bootCheck() {
+	id := strings.TrimSpace(readFile(g.bootID))
+	if id == "" {
+		return
+	}
+	st, err := g.store.Load()
+	if err != nil || st.BootID == id {
+		return
+	}
+	first := st.BootID == ""
+	_, err = g.store.Mutate(func(s *game.State) {
+		s.BootID = id
+		if first && s.PacmanOffset == 0 {
+			if fi, e := os.Stat(g.pacman); e == nil {
+				s.PacmanOffset = fi.Size()
+			}
+		}
+	})
+	if err == nil {
+		_, err = g.store.Event("boot")
+	}
+	if err != nil {
+		log.Printf("game: boot event: %v", err)
+	}
+}
+
+func readFile(p string) string { b, _ := os.ReadFile(p); return string(b) }
+
+// scanUpdates counts completed full upgrades in pacman.log since the saved
+// offset and fires one "update" event for each.
+func (g *gameSvc) scanUpdates() {
+	g.pacMu.Lock()
+	defer g.pacMu.Unlock()
+	f, err := os.Open(g.pacman)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return
+	}
+	st, err := g.store.Load()
+	if err != nil {
+		return
+	}
+	off := st.PacmanOffset
+	if off > fi.Size() || off < 0 {
+		off = 0 // rotated
+	}
+	if _, err := f.Seek(off, io.SeekStart); err != nil {
+		return
+	}
+	n, next := countUpgrades(f, off)
+	if next != st.PacmanOffset {
+		if _, err := g.store.Mutate(func(s *game.State) { s.PacmanOffset = next }); err != nil {
+			log.Printf("game: pacman offset: %v", err)
+			return
+		}
+	}
+	for range n {
+		if _, err := g.store.Event("update"); err != nil {
+			log.Printf("game: update event: %v", err)
+			return
+		}
+	}
+}
+
+// countUpgrades counts "starting full system upgrade" lines followed by
+// "transaction completed". next is where to resume: past the last whole line,
+// or at an upgrade that has started but not finished.
+func countUpgrades(r io.Reader, start int64) (n int, next int64) {
+	br := bufio.NewReader(r)
+	pos, pending := start, int64(-1)
+	for {
+		line, err := br.ReadBytes('\n')
+		if err != nil { // a half-written last line waits for the next scan
+			break
+		}
+		switch {
+		case bytes.Contains(line, []byte("starting full system upgrade")):
+			pending = pos
+		case pending >= 0 && bytes.Contains(line, []byte("transaction completed")):
+			n++
+			pending = -1
+		}
+		pos += int64(len(line))
+	}
+	if pending >= 0 {
+		return n, pending
+	}
+	return n, pos
+}
+
+// versionToken is the first word of out's first line that has a digit, without a leading "v".
+func versionToken(out string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
+	for _, w := range strings.Fields(line) {
+		w = strings.Trim(w, ",;()")
+		if strings.ContainsAny(w, "0123456789") {
+			return strings.TrimPrefix(w, "v")
+		}
+	}
+	return ""
+}
+
+// versionArgs: how each compositor reports its version; anything else is `<bin> --version`.
+var versionArgs = map[string][]string{
+	"hyprland": {"hyprctl", "version"},
+	"niri":     {"niri", "--version"},
+	"sway":     {"sway", "--version"},
+	"mango":    {"mango", "-v"},
+}
+
+func runVersion(bin string) string {
+	args, ok := versionArgs[strings.ToLower(bin)]
+	if !ok {
+		args = []string{bin, "--version"}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, args[0], args[1:]...).Output()
+	if err != nil {
+		return ""
+	}
+	return versionToken(string(out))
+}
+
+// procUptime is how long the process called name (case-insensitive) has run, from
+// /proc/<pid>/stat's start time and /proc/stat's btime. Assumes CLK_TCK = 100.
+func procUptime(procDir, name string, now time.Time) time.Duration {
+	if name == "" {
+		return 0
+	}
+	var btime int64
+	for _, ln := range strings.Split(readFile(filepath.Join(procDir, "stat")), "\n") {
+		if v, ok := strings.CutPrefix(ln, "btime "); ok {
+			btime, _ = strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+		}
+	}
+	if btime == 0 {
+		return 0
+	}
+	ents, _ := os.ReadDir(procDir)
+	for _, e := range ents {
+		if _, err := strconv.Atoi(e.Name()); err != nil {
+			continue
+		}
+		if !strings.EqualFold(strings.TrimSpace(readFile(filepath.Join(procDir, e.Name(), "comm"))), name) {
+			continue
+		}
+		s := readFile(filepath.Join(procDir, e.Name(), "stat"))
+		i := strings.LastIndexByte(s, ')') // comm may hold spaces
+		if i < 0 {
+			continue
+		}
+		f := strings.Fields(s[i+1:])
+		if len(f) < 20 {
+			continue
+		}
+		ticks, err := strconv.ParseInt(f[19], 10, 64) // field 22 overall
+		if err != nil {
+			continue
+		}
+		return now.Sub(time.Unix(btime, 0).Add(time.Duration(ticks) * 10 * time.Millisecond))
+	}
+	return 0
+}
+
+func currentUser() (name, real string) {
+	name = os.Getenv("USER")
+	if u, err := user.Current(); err == nil {
+		if name == "" {
+			name = u.Username
+		}
+		real, _, _ = strings.Cut(u.Name, ",")
+	}
+	return name, real
+}
