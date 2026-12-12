@@ -281,6 +281,7 @@ PowerScene {
                 opacity: scene.seg(scene.intro, 0.5 + index * 0.05, 0.9) * (1 - (scene.quickChosen ? 0 : scene.ease(scene.rite, 0, 0.15))) * (lit ? 1 : 0.55)
 
                 Behavior on opacity {
+                    enabled: scene.settled
                     NumberAnimation {
                         duration: 180
                     }

@@ -47,7 +47,8 @@ PowerScene {
 
     readonly property real cx: width / 2
     readonly property real plateY: height * 0.66
-    readonly property real pitch: 196 * sc
+    // Closer for six, so the end lamps stand inside the rim (AnoShell).
+    readonly property real pitch: (actions.length > 5 ? 170 : 196) * sc
     readonly property real mid: (actions.length - 1) / 2
 
     function diyaX(i) {
@@ -74,7 +75,7 @@ PowerScene {
         const k = order.indexOf(i);
         const out = 1 - ease(rite, 0.22 + k * 0.08, 0.3 + k * 0.08);
         if (chosenId === "reboot")
-            return Math.max(out, ease(rite, 0.68 + k * 0.05, 0.76 + k * 0.05));
+            return Math.max(out, ease(rite, 0.68 + step(k) * 0.05, 0.76 + step(k) * 0.05));
         return out;
     }
     readonly property real dark: quickChosen || chosenId === "reboot" ? 0 : ease(rite, 0.35, 0.9)
@@ -488,6 +489,7 @@ PowerScene {
             opacity: scene.seg(scene.intro, 0.55, 1) * (1 - scene.aside) * (lit ? 1 : 0.65)
 
             Behavior on opacity {
+                enabled: scene.settled
                 NumberAnimation {
                     duration: 200
                 }

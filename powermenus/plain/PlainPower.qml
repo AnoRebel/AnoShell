@@ -123,7 +123,7 @@ PowerScene {
             required property int index
             readonly property var act: scene.actions[index]
             readonly property bool lit: scene.current === index
-            readonly property real shown: scene.seg(scene.intro, 0.22 + index * 0.06, 0.78 + index * 0.05)
+            readonly property real shown: scene.seg(scene.intro, 0.22 + scene.step(index) * 0.06, 0.78 + scene.step(index) * 0.05)
             // A chosen one presses in; the rest step back.
             readonly property bool picked: scene.chosen === index
             readonly property real press: picked ? Math.sin(Math.PI * Math.min(1, scene.rite * (scene.quickChosen ? 1 : 3))) : 0

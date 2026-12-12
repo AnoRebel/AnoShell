@@ -142,7 +142,7 @@ PowerScene {
             readonly property bool picked: scene.chosen === index
             // Dealt from the middle, then turned over, one after another.
             readonly property real dealt: scene.seg(scene.intro, 0.05 + index * 0.07, 0.42 + index * 0.07)
-            readonly property real turned: scene.ease(scene.intro, 0.42 + index * 0.08, 0.66 + index * 0.08)
+            readonly property real turned: scene.ease(scene.intro, 0.42 + scene.step(index) * 0.08, 0.66 + scene.step(index) * 0.08)
             // Chosen: drawn up to the middle, then burnt.
             readonly property real drawn: picked && !scene.quickChosen ? scene.ease(scene.rite, 0, 0.32) : 0
             readonly property real burn: picked && !scene.quickChosen ? scene.lin(scene.rite, 0.3, 1.1) : 0
@@ -589,6 +589,7 @@ PowerScene {
             color: lit ? Hex.witchfire : Hex.boneLight
 
             Behavior on opacity {
+                enabled: scene.settled
                 NumberAnimation { duration: 220 }
             }
         }

@@ -70,6 +70,17 @@ Item {
         return chosen === i ? rite : 0;
     }
 
+    // His per-action staggers were timed for five (index 0..4): with six, step(i) squeezes them so
+    // the last window still ends by 1.
+    function step(i) {
+        return i * 4 / Math.max(4, actions.length - 1);
+    }
+
+    // Open and nothing chosen: what a Behavior on a lit/unlit change should wait for. While the
+    // intro or a ceremony drives a value every frame, a Behavior would restart on each change and
+    // lag ~its duration behind, so those turn off (enabled: scene.settled).
+    readonly property bool settled: intro >= 1 && chosen < 0
+
     // How much the others step back while one is chosen.
     readonly property real aside: chosen >= 0 ? rite : 0
 
