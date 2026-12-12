@@ -10,6 +10,10 @@
 # $RIG/<id>-reward.png. With SHOTS=1 the first is also written to lockscreens/<id>/preview.webp
 # (without the preview's note; WAIT=<s> before typing, e.g. 10, lets slow intros finish).
 # Run: bash scripts/dev/test-lockscreens.sh zen terminal ...   (RIG=<dir> keeps the rig there)
+# Timing limits are scaled by ANOSHELL_TEST_SLACK (default: the 1-minute load average per CPU,
+# at least 1, at most 4, taken again for each id), and an id that was only too slow is run once
+# more, so a busy host doesn't fail a package that's fine. Whether the key ended the read-out
+# doesn't depend on timing: the shell logs "reward ran out" when the read-out ends on its own.
 set -euo pipefail
 [[ $# -gt 0 ]] || { echo "usage: $0 <lock screen id>..."; exit 2; }
 # Its own D-Bus session, so no player from yours shows in a shot.
@@ -59,11 +63,20 @@ for _ in $(seq 200); do ipc status >/dev/null 2>&1 && break; sleep 0.1; done
 ipc status >/dev/null 2>&1 || fail "the shell didn't answer IPC"
 sleep 4 # lock screen packages are compile-checked before they count as usable
 
+# How much longer a step may take on a loaded host (see the top).
+set_slack() {
+    SLACK="${ANOSHELL_TEST_SLACK:-$(awk -v n="$(nproc)" '{ s = $1 / n; print (s < 1 ? 1 : s > 4 ? 4 : s) }' /proc/loadavg)}"
+    awk -v s="$SLACK" 'BEGIN { exit !(s + 0 >= 1) }' || { echo "ANOSHELL_TEST_SLACK must be a number >= 1"; exit 2; }
+}
+slack() { awk -v x="$1" -v s="$SLACK" 'BEGIN { printf "%d", x * s + 0.5 }'; } # slack <n>: n scaled, rounded
+set_slack
+echo "timing slack x$SLACK"
+
 OFF=0
 mark() { OFF=$(wc -l < "$RIG/qs.log"); }
 since() { tail -n +$((OFF + 1)) "$RIG/qs.log"; }
-wait_log() { # wait_log <pattern> <seconds>
-    local n=$(( $2 * 20 ))
+wait_log() { # wait_log <pattern> <seconds> (scaled by SLACK)
+    local n; n=$(slack $(( $2 * 20 )))
     for _ in $(seq "$n"); do since | grep -q -- "$1" && return 0; sleep 0.05; done
     return 1
 }
@@ -71,7 +84,11 @@ field() { ipc status | grep -o "\"$1\":[^,}]*" | cut -d: -f2- | tr -d '"'; }
 released_ms() { since | grep -o '\[lock\] released after [0-9]* ms' | tail -1 | grep -o '[0-9]*' | head -1; }
 
 grep -E "\[lockscreens\] ($(IFS='|'; echo "$*"))\b" "$RIG/qs.log" && fail "a package didn't compile (above)"
-for id in "$@"; do
+# One id's run. Too slow (no reward in time, a skip that took too long) returns 3: the caller retries
+# that id once, as a loaded host can stall the rig's software renderer for a moment.
+one() {
+    local id=$1
+    set_slack
     mark
     ipc preview "$id" >/dev/null
     sleep "${WAIT:-3.5}" # past the host's 3 s ready check, and the intro (longer for shots: the rig draws slowly)
@@ -79,6 +96,7 @@ for id in "$@"; do
     since | grep -q "\[lock\] $id: .*built-in" && fail "$id: fell back to the built-in lock screen"
     wtype -s 500 abc
     sleep 0.6
+    for _ in $(seq "$(slack 12)"); do [[ "$(field typed)" == 3 ]] && break; sleep 0.05; done
     [[ "$(field typed)" == 3 ]] || fail "$id: typed 3, ctx.typedLength is $(field typed)"
     grim "$RIG/$id.png"
     # cwebp -q 85 where installed, else ImageMagick at the same quality.
@@ -100,18 +118,32 @@ for id in "$@"; do
     wants=$(field previewRewardMs)
     wtype -s 300 -k Return
     if [[ "$wants" != 0 ]]; then
-        wait_log '\[lock\] reward shown' 2 || fail "$id: no reward shown"
+        # The rig's software renderer can take ~0.5 s a frame on shader-heavy packages, and then a key
+        # from a new wtype (a new virtual keyboard) is sometimes lost: one more press, never more.
+        wait_log '\[lock\] reward shown' 2 || { [[ "$(field reward)" == false ]] && wtype -s 300 -k Return; true; }
+        wait_log '\[lock\] reward shown' 2 || { echo "slow: $id: no reward shown"; return 3; }
         sleep 0.8
         grim "$RIG/$id-reward.png"
         wtype -s 300 -k space
+        wait_log '\[lock\] released' 1 || wtype -s 100 -k space # lost (above): once more, still inside the limit
         wait_log '\[lock\] released' 2 || fail "$id: not released on a key"
-        ms=$(released_ms); [[ -n "$ms" && "$ms" -lt 2400 ]] || fail "$id: a key didn't end the read-out (${ms:-?} ms)"
+        since | grep -q '\[lock\] reward ran out' && { echo "slow: $id: the read-out ran out before a key ended it"; return 3; }
+        ms=$(released_ms); [[ -n "$ms" && "$ms" -lt $(slack 2400) ]] || { echo "slow: $id: a key took too long to end the read-out (${ms:-?} ms, limit $(slack 2400), slack x$SLACK)"; return 3; }
         echo "ok: $id loads, types, reward shown and skipped ($ms ms)"
     else
         wait_log '\[lock\] released' 2 || fail "$id: not released"
         echo "ok: $id loads, types, released (no read-out asked)"
     fi
     [[ "$(field preview)" == "" ]] || fail "$id: preview still open"
+}
+for id in "$@"; do
+    rc=0; one "$id" || rc=$?
+    [[ $rc == 0 ]] && continue
+    [[ $rc == 3 ]] || fail "$id: failed ($rc)"
+    for _ in $(seq 100); do [[ "$(field preview)" == "" ]] && break; sleep 0.05; done # the read-out's own end
+    echo "retrying $id once"
+    rc=0; one "$id" || rc=$?
+    [[ $rc == 0 ]] || fail "$id: too slow twice (above)"
 done
 
 # No QML warnings from the packages or the shared pieces.

@@ -201,7 +201,8 @@ Scope {
         root._rewardWait = false; root._rewardDone = null; root._successAt = 0
         if (root.reward) { root.reward = null; root.rewardEnded() }
     }
-    Timer { id: rewardTimer; onTriggered: root._endReward() }
+    // "ran out" tells a read-out that ended on its own from one a key ended (scripts/dev/test-lockscreens.sh).
+    Timer { id: rewardTimer; onTriggered: { console.log("[lock] reward ran out"); root._endReward() } }
     // Whatever happens (Game never answering, a package misbehaving), the lock goes by 3.5 s.
     Timer {
         id: rewardCap
@@ -209,7 +210,7 @@ Scope {
         interval: 3500
         onTriggered: {
             if (rewardCap.gen !== root._rewardGen) return
-            if (root.reward) { root._endReward(); return }
+            if (root.reward) { console.log("[lock] reward ran out (cap)"); root._endReward(); return }
             if (!root._rewardWait) return
             root._rewardWait = false
             root._rewardGen++
