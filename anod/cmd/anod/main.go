@@ -898,6 +898,9 @@ func main() {
 		// from the config live and into the managed files (the catalogue is
 		// registered below, on every compositor).
 		srv.Handle("keyboard.apply", func(json.RawMessage) (any, error) {
+			if dispBackend.Name() == "umbriel" { // no managed file or live layout apply there yet
+				return nil, ipc.Errorf(ipc.CodeFailed, "applying keyboard layouts isn't supported on this compositor yet; set them in its own config")
+			}
 			m, err := config.Effective()
 			if err != nil {
 				return nil, err
@@ -920,8 +923,10 @@ func main() {
 				return nil, err
 			}
 			ps, _ := disp.ListProfiles()
+			// Umbriel has no managed file: the saved profile is reapplied instead.
+			included := dispBackend.Name() == "umbriel" || keybinds.Migrated(keybinds.DefaultPaths())
 			return map[string]any{"outputs": outs, "pending": disp.PendingChange(), "profiles": ps, "compositor": dispBackend.Name(),
-				"included": keybinds.Migrated(keybinds.DefaultPaths())}, nil
+				"included": included}, nil
 		})
 		srv.Handle("display.apply", func(p json.RawMessage) (any, error) {
 			var req struct {
@@ -955,6 +960,17 @@ func main() {
 			name, err := disp.OutputsChanged()
 			return map[string]any{"profile": name}, err
 		})
+		// Umbriel forgets runtime overrides when it exits: put this monitor
+		// set's saved profile back now (the other compositors read their managed file).
+		if dispBackend.Name() == "umbriel" {
+			go func() {
+				if name, err := disp.OutputsChanged(); err != nil {
+					log.Printf("display: startup profile: %v", err)
+				} else if name != "" {
+					log.Printf("display: applied profile %q", name)
+				}
+			}()
+		}
 	} else {
 		// No display backend here (an experimental or generic compositor):
 		// layouts can still be listed, not applied.
@@ -1265,6 +1281,9 @@ func expandHome(p string) string {
 // displayBackend picks the running compositor's (nil when neither).
 func displayBackend() display.Backend {
 	switch {
+	// Before Hyprland: umbriel nested in Hyprland passes HYPRLAND_INSTANCE_SIGNATURE on.
+	case os.Getenv("UMBRIEL_SOCKET") != "" && desktopIs("umbriel"):
+		return display.Umbriel{}
 	case os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "":
 		return display.Hyprland{}
 	case os.Getenv("NIRI_SOCKET") != "":
@@ -1273,6 +1292,16 @@ func displayBackend() display.Backend {
 		return display.Sway{}
 	}
 	return nil
+}
+
+// desktopIs reports whether XDG_CURRENT_DESKTOP (colon-separated) names d.
+func desktopIs(d string) bool {
+	for _, x := range strings.Split(strings.ToLower(os.Getenv("XDG_CURRENT_DESKTOP")), ":") {
+		if x == d {
+			return true
+		}
+	}
+	return false
 }
 
 func xdgData() string {

@@ -1,7 +1,8 @@
 # Displays and cursor
 
 Settings → **Displays** arranges your monitors and sets each one's mode,
-scale, rotation, variable refresh rate and on/off, on Hyprland and niri. It
+scale, rotation, variable refresh rate and on/off, on Hyprland, niri, sway
+and Umbriel. It
 also holds display profiles and the cursor. anod does the work
 ([anod.md](anod.md)), so it has to be running.
 
@@ -12,7 +13,9 @@ also holds display profiles and the cursor. anod does the work
 - Drag a monitor in the arrangement to move it. It snaps to the edges of the
   others. Click one to change its settings below.
 - **Apply** sends the change to the compositor straight away:
-  `hl.monitor{…}` on Hyprland, `niri msg output …` on niri.
+  `hl.monitor{…}` on Hyprland, `niri msg output …` on niri, `output …` on
+  sway, `umbriel config set 'output."NAME".…'` on Umbriel (all values are
+  checked first; if Umbriel refuses one, the ones already set go back).
 - A change that could leave you without a usable screen asks
   **Keep these display settings?** on every monitor, with a 15 s countdown:
   a new mode, scale, rotation, or turning a monitor off. Enter keeps it and
@@ -31,6 +34,7 @@ rewritten:
 | Hyprland | `~/.config/hypr/ano-managed.lua` |
 | niri | `~/.config/niri/ano-managed.kdl` |
 | sway | `~/.config/sway/ano-managed.conf` (monitors only) |
+| Umbriel | none: its runtime overrides end when umbriel exits, so anod reapplies the profile saved for your monitors when it starts |
 
 Your config includes that file through one line at its end. You don't add it
 yourself: the bundled configs already have it, the installer appends it to your

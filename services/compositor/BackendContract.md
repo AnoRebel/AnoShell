@@ -63,7 +63,7 @@ Hyprland, niri, mango), `infiniteDesktop` (the canvas functions below: Hyprland,
 | `setLayerBlur(namespaceRegex, enabled, ignoreAlpha)` | layer-rule fallback where `ext-background-effect-v1` is missing |
 | `setCursorZoom(factor)` | |
 | `setScreenShader(path)` | full-screen GLSL shader; `""` clears |
-| `applyOutputs(configs)` | `[{ name, width, height, rate, scale, x, y }]`, x/y `null` = auto; reads `outputs` (Hyprland's j/monitors shape; niri, sway and Umbriel map theirs in OutputsModel.js). Without anod; with it, anod's `display.apply` (Hyprland, niri, sway). Umbriel always applies through the backend: `umbriel config set 'output."NAME".…'` runtime overrides, until umbriel exits; a refused value stops the batch and a notification says why |
+| `applyOutputs(configs)` | `[{ name, width, height, rate, scale, x, y }]`, x/y `null` = auto; reads `outputs` (Hyprland's j/monitors shape; niri, sway and Umbriel map theirs in OutputsModel.js). Without anod; with it, anod's `display.apply` (Hyprland, niri, sway, Umbriel). Umbriel without anod: `umbriel config set 'output."NAME".…'` runtime overrides, until umbriel exits; a refused value stops the batch (earlier values stay) and a notification says why. anod's Umbriel backend sets the previous values back on a refusal instead |
 | `switchKeyboardLayout(delta)` | |
 | `focusedWindowGeometry(cb)` | optional: `cb({x, y, width, height} \| null)` in layout coordinates; Hyprland, sway, mango, umbriel |
 | `cursorPos(cb)` | optional: `cb({x, y} \| null)`, the pointer in layout coordinates; Hyprland, mango (`get cursorpos`) |

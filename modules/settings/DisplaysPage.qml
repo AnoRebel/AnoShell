@@ -9,7 +9,7 @@ import "."
 /**
  * Displays — arrangement (drag), mode, scale, rotation, VRR and on/off per
  * monitor, profiles, and the cursor; through anod (`display.*`, `cursor.*`)
- * on Hyprland and niri. Risky changes ask "Keep these display settings?"
+ * on Hyprland, niri, sway and Umbriel. Risky changes ask "Keep these display settings?"
  * and go back on their own after 15 s (DisplayConfirm).
  */
 ColumnLayout {

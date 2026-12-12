@@ -116,8 +116,8 @@ GenericBackend {
             + 'for s in top bottom left right; do umbriel config set "layout.struts.$s" "$(($1 - g))"; done', "sh", String(n)])
         return true
     }
-    // Display overlay without anod (anod has no Umbriel display backend):
-    // runtime overrides, until umbriel exits. One `config set` per value, in
+    // Display overlay when anod isn't running (with anod, its display.apply:
+    // all-or-nothing, confirm or revert): runtime overrides, until umbriel exits. One `config set` per value, in
     // order; each key and value is an argument. Umbriel refuses a value that
     // produces any error or warning (exit 1, the reason on stderr): the rest
     // is skipped and a notification says why.

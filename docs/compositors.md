@@ -35,7 +35,7 @@ Hyprland, niri, sway, mango and Umbriel (labwc keeps its bundled binds). What ea
 
 | | niri | sway | mango | Umbriel |
 |---|---|---|---|---|
-| Display settings (overlay, Settings → Displays) | `niri msg output` | `output …`; kept in `~/.config/sway/ano-managed.conf` (the installer adds the include at the end of your sway config) | — | the overlay only: `umbriel config set` overrides, until umbriel exits (anod doesn't manage Umbriel outputs, so no "Keep?" prompt or profiles) |
+| Display settings (overlay, Settings → Displays) | `niri msg output` | `output …`; kept in `~/.config/sway/ano-managed.conf` (the installer adds the include at the end of your sway config) | — | `umbriel config set 'output."NAME".…'` overrides through anod, with the "Keep?" prompt and profiles; overrides end with umbriel, so anod reapplies the saved profile when it starts (no managed file) |
 | Screen-sharing indicator | `CastsChanged` events | — | — | — |
 | Shaped blur (ext-background-effect-v1) | yes | — | — | yes (umbriel ≥ 1.0) |
 | Reserved space (`reservedOf`) | — | yes | — | `usable_area` |
@@ -168,12 +168,24 @@ run nested in Hyprland.
 - Runtime settings are `umbriel config set` overrides, which last until
   umbriel exits: outer gaps (connected mode) through `layout.struts.*`, and
   the display overlay through `output."NAME".mode`/`scale`/`position`
-  (`transform`/`enabled` when given). Umbriel refuses a value that gives any
-  error or warning; the rest of that batch is skipped and a notification
-  shows Umbriel's reason. anod has no Umbriel display backend, so the
-  overlay applies directly (no "Keep these settings?" prompt, no profiles)
-  and Settings → Displays stays unavailable; persistent output settings go
-  in `[output."NAME"]` in your config.
+  (`transform`/`enabled`/`vrr` too). Umbriel refuses a value that gives any
+  error or warning.
+- Display settings (overlay and Settings → Displays) go through anod's
+  Umbriel backend like on the other compositors: it reads
+  `umbriel outputs --json` (VRR from `config get output."NAME".vrr`, since
+  `adaptive_sync` is what the monitor supports), checks every value first,
+  then sets only what changed (positions always, as umbriel places outputs
+  without one itself). On a refusal it sets the values it already changed
+  back and reports Umbriel's reason, so nothing stays half-applied. Risky
+  changes ask "Keep these settings?" and revert after 15 s. Overrides last
+  until umbriel exits and anod writes no Umbriel file, so it reapplies the
+  profile saved for the connected monitors when it starts (and on hotplug);
+  settings you want without anod go in `[output."NAME"]` in your config.
+  VRR on is `vrr = "always"`; a monitor matched by an identity section
+  (`[output."Make Model Serial"]`) reads as VRR off. Keyboard layouts aren't
+  applied on Umbriel (set them in its config). Without anod, the overlay
+  applies through the backend directly: a refused value stops the batch
+  there (earlier values stay) and a notification says why.
 - Outputs (`outputs` event) feed the display overlay; `reservedOf` is each
   output's `usable_area` inside its position and logical size.
 - Blur: Umbriel 1.0 implements ext-background-effect-v1 while

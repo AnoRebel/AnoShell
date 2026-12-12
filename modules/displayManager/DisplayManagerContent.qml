@@ -122,24 +122,32 @@ Item {
     property bool applying: false
     function applyConfigs(configs) {
         window.applyError = ""
-        // anod's display backends: Hyprland, niri, sway; elsewhere (Umbriel) the compositor's own apply.
-        if (!Anod.available || !["hyprland", "niri", "sway"].includes(CompositorService.backendName)) {
+        // anod's display backends: Hyprland, niri, sway, Umbriel; elsewhere the compositor's own apply.
+        if (!Anod.available || !["hyprland", "niri", "sway", "umbriel"].includes(CompositorService.backendName)) {
             if (CompositorService.applyOutputs(configs)) GlobalStates.displayManagerOpen = false
             else window.applyError = "The compositor didn't take these settings."
             return
         }
         window.applying = true
-        const now = CompositorService.outputs ?? []
-        const outs = configs.map(c => {
-            const cur = now.find(o => o.name === c.name) ?? {}
-            return { name: c.name, width: Number(c.width), height: Number(c.height), refresh: Number(c.rate),
-                scale: Number(c.scale), x: c.x ?? cur.x ?? 0, y: c.y ?? cur.y ?? 0,
-                transform: cur.transform ?? 0, vrr: !!cur.vrr, enabled: true }
-        })
-        Anod.call("display.apply", { outputs: outs }, (r, e) => {
-            window.applying = false
-            if (e) window.applyError = e.message || "Couldn't apply the display settings."
-            else GlobalStates.displayManagerOpen = false
+        // Rotation and VRR (not edited here) as anod reads them: the
+        // compositor's own shapes differ (Umbriel names its transforms, and its
+        // adaptive_sync is what the monitor can do, not the VRR policy).
+        Anod.call("display.get", {}, (r, e) => {
+            const anodNow = r?.outputs ?? []
+            const now = CompositorService.outputs ?? []
+            const outs = configs.map(c => {
+                const cur = now.find(o => o.name === c.name) ?? {}
+                const a = anodNow.find(o => o.name === c.name) ?? {}
+                return { name: c.name, width: Number(c.width), height: Number(c.height), refresh: Number(c.rate),
+                    scale: Number(c.scale), x: c.x ?? a.x ?? cur.x ?? 0, y: c.y ?? a.y ?? cur.y ?? 0,
+                    transform: a.transform ?? (typeof cur.transform === "number" ? cur.transform : 0),
+                    vrr: a.vrr ?? !!cur.vrr, enabled: true }
+            })
+            Anod.call("display.apply", { outputs: outs }, (r2, e2) => {
+                window.applying = false
+                if (e2) window.applyError = e2.message || "Couldn't apply the display settings."
+                else GlobalStates.displayManagerOpen = false
+            })
         })
     }
 
