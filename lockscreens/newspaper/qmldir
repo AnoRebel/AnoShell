@@ -1,0 +1,4 @@
+NewspaperSurface 1.0 NewspaperSurface.qml
+singleton Press 1.0 Press.qml
+Newsprint 1.0 Newsprint.qml
+NewsprintInk 1.0 NewsprintInk.qml

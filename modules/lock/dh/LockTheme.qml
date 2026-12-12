@@ -56,7 +56,8 @@ Singleton {
     }
 
     // His desktop themes' tones of the wallpaper's accents (his services/DesktopTheme.qml
-    // accentOf/accent2Of), on Appearance's colours: "dusty", "gilt", "neon", "jewel".
+    // accentOf/accent2Of), on Appearance's colours: "dusty", "gilt", "neon", "jewel", "print",
+    // "lume", "temple", "shinobi", "brass".
     function accentOf(tone) {
         const p = m3.m3primary;
         switch (tone) {
@@ -68,6 +69,16 @@ Singleton {
             return _jewel(_hue(p, 0.62));
         case "dusty":
             return _weathered(p);
+        case "print":
+            return Qt.hsla(_hue(p, 0), 0.66, dark ? 0.62 : 0.42, 1);
+        case "brass":
+            return Qt.tint(Qt.hsla(0.108, 0.5, dark ? 0.6 : 0.36, 1), alpha(p, 0.1));
+        case "lume":
+            return _biolum(_toSea(_hue(p, 0.52)));
+        case "temple":
+            return Qt.tint(Qt.hsla(0.1, 0.84, dark ? 0.58 : 0.4, 1), alpha(p, 0.08));
+        case "shinobi":
+            return Qt.tint(Qt.hsla(0.994, 0.74, dark ? 0.54 : 0.4, 1), alpha(p, 0.06));
         default:
             return Qt.color(p);
         }
@@ -92,6 +103,31 @@ Singleton {
         }
         case "dusty":
             return Qt.tint(Qt.hsla(0.118, 0.82, dark ? 0.56 : 0.42, 1), alpha(t, 0.1));
+        case "print":
+            return dark ? Qt.color("#ece6d6") : Qt.color("#1c1b19");
+        case "brass": {
+            // The sky's enamel beside the brass: never golden itself.
+            const golden = h => h > 0.05 && h < 0.2;
+            const hp = _hue(p, -1), ht = _hue(t, -1);
+            const h = hp >= 0 && !golden(hp) ? hp : ht >= 0 && !golden(ht) ? ht : 0.62;
+            return Qt.hsla(h, 0.46, dark ? 0.58 : 0.34, 1);
+        }
+        case "lume":
+            return Qt.tint(Qt.hsla(0.46, 0.7, dark ? 0.7 : 0.34, 1), alpha(t, 0.08));
+        case "temple": {
+            // A pigment beside the gold: never golden itself.
+            const golden = h => h > 0.05 && h < 0.17;
+            const hp = _hue(p, -1), ht = _hue(t, -1);
+            const h = hp >= 0 && !golden(hp) ? hp : ht >= 0 && !golden(ht) ? ht : 0.015;
+            return Qt.hsla(h, 0.66, dark ? 0.56 : 0.4, 1);
+        }
+        case "shinobi": {
+            // The season beside the blood: never red itself.
+            const reddish = h => h > 0.93 || h < 0.05;
+            const hp = _hue(p, -1), ht = _hue(t, -1);
+            const h = hp >= 0 && !reddish(hp) ? hp : ht >= 0 && !reddish(ht) ? ht : 0.115;
+            return Qt.hsla(h, 0.5, dark ? 0.64 : 0.36, 1);
+        }
         default:
             return Qt.color(t);
         }
@@ -106,6 +142,17 @@ Singleton {
     }
     function _neon(h) { return Qt.hsla(h, 1, dark ? 0.62 : 0.42, 1) }
     function _jewel(h) { return Qt.hsla(h, 0.74, dark ? 0.6 : 0.42, 1) }
+    function _biolum(h) { return Qt.hsla(h, 0.8, dark ? 0.66 : 0.38, 1) }
+    // A hue drawn a third of the way towards the sea's blue-green (0.5), the colour light keeps
+    // longest under water; hues across the wheel from it are left alone.
+    function _toSea(h) {
+        let d = 0.5 - h;
+        if (d > 0.5)
+            d -= 1;
+        if (d < -0.5)
+            d += 1;
+        return Math.abs(d) > 0.34 ? h : (h + d * 0.33 + 1) % 1;
+    }
     function _weathered(c) {
         const q = Qt.color(c);
         const m = Qt.hsla(_hue(c, 0.07), Math.min(0.42, 0.14 + q.hslSaturation * 0.3), dark ? 0.58 : 0.4, 1);

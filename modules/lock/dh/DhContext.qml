@@ -15,7 +15,8 @@ import qs.services as S
 // What AnoShell doesn't have is substituted: lives come from ctx.game.live (hidden when
 // unknown, a wrong password's taken at once), a lockout's length is anod's unlockTime (its end
 // isn't known: lockoutClock ""),
-// the reward has no streak multiplier (1), power actions run systemctl (never in a preview).
+// the reward has no streak multiplier (1) and its awayMs counts from when this screen was made,
+// power actions run systemctl (never in a preview).
 Item {
     id: dh
 
@@ -240,6 +241,8 @@ Item {
             xpAfter: after,
             levelBefore: lb,
             levelAfter: r.levelUp ? Math.max(la, lb + 1) : la,
+            // How long the lock was up (from when this screen was made).
+            awayMs: Math.max(0, Date.now() - _lockedAt),
             achievements: (r.newTrophies ?? []).map(t => ({ name: t.name ?? "", desc: t.desc ?? "", icon: t.icon ?? "emoji_events" }))
         };
     }

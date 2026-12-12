@@ -18,6 +18,12 @@ Singleton {
     readonly property int liveStreak: root._st?.streak ?? 0
     readonly property var achievements: root._st?.trophies ?? []
     readonly property var achievementDefs: S.Game.profile?.catalog ?? []
+    // anod's records: unlocks on file, the best daily streak, the fastest password (keys/s).
+    readonly property int unlocks: root._st?.unlocks ?? 0
+    readonly property int bestStreak: root._st?.bestStreak ?? 0
+    readonly property real bestKeysPerSec: root._st?.bestKps ?? 0
+    // The trophies earned ({name, desc, icon}), most recent first.
+    readonly property var unlockedDefs: root.achievements.slice().reverse().sort((a, b) => String(b.earnedAt ?? "").localeCompare(String(a.earnedAt ?? "")))
 
     // As anod's XPForLevel / LevelFor / RankFor.
     function xpForLevel(l) { return 50 * l * (l - 1) }

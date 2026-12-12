@@ -48,8 +48,12 @@ phosphor CRT console you log in to; the unlock prints its XP as log lines), **As
 your passcode charts a constellation in deep space), **Ensō** (`wabisabi`: washi paper, an ensō
 brushed a keystroke at a time), **Blast Door** (`wasteland`: a bunker's rusted shutter, code lamps
 and a Geiger counter for the lives), **Express Elevator** (`artdeco`: gold-and-lacquer lift doors,
-a floor a keystroke), **Black ICE** (`cyberpunk`: a breach into a neon city) and **Rose Window**
-(`gothic`: a cathedral's rose window lit a pane a keystroke). They show your stats and the unlock's reward with anod, hold to
+a floor a keystroke), **Black ICE** (`cyberpunk`: a breach into a neon city), **Rose Window**
+(`gothic`: a cathedral's rose window lit a pane a keystroke), **Bathysphere** (`abyss`: the deep
+through a porthole, a sonar ping a keystroke and air cylinders for the lives), **Extra! Extra!**
+(`newspaper`: your own front page, the passcode filling its crossword), **Deathblow** (`sekiro`: a
+duel by moonlight, each keystroke a deflected blow) and **Samudra Manthan** (`devaloka`: the
+churning of the ocean of milk, a treasure a keystroke, with the day's panchang). They show your stats and the unlock's reward with anod, hold to
 confirm sleep, reboot and power off, and fade in from black (packages get no still of the
 desktop). Each one's description says what stands in for what his had. The packages carry their own fonts (`fonts/`, with their licences; shared ones in
 `modules/lock/dh/fonts/`); only fonts whose licences don't allow it fall back to the shell's.
