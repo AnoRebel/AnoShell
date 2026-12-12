@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -120,18 +119,21 @@ func TestEquipmentNames(t *testing.T) {
 	s := Sources{
 		OSRelease: write(t, d, "os", "NAME=\"Arch Linux\"\nID=arch\n"),
 		Env:       func(k string) string { return env[k] },
-		Version:   CachedVersion(func(string) string { return "0.50" }),
-		Uptime:    func() time.Duration { return 90 * time.Minute },
+		Version: CachedVersion(func(b string) string {
+			return map[string]string{"hyprland": "0.50", "kitty": "0.35", "zsh": "5.9", "nvim": "0.10"}[b]
+		}),
+		Uptime: func() time.Duration { return 90 * time.Minute },
 	}
 	l := s.Live()
 	got := map[string]Item{}
 	for _, it := range l.Equipment {
 		got[it.Slot] = it
 	}
-	if got["armor"].Name != "Hyprland" || !strings.Contains(got["armor"].Detail, "0.50") || !strings.Contains(got["armor"].Detail, "1h30m") {
+	if got["armor"].Name != "Hyprland" || got["armor"].Detail != "0.50, up 1h30m" {
 		t.Errorf("armor %+v", got["armor"])
 	}
-	if got["weapon"].Name != "kitty + zsh" || got["trinket"].Name != "nvim" {
+	if got["weapon"].Name != "kitty + zsh" || got["weapon"].Detail != "kitty 0.35, zsh 5.9" ||
+		got["trinket"].Name != "nvim" || got["trinket"].Detail != "0.10" {
 		t.Errorf("items %+v", got)
 	}
 	if l.Class != "Arch Linux · Hyprland" {
@@ -146,5 +148,34 @@ func TestCachedVersionRunsOnce(t *testing.T) {
 	v("a")
 	if n != 1 {
 		t.Fatalf("ran %d times", n)
+	}
+}
+
+func TestUptimeFormat(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		12*time.Minute + 40*time.Second: "12m",
+		90 * time.Minute:                "1h30m",
+		76 * time.Hour:                  "3d 4h",
+	} {
+		if got := fmtUptime(d); got != want {
+			t.Errorf("%v: %q want %q", d, got, want)
+		}
+	}
+}
+
+func TestUnknownStatsAreMinusOne(t *testing.T) {
+	l := Sources{Meminfo: t.TempDir() + "/none"}.Live()
+	if l.Stamina != -1 || l.MP != -1 {
+		t.Fatalf("stamina %d mp %d", l.Stamina, l.MP)
+	}
+}
+
+func TestConfInlineComment(t *testing.T) {
+	d := t.TempDir()
+	s := Sources{FaillockConf: write(t, d, "f", "deny = 5 # x\nfail_interval = 60 # y\n"),
+		Now:      func() time.Time { return t0 },
+		Faillock: write(t, d, "u", tally([2]int64{30, 1}, [2]int64{120, 1}))}
+	if l := s.Live(); l.MaxLives != 5 || l.Lives != 4 {
+		t.Fatalf("got %d/%d", l.Lives, l.MaxLives)
 	}
 }

@@ -17,6 +17,8 @@ import (
 type Item struct{ Slot, Name, Detail string }
 
 // Live is the real machine state shown as a game character.
+// MP and Stamina are -1 when unknown (meminfo unreadable, no CPU sampler);
+// the shell hides them rather than showing a made-up value.
 // MaxLives == 0 means faillock is disabled (deny = 0): the shell treats
 // MaxLives 0 as "no limit" and Lives is then 0 as well.
 type Live struct {
@@ -73,6 +75,7 @@ func (s Sources) Live() Live {
 	l.Lives, l.MaxLives = s.lives()
 	l.HP, l.HPSource = s.hp()
 	l.MP = s.mp()
+	l.Stamina = -1
 	if s.CPU != nil {
 		l.Stamina = clampPct(100 - s.CPU())
 	}
@@ -106,6 +109,7 @@ func confInt(path, key string, def int) int {
 		if !ok || strings.TrimSpace(k) != key {
 			continue
 		}
+		v, _, _ = strings.Cut(v, "#")
 		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil {
 			out = n
 		}
@@ -198,7 +202,7 @@ func (s Sources) hp() (int, string) {
 func (s Sources) mp() int {
 	b, err := os.ReadFile(s.Meminfo)
 	if err != nil {
-		return 0
+		return -1
 	}
 	var total, avail float64
 	for _, ln := range strings.Split(string(b), "\n") {
@@ -215,7 +219,7 @@ func (s Sources) mp() int {
 		}
 	}
 	if total == 0 {
-		return 0
+		return -1
 	}
 	return clampPct(avail / total * 100)
 }
@@ -266,14 +270,14 @@ func (s Sources) equipment() []Item {
 	if c := s.compositor(); c != "" {
 		it := Item{Slot: "armor", Name: c}
 		var parts []string
-		if s.Version != nil {
-			if v := s.Version(strings.ToLower(c)); v != "" {
+		{
+			if v := s.version(strings.ToLower(c)); v != "" {
 				parts = append(parts, v)
 			}
 		}
 		if s.Uptime != nil {
 			if u := s.Uptime(); u > 0 {
-				parts = append(parts, "up "+u.Truncate(time.Minute).String())
+				parts = append(parts, "up "+fmtUptime(u))
 			}
 		}
 		it.Detail = strings.Join(parts, ", ")
@@ -284,14 +288,24 @@ func (s Sources) equipment() []Item {
 		sh = ""
 	}
 	if w := strings.Trim(term+" + "+sh, " +"); w != "" {
-		eq = append(eq, Item{Slot: "weapon", Name: w})
+		var vs []string
+		for _, b := range []string{term, sh} {
+			if b == "" {
+				continue
+			}
+			if v := s.version(b); v != "" {
+				vs = append(vs, b+" "+v)
+			}
+		}
+		eq = append(eq, Item{Slot: "weapon", Name: w, Detail: strings.Join(vs, ", ")})
 	}
 	ed := s.env("EDITOR")
 	if ed == "" {
 		ed = s.env("VISUAL")
 	}
 	if ed != "" {
-		eq = append(eq, Item{Slot: "trinket", Name: filepath.Base(ed)})
+		eb := filepath.Base(ed)
+		eq = append(eq, Item{Slot: "trinket", Name: eb, Detail: s.version(eb)})
 	}
 	return eq
 }
@@ -311,4 +325,23 @@ func CachedVersion(run func(bin string) string) func(string) string {
 		cache[bin] = v
 		return v
 	}
+}
+
+func (s Sources) version(bin string) string {
+	if s.Version == nil {
+		return ""
+	}
+	return s.Version(bin)
+}
+
+// fmtUptime renders "up 12m", "1h30m" or "3d 4h" style durations.
+func fmtUptime(d time.Duration) string {
+	m := int(d.Minutes())
+	switch {
+	case m >= 1440:
+		return strconv.Itoa(m/1440) + "d " + strconv.Itoa(m%1440/60) + "h"
+	case m >= 60:
+		return strconv.Itoa(m/60) + "h" + strconv.Itoa(m%60) + "m"
+	}
+	return strconv.Itoa(m) + "m"
 }
