@@ -4,7 +4,8 @@ import Quickshell
 import Quickshell.Io
 
 // Ported from dhrruvsharma's quickshell config (modules/lock/themes/observatory/Sky.qml), GPL-3.0.
-// Shared here: the Samudra Manthan (devaloka) panchang reckons from this almanac too.
+// Shared here: the Samudra Manthan (devaloka) panchang and the Summoning (grimoire) hours reckon
+// from this almanac too.
 // Palette, type and the heavens for the Observatory desktop theme and its
 // "Astrolabe" lock screen: aged brass and the wallpaper's colour as the
 // enamel of the sky (services/DesktopTheme.qml accentOf/accent2Of, tone
@@ -218,6 +219,33 @@ Singleton {
 
     function _cos(x) {
         return Math.cos(x * d2r);
+    }
+
+    // From his devaloka/Deva.qml (shared: the Samudra Manthan and Summoning locks).
+    // Sunrise, noon and sunset at the site on `date`'s civil day (the upper
+    // limb on a refracted horizon).
+    function sunEvents(date) {
+        const lon = site.lon;
+        const lat = site.lat;
+        const base = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0);
+        let t = base.getTime() - (lon / 15 + base.getTimezoneOffset() / 60) * 3600000;
+        let rise = t - 6 * 3600000;
+        let set = t + 6 * 3600000;
+        for (let k = 0; k < 2; k++) {
+            const s = sun(new Date(t));
+            let h = rev(gmst(new Date(t)) + lon - s.ra);
+            if (h > 180)
+                h -= 360;
+            t -= h / 360.98564736629 * 86400000;
+            const s2 = sun(new Date(t));
+            const phi = lat * d2r;
+            const dec = s2.dec * d2r;
+            const cosH = (Math.sin(-0.833 * d2r) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
+            const half = Math.acos(Math.max(-1, Math.min(1, cosH))) / d2r / 360.98564736629 * 86400000;
+            rise = t - half;
+            set = t + half;
+        }
+        return { rise: new Date(rise), noon: new Date(t), set: new Date(set) };
     }
 
     function moon(date) {

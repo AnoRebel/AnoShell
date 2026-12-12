@@ -57,7 +57,8 @@ Singleton {
 
     // His desktop themes' tones of the wallpaper's accents (his services/DesktopTheme.qml
     // accentOf/accent2Of), on Appearance's colours: "dusty", "gilt", "neon", "jewel", "print",
-    // "lume", "temple", "shinobi", "brass".
+    // "lume", "temple", "shinobi", "brass", "witchfire", and accent2Of "heraldic" (its accent is
+    // the tincture Heraldry names, in the Portcullis package).
     function accentOf(tone) {
         const p = m3.m3primary;
         switch (tone) {
@@ -79,6 +80,11 @@ Singleton {
             return Qt.tint(Qt.hsla(0.1, 0.84, dark ? 0.58 : 0.4, 1), alpha(p, 0.08));
         case "shinobi":
             return Qt.tint(Qt.hsla(0.994, 0.74, dark ? 0.54 : 0.4, 1), alpha(p, 0.06));
+        case "witchfire": {
+            // The wallpaper's colour as a flame in the dark; embers when it has none of its own.
+            const h = _hue(p, -1);
+            return h < 0 ? Qt.hsla(0.045, 0.86, dark ? 0.57 : 0.42, 1) : Qt.hsla(h, 0.8, dark ? 0.62 : 0.42, 1);
+        }
         default:
             return Qt.color(p);
         }
@@ -128,6 +134,12 @@ Singleton {
             const h = hp >= 0 && !reddish(hp) ? hp : ht >= 0 && !reddish(ht) ? ht : 0.115;
             return Qt.hsla(h, 0.5, dark ? 0.64 : 0.36, 1);
         }
+        case "heraldic":
+            // Burnished steel beside the tincture: a colour and a metal.
+            return Qt.tint(Qt.hsla(0.6, 0.09, dark ? 0.8 : 0.34, 1), alpha(p, 0.06));
+        case "witchfire":
+            // Bone beside the flame, a breath of it in the bone.
+            return Qt.tint(Qt.hsla(0.11, 0.26, dark ? 0.8 : 0.3, 1), alpha(accentOf("witchfire"), 0.06));
         default:
             return Qt.color(t);
         }

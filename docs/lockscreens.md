@@ -52,8 +52,12 @@ a floor a keystroke), **Black ICE** (`cyberpunk`: a breach into a neon city), **
 (`gothic`: a cathedral's rose window lit a pane a keystroke), **Bathysphere** (`abyss`: the deep
 through a porthole, a sonar ping a keystroke and air cylinders for the lives), **Extra! Extra!**
 (`newspaper`: your own front page, the passcode filling its crossword), **Deathblow** (`sekiro`: a
-duel by moonlight, each keystroke a deflected blow) and **Samudra Manthan** (`devaloka`: the
-churning of the ocean of milk, a treasure a keystroke, with the day's panchang). They show your stats and the unlock's reward with anod, hold to
+duel by moonlight, each keystroke a deflected blow), **Samudra Manthan** (`devaloka`: the
+churning of the ocean of milk, a treasure a keystroke, with the day's panchang), **Sealed Cave
+Abode** (`xianxia`: the wallpaper as a moonlit ink painting under a golden formation, incense
+sticks for the lives), **Summoning** (`grimoire`: a circle chalked at the witching hour, a candle,
+a line, then a planet's name a keystroke) and **Portcullis** (`siege`: a gatehouse under siege,
+each letter winching the gate up a notch and calling a knight to the muster). They show your stats and the unlock's reward with anod, hold to
 confirm sleep, reboot and power off, and fade in from black (packages get no still of the
 desktop). Each one's description says what stands in for what his had. The packages carry their own fonts (`fonts/`, with their licences; shared ones in
 `modules/lock/dh/fonts/`); only fonts whose licences don't allow it fall back to the shell's.

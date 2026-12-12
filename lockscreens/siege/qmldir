@@ -1,0 +1,7 @@
+SiegeSurface 1.0 SiegeSurface.qml
+singleton War 1.0 War.qml
+singleton Heraldry 1.0 Heraldry.qml
+Arms 1.0 Arms.qml
+Board 1.0 Board.qml
+Pennon 1.0 Pennon.qml
+Scroll 1.0 Scroll.qml

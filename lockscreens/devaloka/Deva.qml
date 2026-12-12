@@ -108,30 +108,9 @@ Singleton {
         return new Date(t);
     }
 
-    // Sunrise, noon and sunset at the site on `date`'s civil day (the upper
-    // limb on a refracted horizon).
+    // Sunrise, noon and sunset (Sky.sunEvents, shared with the Summoning lock).
     function sunEvents(date) {
-        const lon = Sky.site.lon;
-        const lat = Sky.site.lat;
-        const base = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0);
-        let t = base.getTime() - (lon / 15 + base.getTimezoneOffset() / 60) * 3600000;
-        let rise = t - 6 * 3600000;
-        let set = t + 6 * 3600000;
-        for (let k = 0; k < 2; k++) {
-            const s = Sky.sun(new Date(t));
-            let h = Sky.rev(Sky.gmst(new Date(t)) + lon - s.ra);
-            if (h > 180)
-                h -= 360;
-            t -= h / 360.98564736629 * 86400000;
-            const s2 = Sky.sun(new Date(t));
-            const phi = lat * Sky.d2r;
-            const dec = s2.dec * Sky.d2r;
-            const cosH = (Math.sin(-0.833 * Sky.d2r) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
-            const half = Math.acos(Math.max(-1, Math.min(1, cosH))) / Sky.d2r / 360.98564736629 * 86400000;
-            rise = t - half;
-            set = t + half;
-        }
-        return { rise: new Date(rise), noon: new Date(t), set: new Date(set) };
+        return Sky.sunEvents(date);
     }
 
     readonly property var tithis: [
