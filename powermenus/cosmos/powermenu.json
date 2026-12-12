@@ -1,0 +1,9 @@
+{
+  "id": "cosmos",
+  "name": "Astral",
+  "description": "The desktop falls away into deep space and the actions become an orrery round a small star, each a world on its own orbit, lit on the side facing the star. Going dark spirals the world into the star and the system down a singularity; relaunching counts down and jumps to hyperspace; ejecting flings the world out. His sleep world is called Cryosleep here, so it doesn't share a name with hibernate (Deep freeze, on the outermost orbit). Accents are the shell's colours. His ESPACION display font is used when installed (not redistributable, so not bundled; the shell's title font stands in, as in the Astral lock screen); Adwaita Sans and JetBrains Mono (OFL) come from the shared lock fonts. Mission time is the uptime; the commander's level and rank are anod's (left out without it). Space and the worlds drift until 25 s without input. With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s (his was 2.8 s), and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

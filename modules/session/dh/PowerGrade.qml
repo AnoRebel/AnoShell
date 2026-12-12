@@ -4,9 +4,11 @@ import QtQuick
 // The grabbed desktop graded into a scene's setting (shaders/
 // power_grade.frag): set what the scene wants and leave the rest. Without a
 // grab it fades in as a plain wash over the live desktop instead.
-// AnoShell: drawn once into a layer and redrawn only when a setting changes
-// (the intro), so it costs a texture copy per frame after that; the grain's
-// clock only runs when there is grain.
+// AnoShell: drawn into a layer and redrawn only when a setting changes (the
+// intro, a ceremony), so without grain it's drawn once and then costs a
+// texture copy per frame. With grain > 0 `time` follows menu.time, so it's
+// redrawn every frame while the menu is ambient and awake (it stops with the
+// rest after 25 s without input).
 ShaderEffect {
     id: grade
 

@@ -7,7 +7,9 @@
 # shell confirms dry-run first. Keys go to the rig's compositor only.
 # Run: bash scripts/dev/test-powermenu.sh [id...]   (RIG=<dir> keeps the rig's files and logs there)
 #   no ids: the fixture checks (scripts/dev/fixtures/powermenu-*), then every bundled package;
-#   ids: only those packages. Per package: it's ready within the host's 3 s, has 6 actions
+#   ids: only those packages. Both layouts: the packages run with 6 actions (hibernate), then
+#   again in a fresh rig with 5 ($RIG/five); ANOSHELL_POWER_HIBERNATE=yes|no runs only that one.
+#   Per package: it's ready within the host's 3 s, has 6 actions
 #   (ANOSHELL_POWER_HIBERNATE=no: 5), the arrows move the lit action, R starts the reboot ceremony
 #   and Esc turns it back (nothing runs), H starts hibernate's (with 5 actions H does nothing),
 #   and P's ceremony ends in a logged "[power] run shutdown". Shots: $RIG/<id>.png (open, the second
@@ -18,6 +20,8 @@ set -euo pipefail
 # Its own D-Bus session, so no player from yours shows in a shot.
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session -- bash "$0" "$@"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# Both layouts unless the caller picks one (the second pass is this script again, with ids).
+BOTH=0; [[ -z "${ANOSHELL_POWER_HIBERNATE:-}" ]] && BOTH=1
 RIG="${RIG:-$(mktemp -d)}"
 mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/powermenus,state,data,cache,run,home}
 chmod 700 "$RIG/run"
@@ -213,6 +217,19 @@ key_until() { # key_until <key> <field> <value>
     return 1
 }
 
+# A ceremony started and turned back: its key and Esc from one wtype (one virtual keyboard), so
+# under load the Esc can't arrive before the key or after a re-press; 0.4 s apart. When neither
+# landed (no ceremony, the menu still open, nothing chosen) the pair is sent once more.
+rite_cancel() { # rite_cancel <letter> <key>
+    wtype -s 500 -k "$1" -s 400 -k Escape
+    if ! wait_log "\[power\] ceremony $2" "$(slack 3)"; then
+        [[ "$(field open)" == true && "$(field chosen)" == "" ]] || return 1
+        echo "note: $id: re-sent $1 and Escape"; wtype -s 500 -k "$1" -s 400 -k Escape
+        wait_log "\[power\] ceremony $2" "$(slack 3)" || return 1
+    fi
+    wait_log "\[power\] cancelled $2" "$(slack 3)"
+}
+
 package() {
     local id=$1 t0 ms n ceremony
     set_slack
@@ -243,18 +260,14 @@ package() {
     fi
     # R: reboot's ceremony; Esc turns it back and nothing runs.
     mark
-    key_until r chosen reboot || fail "$id: R didn't start reboot's ceremony"
-    key Escape
-    wait_log '\[power\] cancelled reboot' 3 || fail "$id: Esc didn't turn the ceremony back"
+    rite_cancel r reboot || fail "$id: R and Esc didn't start and turn back reboot's ceremony"
     sleep 2.6
     since | grep -q '\[power\] run' && fail "$id: an action ran after cancel"
     [[ "$(field open)" == true ]] || fail "$id: cancel closed the menu"
     # H: hibernate, the sixth slot.
     mark
     if [[ "$n" == 6 ]]; then
-        key_until h chosen hibernate || fail "$id: H didn't start hibernate's ceremony"
-        key Escape
-        wait_log '\[power\] cancelled hibernate' 3 || fail "$id: Esc didn't turn hibernate back"
+        rite_cancel h hibernate || fail "$id: H and Esc didn't start and turn back hibernate's ceremony"
         sleep 2.6
         since | grep -q '\[power\] run' && fail "$id: an action ran after cancel"
     else
@@ -283,10 +296,16 @@ if [[ $# -eq 0 ]]; then
 fi
 grim "$RIG/desktop.png" || true # the desktop the packages grab (for comparing shots)
 for id in "$@"; do package "$id"; done
+IDS=("$@")
 
 # No QML warnings from the files this touches (the fixtures' own throws are on purpose).
 if grep -E 'SessionScreen\.qml|PowerMenu(Host|Context|s)\.qml|powertest|modules/session/dh/|powermenus/|lockscreens/' "$RIG/qs.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined' | grep -v 'on purpose'; then
     fail "QML warnings above"
 fi
-echo "PASS"
+echo "PASS ($ANOSHELL_POWER_HIBERNATE hibernate: ${#IDS[@]} packages)"
+if [[ "$BOTH" == 1 && ${#IDS[@]} -gt 0 ]]; then
+    cleanup; trap - EXIT
+    echo "--- again with 5 actions (ANOSHELL_POWER_HIBERNATE=no), rig $RIG/five"
+    ANOSHELL_POWER_HIBERNATE=no SHOTS= RIG="$RIG/five" exec bash "$0" "${IDS[@]}"
+fi

@@ -129,9 +129,8 @@ PowerScene {
 
     // ── The astrolabe ────────────────────────────────────────────────────
 
-    Astrolabe {
-        id: astro
-
+    // Built in the background too (its rete, rule and scales hold up ready() under load).
+    Loader {
         readonly property real shown: scene.seg(scene.intro, 0.2, 0.8)
 
         x: scene.cx - width / 2
@@ -140,10 +139,7 @@ PowerScene {
         height: scene.astroR * 2
         opacity: shown * (1 - 0.85 * scene.shut)
         scale: 0.94 + 0.06 * shown
-        rete: Sky.lst(scene.menu.now) + 360 * scene.turn
-        rule: scene.ruleAt
-        glow: 1
-        bloom: scene.chosenId === "reboot" ? 0.18 * Math.sin(Math.PI * scene.turn) : 0
+        asynchronous: true
 
         layer.enabled: true
         layer.effect: MultiEffect {
@@ -154,6 +150,13 @@ PowerScene {
             blurMax: 40
             shadowHorizontalOffset: 3
             shadowVerticalOffset: 6
+        }
+
+        sourceComponent: Astrolabe {
+            rete: Sky.lst(scene.menu.now) + 360 * scene.turn
+            rule: scene.ruleAt
+            glow: 1
+            bloom: scene.chosenId === "reboot" ? 0.18 * Math.sin(Math.PI * scene.turn) : 0
         }
     }
 

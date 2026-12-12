@@ -1,0 +1,9 @@
+{
+  "id": "deco",
+  "name": "Art Deco",
+  "description": "The desktop goes to black lacquer and gold under a sunburst and skyline, and the Express Elevator's car panel stands in the middle: a half-dial floor indicator over gilt push buttons, one a floor of the grand hotel's night. The needle swings to the button pointed at; pressing one lights it with a ding, and for log out, hibernate, restart and shut down the gilded doors slide shut with a word from the house. Palette, dial, frames and fonts (Poiret One, Limelight, Josefin Sans; OFL) are the Express Elevator lock screen's, loaded from lockscreens/artdeco. The floor is anod's level, named by the lock's own floors (left out without anod). Nothing moves while you only look. With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s (his was 3 s), and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). It loads those from ../../lockscreens/artdeco by relative path, so it only works inside the AnoShell tree: a copy under ~/.config/anoshell/powermenus can't find them and the built-in ring opens instead. Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

@@ -98,6 +98,7 @@ PowerScene {
             topPadding: 6 * scene.sc
             text: scene.cap(scene.menu.userName)
             font.pixelSize: 30 * scene.sc
+            font.family: Appearance.font.family.main
             font.weight: Font.Medium
             color: scene.m3.m3onSurface
         }
@@ -106,6 +107,7 @@ PowerScene {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "Up " + scene.uptimeText(scene.menu.uptime) + "  ·  " + Qt.formatDate(scene.menu.now, "dddd d MMMM")
             font.pixelSize: 14 * scene.sc
+            font.family: Appearance.font.family.main
             color: scene.m3.m3onSurfaceVariant
         }
     }
@@ -166,6 +168,7 @@ PowerScene {
                 y: body.height + 16 * scene.sc
                 text: tile.act.label
                 font.pixelSize: 15 * scene.sc
+                font.family: Appearance.font.family.main
                 font.weight: tile.glow > 0.5 ? Font.Medium : Font.Normal
                 color: LockTheme.alpha(scene.m3.m3onSurface, 0.62 + 0.38 * tile.glow)
             }
@@ -184,6 +187,7 @@ PowerScene {
         opacity: scene.seg(scene.intro, 0.5, 1) * 0.7 * (1 - scene.aside)
         text: "Esc to go back"
         font.pixelSize: 13 * scene.sc
+        font.family: Appearance.font.family.main
         color: scene.m3.m3onSurfaceVariant
     }
 
@@ -233,6 +237,7 @@ PowerScene {
                 opacity: scene.seg(scene.rite, 0.45, 0.8)
                 text: (scene.doing[scene.chosenId] ?? "") + "…"
                 font.pixelSize: 26 * scene.sc
+                font.family: Appearance.font.family.main
                 font.weight: Font.Medium
                 color: Qt.tint(scene.ink(Math.max(0, grow.i)), LockTheme.alpha(scene.m3.m3onSurface, grow.settle))
             }
@@ -242,6 +247,7 @@ PowerScene {
                 opacity: scene.seg(scene.rite, 0.6, 0.95) * 0.75
                 text: scene.chosenId === "poweroff" ? "Good night, " + scene.cap(scene.menu.userName) : scene.chosenId === "reboot" ? "Back in a moment" : "See you soon, " + scene.cap(scene.menu.userName)
                 font.pixelSize: 15 * scene.sc
+                font.family: Appearance.font.family.main
                 color: Qt.tint(scene.ink(Math.max(0, grow.i)), LockTheme.alpha(scene.m3.m3onSurfaceVariant, grow.settle))
             }
         }

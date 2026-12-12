@@ -1,0 +1,9 @@
+{
+  "id": "sekiro",
+  "name": "Sculptor's Idol",
+  "description": "Night falls on the desktop and you rest at a Sculptor's Idol: silver grass along the foot, the season drifting down, the idol's mandorla glowing on the right and its menu on the left, the one pointed at struck through with crimson ink. Return closes the night in round 竜の帰郷, Resurrect drains the colour and writes 回生, Immortal Severance cuts the screen with a stroke of blood. Palette, fonts (Zen Antique, Zen Old Mincho, Yuji Boku; OFL), brush and resurrection nodes are the Deathblow lock screen's, loaded from lockscreens/sekiro (its Yuji Boku cut to both packages' kanji); the idol is his. Vitality is the battery (hidden without one); the nodes are your lives from anod (hidden when unknown); the rank is anod's level in the lock's own titles (left out without anod). The season, grass and glow stop after 25 s without input. With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s (his was 3 s), and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). It loads those from ../../lockscreens/sekiro by relative path, so it only works inside the AnoShell tree: a copy under ~/.config/anoshell/powermenus can't find them and the built-in ring opens instead. Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}
