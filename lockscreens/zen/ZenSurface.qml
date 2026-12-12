@@ -23,7 +23,9 @@ Item {
     property real minScale: 0.7
 
     readonly property real sc: Math.max(minScale, Math.min(2, Math.min(width / 1920, height / 1080)))
-    readonly property string sans: "Adwaita Sans"
+    // His Adwaita Sans, bundled in modules/lock/dh/fonts (loaded with this package).
+    readonly property AdwaitaSans adwaita: AdwaitaSans {}
+    readonly property string sans: LockTheme.font("Adwaita Sans", "sans-serif", adwaita.regular)
     readonly property color ink: "#f7f7f9"
     readonly property color danger: "#ff9e94"
 

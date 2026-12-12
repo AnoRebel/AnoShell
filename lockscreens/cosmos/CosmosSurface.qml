@@ -30,7 +30,9 @@ Item {
     readonly property real edge: 60 * sc
     readonly property real clockY: height * 0.37
     readonly property string display: LockTheme.font("ESPACION", LockTheme.display) // his; not redistributable, the shell's title font stands in
-    readonly property string sans: "Adwaita Sans"
+    // His Adwaita Sans, bundled in modules/lock/dh/fonts (loaded with this package).
+    readonly property AdwaitaSans adwaita: AdwaitaSans {}
+    readonly property string sans: LockTheme.font("Adwaita Sans", "sans-serif", adwaita.regular)
     readonly property color star: "#eef3ff"
     readonly property color dim: Qt.rgba(0.85, 0.9, 1, 0.55)
     readonly property color accent: LockTheme.accent

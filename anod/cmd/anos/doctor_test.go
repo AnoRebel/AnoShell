@@ -122,20 +122,21 @@ func TestDoctorReportsLockFonts(t *testing.T) {
 	if c := row("font: ESPACION"); c.Level != "info" {
 		t.Fatalf("no fc-list: %+v", c)
 	}
-	// An fc-list that knows only Adwaita Sans and Electroharmonix.
-	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Adwaita*|*Electroharmonix*) echo x;; esac\n"), 0o755)
-	if c := row("font: Adwaita Sans"); c.Level != "ok" {
+	// An fc-list that knows only ESPACION and Electroharmonix.
+	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *ESPACION*|*Electroharmonix*) echo x;; esac\n"), 0o755)
+	if c := row("font: ESPACION"); c.Level != "ok" {
 		t.Fatalf("installed: %+v", c)
-	}
-	if c := row("font: Iosevka Nerd Font"); c.Level != "warn" || !strings.Contains(c.Msg, "Mainframe") {
-		t.Fatalf("missing: %+v", c)
 	}
 	if c := row("fonts: lock screen Black ICE (cyberpunk)"); c.Level != "warn" || !strings.Contains(c.Msg, "KogniGear, Fragile Bombers") || strings.Contains(c.Msg, "Electroharmonix") {
 		t.Fatalf("set missing: %+v", c)
 	}
+	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Electroharmonix*) echo x;; esac\n"), 0o755)
+	if c := row("font: ESPACION"); c.Level != "warn" || !strings.Contains(c.Msg, "Astral") {
+		t.Fatalf("missing: %+v", c)
+	}
 	// Fonts the packages bundle aren't checked.
 	for _, c := range rows() {
-		for _, f := range []string{"Noto Serif CJK JP", "Cinzel", "Poiret One", "Stardos Stencil", "JetBrains"} {
+		for _, f := range []string{"Noto Serif CJK JP", "Adwaita", "Iosevka", "Cinzel", "Poiret One", "Stardos Stencil", "JetBrains"} {
 			if strings.Contains(c.Name, f) || strings.Contains(c.Msg, f) {
 				t.Fatalf("bundled font %s still checked: %+v", f, c)
 			}

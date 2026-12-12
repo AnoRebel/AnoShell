@@ -51,8 +51,8 @@ and a Geiger counter for the lives), **Express Elevator** (`artdeco`: gold-and-l
 a floor a keystroke), **Black ICE** (`cyberpunk`: a breach into a neon city) and **Rose Window**
 (`gothic`: a cathedral's rose window lit a pane a keystroke). They show your stats and the unlock's reward with anod, hold to
 confirm sleep, reboot and power off, and fade in from black (packages get no still of the
-desktop). Each one's description says what stands in for what his had. The packages carry their own fonts (`fonts/`, with their licences); only fonts that can't be
-redistributed or are too big fall back to the shell's.
+desktop). Each one's description says what stands in for what his had. The packages carry their own fonts (`fonts/`, with their licences; shared ones in
+`modules/lock/dh/fonts/`); only fonts whose licences don't allow it fall back to the shell's.
 
 With more than one screen, the field you type in is mirrored as dots on the
 others (the built-in one and Minimal): only the number of characters is shared

@@ -577,9 +577,7 @@ func jsHeapCheck() (check, bool) {
 // Optional fonts a bundled lock screen uses that it can't carry itself (the packages bundle
 // the rest in their fonts/): {family, what it's for}.
 var lockFonts = [][2]string{
-	{"Adwaita Sans", "lock screens Still (zen) and Astral (cosmos)"},
 	{"ESPACION", "lock screen Astral's (cosmos) display type"},
-	{"Iosevka Nerd Font", "lock screen Mainframe (terminal)"},
 }
 
 // Lock screens with several such fonts: one row each, naming the missing ones (each falls back
