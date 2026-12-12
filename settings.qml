@@ -171,6 +171,11 @@ ShellRoot {
                 contentHeight: pageLoader.implicitHeight + 40
                 clip: true
 
+                Connections {
+                    target: pageLoader.item
+                    ignoreUnknownSignals: true
+                    function onPageRequested(index) { settingsRoot.currentPage = index }
+                }
                 Loader {
                     id: pageLoader
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 24 }
@@ -190,7 +195,8 @@ ShellRoot {
                             case "Keybinds": return comp_keybinds
                             case "Atelier": return comp_atelier
                             case "Actions": return comp_actions
-                            case "About": return comp_about
+                            case "Home": return comp_about
+                            case "Player": return comp_player
                             default: return comp_general
                         }
                     }
@@ -224,4 +230,5 @@ ShellRoot {
     Component { id: comp_atelier; AtelierPage {} }
     Component { id: comp_actions; ActionsPage {} }
     Component { id: comp_about; AboutPage {} }
+    Component { id: comp_player; PlayerPage {} }
 }

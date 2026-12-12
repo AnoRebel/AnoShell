@@ -20,10 +20,50 @@ ColumnLayout {
 
     property bool _confirmingResetAll: false
 
+    // Asks the host (overlay or standalone window) to show another page.
+    signal pageRequested(int index)
+
+    // The lease: the player card's live stats are pushed only while Home is on screen.
+    property bool _leased: false
+    function _lease(on) {
+        if (on === root._leased) return
+        root._leased = on
+        Game.hold(on)
+        console.log(`[home] lease ${on ? "on" : "off"}`)
+    }
+    onVisibleChanged: root._lease(visible)
+    Component.onCompleted: root._lease(visible)
+    Component.onDestruction: root._lease(false)
+
     SettingsPageHeader {
         title: "Home"
         subtitle: "Quick settings, your profile, the shell, your system and credits"
         configRoots: ["user"]
+    }
+
+    // ═══ Player card ═══
+    // A glance at the game (no anod, no card); click for the Player page.
+    Rectangle {
+        visible: Game.profile !== null
+        Layout.fillWidth: true
+        implicitHeight: playerCardCol.implicitHeight + 24
+        radius: Appearance.rounding.normal
+        color: Appearance.colors.colLayer1
+        border.width: Appearance.borders.width
+        border.color: Appearance.borders.color
+
+        ColumnLayout {
+            id: playerCardCol
+            anchors { fill: parent; margins: 12 }
+            spacing: 10
+            PlayerSummary { showStreak: false; avatarSize: 72 }
+            StatBars { live: Game.profile?.live ?? null }
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.pageRequested(SettingsRegistry.pages.findIndex(p => p.name === "Player"))
+        }
     }
 
     // ═══ Quick settings ═══

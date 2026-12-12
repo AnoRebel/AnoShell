@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
 import qs
@@ -24,8 +23,6 @@ ColumnLayout {
     readonly property var st: p?.state ?? null
     readonly property var live: p?.live ?? null
     property string _avatarError: ""
-    function _reloadAvatar() { avatarImg.source = ""; avatarImg.source = `file://${Directories.userAvatarPath}` }
-    Connections { target: Directories; function onUserAvatarPathChanged() { root._reloadAvatar() } }
 
     // The lease: live stats are pushed only while this page is on screen.
     property bool _leased: false
@@ -36,7 +33,7 @@ ColumnLayout {
         console.log(`[player] lease ${on ? "on" : "off"}`)
     }
     onVisibleChanged: root._lease(visible)
-    Component.onCompleted: { root._lease(visible); root._reloadAvatar() }
+    Component.onCompleted: root._lease(visible)
     Component.onDestruction: root._lease(false)
 
     // Every trophy (anod's catalog; hidden ones show "???" until earned).
@@ -66,94 +63,7 @@ ColumnLayout {
             text: "Stats need anod (the AnoShell daemon), which isn't running. You can still change your picture."
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 20
-
-            Item {
-                Layout.preferredWidth: 96
-                Layout.preferredHeight: 96
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: 3
-                    border.color: Appearance.colors.colPrimary
-                }
-                Rectangle {
-                    id: avatarMask
-                    anchors.centerIn: parent
-                    width: 86; height: 86
-                    radius: width / 2
-                    visible: false
-                }
-                Image {
-                    id: avatarImg
-                    anchors.fill: avatarMask
-                    // Set by root._reloadAvatar (cache is off; re-setting reloads the same file).
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: false
-                    sourceSize: Qt.size(192, 192)
-                    visible: false
-                }
-                OpacityMask {
-                    anchors.fill: avatarMask
-                    source: avatarImg
-                    maskSource: avatarMask
-                    visible: avatarImg.status === Image.Ready
-                }
-                Rectangle {
-                    anchors.fill: avatarMask
-                    radius: width / 2
-                    color: Appearance.colors.colLayer2
-                    visible: avatarImg.status !== Image.Ready
-                    MaterialSymbol { anchors.centerIn: parent; text: "person"; iconSize: 42; color: Appearance.colors.colPrimary }
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                visible: root.st !== null
-
-                StyledText {
-                    text: `${root.p?.user?.realName || root.p?.user?.name || "Player"}${root.live?.class ? ` · ${root.live.class}` : ""}`
-                    color: Appearance.colors.colSubtext
-                }
-                RowLayout {
-                    spacing: 10
-                    StyledText {
-                        text: `Level ${root.st?.level ?? 0}`
-                        font.pixelSize: Appearance.font.pixelSize.huge
-                        font.weight: Font.Bold
-                    }
-                    StyledText {
-                        text: root.st?.rank ?? ""
-                        color: Appearance.colors.colPrimary
-                        font.weight: Font.DemiBold
-                    }
-                    Item { Layout.fillWidth: true }
-                    RowLayout {
-                        spacing: 4
-                        visible: (root.st?.streak ?? 0) > 0
-                        MaterialSymbol { text: "local_fire_department"; iconSize: 20; color: Appearance.colors.colPrimary }
-                        StyledText { text: `${root.st?.streak ?? 0} day streak` }
-                    }
-                }
-                StyledProgressBar {
-                    Layout.fillWidth: true
-                    valueBarHeight: 8
-                    value: (root.st?.nextLevelXP ?? 0) > 0 ? Math.min(1, (root.st?.xp ?? 0) / root.st.nextLevelXP) : 0
-                }
-                StyledText {
-                    text: `${root.st?.xp ?? 0} / ${root.st?.nextLevelXP ?? 0} XP to the next level`
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
-                }
-            }
-            Item { Layout.fillWidth: true; visible: root.st === null }
-        }
+        PlayerSummary { id: summary }
 
         RowLayout {
             Layout.fillWidth: true
@@ -178,38 +88,7 @@ ColumnLayout {
         collapsible: false
         visible: root.live !== null
 
-        component Meter: RowLayout {
-            id: meter
-            property string label
-            property string icon
-            property real frac: 0
-            property string valueText: ""
-            Layout.fillWidth: true
-            spacing: 10
-            MaterialSymbol { text: meter.icon; iconSize: 20; color: Appearance.colors.colPrimary }
-            StyledText { text: meter.label; Layout.preferredWidth: 90 }
-            StyledProgressBar { Layout.fillWidth: true; valueBarHeight: 8; value: meter.frac }
-            StyledText { text: meter.valueText; Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight }
-        }
-
-        Meter {
-            label: root.live?.hpSource === "health" ? "HP (health)" : "HP (battery)"
-            icon: "favorite"
-            frac: (root.live?.hp ?? 0) / 100
-            valueText: `${root.live?.hp ?? 0}%`
-        }
-        Meter {
-            visible: (root.live?.mp ?? -1) >= 0
-            label: "MP"; icon: "memory"
-            frac: (root.live?.mp ?? 0) / 100
-            valueText: `${root.live?.mp ?? 0}%`
-        }
-        Meter {
-            visible: (root.live?.stamina ?? -1) >= 0
-            label: "Stamina"; icon: "bolt"
-            frac: (root.live?.stamina ?? 0) / 100
-            valueText: `${root.live?.stamina ?? 0}%`
-        }
+        StatBars { live: root.live }
         RowLayout {
             visible: (root.live?.maxLives ?? 0) > 0
             spacing: 10
@@ -356,7 +235,7 @@ ColumnLayout {
                 return
             }
             if ((Config.options?.user?.avatarPath ?? "").trim() !== "") Config.setNestedValue("user.avatarPath", "")
-            root._reloadAvatar()
+            summary.reloadAvatar()
             Game.refresh()
         }
     }

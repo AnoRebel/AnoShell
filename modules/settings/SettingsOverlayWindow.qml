@@ -174,6 +174,11 @@ PanelWindow {
                     width: parent.width
                     anchors.margins: 20
 
+                    Connections {
+                        target: pageLoader.item
+                        ignoreUnknownSignals: true
+                        function onPageRequested(index) { GlobalStates.settingsPage = index }
+                    }
                     Loader {
                         id: pageLoader
                         Layout.fillWidth: true
