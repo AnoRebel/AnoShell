@@ -42,6 +42,8 @@ Eighteen are bundled, all ported from dhrruvsharma's quickshell config
 | HUD | `hud` | a game's pause screen: Resume, Lock, Sleep, Quit to title, Restart, Quit game |
 
 Each one's description in the Atelier says what stands in for what his had.
+With the battery under 5 % and not charging, **Critical!** flashes over the
+package once each time the menu opens (the shell draws it, not the package).
 Packages that show your level, streak or rank need anod (they leave them out
 without it; see [the game layer](game.md)).
 

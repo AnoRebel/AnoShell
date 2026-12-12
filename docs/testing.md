@@ -211,6 +211,9 @@ intros finish first). Timing limits scale with the host's load
 rig's files and logs.
 
 `ANOSHELL_SHOT=1` hides the "Preview" note for package pictures.
+`ANOSHELL_BATTERY_STUB=<percent>` stands in for a discharging battery (the rig
+has none), for the "Critical!" flash on lock screens and power menus; the
+shell logs `[critical] flash (N%)`.
 
 ## Power menus
 
@@ -263,8 +266,12 @@ can be tested with known stats and without a real progress file:
 screen (`scripts/dev/fixtures/lock-reward`): the reward shows and the preview
 ends by the 3 s hold; a key ends it early; the built-in lock screen shows
 none; a package dropped for the built-in one doesn't leave a hold behind; a
-reply later than 0.3 s is skipped; and with neither anod nor a stub, nothing
-shows and the preview still closes. The engine itself has Go tests
+reply later than 0.3 s is skipped; with neither anod nor a stub, nothing
+shows and the preview still closes; the "Critical!" flash shows once per lock
+screen with a stubbed battery under 5 % and never without one; and clearing
+the notification list sends Inbox Zero once (on a D-Bus session of its own).
+With a stub, game events are logged (`[game] event <kind> (stub)`) instead of
+sent. The engine itself has Go tests
 (`cd anod && go test ./internal/game/ ./cmd/anod/`).
 
 ## Safety rules

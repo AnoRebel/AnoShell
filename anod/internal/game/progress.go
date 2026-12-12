@@ -124,6 +124,9 @@ func (st *State) derive() {
 	}
 }
 
+// Has reports whether the trophy id is earned.
+func (st *State) Has(id string) bool { return st.has(id) }
+
 func (st *State) has(id string) bool {
 	for _, t := range st.Trophies {
 		if t.ID == id {
@@ -401,6 +404,9 @@ var eventXP = map[string]int{"todo": 10, "focus": 25, "update": 40, "boot": 0, "
 // ticking a to-do on and off); later ones still count for trophies.
 var eventPaidPerDay = map[string]int{"todo": 10, "focus": 16}
 
+// trophyOnly events exist only to award the trophy of the same id.
+var trophyOnly = map[string]bool{"uptime_week": true, "inbox_zero": true}
+
 // Event books a real-machine event: "todo", "focus", "update" or "boot". The
 // trophy-only kinds "uptime_week" and "inbox_zero" are accepted too.
 func (s *Store) Event(kind string) (State, error) {
@@ -413,6 +419,10 @@ func (s *Store) Event(kind string) (State, error) {
 	xp, ok := eventXP[kind]
 	if !ok {
 		return st, fmt.Errorf("game: unknown event %q", kind)
+	}
+	// Trophy-only events change nothing once their trophy is earned (no rewrite, nothing to farm).
+	if trophyOnly[kind] && st.has(kind) {
+		return st, nil
 	}
 	if limit, capped := eventPaidPerDay[kind]; capped {
 		if today := dayKey(s.now()); st.EventDay != today || st.EventPaid == nil {

@@ -4,6 +4,7 @@ package game
 
 import (
 	"encoding/binary"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -24,7 +25,8 @@ type Item struct {
 // MP and Stamina are -1 when unknown (meminfo unreadable, no CPU sampler);
 // the shell hides them rather than showing a made-up value.
 // MaxLives == 0 means faillock is disabled (deny = 0): the shell treats
-// MaxLives 0 as "no limit" and Lives is then 0 as well.
+// MaxLives 0 as "no limit" and Lives is then 0 as well. Lives is -1 when
+// faillock's record exists but can't be read (unknown: the shell hides it).
 // UnlockTime is faillock.conf's unlock_time in seconds (pam_faillock's 600
 // when unset); 0 means a lockout lasts until an admin resets it.
 type Live struct {
@@ -166,8 +168,11 @@ func (s Sources) lives() (lives, max int) {
 	}
 	interval := int64(confInt(s.FaillockConf, "fail_interval", 900))
 	b, err := os.ReadFile(s.Faillock)
+	if errors.Is(err, os.ErrNotExist) {
+		return max, max // no record: no failures since boot
+	}
 	if err != nil {
-		return max, max
+		return -1, max // unreadable: unknown, not "full"
 	}
 	now := s.now().Unix()
 	fails := 0

@@ -179,6 +179,7 @@ func countFailedUnits() int {
 
 func (g *gameSvc) profile(json.RawMessage) (any, error) {
 	g.scanUpdates()
+	g.uptimeCheck()
 	st, err := g.store.Load()
 	if err != nil {
 		return nil, ipc.Errorf(ipc.CodeFailed, "%v", err)
@@ -216,6 +217,44 @@ func (g *gameSvc) event(raw json.RawMessage) (any, error) {
 		return nil, ipc.Errorf(ipc.CodeBadInput, "%v", err)
 	}
 	return st, nil
+}
+
+// active credits seconds of active use (XP, the day's total, the streak). The shell sends
+// one count per tick whichever of screen time and FocusTime is on, so time is never
+// counted twice; at most 120 s per call, like screentime.add.
+func (g *gameSvc) active(raw json.RawMessage) (any, error) {
+	var p struct {
+		Seconds int `json:"seconds"`
+	}
+	if err := json.Unmarshal(raw, &p); err != nil || p.Seconds <= 0 || p.Seconds > 120 {
+		return nil, ipc.Errorf(ipc.CodeBadInput, "want {seconds} (1-120)")
+	}
+	if _, err := g.store.AddActive(p.Seconds); err != nil {
+		return nil, ipc.Errorf(ipc.CodeFailed, "%v", err)
+	}
+	g.uptimeCheck()
+	return true, nil
+}
+
+const uptimeWeek = 7 * 24 * time.Hour
+
+// uptimeCheck books the Long Haul trophy ("uptime_week") once the system has been up a
+// week. Called with the shell's active-time reports and profiles: no timer of its own.
+func (g *gameSvc) uptimeCheck() {
+	f := strings.Fields(readFile(filepath.Join(g.procDir(), "uptime")))
+	if len(f) == 0 {
+		return
+	}
+	secs, err := strconv.ParseFloat(f[0], 64)
+	if err != nil || time.Duration(secs*float64(time.Second)) < uptimeWeek {
+		return
+	}
+	if st, err := g.store.Load(); err != nil || st.Has("uptime_week") {
+		return
+	}
+	if _, err := g.store.Event("uptime_week"); err != nil {
+		log.Printf("game: uptime event: %v", err)
+	}
 }
 
 // watch leases the 2 s "game" push for a connection (one lease per connection).

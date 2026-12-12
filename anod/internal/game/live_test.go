@@ -200,3 +200,14 @@ func TestUnlockTimeFromFaillockConf(t *testing.T) {
 		t.Errorf("no faillock.conf: unlockTime %d, want 600", got)
 	}
 }
+
+func TestUnreadableFaillockIsUnknown(t *testing.T) {
+	d := t.TempDir()
+	conf := write(t, d, "f.conf", "deny = 3\n")
+	if l := (Sources{FaillockConf: conf, Faillock: d}).Live(); l.Lives != -1 || l.MaxLives != 3 { // a directory: read fails
+		t.Errorf("unreadable record: lives %d/%d, want -1/3", l.Lives, l.MaxLives)
+	}
+	if l := (Sources{FaillockConf: conf, Faillock: d + "/none"}).Live(); l.Lives != 3 {
+		t.Errorf("no record: lives %d, want 3", l.Lives)
+	}
+}

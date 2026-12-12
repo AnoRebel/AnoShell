@@ -81,6 +81,9 @@ FocusScope {
         MouseArea { anchors.fill: parent; onPressed: host.ctx.skipReward() }
     }
 
+    // The game layer's "Critical!" flash (battery under 5 %), once per lock.
+    CriticalFlash { active: true }
+
     // Keys the package leaves alone reach here (a Shortcut doesn't fire in
     // the lock's layer surface).
     Keys.onPressed: event => {

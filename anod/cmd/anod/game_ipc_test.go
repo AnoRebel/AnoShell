@@ -269,3 +269,57 @@ func TestGameProfileCatalogHasHiddenFlag(t *testing.T) {
 		t.Errorf("hidden trophies = %v, want pi and respawn", hidden)
 	}
 }
+
+func TestGameActiveCreditsTimeOnce(t *testing.T) {
+	g := newGameSvc(t)
+	for range 30 { // an hour of one-minute reports, 120 s each
+		if _, err := g.active(json.RawMessage(`{"seconds":120}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, _ := g.store.Load()
+	if st.ActiveSeconds != 3600 || st.XP != 60 {
+		t.Errorf("active %d s, %d XP; want 3600 s, 60 XP", st.ActiveSeconds, st.XP)
+	}
+	if st.Streak != 1 {
+		t.Errorf("streak %d after an hour, want 1", st.Streak)
+	}
+	for _, bad := range []string{`{"seconds":0}`, `{"seconds":121}`, `{}`, `nope`} {
+		if _, err := g.active(json.RawMessage(bad)); err == nil {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+}
+
+func TestGameUptimeWeekOnce(t *testing.T) {
+	g := newGameSvc(t)
+	up := filepath.Join(g.proc, "uptime")
+	os.WriteFile(up, []byte("600000.00 1.00\n"), 0o644) // just under 7 days
+	g.uptimeCheck()
+	if st, _ := g.store.Load(); st.Has("uptime_week") {
+		t.Fatal("Long Haul before a week")
+	}
+	os.WriteFile(up, []byte("604801.00 1.00\n"), 0o644)
+	g.uptimeCheck()
+	st, _ := g.store.Load()
+	if !st.Has("uptime_week") {
+		t.Fatal("no Long Haul after a week")
+	}
+	xp := st.XP
+	fi1, _ := os.Stat(g.store.Path)
+	time.Sleep(10 * time.Millisecond)
+	for range 5 {
+		g.uptimeCheck()
+	}
+	st, _ = g.store.Load()
+	fi2, _ := os.Stat(g.store.Path)
+	n := 0
+	for _, tr := range st.Trophies {
+		if tr.ID == "uptime_week" {
+			n++
+		}
+	}
+	if n != 1 || st.XP != xp || !fi2.ModTime().Equal(fi1.ModTime()) {
+		t.Errorf("repeated checks: %d trophies, XP %d→%d, file rewritten %v", n, xp, st.XP, !fi2.ModTime().Equal(fi1.ModTime()))
+	}
+}

@@ -1003,9 +1003,6 @@ func main() {
 		if err := st.Add(time.Now(), req.App, req.Title, req.Seconds); err != nil {
 			return nil, err
 		}
-		if _, err := gm.store.AddActive(req.Seconds); err != nil {
-			log.Printf("game: active time: %v", err)
-		}
 		return true, nil
 	})
 	srv.Handle("screentime.day", func(p json.RawMessage) (any, error) {
@@ -1062,6 +1059,7 @@ func main() {
 		srv.Handle("game.profile", gm.profile)
 		srv.Handle("game.unlock", gm.unlock)
 		srv.Handle("game.event", gm.event)
+		srv.Handle("game.active", gm.active)
 		srv.HandleConn("game.watch", gm.watch)
 		srv.HandleConn("game.unwatch", gm.unwatch)
 	}

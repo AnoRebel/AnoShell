@@ -90,7 +90,7 @@ ColumnLayout {
 
         StatBars { live: root.live }
         RowLayout {
-            visible: (root.live?.maxLives ?? 0) > 0
+            visible: (root.live?.maxLives ?? 0) > 0 && (root.live?.lives ?? -1) >= 0 // -1: faillock's record unreadable
             spacing: 10
             MaterialSymbol { text: "shield"; iconSize: 20; color: Appearance.colors.colPrimary }
             StyledText { text: "Lives"; Layout.preferredWidth: 90 }

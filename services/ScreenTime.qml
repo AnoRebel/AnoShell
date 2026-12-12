@@ -22,6 +22,9 @@ import qs.services
  * apps in focusTime.excludeApps, into anod's own FocusTime store
  * (focustime.add, kept for good); the FocusTime panel reads it back.
  *
+ * Each counted tick also goes once to the game layer (game.active: XP and the
+ * streak), whichever of the two is on, so it's never counted twice.
+ *
  * Daily limits (idea from ilyamiro-new's wellbeing): screenTime.dailyLimitMinutes
  * for everything and screenTime.appLimits { appId: minutes } per app. After
  * each report the day's totals are checked; reaching a limit gives one
@@ -44,6 +47,7 @@ Singleton {
 
     property var _pending: ({})        // "app\u0000title" → seconds not sent yet
     property var _focusPending: ({})   // the same, for FocusTime
+    property int _gamePending: 0       // active seconds for the game layer (game.active), counted once per tick
     readonly property bool focusEnabled: Config.ready && (Config.options?.focusTime?.enable ?? true)
     readonly property var _focusExclude: (Config.options?.focusTime?.excludeApps ?? []).map(a => String(a).toLowerCase())
     readonly property bool _anyEnabled: root.enabled || root.focusEnabled
@@ -72,6 +76,7 @@ Singleton {
         running: root._anyEnabled
         onTriggered: {
             if (!root._active) return
+            root._gamePending += 15 // whichever of screen time and FocusTime is on: never counted twice
             const t = ToplevelManager.activeToplevel
             const key = `${t?.appId || "unknown"}\u0000${t?.title ?? ""}`
             if (root.enabled) {
@@ -111,6 +116,13 @@ Singleton {
                     })
                 }
             }
+        }
+        // The game layer's active time: one count, whichever store is on (anod takes at most 120 s a call).
+        const g = root._gamePending
+        root._gamePending = 0
+        for (let rest = g; rest > 0; rest -= 120) {
+            const secs = Math.min(120, rest)
+            Anod.call("game.active", { seconds: secs }, (r, e) => { if (e) root._gamePending = Math.min(3600, root._gamePending + secs) }) // an older anod: at most an hour kept
         }
         if (left > 1) done() // nothing sent: no refresh
     }

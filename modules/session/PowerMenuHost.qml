@@ -1,4 +1,5 @@
 import QtQuick
+import qs.modules.lock
 import "."
 
 /**
@@ -57,6 +58,9 @@ FocusScope {
         interval: 3000
         onTriggered: host.menu.fallBack("it wasn't ready within 3 s")
     }
+
+    // The game layer's "Critical!" flash (battery under 5 %), once per opening.
+    CriticalFlash { active: host.url !== "" && host.ready }
 
     // While a ceremony can still be turned back, a click anywhere does it (over the package, so
     // one that stopped responding can't keep it).

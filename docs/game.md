@@ -22,7 +22,7 @@ lock screens and power menus work as before.
 | HP | the battery's charge (`/sys/class/power_supply`). Without a battery, a health score: 100, minus 2 per °C the hottest sensor is above 70 °C (at most 40), minus 2 per point of free space on `/` below 20 % (at most 30), minus 10 per failed systemd unit, system or user (at most 30). Settings labels which one you're seeing |
 | MP | free memory: `MemAvailable` / `MemTotal` from `/proc/meminfo` |
 | Stamina | CPU headroom: 100 − CPU use. From anod's system sampler while something shows the stats, else two reads of `/proc/stat` 0.25 s apart |
-| Lives | wrong passwords left before faillock locks your account: `deny` from `/etc/security/faillock.conf` (3 by default) minus the failures in `/var/run/faillock/$USER` within `fail_interval` (900 s by default). With `deny = 0` there are no lives to show |
+| Lives | wrong passwords left before faillock locks your account: `deny` from `/etc/security/faillock.conf` (3 by default) minus the failures in `/var/run/faillock/$USER` within `fail_interval` (900 s by default). No record yet means no failures; a record that can't be read hides the lives rather than showing them full. With `deny = 0` there are no lives to show |
 | XP, level | from real use (below) |
 | Rank | a title for your level (below) |
 | Streak | days in a row with at least 30 minutes of active use; missing a day starts it again |
@@ -46,7 +46,7 @@ Level *L* starts at 50 · *L* · (*L* − 1) XP: level 2 at 100, level 10 at
 
 | Source | XP | Limit |
 |---|---|---|
-| Active time at the machine | 60 an hour | needs **Screen time** on (Settings → Sidebars → Productivity); idle and locked time don't count |
+| Active time at the machine | 60 an hour | counted while Screen time or FocusTime is on (FocusTime is on by default), once even with both; idle and locked time don't count |
 | Unlocking after at least 5 minutes locked | 20, plus bonuses (below) | 8 paying unlocks a day |
 | A to-do ticked off | 10 | 10 a day |
 | A focus session of 15 minutes or more run to its end | 25 | 16 a day |
@@ -111,8 +111,8 @@ of a hotel, ranks of an observatory); their descriptions say so.
 | Hundred Hours | 100 hours of active use |
 | Fully Patched | install a full system update |
 | In The Zone | complete 50 focus sessions |
-| Long Haul | stay up for a whole week (not awarded yet) |
-| Inbox Zero | clear every notification (not awarded yet) |
+| Long Haul | stay up for a whole week (the system's uptime) |
+| Inbox Zero | clear every notification |
 
 There are hidden ones too: they show as "???" until you earn them.
 
@@ -122,6 +122,10 @@ There are hidden ones too: they show as "???" until you earn them.
   show what the unlock earned for up to 3 seconds (any key skips it; see
   [lock screens](lockscreens.md#stats-lives-and-the-reward)). A level-up and
   new trophies show there.
+- **Critical!** flashes over the lock screen or a power menu package when the
+  battery is under 5 % and not charging: once each time one opens, never on a
+  machine without a battery, and without blinking when animations are off or
+  reduced.
 - **Power menus** show your level, streak or rank where their design has room.
 - **Settings → Player**: your card (picture, name, level, rank, XP to the next
   level, streak), live HP, MP, stamina and lives, your equipment, and every
@@ -137,8 +141,9 @@ don't overwrite that backup). If `user.avatarPath` was set, it's cleared so
 
 ## Cost
 
-Nothing runs in the background for the game: active time comes from the
-screen-time records the shell sends anyway when Screen time is on. Stats are fetched once when
+Nothing runs in the background for the game: the shell's screen-time ticks
+(which run while Screen time or FocusTime is on) send the active seconds once a
+minute, and anod checks the uptime for Long Haul when they arrive. Stats are fetched once when
 a lock screen, power menu, the Player page or Home opens; the live values are
 pushed every 2 seconds only while one of them stays open.
 

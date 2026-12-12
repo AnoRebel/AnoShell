@@ -11,3 +11,4 @@ LockElements 1.0 LockElements.qml
 LockField 1.0 LockField.qml
 LockLayoutStage 1.0 LockLayoutStage.qml
 LockLayoutEditor 1.0 LockLayoutEditor.qml
+CriticalFlash 1.0 CriticalFlash.qml

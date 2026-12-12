@@ -250,3 +250,18 @@ func TestTodoXPCappedPerDay(t *testing.T) {
 func TestFocusXPCappedPerDay(t *testing.T) {
 	eventCapTest(t, "focus", 16, func(st State) int { return st.Focus })
 }
+
+func TestInboxZeroOnceAndNotFarmable(t *testing.T) {
+	s := &Store{Path: filepath.Join(t.TempDir(), "g.json")}
+	st, err := s.Event("inbox_zero")
+	if err != nil || !st.Has("inbox_zero") {
+		t.Fatalf("first inbox zero: %v %+v", err, st.Trophies)
+	}
+	xp := st.XP // the trophy's 40
+	for range 20 {
+		st, _ = s.Event("inbox_zero")
+	}
+	if st.XP != xp || len(st.Trophies) != 1 {
+		t.Errorf("repeated inbox zero: XP %d→%d, %d trophies", xp, st.XP, len(st.Trophies))
+	}
+}

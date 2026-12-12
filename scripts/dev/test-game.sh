@@ -19,7 +19,8 @@ export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GS
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK ANOSHELL_GAME_STUB
 
 SWAY="" QS=""
-cleanup() { for p in $QS $SWAY; do kill "$p" 2>/dev/null || true; done; }
+DBUSPID=""
+cleanup() { for p in $QS $SWAY $DBUSPID; do kill "$p" 2>/dev/null || true; done; }
 trap cleanup EXIT
 fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; tail -n 30 "$RIG/qs.log" 2>/dev/null; exit 1; }
 
@@ -124,8 +125,45 @@ wait_log '\[lock\] released' 2 || fail "no anod: not released"
 since | grep -q '\[lock\] reward shown' && fail "no anod: shown anyway"
 echo "ok: without anod"
 
+# 6. "Critical!" flash: not with no battery (the rig has none: scenarios 1-5), once per lock screen
+#    shown with a battery under 5 % (ANOSHELL_BATTERY_STUB stands in for it).
+grep -q '\[critical\]' "$RIG/qs.log" && fail "critical: a flash without a battery"
+stop_qs
+export ANOSHELL_BATTERY_STUB=3
+start_qs "$STUB"
+unset ANOSHELL_BATTERY_STUB
+open_preview default
+wait_log '\[critical\] flash (3%)' 2 || fail "critical: no flash at 3 %"
+sleep 3
+[[ $(since | grep -c '\[critical\] flash') == 1 ]] || fail "critical: more than one flash in one lock screen"
+ipc endPreview >/dev/null
+open_preview default
+wait_log '\[critical\] flash (3%)' 2 || fail "critical: no flash on the next lock screen"
+ipc endPreview >/dev/null
+echo "ok: critical flash once per lock screen, none without a battery"
+stop_qs
+
+# 7. Inbox Zero: the notification list going from some to none sends inbox_zero once (then not
+#    again within the hour). Its own D-Bus session, so the notifications stay in the rig.
+BUS=$(dbus-daemon --session --fork --print-address=1 --print-pid=1)
+BUSADDR=$(sed -n 1p <<<"$BUS"); DBUSPID=$(sed -n 2p <<<"$BUS")
+[[ -n "$BUSADDR" && -n "$DBUSPID" ]] || fail "inbox zero: no D-Bus session"
+export DBUS_SESSION_BUS_ADDRESS="$BUSADDR"
+start_qs "$STUB"
+mark
+notify-send -a rigtest "one" "for the inbox"
+sleep 1
+qs ipc --pid "$QS" call notifications clearAll >/dev/null
+wait_log '\[game\] event inbox_zero' 3 || fail "inbox zero: not sent after clearing"
+notify-send -a rigtest "two" "again"
+sleep 1
+qs ipc --pid "$QS" call notifications clearAll >/dev/null
+sleep 1
+[[ $(since | grep -c '\[game\] event inbox_zero') == 1 ]] || fail "inbox zero: sent again within the hour"
+echo "ok: inbox zero sent once"
+
 # No QML errors from the files this touches.
-if grep -E 'Game\.qml|LockScreen\.qml|LockContext\.qml|LockSurfaceHost\.qml|rewardtest' "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError' | grep -v '\[lock\]'; then
+if grep -E 'Game\.qml|LockScreen\.qml|LockContext\.qml|LockSurfaceHost\.qml|CriticalFlash\.qml|Notifications\.qml|ScreenTime\.qml|rewardtest' "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError' | grep -v '\[lock\]'; then
     fail "QML warnings above"
 fi
 stop_qs

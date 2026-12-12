@@ -95,7 +95,9 @@ streak and trophies, and your **lives**: how many wrong passwords you have left 
 faillock locks the account, read from faillock's own record (`deny` in
 `/etc/security/faillock.conf`, 3 by default, minus the failures it counts within
 `fail_interval`). A wrong password takes a life at once. Without anod the stats and lives are
-hidden; a value anod doesn't know (no battery, say) is hidden rather than guessed.
+hidden; a value anod doesn't know (no battery, say, or a faillock record it can't read) is
+hidden rather than guessed. With the battery under 5 % and not charging, **Critical!** flashes
+over the lock screen once per lock.
 
 When the lives run out, faillock refuses every password for `unlock_time` seconds (600 by
 default). The lock screens say "up to N min" from that setting, since faillock doesn't say when
