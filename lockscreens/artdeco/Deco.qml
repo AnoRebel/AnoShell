@@ -13,10 +13,18 @@ import qs.modules.lock.dh
 Singleton {
     id: root
 
+    // The package's own copies of its fonts (fonts/, licences beside them); LockTheme.font()
+    // prefers them. Qt keeps a loaded font for the rest of the session.
+    readonly property FontLoader _display: FontLoader { source: "fonts/PoiretOne-Regular.ttf" }
+    readonly property FontLoader _marquee: FontLoader { source: "fonts/Limelight-Regular.ttf" }
+    readonly property FontLoader _ui: FontLoader { source: "fonts/JosefinSans-Regular.ttf" }
+    readonly property FontLoader _uiSemiBold: FontLoader { source: "fonts/JosefinSans-SemiBold.ttf" }
+    readonly property FontLoader _uiBold: FontLoader { source: "fonts/JosefinSans-Bold.ttf" }
+
     // Thin, glamorous capitals and numerals; signage; everything else.
-    readonly property string display: LockTheme.font("Poiret One", Appearance.font.family.title)
-    readonly property string marquee: LockTheme.font("Limelight", Appearance.font.family.title)
-    readonly property string ui: LockTheme.font("Josefin Sans", Appearance.font.family.main)
+    readonly property string display: LockTheme.font("Poiret One", Appearance.font.family.title, _display)
+    readonly property string marquee: LockTheme.font("Limelight", Appearance.font.family.title, _marquee)
+    readonly property string ui: LockTheme.font("Josefin Sans", Appearance.font.family.main, _ui)
 
     readonly property color gold: LockTheme.accentOf("gilt")
     readonly property color goldHi: Qt.lighter(gold, 1.3)

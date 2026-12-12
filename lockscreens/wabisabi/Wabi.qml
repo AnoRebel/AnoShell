@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.modules.common
+import qs.modules.lock.dh
 
 // Ported from dhrruvsharma's quickshell config (modules/lock/themes/wabisabi/Wabi.qml), GPL-3.0.
 // Palette, type and the old Japanese calendar for the Wabi-sabi desktop
@@ -13,7 +14,13 @@ import qs.modules.common
 Singleton {
     id: root
 
-    readonly property string serif: "Noto Serif CJK JP"
+    // The package's own copies of its fonts (fonts/: Noto Serif JP cut down to the theme's own
+    // kanji and kana plus Latin, licence beside them); LockTheme.font() prefers them. Qt keeps a
+    // loaded font for the rest of the session.
+    readonly property FontLoader _serif: FontLoader { source: "fonts/NotoSerifJP-Regular-subset.otf" }
+    readonly property FontLoader _serifLight: FontLoader { source: "fonts/NotoSerifJP-Light-subset.otf" }
+    readonly property FontLoader _serifBlack: FontLoader { source: "fonts/NotoSerifJP-Black-subset.otf" }
+    readonly property string serif: LockTheme.font("Noto Serif CJK JP", Appearance.font.family.main, _serif)
 
     // His DesktopTheme's "muted" tone of the scheme's primary/tertiary (AnoShell has no
     // desktop themes): the same formula, on Appearance's colours.

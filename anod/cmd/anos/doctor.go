@@ -232,7 +232,7 @@ func runChecks() []check {
 		add("warn", "power menu: busctl", "not found: hibernate can't be offered in power menu packages")
 	}
 
-	// Fonts of the lock screens ported from dhrruvsharma (lockscreens/zen, cosmos, wabisabi, wasteland, …).
+	// Fonts of the lock screens ported from dhrruvsharma that their packages can't bundle.
 	for _, f := range lockFonts {
 		out = append(out, fontCheck(f[0], f[1]))
 	}
@@ -574,22 +574,21 @@ func jsHeapCheck() (check, bool) {
 	return check{}, false
 }
 
-// Optional fonts a bundled lock screen uses: {family, what it's for}.
+// Optional fonts a bundled lock screen uses that it can't carry itself (the packages bundle
+// the rest in their fonts/): {family, what it's for}.
 var lockFonts = [][2]string{
 	{"Adwaita Sans", "lock screens Still (zen) and Astral (cosmos)"},
-	{"Noto Serif CJK JP", "the kanji of lock screen Ensō (wabisabi)"},
+	{"ESPACION", "lock screen Astral's (cosmos) display type"},
+	{"Iosevka Nerd Font", "lock screen Mainframe (terminal)"},
 }
 
-// Lock screens with several optional display fonts: one row each, naming the missing ones
-// (each falls back to one of the shell's own fonts).
+// Lock screens with several such fonts: one row each, naming the missing ones (each falls back
+// to one of the shell's own fonts).
 var lockFontSets = []struct {
 	name     string
 	families []string
 }{
-	{"Blast Door (wasteland)", []string{"Stardos Stencil", "Big Shoulders Stencil", "Barlow Semi Condensed", "Barlow Condensed", "Special Elite"}},
-	{"Express Elevator (artdeco)", []string{"Poiret One", "Limelight", "Josefin Sans"}},
-	{"Black ICE (cyberpunk)", []string{"KogniGear", "Electroharmonix", "Fragile Bombers", "JetBrainsMono Nerd Font", "Noto Sans CJK JP"}},
-	{"Rose Window (gothic)", []string{"UnifrakturMaguntia", "Grenze Gotisch", "Cinzel", "Alegreya"}},
+	{"Black ICE (cyberpunk)", []string{"KogniGear", "Electroharmonix", "Fragile Bombers"}},
 }
 
 // fontSetCheck is fontCheck for a lock screen's set of fonts: ok when fontconfig has them all.

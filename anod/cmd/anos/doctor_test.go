@@ -104,11 +104,13 @@ func TestDoctorReportsBusctl(t *testing.T) {
 	}
 }
 
-// Optional lock screen fonts: warn when fontconfig doesn't list them.
+// Optional lock screen fonts (the ones packages can't bundle): warn when fontconfig doesn't
+// list them; bundled ones get no row.
 func TestDoctorReportsLockFonts(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	rows := func() []check { return runChecks() }
 	row := func(name string) check {
-		for _, c := range runChecks() {
+		for _, c := range rows() {
 			if c.Name == name {
 				return c
 			}
@@ -117,23 +119,26 @@ func TestDoctorReportsLockFonts(t *testing.T) {
 	}
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
-	if c := row("font: Noto Serif CJK JP"); c.Level != "info" {
+	if c := row("font: ESPACION"); c.Level != "info" {
 		t.Fatalf("no fc-list: %+v", c)
 	}
-	// An fc-list that knows only Adwaita Sans.
-	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Adwaita*) echo 'Adwaita Sans';; esac\n"), 0o755)
+	// An fc-list that knows only Adwaita Sans and Electroharmonix.
+	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Adwaita*|*Electroharmonix*) echo x;; esac\n"), 0o755)
 	if c := row("font: Adwaita Sans"); c.Level != "ok" {
 		t.Fatalf("installed: %+v", c)
 	}
-	if c := row("font: Noto Serif CJK JP"); c.Level != "warn" || !strings.Contains(c.Msg, "Ensō") {
+	if c := row("font: Iosevka Nerd Font"); c.Level != "warn" || !strings.Contains(c.Msg, "Mainframe") {
 		t.Fatalf("missing: %+v", c)
 	}
-	// A set: ok with all of them, else the missing ones are named.
-	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Poiret*|*Limelight*|*Josefin*|*Cinzel*) echo x;; esac\n"), 0o755)
-	if c := row("fonts: lock screen Express Elevator (artdeco)"); c.Level != "ok" {
-		t.Fatalf("set installed: %+v", c)
-	}
-	if c := row("fonts: lock screen Rose Window (gothic)"); c.Level != "warn" || !strings.Contains(c.Msg, "UnifrakturMaguntia, Grenze Gotisch, Alegreya") || strings.Contains(c.Msg, "Cinzel") {
+	if c := row("fonts: lock screen Black ICE (cyberpunk)"); c.Level != "warn" || !strings.Contains(c.Msg, "KogniGear, Fragile Bombers") || strings.Contains(c.Msg, "Electroharmonix") {
 		t.Fatalf("set missing: %+v", c)
+	}
+	// Fonts the packages bundle aren't checked.
+	for _, c := range rows() {
+		for _, f := range []string{"Noto Serif CJK JP", "Cinzel", "Poiret One", "Stardos Stencil", "JetBrains"} {
+			if strings.Contains(c.Name, f) || strings.Contains(c.Msg, f) {
+				t.Fatalf("bundled font %s still checked: %+v", f, c)
+			}
+		}
 	}
 }

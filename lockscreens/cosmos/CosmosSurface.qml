@@ -29,7 +29,7 @@ Item {
     readonly property real sc: Math.max(minScale, Math.min(2, Math.min(width / 1920, height / 1080)))
     readonly property real edge: 60 * sc
     readonly property real clockY: height * 0.37
-    readonly property string display: LockTheme.display // his ESPACION: the shell's title font
+    readonly property string display: LockTheme.font("ESPACION", LockTheme.display) // his; not redistributable, the shell's title font stands in
     readonly property string sans: "Adwaita Sans"
     readonly property color star: "#eef3ff"
     readonly property color dim: Qt.rgba(0.85, 0.9, 1, 0.55)

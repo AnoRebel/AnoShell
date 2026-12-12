@@ -512,7 +512,7 @@ Item {
                             if (c.denying)
                                 return "ACCESS DENIED  //  侵入失敗";
                             if (c.lockedOut && c.cells === 0)
-                                return "TRACED  //  ICE LOCKOUT " + (c.lockoutForever ? "UNTIL AN ADMIN CLEARS IT" : c.lockoutLeft.toUpperCase());
+                                return "TRACED  //  ICE LOCKOUT " + (c.lockoutForever ? "UNTIL AN ADMIN CLEARS IT" : c.lockoutMinutes > 0 ? "UP TO " + c.lockoutMinutes + " MIN" : "· WAIT FOR IT TO CLEAR");
                             if (c.message.length > 0)
                                 return c.message.toUpperCase();
                             if (c.capsLock)

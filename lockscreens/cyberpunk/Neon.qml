@@ -12,12 +12,18 @@ import qs.modules.lock.dh
 Singleton {
     id: root
 
+    // The package's own copies of its fonts (fonts/, licences beside them); LockTheme.font()
+    // prefers them. Qt keeps a loaded font for the rest of the session.
+    readonly property FontLoader _mono: FontLoader { source: "fonts/JetBrainsMono-Regular.ttf" }
+    readonly property FontLoader _monoBold: FontLoader { source: "fonts/JetBrainsMono-Bold.ttf" }
+    readonly property FontLoader _kana: FontLoader { source: "fonts/NotoSansJP-Bold-subset.otf" }
+
     // Numbers and big type; `logo` (katakana-shaped Latin) only for words.
     readonly property string display: LockTheme.font("KogniGear", Appearance.font.family.title)
     readonly property string logo: LockTheme.font("Electroharmonix", Appearance.font.family.title)
     readonly property string ui: LockTheme.font("Fragile Bombers", Appearance.font.family.main)
-    readonly property string mono: LockTheme.font("JetBrainsMono Nerd Font", Appearance.font.family.monospace)
-    readonly property string kana: LockTheme.font("Noto Sans CJK JP", Appearance.font.family.main)
+    readonly property string mono: LockTheme.font("JetBrains Mono", Appearance.font.family.monospace, _mono)
+    readonly property string kana: LockTheme.font("Noto Sans CJK JP", Appearance.font.family.main, _kana)
 
     readonly property color a: LockTheme.accentOf("neon")
     readonly property color b: LockTheme.accent2Of("neon")

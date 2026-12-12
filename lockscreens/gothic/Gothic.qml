@@ -15,10 +15,18 @@ import qs.modules.lock.dh
 Singleton {
     id: root
 
-    readonly property string blackletter: LockTheme.font("UnifrakturMaguntia", Appearance.font.family.title)
-    readonly property string gotisch: LockTheme.font("Grenze Gotisch", Appearance.font.family.title)
-    readonly property string caps: LockTheme.font("Cinzel", Appearance.font.family.title)
-    readonly property string book: LockTheme.font("Alegreya", Appearance.font.family.reading)
+    // The package's own copies of its fonts (fonts/, licences beside them); LockTheme.font()
+    // prefers them. Qt keeps a loaded font for the rest of the session.
+    readonly property FontLoader _blackletter: FontLoader { source: "fonts/UnifrakturMaguntia-Book.ttf" }
+    readonly property FontLoader _gotisch: FontLoader { source: "fonts/GrenzeGotisch-Medium.ttf" }
+    readonly property FontLoader _caps: FontLoader { source: "fonts/Cinzel-Bold.ttf" }
+    readonly property FontLoader _book: FontLoader { source: "fonts/Alegreya-Regular.ttf" }
+    readonly property FontLoader _bookItalic: FontLoader { source: "fonts/Alegreya-Italic.ttf" }
+
+    readonly property string blackletter: LockTheme.font("UnifrakturMaguntia", Appearance.font.family.title, _blackletter)
+    readonly property string gotisch: LockTheme.font("Grenze Gotisch", Appearance.font.family.title, _gotisch)
+    readonly property string caps: LockTheme.font("Cinzel", Appearance.font.family.title, _caps)
+    readonly property string book: LockTheme.font("Alegreya", Appearance.font.family.reading, _book)
 
     // The glass: two panes from the wallpaper, gold, and a counter-pane
     // across the wheel from the first.

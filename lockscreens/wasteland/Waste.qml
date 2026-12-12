@@ -14,11 +14,18 @@ import qs.modules.lock.dh
 Singleton {
     id: root
 
-    readonly property string stencil: LockTheme.font("Stardos Stencil", Appearance.font.family.title)
-    readonly property string stencilCond: LockTheme.font("Big Shoulders Stencil", Appearance.font.family.title)
+    // The package's own copies of its fonts (fonts/, licences beside them); LockTheme.font()
+    // prefers them. Qt keeps a loaded font for the rest of the session.
+    readonly property FontLoader _stencil: FontLoader { source: "fonts/StardosStencil-Bold.ttf" }
+    readonly property FontLoader _stencilCond: FontLoader { source: "fonts/BigShouldersStencil-Bold.ttf" }
+    readonly property FontLoader _cond: FontLoader { source: "fonts/BarlowCondensed-Bold.ttf" }
+    readonly property FontLoader _type: FontLoader { source: "fonts/SpecialElite-Regular.ttf" }
+
+    readonly property string stencil: LockTheme.font("Stardos Stencil", Appearance.font.family.title, _stencil)
+    readonly property string stencilCond: LockTheme.font("Big Shoulders Stencil", Appearance.font.family.title, _stencilCond)
     readonly property string ui: LockTheme.font("Barlow Semi Condensed", Appearance.font.family.main)
-    readonly property string cond: LockTheme.font("Barlow Condensed", Appearance.font.family.main)
-    readonly property string type: LockTheme.font("Special Elite", Appearance.font.family.monospace)
+    readonly property string cond: LockTheme.font("Barlow Condensed", Appearance.font.family.main, _cond)
+    readonly property string type: LockTheme.font("Special Elite", Appearance.font.family.monospace, _type)
 
     readonly property color paint: LockTheme.accentOf("dusty")
     readonly property color hazard: LockTheme.accent2Of("dusty")

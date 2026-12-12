@@ -564,7 +564,7 @@ Item {
                     }
 
                     Stencil {
-                        text: bunker.lockdown ? "DECON " + (bunker.ctx.lockoutForever ? "UNTIL AN ADMIN UNLOCKS" : bunker.ctx.lockoutLeft.toUpperCase()) : bunker.ctx.maxLives > 0 ? bunker.ctx.lives + " / " + bunker.ctx.maxLives + " SAFE TRIES LEFT" : "NO LIMIT"
+                        text: bunker.lockdown ? (bunker.ctx.lockoutForever ? "DECON UNTIL AN ADMIN UNLOCKS" : bunker.ctx.lockoutMinutes > 0 ? "DECON UP TO " + bunker.ctx.lockoutMinutes + " MIN" : "DECON IN PROGRESS") : bunker.ctx.maxLives > 0 ? bunker.ctx.lives + " / " + bunker.ctx.maxLives + " SAFE TRIES LEFT" : "NO LIMIT"
                         font.pixelSize: 17 * bunker.sc
                         color: bunker.lockdown || bunker.ctx.lastLife ? Waste.danger : Waste.hazard
                     }

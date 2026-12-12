@@ -24,7 +24,7 @@ Item {
     property real minScale: 0.7
 
     readonly property real sc: Math.max(minScale, Math.min(2, Math.min(width / 1920, height / 1080)))
-    readonly property string mono: LockTheme.mono // his Iosevka Nerd Font: the shell's monospace font
+    readonly property string mono: LockTheme.font("Iosevka Nerd Font", LockTheme.mono) // his; too big to bundle, the shell's monospace stands in
     readonly property real fontPx: 20 * sc
     readonly property real lineH: Math.round(fontPx * 1.4)
     readonly property real margin: 64 * sc
