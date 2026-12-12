@@ -1,0 +1,8 @@
+{
+  "id": "rewardtest",
+  "name": "Reward test",
+  "description": "Test fixture for scripts/dev/test-game.sh: asks for the reward read-out and logs ctx.game.",
+  "author": "AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml"
+}

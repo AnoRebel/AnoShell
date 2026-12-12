@@ -71,7 +71,10 @@ Singleton {
         running: root.enabled && root.running
         onTriggered: {
             if (root.remaining > 0) root.remaining--
-            else root._next()
+            else {
+                if (root.phase === "focus") Game.event("focus") // ran to the end (skip() doesn't count)
+                root._next()
+            }
         }
     }
     Timer {

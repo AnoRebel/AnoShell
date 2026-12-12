@@ -174,6 +174,10 @@ file. Its root `Item` fills the screen and gets `ctx`:
 | `layout` | the elements to draw, for a lock screen that supports layouts (below) |
 | `wantOutro(ms)` | ask for up to 600 ms between the right password and the lock going away |
 | `leaving` | the right password went in: play your outro now (only after `wantOutro`, and not with animations off or reduced) |
+| `game` | the player's stats from anod, `{ state, live, user }` (XP, level, rank, streak, trophies; HP, MP, stamina, lives, class, equipment), or `null` without anod; may arrive after you load, so bind to it. A live value of `-1` is unknown (hide it); `maxLives` 0 means no lives to show |
+| `wantReward(ms)` | ask for up to 3000 ms after the right password to show what the unlock earned (`reward`); any key or click ends it. Skipped with animations off or reduced, without anod, or when anod doesn't answer within 300 ms |
+| `reward` | while it shows: `{ xp, lines: [{ label, xp }], levelUp, newTrophies }` (`leaving` is true too); `null` otherwise. In a preview it's a sample and earns nothing |
+| `skipReward()` | end the read-out now (a button of yours); `rewardDone()` is the signal that it's over |
 
 **Layouts.** A lock screen supports them by bringing its own arrangement as
 `layout` in `lockscreen.json` (a list of elements as above). `ctx.layout` is

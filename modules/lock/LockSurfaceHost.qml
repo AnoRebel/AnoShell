@@ -67,6 +67,19 @@ FocusScope {
         sourceComponent: DefaultLockSurface { ctx: host.ctx }
     }
 
+    // The reward read-out (ctx.reward): any key or click ends it. Over the package and with the
+    // keys, so its field can't swallow them.
+    readonly property bool _rewarding: !!host.ctx.reward
+    on_RewardingChanged: if (host._rewarding) rewardCatcher.forceActiveFocus()
+    Item {
+        id: rewardCatcher
+        anchors.fill: parent
+        z: 100
+        visible: host._rewarding
+        Keys.onPressed: event => { host.ctx.skipReward(); event.accepted = true }
+        MouseArea { anchors.fill: parent; onPressed: host.ctx.skipReward() }
+    }
+
     // Keys the package leaves alone reach here (a Shortcut doesn't fire in
     // the lock's layer surface).
     Keys.onPressed: event => {
