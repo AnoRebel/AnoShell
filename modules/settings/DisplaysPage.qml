@@ -171,7 +171,8 @@ ColumnLayout {
         // ── The selected monitor ──────────────────────────────────
         StyledText {
             visible: root.sel !== null
-            text: root.sel ? `${root.sel.name} · ${root.sel.make} ${root.sel.model}`.trim() : ""
+            // make/model are left out of anod's JSON when empty (virtual and nested outputs)
+            text: root.sel ? [root.sel.name, [root.sel.make, root.sel.model].filter(s => s).join(" ")].filter(s => s).join(" · ") : ""
             font.weight: Font.DemiBold
         }
         ConfigSwitch {
