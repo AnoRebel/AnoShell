@@ -13,7 +13,8 @@ import qs.services as S
 //   granted    ctx.leaving with a reward read-out (ctx.reward); his reward shape is built from it
 //   exiting    the last `outroMs` before the lock goes (or at once, with no read-out)
 // What AnoShell doesn't have is substituted: lives come from ctx.game.live (hidden when
-// unknown), the lockout time isn't known (lockoutClock "", unlockTime faillock's default 600 s),
+// unknown, a wrong password's taken at once), a lockout's length is anod's unlockTime (its end
+// isn't known: lockoutClock ""),
 // the reward has no streak multiplier (1), power actions run systemctl (never in a preview).
 Item {
     id: dh
@@ -157,6 +158,11 @@ Item {
     function _fail() {
         verifyGuard.stop();
         failures += 1;
+        if (maxLives > 0 && lives > 0) {
+            if (_spent === 0)
+                _spentFrom = _live.lives;
+            _spent += 1;
+        }
         combo = 0;
         buffer = "";
         if (focused)
@@ -164,6 +170,8 @@ Item {
         denying = true;
         deniedTimer.restart();
         phase = "ready";
+        if (preview)
+            console.log(`[dh] denied: lives ${lives}/${maxLives}`); // scripts/dev/test-lockscreens.sh
         denied(maxLives > 0);
     }
 
@@ -256,17 +264,27 @@ Item {
     }
 
     // ── Lives (pam_faillock, through anod) ───────────────────────────
-    // ctx.game.live: lives -1 is unknown and maxLives 0 is faillock off: no lives then.
+    // ctx.game.live: lives -1 is unknown and maxLives 0 is faillock off: no lives then. The live
+    // stats come every 2 s, so a wrong password's life is taken here at once (_spent) until the
+    // next push changes the count.
     readonly property var _live: ctx?.game?.live ?? null
+    property int _spent: 0
+    property int _spentFrom: -1
+    on_LiveChanged: if (_spent > 0 && (_live?.lives ?? -1) !== _spentFrom) { _spent = 0; _spentFrom = -1 }
     readonly property int maxLives: (_live && (_live.maxLives ?? 0) > 0 && (_live.lives ?? -1) >= 0) ? _live.maxLives : 0
-    readonly property int lives: maxLives > 0 ? Math.min(maxLives, _live.lives) : 0
+    readonly property int lives: maxLives > 0 ? Math.max(0, Math.min(maxLives, _live.lives) - _spent) : 0
     // Lives are known (anod read faillock): with maxLives 0 then, faillock is off.
     readonly property bool livesKnown: !!_live && (_live.lives ?? -1) >= 0
     readonly property bool lockedOut: maxLives > 0 && lives === 0
     readonly property bool lastLife: maxLives > 1 && lives === 1 && !lockedOut
-    // AnoShell doesn't know when a faillock lockout ends: themes say "a while".
+    // When a lockout ends isn't known: "".
     readonly property string lockoutClock: ""
-    readonly property int unlockTime: 600
+    // faillock.conf's unlock_time (s) from anod: -1 unknown, 0 only an admin unlocks it.
+    readonly property int unlockTime: _live?.unlockTime ?? -1
+    readonly property bool lockoutForever: unlockTime === 0
+    readonly property int lockoutMinutes: unlockTime > 0 ? Math.max(1, Math.round(unlockTime / 60)) : -1
+    // How long a lockout lasts, for "locked for …" / "opens in …": "up to 10 min" or "a while".
+    readonly property string lockoutLeft: lockoutClock || (lockoutMinutes > 0 ? "up to " + lockoutMinutes + " min" : "a while")
     // Why the last try failed (PAM's words), "" none.
     readonly property string message: ctx?.error ?? ""
 

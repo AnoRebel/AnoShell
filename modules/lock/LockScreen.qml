@@ -557,6 +557,9 @@ Scope {
     property int previewRewardMs: 0
     // The preview's field length (ctx.typedLength there; `typed` in status, for tests).
     property int previewTyped: 0
+    // Plays a wrong password in the open preview (IPC previewDenied, for tests): ctx.failed() only,
+    // nothing goes to PAM or faillock.
+    signal previewDeniedRequested()
     PanelWindow {
         id: previewWin
         visible: LockScreens.previewId !== ""
@@ -600,6 +603,7 @@ Scope {
                     onRewardSkipRequested: root._endReward()
                 }
                 Connections { target: root; function onRewardEnded() { previewHost.ctx.rewardDone() } }
+                Connections { target: root; function onPreviewDeniedRequested() { previewHost.ctx.failed() } }
                 // Ctrl+Shift+Escape goes on to the host (switch to the built-in lock screen, as when locked).
                 Keys.onEscapePressed: event => {
                     if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) event.accepted = false
@@ -642,12 +646,14 @@ Scope {
         function endEditLayout(): void { LockScreens.endEdit() }
         function layout(id: string): string { return JSON.stringify({ editing: LockScreens.editingId, layout: LockScreens.layoutOf(id || LockScreens.selected) }) }
         function endPreview(): void { LockScreens.endPreview() }
+        // Tests: a wrong password in the open preview (only the lock screen's failed(); never PAM).
+        function previewDenied(): void { if (LockScreens.previewId !== "" && !root.reward && !root._rewardWait) root.previewDeniedRequested() }
         function status(): string {
             return JSON.stringify({ enabled: root.lockEnabled, locker: Config.options?.lock?.locker ?? "shell", locked: root.held,
                 secure: sessionLock.secure, intro: root.introKind, stills: Object.keys(root.stills).length, leaving: root.leaving, outroMs: root.outroMs,
                 rewardMs: root.rewardMs, reward: !!root.reward, game: Game.profile !== null, preview: LockScreens.previewId,
                 screen: LockScreens.selected, using: LockScreens.current?.id ?? "default",
-                typed: root.held ? root.typedLength : root.previewTyped, previewRewardMs: root.previewRewardMs })
+                typed: root.previewTyped, previewRewardMs: root.previewRewardMs })
         }
     }
 }

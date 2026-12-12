@@ -362,7 +362,7 @@ Item {
                     readonly property var c: sabi.ctx
                     text: c.phase === "verifying" ? "waiting for the ink to dry…"
                         : c.denying ? "the circle cracks"
-                        : c.lockedOut && c.cells === 0 ? "the gate is closed · it opens in " + (c.lockoutClock || "a while")
+                        : c.lockedOut && c.cells === 0 ? (c.lockoutForever ? "the gate is closed · only an admin can open it" : "the gate is closed · it opens in " + c.lockoutLeft)
                         : c.cells > 0 ? c.cells + (c.cells === 1 ? " stroke" : " strokes") + (c.combo >= 5 ? "  ·  one unbroken breath" : "")
                         : "take up the brush · type your password"
                     font.pixelSize: 16 * sabi.sc
@@ -375,7 +375,7 @@ Item {
                     readonly property var c: sabi.ctx
                     text: c.message.length > 0 ? c.message
                         : c.capsLock ? "caps lock is on"
-                        : c.lastLife ? "one more crack and the gate closes for " + Math.round(c.unlockTime / 60) + " minutes"
+                        : c.lastLife ? "one more crack and the gate closes " + (c.lockoutForever ? "until an admin opens it" : c.lockoutMinutes > 0 ? "for " + c.lockoutMinutes + " minutes" : "for a while")
                         : ""
                     font.pixelSize: 15 * sabi.sc
                     color: Wabi.shu

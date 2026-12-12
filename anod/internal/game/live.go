@@ -25,15 +25,18 @@ type Item struct {
 // the shell hides them rather than showing a made-up value.
 // MaxLives == 0 means faillock is disabled (deny = 0): the shell treats
 // MaxLives 0 as "no limit" and Lives is then 0 as well.
+// UnlockTime is faillock.conf's unlock_time in seconds (pam_faillock's 600
+// when unset); 0 means a lockout lasts until an admin resets it.
 type Live struct {
-	HP        int    `json:"hp"`
-	MP        int    `json:"mp"`
-	Stamina   int    `json:"stamina"`
-	HPSource  string `json:"hpSource"` // "battery" | "health"
-	Lives     int    `json:"lives"`
-	MaxLives  int    `json:"maxLives"`
-	Class     string `json:"class"`
-	Equipment []Item `json:"equipment"`
+	HP         int    `json:"hp"`
+	MP         int    `json:"mp"`
+	Stamina    int    `json:"stamina"`
+	HPSource   string `json:"hpSource"` // "battery" | "health"
+	Lives      int    `json:"lives"`
+	MaxLives   int    `json:"maxLives"`
+	UnlockTime int    `json:"unlockTime"`
+	Class      string `json:"class"`
+	Equipment  []Item `json:"equipment"`
 }
 
 // Sources are the inputs for Live. Every field is optional; missing data
@@ -80,6 +83,7 @@ func clampPct(v float64) int {
 func (s Sources) Live() Live {
 	l := Live{}
 	l.Lives, l.MaxLives = s.lives()
+	l.UnlockTime = confUnlockTime(s.FaillockConf)
 	l.HP, l.HPSource = s.hp()
 	l.MP = s.mp()
 	l.Stamina = -1
@@ -118,6 +122,34 @@ func confInt(path, key string, def int) int {
 		}
 		v, _, _ = strings.Cut(v, "#")
 		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil {
+			out = n
+		}
+	}
+	return out
+}
+
+// confUnlockTime is unlock_time from faillock.conf: "never" is 0 (as pam_faillock reads it),
+// unset or unreadable is pam_faillock's default, 600.
+func confUnlockTime(path string) int {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 600
+	}
+	out := 600
+	for _, ln := range strings.Split(string(b), "\n") {
+		ln = strings.TrimSpace(ln)
+		if ln == "" || ln[0] == '#' {
+			continue
+		}
+		k, v, ok := strings.Cut(ln, "=")
+		if !ok || strings.TrimSpace(k) != "unlock_time" {
+			continue
+		}
+		v, _, _ = strings.Cut(v, "#")
+		v = strings.TrimSpace(v)
+		if v == "never" {
+			out = 0
+		} else if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			out = n
 		}
 	}

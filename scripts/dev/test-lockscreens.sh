@@ -3,9 +3,11 @@
 # in a headless sway with its own shell, XDG dirs, D-Bus session (no media from your session),
 # HOME (a stub avatar), USER "tester", a generated wallpaper, and anod replaced by
 # ANOSHELL_GAME_STUB. Keys go to the rig's compositor only.
-# Per id: it loads within 3 s (no fallback), typing reaches ctx.typedLength, and (if it asks for
-# the reward read-out) a stubbed reward shows and a key skips it. Shots: $RIG/<id>.png (typed),
-# $RIG/<id>-reward.png. With SHOTS=1 the first is also copied to lockscreens/<id>/preview.png
+# Per id: it loads within 3 s (no fallback), (dhrruvsharma ports) a played wrong password
+# (IPC previewDenied: only ctx.failed(), never PAM) takes a life at once and three lock out,
+# typing reaches ctx.typedLength, and (if it asks for the reward read-out) a stubbed reward
+# shows and a key skips it. Also $RIG/<id>-lockout.png. Shots: $RIG/<id>.png (typed),
+# $RIG/<id>-reward.png. With SHOTS=1 the first is also written to lockscreens/<id>/preview.webp
 # (without the preview's note; WAIT=<s> before typing, e.g. 10, lets slow intros finish).
 # Run: bash scripts/dev/test-lockscreens.sh zen terminal ...   (RIG=<dir> keeps the rig there)
 set -euo pipefail
@@ -42,7 +44,7 @@ ln -sf "$RIG/run/wayland-1" "$RIG/run/wayland-rig"
 cat > "$RIG/game-stub.json" <<'EOF'
 {"profile":{"state":{"xp":280,"level":2,"rank":"ROOKIE","nextLevelXP":300,"streak":4,"unlocks":31,"trophies":[{"id":"player_one","name":"Player One","desc":"Unlock for the first time","icon":"sports_esports"}]},
   "catalog":[{"id":"player_one"},{"id":"night_owl"},{"id":"early_bird"},{"id":"weekend"},{"id":"blink"},{"id":"centurion"}],
-  "live":{"hp":80,"mp":60,"stamina":-1,"hpSource":"battery","lives":3,"maxLives":3,"class":"Arch · sway","equipment":[]},
+  "live":{"hp":80,"mp":60,"stamina":-1,"hpSource":"battery","lives":3,"maxLives":3,"unlockTime":600,"class":"Arch · sway","equipment":[]},
   "user":{"name":"tester","realName":"","avatar":""}},
  "unlockReward":{"xp":48,"lines":[{"label":"Unlocked","xp":12},{"label":"Daily bonus","xp":36}],"levelUp":true,
   "newTrophies":[{"id":"night_owl","name":"Night Owl","desc":"Unlock between midnight and 5 AM","icon":"nightlight"}]},
@@ -79,7 +81,22 @@ for id in "$@"; do
     sleep 0.6
     [[ "$(field typed)" == 3 ]] || fail "$id: typed 3, ctx.typedLength is $(field typed)"
     grim "$RIG/$id.png"
-    if [[ "${SHOTS:-}" == 1 ]]; then cp "$RIG/$id.png" "$ROOT/lockscreens/$id/preview.png"; fi
+    # cwebp -q 85 where installed, else ImageMagick at the same quality.
+    if [[ "${SHOTS:-}" == 1 ]]; then
+        if command -v cwebp >/dev/null; then cwebp -quiet -q 85 "$RIG/$id.png" -o "$ROOT/lockscreens/$id/preview.webp"
+        else magick "$RIG/$id.png" -quality 85 "$ROOT/lockscreens/$id/preview.webp"; fi
+    fi
+    # A wrong password (played by the preview, never PAM): a life goes at once, not at the next live push.
+    if grep -q 'DhContext' "$ROOT/lockscreens/$id/main.qml"; then
+        ipc previewDenied >/dev/null
+        wait_log '\[dh\] denied: lives 2/3' 1 || fail "$id: a wrong password didn't take a life at once ($(since | grep -o '\[dh\] denied.*' | tail -1))"
+        ipc previewDenied >/dev/null; ipc previewDenied >/dev/null
+        wait_log '\[dh\] denied: lives 0/3' 1 || fail "$id: three wrong passwords didn't lock out"
+        sleep 0.8
+        grim "$RIG/$id-lockout.png"
+        wtype -s 300 abc # a password again, for the unlock below
+        sleep 0.4
+    fi
     wants=$(field previewRewardMs)
     wtype -s 300 -k Return
     if [[ "$wants" != 0 ]]; then

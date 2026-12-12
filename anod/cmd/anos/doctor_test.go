@@ -103,3 +103,29 @@ func TestDoctorReportsBusctl(t *testing.T) {
 		t.Fatalf("busctl found: %+v", c)
 	}
 }
+
+// Optional lock screen fonts: warn when fontconfig doesn't list them.
+func TestDoctorReportsLockFonts(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	row := func(name string) check {
+		for _, c := range runChecks() {
+			if c.Name == name {
+				return c
+			}
+		}
+		return check{}
+	}
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	if c := row("font: Noto Serif CJK JP"); c.Level != "info" {
+		t.Fatalf("no fc-list: %+v", c)
+	}
+	// An fc-list that knows only Adwaita Sans.
+	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Adwaita*) echo 'Adwaita Sans';; esac\n"), 0o755)
+	if c := row("font: Adwaita Sans"); c.Level != "ok" {
+		t.Fatalf("installed: %+v", c)
+	}
+	if c := row("font: Noto Serif CJK JP"); c.Level != "warn" || !strings.Contains(c.Msg, "Ensō") {
+		t.Fatalf("missing: %+v", c)
+	}
+}

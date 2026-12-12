@@ -244,7 +244,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     visible: zen.ctx.cells === 0 && !field.granted && zen.ctx.phase !== "verifying"
-                    text: zen.ctx.lockedOut ? "Locked for " + (zen.ctx.lockoutClock || "a while") : "Enter password"
+                    text: zen.ctx.lockedOut ? (zen.ctx.lockoutForever ? "Locked until an admin unlocks it" : "Locked for " + zen.ctx.lockoutLeft) : "Enter password"
                     font.family: zen.sans
                     font.pixelSize: 15 * zen.sc
                     color: zen.ctx.lockedOut ? zen.danger : Qt.rgba(1, 1, 1, 0.45)
@@ -316,7 +316,7 @@ Item {
                 readonly property bool warn: zen.ctx.capsLock || zen.ctx.lastLife || zen.ctx.denying
                 text: zen.ctx.message.length > 0 ? zen.ctx.message
                     : zen.ctx.capsLock ? "Caps Lock is on"
-                    : zen.ctx.lastLife ? "Last try before a " + Math.round(zen.ctx.unlockTime / 60) + " minute lockout"
+                    : zen.ctx.lastLife ? "Last try before " + (zen.ctx.lockoutForever ? "a lockout only an admin can lift" : zen.ctx.lockoutMinutes > 0 ? "a " + zen.ctx.lockoutMinutes + " minute lockout" : "a lockout")
                     : zen.ctx.denying ? "Wrong password"
                     : ""
                 font.family: zen.sans

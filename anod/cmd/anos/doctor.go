@@ -232,6 +232,11 @@ func runChecks() []check {
 		add("warn", "power menu: busctl", "not found: hibernate can't be offered in power menu packages")
 	}
 
+	// Fonts of the lock screens ported from dhrruvsharma (lockscreens/zen, cosmos, wabisabi).
+	for _, f := range lockFonts {
+		out = append(out, fontCheck(f[0], f[1]))
+	}
+
 	// Shell and daemon.
 	if res, err := shellCall("compositor", "status"); err == nil {
 		var cs struct {
@@ -564,4 +569,23 @@ func jsHeapCheck() (check, bool) {
 		return check{"ok", name, fmt.Sprintf("%d leftover JS heap mappings", n)}, true
 	}
 	return check{}, false
+}
+
+// Optional fonts a bundled lock screen uses: {family, what it's for}.
+var lockFonts = [][2]string{
+	{"Adwaita Sans", "lock screens Still (zen) and Astral (cosmos)"},
+	{"Noto Serif CJK JP", "the kanji of lock screen Ensō (wabisabi)"},
+}
+
+// fontCheck asks fontconfig for one family: warn when it's missing (optional, Qt falls back).
+func fontCheck(family, use string) check {
+	name := "font: " + family
+	if !have("fc-list") {
+		return check{"info", name, "fc-list not found; can't check"}
+	}
+	o, err := exec.Command("fc-list", ":family="+family, "family").Output()
+	if err == nil && strings.TrimSpace(string(o)) != "" {
+		return check{"ok", name, "found"}
+	}
+	return check{"warn", name, "not installed: " + use + " fall back to another font"}
 }

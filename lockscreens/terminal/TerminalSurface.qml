@@ -159,7 +159,7 @@ Item {
                 if (left > 0)
                     term.say(" WARN ", "Intrusion attempt logged. " + left + (left === 1 ? " attempt" : " attempts") + " left before lockout", "err");
                 else
-                    term.say(" LOCK ", "Account locked by faillock for " + Math.round(term.ctx.unlockTime / 60) + " min", "err");
+                    term.say(" LOCK ", "Account locked by faillock " + (term.ctx.lockoutForever ? "until an admin unlocks it" : "for " + term.ctx.lockoutLeft), "err");
             }
             term.say("", " ");
             term.say("", term.host + " login: " + term.user);
@@ -371,7 +371,7 @@ Item {
                         if (c.phase === "verifying")
                             return '&nbsp;&nbsp;<font color="' + term.phDim + '">authenticating&nbsp;' + "|/-\\".charAt(term.spin % 4) + "</font>";
                         if (c.lockedOut && c.cells === 0)
-                            return '<font color="' + term.err + '">' + term.esc("[LOCKED - retry in " + (c.lockoutClock || "?") + "]") + "</font>";
+                            return '<font color="' + term.err + '">' + term.esc(c.lockoutForever ? "[LOCKED - until an admin unlocks it]" : "[LOCKED - retry in " + c.lockoutLeft + "]") + "</font>";
                         const cursor = term.cursorOn ? '<font color="' + term.phHi + '">█</font>' : "";
                         const caps = c.capsLock ? '&nbsp;&nbsp;<font color="' + term.err + '">[CAPS]</font>' : "";
                         return cursor + caps;

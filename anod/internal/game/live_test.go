@@ -179,3 +179,24 @@ func TestConfInlineComment(t *testing.T) {
 		t.Fatalf("got %d/%d", l.Lives, l.MaxLives)
 	}
 }
+
+func TestUnlockTimeFromFaillockConf(t *testing.T) {
+	d := t.TempDir()
+	for _, c := range []struct {
+		conf string
+		want int
+	}{
+		{"deny = 3\nunlock_time = 120\n", 120},
+		{"# unlock_time = 5\ndeny = 3\n", 600}, // unset: pam_faillock's default
+		{"unlock_time = never\n", 0},           // only an admin unlocks it
+		{"unlock_time = 0 # comment\n", 0},
+	} {
+		s := Sources{FaillockConf: write(t, d, "f.conf", c.conf), Faillock: d + "/no"}
+		if got := s.Live().UnlockTime; got != c.want {
+			t.Errorf("%q: unlockTime %d, want %d", c.conf, got, c.want)
+		}
+	}
+	if got := (Sources{FaillockConf: d + "/missing", Faillock: d + "/no"}).Live().UnlockTime; got != 600 {
+		t.Errorf("no faillock.conf: unlockTime %d, want 600", got)
+	}
+}

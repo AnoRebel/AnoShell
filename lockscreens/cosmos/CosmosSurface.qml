@@ -355,10 +355,10 @@ Item {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 readonly property var c: astral.ctx
-                text: c.lockedOut && c.cells === 0 ? "recharging, next jump window in " + (c.lockoutClock || "a while")
+                text: c.lockedOut && c.cells === 0 ? (c.lockoutForever ? "grounded until an admin clears you" : "recharging, next jump window in " + c.lockoutLeft)
                     : c.message.length > 0 ? c.message
                     : c.capsLock ? "caps lock is on"
-                    : c.lastLife ? "one shield left: another miss grounds you for " + Math.round(c.unlockTime / 60) + " minutes"
+                    : c.lastLife ? "one shield left: another miss grounds you " + (c.lockoutForever ? "until an admin clears you" : c.lockoutMinutes > 0 ? "for " + c.lockoutMinutes + " minutes" : "for a while")
                     : "type your passphrase  ·  enter to engage warp"
                 font.family: astral.sans
                 font.pixelSize: 13 * astral.sc
