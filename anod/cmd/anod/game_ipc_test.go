@@ -84,20 +84,22 @@ func TestGameBootOncePerBoot(t *testing.T) {
 	g := newGameSvc(t)
 	os.WriteFile(g.bootID, []byte("abc\n"), 0o644)
 	g.bootCheck()
-	g.bootCheck()
 	st, _ := g.store.Load()
-	if st.BootID != "abc" || !strings.Contains(trophyIDs(st), "respawn") {
-		t.Fatalf("boot state %+v", st)
+	// First run: the baseline only, no Respawn and no XP without a reboot.
+	if st.BootID != "abc" || strings.Contains(trophyIDs(st), "respawn") || st.XP != 0 {
+		t.Fatalf("first run awarded: %+v", st)
 	}
-	xp := st.XP
 	g.bootCheck()
-	if st2, _ := g.store.Load(); st2.XP != xp {
-		t.Error("boot fired twice")
-	}
 	os.WriteFile(g.bootID, []byte("def\n"), 0o644)
 	g.bootCheck()
-	if st3, _ := g.store.Load(); st3.BootID != "def" {
-		t.Errorf("new boot not counted: %+v", st3)
+	st3, _ := g.store.Load()
+	if st3.BootID != "def" || !strings.Contains(trophyIDs(st3), "respawn") {
+		t.Fatalf("reboot not counted: %+v", st3)
+	}
+	xp := st3.XP
+	g.bootCheck()
+	if st4, _ := g.store.Load(); st4.XP != xp {
+		t.Error("boot fired twice")
 	}
 }
 
@@ -321,5 +323,59 @@ func TestGameUptimeWeekOnce(t *testing.T) {
 	}
 	if n != 1 || st.XP != xp || !fi2.ModTime().Equal(fi1.ModTime()) {
 		t.Errorf("repeated checks: %d trophies, XP %d→%d, file rewritten %v", n, xp, st.XP, !fi2.ModTime().Equal(fi1.ModTime()))
+	}
+}
+
+func TestGameEventRefusesAnodOnlyKinds(t *testing.T) {
+	g := newGameSvc(t)
+	for _, k := range []string{"boot", "update", "uptime_week"} {
+		if _, err := g.event(json.RawMessage(`{"kind":"` + k + `"}`)); err == nil {
+			t.Errorf("%s accepted over IPC", k)
+		}
+	}
+	if st, _ := g.store.Load(); st.XP != 0 || len(st.Trophies) != 0 {
+		t.Errorf("refused events changed state: %+v", st)
+	}
+	if _, err := g.event(json.RawMessage(`{"kind":"todo"}`)); err != nil {
+		t.Errorf("todo refused: %v", err)
+	}
+}
+
+func TestGameUnlockFillsMaxLivesFromFaillock(t *testing.T) {
+	g := newGameSvc(t)
+	conf := filepath.Join(g.proc, "faillock.conf")
+	os.WriteFile(conf, []byte("deny = 4\n"), 0o644)
+	g.sources.FaillockConf = conf
+	now := time.Now()
+	// No live stats (the default lock screen holds no lease): maxLives 0 from the shell.
+	raw, _ := json.Marshal(game.Attempt{LockedAt: now.Add(-time.Hour), UnlockedAt: now, Failures: 3})
+	res, err := g.unlock(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := g.store.Load(); !st.Has("clutch") {
+		t.Errorf("4 lives − 3 failures is a clutch: %+v", res)
+	}
+}
+
+func TestProcUptimeCachesThePid(t *testing.T) {
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "stat"), []byte("cpu 1 2 3 4\nbtime 1000\n"), 0o644)
+	mk := func(pid, comm string) {
+		os.MkdirAll(filepath.Join(d, pid), 0o755)
+		os.WriteFile(filepath.Join(d, pid, "comm"), []byte(comm+"\n"), 0o644)
+		fields := strings.Repeat("0 ", 18) + "500" // start time: 5 s after boot
+		os.WriteFile(filepath.Join(d, pid, "stat"), []byte(pid+" ("+comm+") S "+fields+" 0 0\n"), 0o644)
+	}
+	mk("10", "Hyprland")
+	now := time.Unix(1000+65, 0)
+	if u := procUptime(d, "hyprland", now); u != time.Minute {
+		t.Fatalf("uptime %v", u)
+	}
+	// A new pid only shows if the cached one stops matching: then it is found by a scan.
+	mk("20", "Hyprland")
+	os.WriteFile(filepath.Join(d, "10", "comm"), []byte("other\n"), 0o644)
+	if u := procUptime(d, "hyprland", now); u != time.Minute || uptimePID.pid != "20" {
+		t.Fatalf("after restart: %v pid %s", u, uptimePID.pid)
 	}
 }

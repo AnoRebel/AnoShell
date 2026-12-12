@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"os"
 	"path/filepath"
@@ -63,7 +64,7 @@ type Attempt struct {
 	Corrections int       `json:"corrections"`
 	TypeMs      int       `json:"typeMs"`
 	Length      int       `json:"length"`
-	LivesLeft   int       `json:"livesLeft"`
+	LivesLeft   int       `json:"livesLeft"` // informational: anod sets it to MaxLives − Failures
 	MaxLives    int       `json:"maxLives"`
 }
 
@@ -189,19 +190,39 @@ func (st *State) awardTrophies(now time.Time, cond map[string]bool, noXP bool) [
 	return got
 }
 
-// load reads the file, falling back to Path+".bak" if it is corrupt.
+// usable parses a progress file: valid JSON holding a non-empty object (a file of
+// `null` or `{}` is as good as lost, and must not pass for a save).
+func usable(b []byte, st *State) bool {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(b, &m) != nil || len(m) == 0 {
+		return false
+	}
+	return json.Unmarshal(b, st) == nil
+}
+
+// load reads the file, falling back to Path+".bak" if it is missing or corrupt
+// (a corrupt one is kept as Path+".corrupt"). Both falling back and starting
+// fresh over a lost file are logged; only a first run (neither file) is quiet.
 func (s *Store) load() (State, error) {
 	var st State
 	b, err := os.ReadFile(s.Path)
-	if err == nil && json.Unmarshal(b, &st) != nil {
-		st = State{}
+	corrupt := false
+	if err == nil && !usable(b, &st) {
+		st, corrupt = State{}, true
 		os.Rename(s.Path, s.Path+".corrupt") // keep it for inspection
 		err = os.ErrNotExist
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		// missing or corrupt: the last good save, else a fresh start
-		if bb, e := os.ReadFile(s.Path + ".bak"); e == nil && json.Unmarshal(bb, &st) != nil {
+		bb, e := os.ReadFile(s.Path + ".bak")
+		switch {
+		case e == nil && usable(bb, &st):
+			log.Printf("game: %s %s; using %s.bak", s.Path, map[bool]string{true: "is corrupt (kept as .corrupt)", false: "is missing"}[corrupt], s.Path)
+		case e == nil || corrupt:
 			st = State{}
+			log.Printf("game: %s is unreadable and has no usable .bak; starting fresh", s.Path)
+		default:
+			st = State{} // first run
 		}
 	} else if err != nil {
 		return st, err
@@ -221,29 +242,60 @@ func (s *Store) Load() (State, error) {
 	return s.load()
 }
 
-func atomicWrite(path string, b []byte) error {
+// atomicWrite writes via a temp file and a rename; with sync it fsyncs first. Only the
+// daily .bak is synced: an fsync can take hundreds of ms on a busy disk, and game.unlock
+// answers within 300 ms; ext4 and btrfs already flush a file replaced by rename.
+func atomicWrite(path string, b []byte, sync bool) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	if err == nil && sync {
+		err = f.Sync() // on disk before the rename, so a power cut can't leave it empty
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(tmp)
 		return err
 	}
 	return os.Rename(tmp, path)
 }
 
-// save keeps the previous good file as Path+".bak", then writes atomically.
+// bakEvery is how often the previous good file is copied to Path+".bak".
+const bakEvery = 24 * time.Hour
+
+// save writes atomically, first keeping the previous good file as Path+".bak"
+// when the .bak is missing, unusable or a day old (so a bad save can't roll it
+// over within the day).
 func (s *Store) save(st State) error {
-	if old, err := os.ReadFile(s.Path); err == nil && json.Valid(old) {
-		if err := atomicWrite(s.Path+".bak", old); err != nil {
-			return err
+	var tmp State
+	if old, err := os.ReadFile(s.Path); err == nil && usable(old, &tmp) {
+		bak := s.Path + ".bak"
+		fi, err := os.Stat(bak)
+		stale := err != nil || time.Since(fi.ModTime()) >= bakEvery // wall time, as the file's
+		if !stale {
+			if bb, err := os.ReadFile(bak); err != nil || !usable(bb, &tmp) {
+				stale = true
+			}
+		}
+		if stale {
+			if err := atomicWrite(bak, old, true); err != nil {
+				return err
+			}
 		}
 	}
 	b, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
 		return err
 	}
-	return atomicWrite(s.Path, b)
+	return atomicWrite(s.Path, b, false)
 }
 
 // AddActive records seconds of active use: XP, the day's total and the streak.
@@ -315,7 +367,7 @@ func (s *Store) Unlock(a Attempt) (Reward, error) {
 	if a.Length >= 4 && a.TypeMs > 0 {
 		kps = float64(a.Length) / (float64(a.TypeMs) / 1000)
 	}
-	clutch := a.Failures > 0 && a.MaxLives > 1 && a.LivesLeft == 1
+	clutch := a.Failures > 0 && a.MaxLives > 1 && a.MaxLives-a.Failures == 1
 
 	if st.PaidDay != today {
 		st.PaidDay, st.PaidCount = today, 0

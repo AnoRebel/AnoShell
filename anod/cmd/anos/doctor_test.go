@@ -104,8 +104,8 @@ func TestDoctorReportsBusctl(t *testing.T) {
 	}
 }
 
-// Optional lock screen fonts (the ones packages can't bundle): warn when fontconfig doesn't
-// list them; bundled ones get no row.
+// Optional lock screen fonts (the ones packages can't bundle): info (not warn: only one lock
+// screen uses each) when fontconfig doesn't list them; bundled ones get no row.
 func TestDoctorReportsLockFonts(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	rows := func() []check { return runChecks() }
@@ -127,11 +127,11 @@ func TestDoctorReportsLockFonts(t *testing.T) {
 	if c := row("font: ESPACION"); c.Level != "ok" {
 		t.Fatalf("installed: %+v", c)
 	}
-	if c := row("fonts: lock screen Black ICE (cyberpunk)"); c.Level != "warn" || !strings.Contains(c.Msg, "KogniGear, Fragile Bombers") || strings.Contains(c.Msg, "Electroharmonix") {
+	if c := row("fonts: lock screen Black ICE (cyberpunk)"); c.Level != "info" || !strings.Contains(c.Msg, "KogniGear, Fragile Bombers") || strings.Contains(c.Msg, "Electroharmonix") {
 		t.Fatalf("set missing: %+v", c)
 	}
 	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Electroharmonix*) echo x;; esac\n"), 0o755)
-	if c := row("font: ESPACION"); c.Level != "warn" || !strings.Contains(c.Msg, "Astral") {
+	if c := row("font: ESPACION"); c.Level != "info" || !strings.Contains(c.Msg, "Astral") {
 		t.Fatalf("missing: %+v", c)
 	}
 	// Fonts the packages bundle aren't checked.

@@ -118,6 +118,57 @@ func TestCorruptFileKeepsBackup(t *testing.T) {
 	}
 }
 
+func TestEmptyMainFileDoesNotReplaceBackup(t *testing.T) {
+	for _, junk := range []string{"null", "{}", ""} {
+		s, _ := newStore(t, noon)
+		s.AddActive(3600)
+		s.AddActive(3600) // .bak = the first save (60 XP)
+		os.WriteFile(s.Path, []byte(junk), 0o600)
+		if st, _ := s.Load(); st.XP != 60 {
+			t.Fatalf("%q: xp %d, want the .bak's 60", junk, st.XP)
+		}
+		os.WriteFile(s.Path, []byte(junk), 0o600)
+		s.Mutate(func(*State) {})
+		bak, _ := os.ReadFile(s.Path + ".bak")
+		var st State
+		if !usable(bak, &st) || st.XP != 60 {
+			t.Fatalf("%q: .bak overwritten: %s", junk, bak)
+		}
+	}
+}
+
+func TestBackupRotatesAtMostDaily(t *testing.T) {
+	s, _ := newStore(t, noon)
+	s.AddActive(3600)
+	s.AddActive(3600) // .bak written (60 XP)
+	s.AddActive(3600) // .bak fresh: kept
+	var st State
+	bak, _ := os.ReadFile(s.Path + ".bak")
+	if usable(bak, &st); st.XP != 60 {
+		t.Fatalf(".bak rewritten within the day: xp %d", st.XP)
+	}
+	old := time.Now().Add(-25 * time.Hour)
+	os.Chtimes(s.Path+".bak", old, old)
+	s.AddActive(3600) // a day old: rotated to the previous save (180 XP)
+	bak, _ = os.ReadFile(s.Path + ".bak")
+	if usable(bak, &st); st.XP != 180 {
+		t.Fatalf(".bak not rotated after a day: xp %d", st.XP)
+	}
+}
+
+func TestClutchFromMaxLivesAndFailures(t *testing.T) {
+	s, _ := newStore(t, noon)
+	// livesLeft as pushed (stale: 3) is ignored; 3 lives − 2 failures = the last one.
+	r, _ := s.Unlock(Attempt{LockedAt: noon.Add(-time.Hour), UnlockedAt: noon, Failures: 2, LivesLeft: 3, MaxLives: 3})
+	clutch := false
+	for _, l := range r.Lines {
+		clutch = clutch || l.Label == "CLUTCH"
+	}
+	if !clutch {
+		t.Fatalf("no CLUTCH: %+v", r.Lines)
+	}
+}
+
 func TestPiOClockAndRespawnTrophies(t *testing.T) {
 	s, _ := newStore(t, noon)
 	at := time.Date(2026, 3, 10, 3, 14, 0, 0, time.Local)

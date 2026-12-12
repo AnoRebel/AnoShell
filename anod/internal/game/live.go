@@ -130,6 +130,9 @@ func confInt(path, key string, def int) int {
 	return out
 }
 
+// MaxLives is faillock.conf's deny (pam_faillock's 3 when unset), 0 when faillock is off.
+func MaxLives(conf string) int { return max(confInt(conf, "deny", 3), 0) }
+
 // confUnlockTime is unlock_time from faillock.conf: "never" is 0 (as pam_faillock reads it),
 // unset or unreadable is pam_faillock's default, 600.
 func confUnlockTime(path string) int {

@@ -605,10 +605,11 @@ func fontSetCheck(screen string, families []string) check {
 	if len(missing) == 0 {
 		return check{"ok", name, "found"}
 	}
-	return check{"warn", name, "not installed: " + strings.Join(missing, ", ") + " (the shell's fonts stand in)"}
+	return check{"info", name, "not installed: " + strings.Join(missing, ", ") + " (the shell's fonts stand in)"}
 }
 
-// fontCheck asks fontconfig for one family: warn when it's missing (optional, Qt falls back).
+// fontCheck asks fontconfig for one family: info when it's missing (optional, only for one
+// lock screen, and Qt falls back), so users of other lock screens see no warning.
 func fontCheck(family, use string) check {
 	name := "font: " + family
 	if !have("fc-list") {
@@ -618,5 +619,5 @@ func fontCheck(family, use string) check {
 	if err == nil && strings.TrimSpace(string(o)) != "" {
 		return check{"ok", name, "found"}
 	}
-	return check{"warn", name, "not installed: " + use + " fall back to another font"}
+	return check{"info", name, "not installed: " + use + " fall back to another font"}
 }

@@ -1056,7 +1056,9 @@ func main() {
 		}
 		gm.sources.Terminal = cfgStr("apps.terminal")
 		gm.bootCheck() // before the handlers: a first profile must not backfill old upgrades
-		srv.Handle("game.profile", gm.profile)
+		// game.profile can take 250 ms (a CPU delta) and seconds on its first call (version
+		// probes): its own goroutine, so game.unlock and the rest aren't queued behind it.
+		srv.HandleSlow("game.profile", gm.profile)
 		srv.Handle("game.unlock", gm.unlock)
 		srv.Handle("game.event", gm.event)
 		srv.Handle("game.active", gm.active)

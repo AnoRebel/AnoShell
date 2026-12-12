@@ -198,6 +198,12 @@ func (g *gameSvc) unlock(raw json.RawMessage) (any, error) {
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return nil, ipc.Errorf(ipc.CodeBadInput, "want an attempt with RFC 3339 times: %v", err)
 	}
+	// Clutch counts lives from faillock's deny and this lock's failures, not a pushed value
+	// that may be stale (or absent: the default lock screen holds no game lease).
+	if a.MaxLives <= 0 && g.sources.FaillockConf != "" {
+		a.MaxLives = game.MaxLives(g.sources.FaillockConf)
+	}
+	a.LivesLeft = max(0, a.MaxLives-a.Failures)
 	r, err := g.store.Unlock(a)
 	if err != nil {
 		return nil, ipc.Errorf(ipc.CodeFailed, "%v", err)
@@ -205,12 +211,18 @@ func (g *gameSvc) unlock(raw json.RawMessage) (any, error) {
 	return r, nil
 }
 
+// anodOnlyEvents come from anod's own checks (boot id, pacman.log, /proc/uptime), never over IPC.
+var anodOnlyEvents = map[string]bool{"boot": true, "update": true, "uptime_week": true}
+
 func (g *gameSvc) event(raw json.RawMessage) (any, error) {
 	var p struct {
 		Kind string `json:"kind"`
 	}
 	if err := json.Unmarshal(raw, &p); err != nil || p.Kind == "" {
 		return nil, ipc.Errorf(ipc.CodeBadInput, "want {kind}")
+	}
+	if anodOnlyEvents[p.Kind] {
+		return nil, ipc.Errorf(ipc.CodeBadInput, "%q is raised by anod itself", p.Kind)
 	}
 	st, err := g.store.Event(p.Kind)
 	if err != nil {
@@ -317,8 +329,9 @@ func (g *gameSvc) loop(stop chan struct{}) {
 	}
 }
 
-// bootCheck fires the "boot" event once per boot. On the very first run it also
-// starts the pacman offset at the end of the log, so past upgrades earn nothing.
+// bootCheck fires the "boot" event once per boot. The very first run only sets the
+// baseline (boot id, the pacman offset at the end of the log): no Respawn without a
+// reboot, and past upgrades earn nothing.
 func (g *gameSvc) bootCheck() {
 	id := strings.TrimSpace(readFile(g.bootID))
 	if id == "" {
@@ -337,7 +350,7 @@ func (g *gameSvc) bootCheck() {
 			}
 		}
 	})
-	if err == nil {
+	if err == nil && !first {
 		_, err = g.store.Event("boot")
 	}
 	if err != nil {
@@ -452,6 +465,13 @@ func runVersion(bin string) string {
 	return versionToken(string(out))
 }
 
+// uptimePID caches the pid procUptime found, so a leased 2 s tick reads one
+// process's files instead of walking all of /proc.
+var uptimePID struct {
+	sync.Mutex
+	dir, name, pid string
+}
+
 // procUptime is how long the process called name (case-insensitive) has run, from
 // /proc/<pid>/stat's start time and /proc/stat's btime. Assumes CLK_TCK = 100.
 func procUptime(procDir, name string, now time.Time) time.Duration {
@@ -467,28 +487,42 @@ func procUptime(procDir, name string, now time.Time) time.Duration {
 	if btime == 0 {
 		return 0
 	}
+	since := func(pid string) (time.Duration, bool) {
+		if !strings.EqualFold(strings.TrimSpace(readFile(filepath.Join(procDir, pid, "comm"))), name) {
+			return 0, false
+		}
+		s := readFile(filepath.Join(procDir, pid, "stat"))
+		i := strings.LastIndexByte(s, ')') // comm may hold spaces
+		if i < 0 {
+			return 0, false
+		}
+		f := strings.Fields(s[i+1:])
+		if len(f) < 20 {
+			return 0, false
+		}
+		ticks, err := strconv.ParseInt(f[19], 10, 64) // field 22 overall
+		if err != nil {
+			return 0, false
+		}
+		return now.Sub(time.Unix(btime, 0).Add(time.Duration(ticks) * 10 * time.Millisecond)), true
+	}
+	uptimePID.Lock()
+	defer uptimePID.Unlock()
+	if uptimePID.dir == procDir && uptimePID.name == name && uptimePID.pid != "" {
+		if d, ok := since(uptimePID.pid); ok {
+			return d
+		}
+	}
+	uptimePID.dir, uptimePID.name, uptimePID.pid = procDir, name, ""
 	ents, _ := os.ReadDir(procDir)
 	for _, e := range ents {
 		if _, err := strconv.Atoi(e.Name()); err != nil {
 			continue
 		}
-		if !strings.EqualFold(strings.TrimSpace(readFile(filepath.Join(procDir, e.Name(), "comm"))), name) {
-			continue
+		if d, ok := since(e.Name()); ok {
+			uptimePID.pid = e.Name()
+			return d
 		}
-		s := readFile(filepath.Join(procDir, e.Name(), "stat"))
-		i := strings.LastIndexByte(s, ')') // comm may hold spaces
-		if i < 0 {
-			continue
-		}
-		f := strings.Fields(s[i+1:])
-		if len(f) < 20 {
-			continue
-		}
-		ticks, err := strconv.ParseInt(f[19], 10, 64) // field 22 overall
-		if err != nil {
-			continue
-		}
-		return now.Sub(time.Unix(btime, 0).Add(time.Duration(ticks) * 10 * time.Millisecond))
 	}
 	return 0
 }
