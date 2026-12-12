@@ -80,3 +80,26 @@ func TestDoctorReportsGameFile(t *testing.T) {
 		t.Errorf("corrupt: %+v", c)
 	}
 }
+
+// busctl answers logind's CanHibernate for power menu packages.
+func TestDoctorReportsBusctl(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	row := func() check {
+		for _, c := range runChecks() {
+			if c.Name == "power menu: busctl" {
+				return c
+			}
+		}
+		return check{}
+	}
+	t.Setenv("PATH", t.TempDir())
+	if c := row(); c.Level != "warn" || !strings.Contains(c.Msg, "hibernate can't be offered in power menu packages") {
+		t.Fatalf("missing busctl: %+v", c)
+	}
+	bin := t.TempDir()
+	os.WriteFile(filepath.Join(bin, "busctl"), []byte("#!/bin/sh\n"), 0o755)
+	t.Setenv("PATH", bin)
+	if c := row(); c.Level != "ok" {
+		t.Fatalf("busctl found: %+v", c)
+	}
+}

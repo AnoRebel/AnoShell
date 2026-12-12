@@ -107,8 +107,9 @@ Scope {
     // Picked as the menu opens: a package edited meanwhile isn't swapped in mid-ceremony, and a
     // fallback lasts until the menu closes.
     property var entry: null
-    // Bound from the start so the registry has compile-checked the packages before the first open.
-    readonly property var _selectedMenu: PowerMenus.current
+    // Bound from the start so the registry has compile-checked the packages before the first open;
+    // with the built-in ring selected, the registry isn't created at all.
+    readonly property var _selectedMenu: (Config.options?.session?.powerMenu ?? "default") !== "default" ? PowerMenus.current : null
     on_SelectedMenuChanged: if (root._selectedMenu && root.canHibernate === "" && !hibernateQuery.running) hibernateQuery.running = true
     property bool fallback: false
     readonly property bool usePackage: !!root.entry && !root.fallback
@@ -132,6 +133,9 @@ Scope {
     property real intro: 0
     property bool _returning: false    // a cancelled ceremony running back
     property real _lastPress: 0
+    // A key or a press reached the menu since it opened (PowerMenuHost sets it): until then a
+    // package's own choose() is ignored, so it can't start an action by itself.
+    property bool _userInput: false
     // Turned back by Esc or a click until it ends; with confirmation off it just runs.
     readonly property bool cancellable: {
         const a = root.actions.find(x => x.key === root.chosen)
@@ -150,6 +154,7 @@ Scope {
             root._live = false
             root.fallback = false
             root.packageReady = false
+            root._userInput = false
             root.current = 0
             root.intro = 0
             root.entry = root._selectedMenu
@@ -178,10 +183,11 @@ Scope {
         if (root._holdingGame) { root._holdingGame = false; Game.hold(false) }
     }
     function pick(i) {
-        if (root.chosen === "" && i >= 0 && i < root.pkgActions.length) root.current = i
+        if (root.packageReady && root.chosen === "" && i >= 0 && i < root.pkgActions.length) root.current = i
     }
     function choose(key) {
-        if (!GlobalStates.sessionOpen || !root.usePackage) return
+        // Not ready yet, nothing is drawn (neither the package nor the ring): nothing to press.
+        if (!GlobalStates.sessionOpen || !root.usePackage || !root.packageReady) return
         // A double-click or a bounced key isn't a second press.
         const now = Date.now()
         if (now - root._lastPress < 400) return
@@ -199,6 +205,11 @@ Scope {
         riteAnim.duration = a.ceremony ? root.riteMs : 240
         console.log(`[power] ${a.ceremony ? "ceremony" : "beat"} ${key} ${riteAnim.duration} ms`)
         riteAnim.restart()
+    }
+    // ctx.choose(): a package's, honoured only after your own input.
+    function packageChoose(key) {
+        if (!root._userInput) { console.log(`[power] ignored ${key}: the package chose before any key or click`); return }
+        root.choose(key)
     }
     function clickCancel() {
         if (Date.now() - root._lastPress < 400) return // the click that chose isn't also a cancel
@@ -476,8 +487,9 @@ Scope {
         function toggle(): void { GlobalStates.sessionOpen = !GlobalStates.sessionOpen }
         function open(): void { GlobalStates.sessionOpen = true }
         function close(): void { GlobalStates.sessionOpen = false }
-        // A package's choose(), as a click would (the menu must be open on a package).
-        function choose(key: string): void { root.choose(key) }
+        // A choose(), as a key would (the menu must be open on a ready package).
+        // Tests only (ANOSHELL_POWER_DRYRUN=1): nothing else can start an action over IPC.
+        function choose(key: string): void { if (root.dryRun) root.choose(key) }
         function status(): string {
             return JSON.stringify({ open: GlobalStates.sessionOpen, menu: root.entry?.id ?? "default", fallback: root.fallback,
                 ring: GlobalStates.sessionOpen && !root.usePackage, ready: root.packageReady, chosen: root.chosen,

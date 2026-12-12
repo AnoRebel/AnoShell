@@ -11,7 +11,7 @@ mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/powermenus,state,data,cache,run}
 chmod 700 "$RIG/run"
 ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
 echo '{"onboarding":{"seen":true},"session":{"powerMenu":"stub"}}' > "$RIG/cfg/anoshell/config.json"
-for f in stub throw stall; do
+for f in stub throw stall slow eager; do
     rm -rf "$RIG/cfg/anoshell/powermenus/$f"
     cp -r "$ROOT/scripts/dev/fixtures/powermenu-$f" "$RIG/cfg/anoshell/powermenus/$f"
 done
@@ -138,6 +138,33 @@ wait_log '\[power\] run logout' 4 || fail "confirm off: logout didn't run"
 since | grep -q '\[power\] cancelled' && fail "confirm off: cancelled anyway"
 echo "ok: confirmation off runs after the ceremony"
 ipc config set session.confirmLogout true >/dev/null
+
+# 6. Before the package is ready (hidden, the ring isn't up either) keys do nothing.
+ipc config set session.powerMenu '"slow"' >/dev/null
+sleep 0.5
+open_menu
+wtype -s 500 -k Return -k o -k 2 # lands well before its 2 s
+sleep 0.3
+status | grep -q '"ready":false' || fail "slow: ready already ($(status)); the keys didn't land before it"
+for _ in $(seq 40); do status | grep -q '"ready":true' && break; sleep 0.05; done
+status | grep -q '"ready":true' || fail "slow: never ready"
+since | grep -qE '\[power\] (run|ceremony|beat)' && fail "slow: a key before ready acted: $(since | grep '\[power\]')"
+key Escape
+closed || fail "slow: Esc didn't close"
+echo "ok: keys before the package is ready do nothing"
+
+# 7. A package can't choose on its own; after a real key it can.
+ipc config set session.powerMenu '"eager"' >/dev/null
+sleep 0.5
+open_menu
+sleep 1.6 # past its own 1 s try
+since | grep -qE '\[power\] (run|ceremony|beat)' && fail "eager: a package chose with no input: $(since | grep '\[power\]')"
+status | grep -q '"chosen":""' || fail "eager: $(status)"
+key Right # input; the package answers with choose("lock")
+wait_log '\[power\] run lock' 2 || fail "eager: its choose after a key was ignored"
+since | grep -q '\[power\] ceremony shutdown' && fail "eager: shutdown started"
+closed || fail "eager: menu stayed open"
+echo "ok: a package's own choose needs your input first"
 
 # No QML warnings from the files this touches (the fixtures' own throws are on purpose).
 if grep -E 'SessionScreen\.qml|PowerMenu(Host|Context|s)\.qml|powertest' "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError' | grep -v 'on purpose'; then

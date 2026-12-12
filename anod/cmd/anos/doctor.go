@@ -225,6 +225,12 @@ func runChecks() []check {
 			add("fail", "required: "+b, "not found in PATH")
 		}
 	}
+	// The power menu asks logind's CanHibernate through busctl (modules/session/SessionScreen.qml).
+	if have("busctl") {
+		add("ok", "power menu: busctl", "found")
+	} else {
+		add("warn", "power menu: busctl", "not found: hibernate can't be offered in power menu packages")
+	}
 
 	// Shell and daemon.
 	if res, err := shellCall("compositor", "status"); err == nil {

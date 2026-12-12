@@ -1,0 +1,8 @@
+{
+  "id": "slow",
+  "name": "Power test slow",
+  "description": "Test fixture for scripts/dev/test-powermenu.sh: ready only after 2 s; keys before that must do nothing.",
+  "author": "AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml"
+}

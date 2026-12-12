@@ -24,7 +24,7 @@ FocusScope {
         intro: host.menu.intro
         world: host.world
         onReadied: if (!host.ready && host.url !== "") { host.ready = true; host.menu.packageReady = true }
-        onChooseRequested: key => host.menu.choose(key)
+        onChooseRequested: key => host.menu.packageChoose(key) // only after a key or click of yours
         onCancelRequested: host.menu.cancel()
         onCloseRequested: host.menu.close()
         onPickRequested: index => host.menu.pick(index)
@@ -60,10 +60,19 @@ FocusScope {
         onPressed: host.menu.clickCancel()
     }
 
+    // Marks your presses (see packageChoose) and lets them through to the package.
+    MouseArea {
+        anchors.fill: parent
+        z: 101
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse => { host.menu._userInput = true; mouse.accepted = false }
+    }
+
     // The keys stay with the shell (Esc is the window's Shortcut).
     Keys.onPressed: event => {
         event.accepted = true
         if (event.isAutoRepeat) return // holding a key never chooses
+        host.menu._userInput = true
         const acts = host.menu.pkgActions
         const n = acts.length
         const k = event.key

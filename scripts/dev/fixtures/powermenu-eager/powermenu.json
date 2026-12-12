@@ -1,0 +1,8 @@
+{
+  "id": "eager",
+  "name": "Power test eager",
+  "description": "Test fixture for scripts/dev/test-powermenu.sh: calls ctx.choose on its own; the shell ignores that until you press a key or click.",
+  "author": "AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml"
+}
