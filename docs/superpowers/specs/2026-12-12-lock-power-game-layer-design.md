@@ -93,7 +93,7 @@ around 410 MB in the test rig and must stay well under his).
 1. **Chosen: game engine in anod, each design as its own package.** Real
    accounting across shell restarts and crashes, atomic saves in one
    process, reuse of anod's existing samplers; lock screens and power menus
-   load one at a time with a fallback. Cost: 17 + 16 packages to port and a
+   load one at a time with a fallback. Cost: 17 + 18 packages to port and a
    new package type.
 2. Everything in the shell, like his. Faster to port, but time counts only
    while the shell runs, progress can be lost on a crash, and it duplicates
@@ -216,4 +216,4 @@ My calls (the user can override):
 - XP amounts beyond the hourly rate and the anti-farming rule.
 - How each of his themes' extra visuals map onto our `ctx`; where one uses
   something we don't have, a sensible real substitute.
-- Order of porting the 17 + 16 designs, and how many per wave.
+- Order of porting the 17 + 18 designs, and how many per wave.
