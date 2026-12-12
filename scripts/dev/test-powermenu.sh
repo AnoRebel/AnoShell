@@ -1,16 +1,32 @@
 #!/usr/bin/env bash
 # Rig test for power menu packages (services/PowerMenus.qml, modules/session/PowerMenuHost.qml).
-# A headless sway with its own shell and XDG dirs. ANOSHELL_POWER_DRYRUN=1 makes every action a log
-# line ("[power] run <key>"): nothing suspends, locks, logs out, reboots or shuts down. The script
-# refuses to go on unless the shell confirms dry-run first. Keys go to the rig's compositor only.
-# Run: bash scripts/dev/test-powermenu.sh   (RIG=<dir> keeps the rig's files and logs there)
+# A headless sway with its own shell, XDG dirs, D-Bus session (no media from yours), HOME (a stub
+# avatar), USER "tester", a generated wallpaper, /etc/hostname "mainframe", TZ=UTC and anod replaced
+# by ANOSHELL_GAME_STUB. ANOSHELL_POWER_DRYRUN=1 makes every action a log line ("[power] run <key>"):
+# nothing suspends, locks, logs out, reboots or shuts down. The script refuses to go on unless the
+# shell confirms dry-run first. Keys go to the rig's compositor only.
+# Run: bash scripts/dev/test-powermenu.sh [id...]   (RIG=<dir> keeps the rig's files and logs there)
+#   no ids: the fixture checks (scripts/dev/fixtures/powermenu-*), then every bundled package;
+#   ids: only those packages. Per package: it's ready within the host's 3 s, has 6 actions
+#   (ANOSHELL_POWER_HIBERNATE=no: 5), the arrows move the lit action, R starts the reboot ceremony
+#   and Esc turns it back (nothing runs), H starts hibernate's (with 5 actions H does nothing),
+#   and P's ceremony ends in a logged "[power] run shutdown". Shots: $RIG/<id>.png (open, the second
+#   action lit), $RIG/<id>-rite.png (shut down's ceremony at ~85%), $RIG/<id>-end.png (after it ran);
+#   SHOTS=1 also writes powermenus/<id>/preview.webp (WAIT=<s> before the shot, default 3).
+#   QSG_RENDER_TIMING=1 logs frame times; each package's part of qs.log starts "[powertest] package <id>".
 set -euo pipefail
+# Its own D-Bus session, so no player from yours shows in a shot.
+[[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session -- bash "$0" "$@"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RIG="${RIG:-$(mktemp -d)}"
-mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/powermenus,state,data,cache,run}
+mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/powermenus,state,data,cache,run,home}
 chmod 700 "$RIG/run"
 ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
-echo '{"onboarding":{"seen":true},"session":{"powerMenu":"stub"}}' > "$RIG/cfg/anoshell/config.json"
+[[ -f "$RIG/wall.png" ]] || magick -size 1920x1080 -seed 7 plasma:"#2b4a6f"-"#c98a5a" -blur 0x18 "$RIG/wall.png"
+[[ -f "$RIG/home/.face" ]] || magick -size 256x256 xc:"#5b7fa8" -gravity center -fill white -pointsize 150 -annotate 0 T "png:$RIG/home/.face"
+FIRST=stub; [[ $# -gt 0 ]] && FIRST=$1
+printf '{"onboarding":{"seen":true},"session":{"powerMenu":"%s"},"background":{"wallpaperPath":"%s"}}\n' "$FIRST" "$RIG/wall.png" > "$RIG/cfg/anoshell/config.json"
+echo mainframe > "$RIG/hostname"
 for f in stub throw stall slow eager; do
     rm -rf "$RIG/cfg/anoshell/powermenus/$f"
     cp -r "$ROOT/scripts/dev/fixtures/powermenu-$f" "$RIG/cfg/anoshell/powermenus/$f"
@@ -18,9 +34,12 @@ done
 printf 'output HEADLESS-1 resolution 1920x1080 position 0,0\ndefault_border none\n' > "$RIG/sway.conf"
 
 export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
+export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
 export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
-export ANOSHELL_POWER_DRYRUN=1
-unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK ANOSHELL_GAME_STUB
+export ANOSHELL_POWER_DRYRUN=1 ANOSHELL_POWER_HIBERNATE="${ANOSHELL_POWER_HIBERNATE:-yes}"
+# The rig can't grab the screen (no render device): the wallpaper stands in for the desktop (dry run only).
+export ANOSHELL_POWER_WORLD="file://$RIG/wall.png"
+unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
 SWAY="" QS=""
 cleanup() { for p in $QS $SWAY; do kill "$p" 2>/dev/null || true; done; }
@@ -33,8 +52,14 @@ for _ in $(seq 100); do [[ -S "$RIG/run/wayland-1" ]] && break; sleep 0.1; done
 [[ -S "$RIG/run/wayland-1" ]] || fail "sway didn't start"
 ln -sf "$RIG/run/wayland-1" "$RIG/run/wayland-rig"
 
+cat > "$RIG/game-stub.json" <<'JSON'
+{"profile":{"state":{"xp":280,"level":2,"rank":"ROOKIE","nextLevelXP":300,"streak":4,"bestStreak":6,"bestKps":7.2,"unlocks":31,"trophies":[]},
+  "catalog":[],"live":{"hp":80,"mp":60,"stamina":-1,"hpSource":"battery","lives":3,"maxLives":3,"unlockTime":600,"class":"Arch · sway","equipment":[]},
+  "user":{"name":"tester","realName":"","avatar":""}},"unlockDelayMs":0}
+JSON
 : > "$RIG/qs.log"
-setsid qs -c ano >>"$RIG/qs.log" 2>&1 &
+# /etc/hostname reads "mainframe" for the shell (a private mount namespace): no real host name in a shot.
+ANOSHELL_GAME_STUB="$RIG/game-stub.json" setsid unshare -rm sh -c 'mount --bind "$1" /etc/hostname && exec qs -c ano' sh "$RIG/hostname" >>"$RIG/qs.log" 2>&1 &
 QS=$!
 ipc() { qs ipc --pid "$QS" call "$@"; }
 for _ in $(seq 200); do ipc session status >/dev/null 2>&1 && break; sleep 0.1; done
@@ -57,6 +82,7 @@ open_menu() { mark; ipc session open >/dev/null; }
 key() { wtype -s 500 -k "$1"; }
 closed() { for _ in $(seq 40); do status | grep -q '"open":false' && return 0; sleep 0.05; done; return 1; }
 
+fixtures() {
 # 1. The stub package loads with ctx; reboot's ceremony (asked 9999 ms, capped at 2500); Esc at
 #    about half way turns it back and nothing runs.
 open_menu
@@ -166,8 +192,101 @@ since | grep -q '\[power\] ceremony shutdown' && fail "eager: shutdown started"
 closed || fail "eager: menu stayed open"
 echo "ok: a package's own choose needs your input first"
 
+}
+
+# Timing limits scale with the host's load (as test-lockscreens.sh): ANOSHELL_TEST_SLACK, else the
+# 1-minute load average per CPU, at least 1, at most 4.
+set_slack() {
+    SLACK="${ANOSHELL_TEST_SLACK:-$(awk -v n="$(nproc)" '{ s = $1 / n; print (s < 1 ? 1 : s > 4 ? 4 : s) }' /proc/loadavg)}"
+}
+slack() { awk -v x="$1" -v s="$SLACK" 'BEGIN { printf "%d", x * s + 0.5 }'; }
+field() { status | grep -o "\"$1\":[^,}]*" | cut -d: -f2- | tr -d '"'; }
+now_ms() { date +%s%3N; }
+# The rig's software renderer can take ~0.5 s a frame on shader-heavy packages, and a key from a new
+# wtype (a new virtual keyboard) is then sometimes lost: keys that must land are checked and sent
+# once more, never more.
+key_until() { # key_until <key> <field> <value>
+    key "$1"
+    for _ in $(seq "$(slack 20)"); do [[ "$(field "$2")" == "$3" ]] && return 0; sleep 0.05; done
+    echo "note: $id: re-pressed $1"; key "$1"
+    for _ in $(seq "$(slack 30)"); do [[ "$(field "$2")" == "$3" ]] && return 0; sleep 0.05; done
+    return 1
+}
+
+package() {
+    local id=$1 t0 ms n ceremony
+    set_slack
+    [[ -f "$ROOT/powermenus/$id/powermenu.json" ]] || fail "$id: no powermenus/$id/powermenu.json"
+    ipc config set session.powerMenu "\"$id\"" >/dev/null
+    sleep 0.5
+    echo "[powertest] package $id" >> "$RIG/qs.log"
+    open_menu
+    t0=$(now_ms)
+    for _ in $(seq 70); do [[ "$(field ready)" == true ]] && break; sleep 0.05; done
+    ms=$(( $(now_ms) - t0 ))
+    [[ "$(field ready)" == true ]] || fail "$id: not ready within 3.5 s: $(status)"
+    [[ "$(field menu)" == "$id" && "$(field fallback)" == false ]] || fail "$id: $(status)"
+    since | grep -q '\[power\] fallback' && fail "$id: fell back"
+    n=$(status | grep -o '"actions":\[[^]]*\]' | grep -o '"[a-z]*"' | grep -vc actions)
+    if [[ "$ANOSHELL_POWER_HIBERNATE" == yes ]]; then [[ "$n" == 6 ]] || fail "$id: $n actions, want 6"
+    else [[ "$n" == 5 ]] || fail "$id: $n actions, want 5"; fi
+    sleep "${WAIT:-3}" # the intro (the rig draws slowly)
+    # The arrows move the lit action (the shell's keys; the package follows ctx.current).
+    key_until Right current 1 || fail "$id: Right didn't move to 1 ($(status))"
+    key_until Right current 2 || fail "$id: Right didn't move to 2"
+    key_until Left current 1 || fail "$id: Left didn't move back to 1"
+    sleep 1
+    grim "$RIG/$id.png" || fail "$id: grim failed"
+    if [[ "${SHOTS:-}" == 1 ]]; then
+        if command -v cwebp >/dev/null; then cwebp -quiet -q 85 "$RIG/$id.png" -o "$ROOT/powermenus/$id/preview.webp"
+        else magick "$RIG/$id.png" -quality 85 "$ROOT/powermenus/$id/preview.webp"; fi || fail "$id: preview.webp not written"
+    fi
+    # R: reboot's ceremony; Esc turns it back and nothing runs.
+    mark
+    key_until r chosen reboot || fail "$id: R didn't start reboot's ceremony"
+    key Escape
+    wait_log '\[power\] cancelled reboot' 3 || fail "$id: Esc didn't turn the ceremony back"
+    sleep 2.6
+    since | grep -q '\[power\] run' && fail "$id: an action ran after cancel"
+    [[ "$(field open)" == true ]] || fail "$id: cancel closed the menu"
+    # H: hibernate, the sixth slot.
+    mark
+    if [[ "$n" == 6 ]]; then
+        key_until h chosen hibernate || fail "$id: H didn't start hibernate's ceremony"
+        key Escape
+        wait_log '\[power\] cancelled hibernate' 3 || fail "$id: Esc didn't turn hibernate back"
+        sleep 2.6
+        since | grep -q '\[power\] run' && fail "$id: an action ran after cancel"
+    else
+        key h
+        sleep 1.5
+        since | grep -qE '\[power\] (ceremony|beat|run)' && fail "$id: H acted with 5 actions"
+    fi
+    # P: shut down's ceremony runs to its end (dry run: logged); a shot near its end, and its last
+    # frame stays as the menu closes.
+    mark
+    key_until p chosen shutdown || fail "$id: P didn't start shut down's ceremony"
+    ceremony=$(since | grep -o '\[power\] ceremony shutdown [0-9]* ms' | grep -o '[0-9]*' | head -1)
+    [[ -n "$ceremony" ]] || fail "$id: no ceremony logged"
+    for _ in $(seq 100); do awk -v r="$(field rite)" 'BEGIN { exit !(r >= 0.85) }' && break; sleep 0.02; done
+    grim "$RIG/$id-rite.png" || fail "$id: grim failed"
+    wait_log '\[power\] run shutdown' 6 || fail "$id: shut down didn't run after its ceremony"
+    sleep 0.15
+    grim "$RIG/$id-end.png" || fail "$id: grim failed"
+    closed || fail "$id: the menu stayed open"
+    echo "ok: $id ready in $ms ms, $n actions, arrows, R cancelled, H $([[ "$n" == 6 ]] && echo cancelled || echo ignored), P ran (ceremony $ceremony ms)"
+}
+
+if [[ $# -eq 0 ]]; then
+    fixtures
+    set -- $(cd "$ROOT/powermenus" && ls -d */ 2>/dev/null | tr -d /)
+fi
+grim "$RIG/desktop.png" || true # the desktop the packages grab (for comparing shots)
+for id in "$@"; do package "$id"; done
+
 # No QML warnings from the files this touches (the fixtures' own throws are on purpose).
-if grep -E 'SessionScreen\.qml|PowerMenu(Host|Context|s)\.qml|powertest' "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError' | grep -v 'on purpose'; then
+if grep -E 'SessionScreen\.qml|PowerMenu(Host|Context|s)\.qml|powertest|modules/session/dh/|powermenus/|lockscreens/' "$RIG/qs.log" \
+    | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined' | grep -v 'on purpose'; then
     fail "QML warnings above"
 fi
 echo "PASS"

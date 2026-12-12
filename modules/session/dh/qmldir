@@ -1,0 +1,6 @@
+module qs.modules.session.dh
+DhMenu 1.0 DhMenu.qml
+PowerScene 1.0 PowerScene.qml
+PowerHit 1.0 PowerHit.qml
+PowerAvatar 1.0 PowerAvatar.qml
+PowerGrade 1.0 PowerGrade.qml

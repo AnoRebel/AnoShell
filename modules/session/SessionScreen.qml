@@ -110,7 +110,13 @@ Scope {
     // Bound from the start so the registry has compile-checked the packages before the first open;
     // with the built-in ring selected, the registry isn't created at all.
     readonly property var _selectedMenu: (Config.options?.session?.powerMenu ?? "default") !== "default" ? PowerMenus.current : null
-    on_SelectedMenuChanged: if (root._selectedMenu && root.canHibernate === "" && !hibernateQuery.running) hibernateQuery.running = true
+    on_SelectedMenuChanged: if (root._selectedMenu && root.canHibernate === "" && !hibernateQuery.running) {
+        // Tests (dry run only): ANOSHELL_POWER_HIBERNATE=yes|no stands in for logind's answer, so a
+        // package's five- and six-slot layouts can both be checked on any machine.
+        const forced = root.dryRun ? Quickshell.env("ANOSHELL_POWER_HIBERNATE") : ""
+        if (forced === "yes" || forced === "no") root.canHibernate = forced
+        else hibernateQuery.running = true
+    }
     property bool fallback: false
     readonly property bool usePackage: !!root.entry && !root.fallback
     // From an open until its windows are gone after the outro: the package stays loaded that long.
@@ -392,7 +398,9 @@ Scope {
                 anchors.fill: parent
                 menu: root
                 url: sessionWindow.packageHere ? root.entry.url : ""
-                world: sessionWindow.worldShot?.url?.toString() ?? ""
+                // Tests (dry run only): ANOSHELL_POWER_WORLD=<image> stands in for the grab, which a
+                // headless rig can't make (no render device), so packages' shots show a desktop.
+                world: sessionWindow.worldShot?.url?.toString() || (root.dryRun ? Quickshell.env("ANOSHELL_POWER_WORLD") ?? "" : "")
                 focus: GlobalStates.sessionOpen && root.usePackage
             }
 
@@ -493,6 +501,7 @@ Scope {
         function status(): string {
             return JSON.stringify({ open: GlobalStates.sessionOpen, menu: root.entry?.id ?? "default", fallback: root.fallback,
                 ring: GlobalStates.sessionOpen && !root.usePackage, ready: root.packageReady, chosen: root.chosen,
+                current: root.current, actions: root.pkgActions.map(a => a.key),
                 rite: Math.round(root.rite * 100) / 100, dryRun: root.dryRun })
         }
     }

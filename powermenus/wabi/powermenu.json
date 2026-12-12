@@ -1,0 +1,9 @@
+{
+  "id": "wabi",
+  "name": "Wabi-sabi",
+  "description": "The desktop fades to an old print on washi and a paper card rests in the middle with a brushed character for each action under this week's micro-season; pointing draws an ensō round one, choosing closes it, cracks it and mends it with gold. Palette, calendar, serif (Noto Serif JP, OFL, cut down) and ensō are the Ensō lock screen's, loaded from lockscreens/wabisabi. His brush face, Yuji Syuku (OFL), comes with this package, cut to the characters it brushes (three rare kō characters it lacks fall back to another font). With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s (his was 3 s), and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

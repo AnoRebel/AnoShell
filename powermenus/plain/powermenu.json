@@ -1,0 +1,9 @@
+{
+  "id": "plain",
+  "name": "Plain",
+  "description": "His power menu without a desktop theme: the desktop drawn back behind a frosted veil in the shell's colours, you at the top, the actions as tiles that turn round when lit; a chosen one grows to fill the screen and says what it's doing. Uses the shell's colours, icons, labels and font. The uptime is read from /proc/uptime. With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s, and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

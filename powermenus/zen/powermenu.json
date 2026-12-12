@@ -1,0 +1,9 @@
+{
+  "id": "zen",
+  "name": "Still",
+  "description": "Minimal: the desktop goes soft and pale behind frosted paper, one thin circle breathes with the time inside it, and a pebble on it rolls round to the word you point at; choosing is a long exhale to a few parting words. Ink and paper are the shell's colours. His Adwaita Sans (OFL, cut to Latin) comes from the Still lock screen's shared fonts. The breathing stops after 25 s without input. With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s (his was 2.6 s), and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}
