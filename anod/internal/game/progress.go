@@ -44,13 +44,15 @@ type State struct {
 	BootID        string   `json:"bootId"`
 	PacmanOffset  int64    `json:"pacmanOffset"`
 
-	Day         string  `json:"day"`        // local day AddActive last counted
-	DaySeconds  int     `json:"daySeconds"` // active seconds on Day
-	StreakDay   string  `json:"streakDay"`  // last day that reached 30 min
-	BonusDay    string  `json:"bonusDay"`   // last day the daily unlock bonus was paid
-	XPRemainder float64 `json:"xpRemainder"`
-	PaidDay     string  `json:"paidDay"`   // day PaidCount refers to
-	PaidCount   int     `json:"paidCount"` // unlocks that paid XP on PaidDay
+	Day         string         `json:"day"`        // local day AddActive last counted
+	DaySeconds  int            `json:"daySeconds"` // active seconds on Day
+	StreakDay   string         `json:"streakDay"`  // last day that reached 30 min
+	BonusDay    string         `json:"bonusDay"`   // last day the daily unlock bonus was paid
+	XPRemainder float64        `json:"xpRemainder"`
+	PaidDay     string         `json:"paidDay"`   // day PaidCount refers to
+	PaidCount   int            `json:"paidCount"` // unlocks that paid XP on PaidDay
+	EventDay    string         `json:"eventDay"`  // day EventPaid refers to
+	EventPaid   map[string]int `json:"eventPaid"` // events that paid XP on EventDay, by kind
 }
 
 // Attempt describes one successful unlock.
@@ -395,6 +397,10 @@ func (s *Store) Unlock(a Attempt) (Reward, error) {
 // eventXP is what a finished to-do, focus session or update is worth.
 var eventXP = map[string]int{"todo": 10, "focus": 25, "update": 40, "boot": 0, "uptime_week": 0, "inbox_zero": 0}
 
+// eventPaidPerDay caps the events that pay XP per local day (no farming by
+// ticking a to-do on and off); later ones still count for trophies.
+var eventPaidPerDay = map[string]int{"todo": 10, "focus": 16}
+
 // Event books a real-machine event: "todo", "focus", "update" or "boot". The
 // trophy-only kinds "uptime_week" and "inbox_zero" are accepted too.
 func (s *Store) Event(kind string) (State, error) {
@@ -407,6 +413,16 @@ func (s *Store) Event(kind string) (State, error) {
 	xp, ok := eventXP[kind]
 	if !ok {
 		return st, fmt.Errorf("game: unknown event %q", kind)
+	}
+	if limit, capped := eventPaidPerDay[kind]; capped {
+		if today := dayKey(s.now()); st.EventDay != today || st.EventPaid == nil {
+			st.EventDay, st.EventPaid = today, map[string]int{}
+		}
+		if st.EventPaid[kind] >= limit {
+			xp = 0
+		} else {
+			st.EventPaid[kind]++
+		}
 	}
 	st.XP += xp
 	switch kind {

@@ -214,3 +214,39 @@ func TestZeroLockedAtPaysNothing(t *testing.T) {
 		t.Fatalf("%+v %v", r, st.Trophies)
 	}
 }
+
+// eventCapTest: n paid events of kind a day, then 0 XP but still counted; paid again the next day.
+func eventCapTest(t *testing.T, kind string, n int, count func(State) int) {
+	s, c := newStore(t, noon)
+	xp := func() int { st, _ := s.Load(); return st.XP }
+	for i := 0; i < n; i++ {
+		before := xp()
+		if _, err := s.Event(kind); err != nil {
+			t.Fatal(err)
+		}
+		if xp() <= before {
+			t.Fatalf("%s %d paid nothing", kind, i+1)
+		}
+	}
+	before := xp()
+	st, _ := s.Event(kind)
+	if st.XP != before || xp() != before {
+		t.Fatalf("%s %d paid: %d -> %d", kind, n+1, before, xp())
+	}
+	if count(st) != n+1 {
+		t.Fatalf("%s counted %d, want %d", kind, count(st), n+1)
+	}
+	c.t = c.t.AddDate(0, 0, 1)
+	before = xp()
+	if _, err := s.Event(kind); err != nil || xp() <= before {
+		t.Fatalf("%s next day did not pay", kind)
+	}
+}
+
+func TestTodoXPCappedPerDay(t *testing.T) {
+	eventCapTest(t, "todo", 10, func(st State) int { return st.Todos })
+}
+
+func TestFocusXPCappedPerDay(t *testing.T) {
+	eventCapTest(t, "focus", 16, func(st State) int { return st.Focus })
+}

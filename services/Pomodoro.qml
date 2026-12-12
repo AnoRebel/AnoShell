@@ -72,7 +72,8 @@ Singleton {
         onTriggered: {
             if (root.remaining > 0) root.remaining--
             else {
-                if (root.phase === "focus") Game.event("focus") // ran to the end (skip() doesn't count)
+                // Ran to the end (skip() doesn't count) and was a real session (≥ 15 min).
+                if (root.phase === "focus" && root.phaseLength >= 15 * 60) Game.event("focus")
                 root._next()
             }
         }

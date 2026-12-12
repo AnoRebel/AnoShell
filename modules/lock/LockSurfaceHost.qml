@@ -28,6 +28,7 @@ FocusScope {
         if (host.fallback) return
         console.warn(`[lock] ${host.entry?.id ?? "?"}: ${why}; using the built-in lock screen`)
         host.fallback = true
+        host.ctx.fellBack() // its wantOutro/wantReward no longer apply
     }
 
     // ctx is set as the package is created (setSource), so its bindings and

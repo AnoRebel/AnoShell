@@ -93,6 +93,8 @@ Singleton {
             Anod.call("game.unlock", attempt, (r, err) => { if (root._unlockCb === cb) root._finish(r) }, 5000)
         }
     }
+    // Forget the pending unlock's callback without calling it (its asker went away).
+    function cancelUnlock() { root._unlockCb = null; unlockLimit.stop(); stubDelay.stop() }
     function _finish(r) {
         const cb = root._unlockCb
         root._unlockCb = null

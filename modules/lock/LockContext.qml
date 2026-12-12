@@ -53,6 +53,7 @@ QtObject {
     signal rewardRequested(int ms)     // the host's; lock screens call wantReward()
     signal rewardSkipRequested()       // the host's; lock screens call skipReward()
     signal rewardDone()                // the reward read-out is over (the lock goes now)
+    signal fellBack()                  // the host's: the package was dropped for the built-in lock screen
 
     function submit(password) {
         if (typeof password !== "string" || password.length === 0 || ctx.busy) return

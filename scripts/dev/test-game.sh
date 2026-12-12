@@ -90,8 +90,19 @@ echo "ok: a key skips the read-out ($ms ms)"
 # 3. A lock screen that never asked (the built-in one): no hold, no read-out.
 preview_submit default
 wait_log '\[lock\] released' 2 || fail "built-in: not released"
-since | grep -q '\[lock\] reward' && fail "built-in: a reward line though it never asked"
+since | grep -q '\[lock\] reward ' && fail "built-in: a reward line though it never asked"
 echo "ok: built-in lock screen, no read-out"
+
+# 3b. A package that asked for the read-out, then dropped for the built-in one (Ctrl+Shift+Escape,
+#     like a failed ready check): its request goes with it, so no invisible hold.
+open_preview rewardtest
+wtype -s 500 -M ctrl -M shift -k Escape -m shift -m ctrl
+wait_log 'using the built-in lock screen' 2 || fail "fallback: the package wasn't dropped"
+type_password
+wait_log '\[lock\] released' 2 || fail "fallback: not released"
+since | grep -q '\[lock\] reward ' && fail "fallback: the dropped package's reward request still applied"
+ms=$(released_ms); [[ -n "$ms" && "$ms" -lt 200 ]] || fail "fallback: held ${ms:-?} ms"
+echo "ok: a dropped package's request doesn't hold the built-in one ($ms ms)"
 
 # 4. A stub slower than 300 ms: the read-out is skipped.
 stub 400

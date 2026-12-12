@@ -155,29 +155,36 @@ Scope {
         root._offerReward(root.rewardMs, root._attempt(), false, shown => shown ? root._unlocked() : root._release())
     }
     // done(shown) once the read-out is over or skipped. A preview passes no attempt and earns nothing.
+    // Each offer has its own number (_rewardGen): a late or stale answer (a closed preview's, one
+    // Game cut short) finds a newer number and does nothing, so it can never eat this one's release.
+    property int _rewardGen: 0
     function _offerReward(wantMs, attempt, preview, done) {
+        const gen = ++root._rewardGen
         const hold = wantMs > 0 && AnimationConfig.transitions && !AnimationConfig.reducedMotion
         if (!hold) {
-            if (!preview) Game.unlock(attempt, () => {}, false)
             if (wantMs > 0) console.log("[lock] reward skipped (animations off or reduced)")
-            done(false)
+            done(false) // the release first: the report below can't hold it up
+            if (!preview) { try { Game.unlock(attempt, () => {}, false) } catch (e) { console.warn(`[lock] game.unlock: ${e}`) } }
             return
         }
         root._rewardWait = true
         root._rewardDone = done
-        rewardCap.restart()
-        Game.unlock(attempt, r => {
-            if (!root._rewardWait) return
+        rewardCap.gen = gen
+        rewardCap.restart() // started before asking: releases even if Game never calls back
+        const answer = r => {
+            if (gen !== root._rewardGen || !root._rewardWait) return
             root._rewardWait = false
             if (!r) { rewardCap.stop(); root._rewardDone = null; console.log("[lock] reward skipped (no reward from anod within 300 ms)"); done(false); return }
             root.reward = r
             rewardTimer.interval = Math.max(preview ? 0 : root.outroMs, wantMs)
             rewardTimer.restart()
             console.log(`[lock] reward shown (+${r.xp ?? 0} XP, up to ${rewardTimer.interval} ms)`)
-        }, preview)
+        }
+        try { Game.unlock(attempt, answer, preview) } catch (e) { console.warn(`[lock] game.unlock: ${e}`); answer(null) }
     }
     function _endReward() {
         if (!root.reward) return
+        root._rewardGen++
         rewardTimer.stop()
         rewardCap.stop()
         const done = root._rewardDone
@@ -188,6 +195,8 @@ Scope {
     }
     // Drop a read-out without its done (the preview closed, or a real lock starting under it).
     function _cancelReward() {
+        root._rewardGen++
+        Game.cancelUnlock()
         rewardTimer.stop(); rewardCap.stop()
         root._rewardWait = false; root._rewardDone = null; root._successAt = 0
         if (root.reward) { root.reward = null; root.rewardEnded() }
@@ -196,11 +205,14 @@ Scope {
     // Whatever happens (Game never answering, a package misbehaving), the lock goes by 3.5 s.
     Timer {
         id: rewardCap
+        property int gen: 0
         interval: 3500
         onTriggered: {
+            if (rewardCap.gen !== root._rewardGen) return
             if (root.reward) { root._endReward(); return }
             if (!root._rewardWait) return
             root._rewardWait = false
+            root._rewardGen++
             console.warn("[lock] reward: no answer; releasing")
             const done = root._rewardDone
             root._rewardDone = null
@@ -484,6 +496,8 @@ Scope {
                     onOutroRequested: ms => root.outroMs = Math.min(600, Math.max(root.outroMs, ms))
                     onRewardRequested: ms => root.rewardMs = Math.min(3000, Math.max(root.rewardMs, ms))
                     onRewardSkipRequested: root._endReward()
+                    // The built-in lock screen asks for neither (one screen falling back is enough).
+                    onFellBack: { root.outroMs = 0; root.rewardMs = 0 }
                 }
                 Connections { target: auth; function onFailed() { lockHost.ctx.failed() } }
                 Connections { target: root; function onRewardEnded() { lockHost.ctx.rewardDone() } }
@@ -578,10 +592,15 @@ Scope {
                         })
                     }
                     onRewardRequested: ms => root.previewRewardMs = Math.min(3000, Math.max(root.previewRewardMs, ms))
+                    onFellBack: root.previewRewardMs = 0
                     onRewardSkipRequested: root._endReward()
                 }
                 Connections { target: root; function onRewardEnded() { previewHost.ctx.rewardDone() } }
-                Keys.onEscapePressed: LockScreens.endPreview()
+                // Ctrl+Shift+Escape goes on to the host (switch to the built-in lock screen, as when locked).
+                Keys.onEscapePressed: event => {
+                    if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) event.accepted = false
+                    else LockScreens.endPreview()
+                }
             }
         }
         Rectangle {
