@@ -1,0 +1,9 @@
+{
+  "id": "xianxia",
+  "name": "Cave Abode",
+  "description": "The desktop sinks into an ink-wash night and paper talismans hang from a cinnabar cord across the cave, each brushed with its seal: 封 seal the abode, 眠 rest, 离 leave the mountain, 轮 rebirth, 寂 nirvana. Pointed at, a talisman wakes with spirit light; chosen, it slips its string, floats to the middle and burns up from the foot, its seal left hanging in the dark as gold light while the world dissolves into ink. Hibernate is 关 closed-door cultivation (his menu had five talismans; this one is AnoShell's). Palette, fonts (Noto Serif, Noto Serif SC; OFL) and lore (the double-hour, the realms) are the Sealed Cave Abode lock screen's, loaded from lockscreens/xianxia; his brush face Ma Shan Zheng (OFL) is bundled here, cut to the characters the scene brushes; the night and talisman shaders are his. The realm is anod's level (left out without it); his tertiary tint is the shell's. The mist, motes and sway stop after 25 s without input. With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s (his was 2.8 s), and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). It loads those from ../../lockscreens/xianxia by relative path, so it only works inside the AnoShell tree: a copy under ~/.config/anoshell/powermenus can't find them and the built-in ring opens instead. Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

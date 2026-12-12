@@ -1,0 +1,9 @@
+{
+  "id": "abyss",
+  "name": "Abyss",
+  "description": "The desktop goes under, sunk as deep as the hour, and the boat's engine order telegraph stands in the middle: a brass drum with its orders round the face (Seal hatch, Hold depth, Surface, Dive again, Abandon ship) and a handle that swings to whichever you point at, the depth tape and the boat's readings either side. Choosing rings the order (the handle thrown back and forth, the engine room's pointer answering) and the boat does it: surfacing into the light, or flooding into the dark. Hibernate is Lay up, the boat surfacing to be laid up in the yard till spring (his telegraph had five orders; this one is AnoShell's, and the orders share the face equally). Palette, fonts (Michroma, B612, B612 Mono; OFL), depth tape and flood are the Bathysphere lock screen's, loaded from lockscreens/abyss; the sunken desktop shader is his. Submerged time is the uptime; the rank is anod's level (left out without it); the builder's plate names the machine (its host name). Nothing moves after the handle settles. With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s (his was 3.2 s), and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). It loads those from ../../lockscreens/abyss by relative path, so it only works inside the AnoShell tree: a copy under ~/.config/anoshell/powermenus can't find them and the built-in ring opens instead. Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

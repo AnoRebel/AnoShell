@@ -1,0 +1,9 @@
+{
+  "id": "hud",
+  "name": "HUD",
+  "description": "The game is paused: the desktop freezes behind a dark, drained pause screen with the HUD's dot grid and corner brackets, a pause menu with a blinking cursor runs down the left (Resume, then Lock, Sleep, Quit to title, Restart, Quit game, each with the shell's key) and your player card stands on the right: level, rank, XP, playtime (the uptime), streak and trophies. Choosing plays the arcade's last screens: GAME OVER for a shutdown, a CONTINUE? countdown for a restart, Player 1 has left the game for a log out. Hibernate is its own row and screen, SAVE GAME, written to disk (his menu had five rows; this one is AnoShell's). Self-contained: the chamfered frame and corner brackets are in the package. Orbitron (OFL) is the Pause Menu lock screen's copy, loaded from ../../lockscreens/arcade/fonts (the shell's title font stands in without it); JetBrains Mono (OFL) is the shared lock font, cut to Latin, so the ▶ cursor and the ▸ before the blurb come from the system's fallback font. The level, rank, XP, streak and trophies are anod's (those rows are left out without it). The cursor's blink and the shine on the lit row stop after 25 s without input. With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s, and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

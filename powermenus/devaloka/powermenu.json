@@ -1,0 +1,9 @@
+{
+  "id": "devaloka",
+  "name": "Devaloka",
+  "description": "The desktop warms to lamplight in a temple at dusk: the Konark sun wheel stands over today's panchang, and below it a brass aarti thali holds clay diyas, a word in Devanagari over each flame: रक्षा raksha (lock), निद्रा nidra (sleep), विदा vida (log out), पुनर्जन्म punarjanma (restart), मोक्ष moksha (shut down). Pointed at, a flame burns up tall; moksha puts the lamps out one by one, the chosen flame's light rising away; punarjanma puts them out and lights them again as the wheel turns; vida circles the thali once. Hibernate is शीतनिद्रा shitanidra, the long sleep (his thali held five lamps; this one is AnoShell's). Palette, fonts (Eczar, Tiro Devanagari Sanskrit; OFL), lotus and panchang are the Samudra Manthan lock screen's, loaded from lockscreens/devaloka; the sun wheel and its shader are his. The panchang and the praharas are reckoned for the observing site, which comes from the system time zone (under UTC, Greenwich). The flames stop swaying after 25 s without input. With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s (his was 3.2 s), and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). It loads those from ../../lockscreens/devaloka by relative path, so it only works inside the AnoShell tree: a copy under ~/.config/anoshell/powermenus can't find them and the built-in ring opens instead. Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}
