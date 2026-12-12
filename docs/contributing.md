@@ -35,7 +35,7 @@ T=$(mktemp -d)                 # absolute: a relative XDG path is ignored
 mkdir -p $T/config $T/state $T/data
 ln -s ~/.config/quickshell $T/config/quickshell
 XDG_CONFIG_HOME=$T/config XDG_STATE_HOME=$T/state XDG_DATA_HOME=$T/data \
-  GSETTINGS_BACKEND=keyfile qs -c ano
+  GSETTINGS_BACKEND=memory qs -c ano
 ```
 
 Every XDG path must be absolute: Qt and GLib ignore a relative one and fall
@@ -47,6 +47,10 @@ matches more than you mean).
 
 `scripts/dev/budget.sh` measures a running shell's idle CPU and memory, and
 `scripts/dev/idle-profile.sh` shows which QML keeps it busy.
+
+[Testing](testing.md) goes further: a headless rig that can't reach your
+desktop, nested compositors, screenshots and clips, frame timing, the lock
+screen, power menu and game rig tests, and the safety rules.
 
 ## Conventions
 

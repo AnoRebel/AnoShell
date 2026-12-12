@@ -1,0 +1,297 @@
+# Testing
+
+How AnoShell is tested beyond the [checks and unit tests](contributing.md#checks):
+test shells that can't touch your desktop, nested and headless compositors,
+screenshots and clips, frame timing, and the rig tests for lock screens, power
+menus and the game layer. Read [the safety rules](#safety-rules) first: a test
+shell runs as you, under your login session, and several things it does
+reach past its own config.
+
+## A headless rig
+
+Most testing happens in a headless sway on the pixman renderer: no window on
+your screen, no GPU, its own Wayland socket, and a test shell with its own XDG
+directories. The rig test scripts in `scripts/dev/` each build one like this;
+for poking around by hand, keep two small files in a scratch folder:
+
+`env.sh`, sourced by every command that talks to the rig:
+
+```sh
+R=/absolute/path/to/rig          # absolute: Qt and GLib ignore a relative XDG path
+export XDG_CONFIG_HOME=$R/cfg XDG_STATE_HOME=$R/state XDG_DATA_HOME=$R/data \
+       XDG_CACHE_HOME=$R/cache XDG_RUNTIME_DIR=$R/run
+export WAYLAND_DISPLAY=wayland-rig QT_QPA_PLATFORM=wayland
+export GSETTINGS_BACKEND=memory ANOSHELL_NO_LIVE=1
+unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET SWAYSOCK DISPLAY
+```
+
+`up.sh`, which starts sway and the shell:
+
+```sh
+#!/bin/bash
+source /absolute/path/to/rig/env.sh
+mkdir -p $R/{cfg/quickshell,cfg/anoshell,state,data,cache,run}; chmod 700 $R/run
+ln -sfn /path/to/your/checkout $R/cfg/quickshell/ano
+[ -f $R/cfg/anoshell/config.json ] || echo '{"onboarding":{"seen":true}}' > $R/cfg/anoshell/config.json
+printf 'output HEADLESS-1 resolution 1920x1080 position 0,0\ndefault_border none\n' > $R/sway.conf
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
+  setsid sway -c $R/sway.conf >$R/sway.log 2>&1 & echo $! > $R/sway.pid
+for i in $(seq 50); do [ -S $R/run/wayland-1 ] && break; sleep 0.1; done
+ln -sf $R/run/wayland-1 $R/run/wayland-rig
+setsid qs -c ano >$R/qs.log 2>&1 & echo $! > $R/qs.pid
+```
+
+What each part is for:
+
+- **Absolute XDG paths.** A relative `XDG_CONFIG_HOME` is silently ignored and
+  the test shell reads and writes your real `~/.config/anoshell/`. After
+  starting one, check `/proc/<pid>/environ` shows the paths you meant.
+- **`GSETTINGS_BACKEND=memory`.** dconf isn't covered by XDG paths: it goes
+  over your session bus. Without this, a test shell (or a test anod) that sets
+  the colour scheme, an icon theme or a cursor changes them on your real
+  desktop. With it, gsettings writes stay inside the process.
+- **`ANOSHELL_NO_LIVE=1`.** The colour and terminal-look scripts signal running
+  terminals to reload (kitty, Ghostty). In a rig those signals would reach your
+  real terminals; this turns them off.
+- **No compositor variables from your session.** Unset
+  `HYPRLAND_INSTANCE_SIGNATURE`, `NIRI_SOCKET` and the like, or the test shell
+  picks your real compositor's backend and sends it commands.
+- **A config of its own.** The onboarding flag skips the welcome wizard. Pin
+  anything that acts globally in the rig's config, e.g. a dark
+  `appearance.theme.appColorScheme`, `background.hooks: []`, and
+  `icons`/`cursor` with an empty theme and `adopted: true`.
+- **Its own D-Bus session** (`dbus-run-session`) when screenshots must not show
+  your media player or notifications. The lock screen and power menu rig tests
+  do this.
+
+Talk to the rig shell by PID, so a command can't reach your real shell:
+`qs ipc --pid $(cat $R/qs.pid) call settings open`. Type into it with `wtype`
+under the rig's `WAYLAND_DISPLAY` only; wtype's virtual keyboard is new each
+call, so give the compositor a moment first (`wtype -s 500 …`), and expect the
+first key of a call to be dropped at times (lead with `-k Shift_L`). Headless
+sway has no pointer: Settings and other toplevels are driven by keyboard and
+IPC. `grim` works inside the rig (`WAYLAND_DISPLAY=wayland-rig grim shot.png`).
+The shell doesn't reload on file changes here: stop it by its PID and start it
+again.
+
+A rig is cheap: anything it shows on pixman is slower than on a real GPU, but
+what it can't do is touch your session.
+
+**anod in a rig.** A second anod on the same socket takes over (stops) your
+real one, so a test anod needs the rig's own `XDG_RUNTIME_DIR`. Keep that path
+short: a Wayland socket path has a length limit, and sway fails with "Unable
+to open wayland socket" under a deep folder. Most rig tests don't start anod
+at all and stub what they need (below).
+
+## Nested compositors
+
+For features specific to one compositor, run it as a window inside your
+session. Use a minimal config with no autostart lines: a copy of a bundled
+config would start (and its autostart lines kill) your bar and notification
+daemon. Check the config first (`niri validate -c`, `umbriel config
+validate`).
+
+- **niri** runs nested as a window: `setsid niri -c minimal.kdl`. It prints its
+  `wayland-N` display and socket. Start the test shell with
+  `WAYLAND_DISPLAY=wayland-N NIRI_SOCKET=<socket> XDG_CURRENT_DESKTOP=niri` and
+  `HYPRLAND_INSTANCE_SIGNATURE` unset; it picks the niri backend. Pass
+  `WAYLAND_DISPLAY` per command (`qs ipc`, `grim`, `wl-paste`), never
+  `export` it in your own shell. Don't move the nested niri to a hidden
+  workspace: it stalls and needs `kill -9`.
+- **Hyprland** runs nested too: `Hyprland -c minimal.conf` gets its own
+  instance signature. Always target it explicitly
+  (`HYPRLAND_INSTANCE_SIGNATURE=<nested> hyprctl …`) so nothing reaches your
+  real Hyprland. Keys from `wtype` reach clients and layer surfaces there, but
+  Hyprland's own binds don't fire from a virtual keyboard, so binds can't be
+  tested nested. On a silent workspace it keeps working over IPC but stops
+  painting (grim hangs).
+- **sway, labwc, mango**: `WLR_BACKENDS=wayland <compositor> -c <config>` for a
+  window, or `WLR_BACKENDS=headless` for none.
+- **Umbriel**: `umbriel -c config.toml -s 'env > umbriel-env.txt'` and read
+  `UMBRIEL_SOCKET` from that file. It passes `HYPRLAND_INSTANCE_SIGNATURE` on
+  to its clients: unset it for the test shell.
+
+**Session environment.** Umbriel and mango import their `WAYLAND_DISPLAY`,
+`XDG_CURRENT_DESKTOP` and friends into your systemd user manager when they
+start, and unset them when they exit. Your portals (file pickers) and
+notification daemon then fail to start. Save the environment before and put
+it back after:
+
+```sh
+systemctl --user show-environment > env-before.txt
+# … the nested run …
+V=(WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP HYPRLAND_INSTANCE_SIGNATURE)
+for v in "${V[@]}"; do grep "^$v=" env-before.txt; done | xargs -d '\n' systemctl --user set-environment
+dbus-update-activation-environment --systemd "${V[@]}"
+systemctl --user reset-failed
+```
+
+Then restart what failed (your portal and notification services).
+
+**mango and session targets.** mango, even headless, starts
+`mango-session.target` and stops it on exit, and that stop carries over to
+`graphical-session.target`: your compositor's session target, portals,
+notification daemon, gvfs and the rest are stopped. After a mango run, restore
+the environment as above, start your session target again
+(`systemctl --user start <your-compositor>-session.target`), start the stopped
+services one by one, and check
+`journalctl --user --since -5min | grep ^Stopped`. Prefer the headless sway rig
+for anything that isn't mango-specific.
+
+After any nested or headless compositor run, check
+`systemctl --user --failed`; even headless sway has stopped a document portal
+once.
+
+## Screenshots and clips
+
+**Docs screenshots** come from a headless rig at 1920×1080 with the cursor
+hidden (`seat * hide_cursor 1` in its sway config) and anod running on the
+rig's own runtime dir, so pages that need it have data. A small script
+restarts the rig shell fresh for each shot, opens the page over IPC
+(`qs ipc --pid … call settings page <n>`, or `settings palette "<card>"` to
+land on a card), waits for animations to settle, then `grim` and
+`magick full.png -crop WxH+X+Y +repage page.png`. Committed images are
+`.webp` (`cwebp -q 85`). Nothing personal may show: use the rig's stub user,
+host name and wallpaper, and set `TZ=UTC` for anything that draws a place or
+time derived from the time zone.
+
+**Clips**: `wf-recorder` inside the rig, stopped with SIGINT so the file is
+finished properly:
+
+```sh
+WAYLAND_DISPLAY=wayland-rig timeout -s INT 8 wf-recorder -D -f raw.mp4 &
+# … drive the shell …
+ffmpeg -i raw.mp4 -vf "crop=960:600:480:240,scale=640:-2" -c:v libvpx-vp9 -b:v 0 -crf 34 clip.webm
+```
+
+`-D` records every frame, not only damaged ones (headless sway reports little
+damage). On a real session, `gpu-screen-recorder` keeps a steadier frame rate
+than wf-recorder when you need frame-by-frame comparisons.
+
+## Frame timing and idle cost
+
+- **Frame timing:** run the shell with `QSG_RENDER_TIMING=1`. On the GUI
+  thread, `polishAndSync` lines report the time since the previous frame;
+  gaps over 20 ms in the middle of an animation are dropped frames. The
+  headless rig's pixman renderer adds 10–20 ms per full-screen surface, so only
+  trust jank numbers from a real session; compare medians over several runs.
+- `scripts/dev/budget.sh [--window S] [--warmup S]` samples the idle CPU and
+  memory of a running shell and anod.
+- `scripts/dev/idle-profile.sh [SECONDS] [WARMUP]` starts a separate shell
+  under the QML profiler (run it while your shell isn't running) and lists what
+  keeps it awake: handlers, timers, bindings and spawned processes.
+
+## Lock screens
+
+Never lock the real session to test a lock screen. **Preview** shows one on
+the focused screen with nothing checked:
+
+```sh
+qs ipc --pid $PID call lock preview <id>     # any password "unlocks"
+qs ipc --pid $PID call lock previewDenied    # plays a wrong password (ctx.failed() only)
+qs ipc --pid $PID call lock status           # JSON: preview, typed length, reward, game
+qs ipc --pid $PID call lock endPreview
+```
+
+`previewDenied` exists for tests: it makes the previewed lock screen react as
+to a wrong password without PAM ever seeing one, so lives and lockouts can be
+checked.
+
+`scripts/dev/test-lockscreens.sh <id>...` runs each id in its own headless rig
+(own D-Bus session, stub home and avatar, user "tester", a generated
+wallpaper, a stub host name, `TZ=UTC`, anod replaced by a stub). Per id it
+checks: loaded within 3 s with no fallback; a played wrong password takes a
+life at once and three lock out; typing reaches `ctx.typedLength`; and, if
+the lock screen asks for the reward, a stubbed reward shows and a key skips
+it. It saves `$RIG/<id>.png`, `-lockout.png` and `-reward.png`; with
+`SHOTS=1` it also writes the package's `preview.webp` (`WAIT=<s>` lets slow
+intros finish first). Timing limits scale with the host's load
+(`ANOSHELL_TEST_SLACK`, by default the load average per CPU, between 1 and
+4), and an id that was only too slow is run once more. `RIG=<dir>` keeps the
+rig's files and logs.
+
+`ANOSHELL_SHOT=1` hides the "Preview" note for package pictures.
+
+## Power menus
+
+Never run a real power action. `ANOSHELL_POWER_DRYRUN=1` makes every action a
+log line (`[power] run <key>`) and nothing suspends, locks, logs out, reboots
+or shuts down; the shell logs `[power] dry run: actions are logged, not run`
+at startup. Only in dry run:
+
+- `qs ipc … call session choose <key>` chooses an action, as a key would;
+- `ANOSHELL_POWER_HIBERNATE=yes|no` stands in for logind's answer, so the
+  five- and six-action layouts can both be checked on any machine;
+- `ANOSHELL_POWER_WORLD=file:///…/image.png` stands in for the desktop grab,
+  which the headless rig can't make.
+
+`qs ipc … call session status` prints the menu's state as JSON in any mode.
+
+`scripts/dev/test-powermenu.sh [id...]` refuses to go on unless the log shows
+dry run first. Without ids it runs the fixture checks
+(`scripts/dev/fixtures/powermenu-*`: a ceremony turned back half way, a
+package that throws, one that stalls mid-ceremony, one that's slow to be
+ready, one that's ready too late for the 3 s limit, one that tries to choose
+by itself, confirmation off) and then every bundled package; with ids, only
+those. Per package: ready within 3 s (the host's own measurement), the right
+number of actions, arrows move the lit one, R starts the reboot ceremony and
+Esc turns it back, H starts hibernate's (with five actions it does nothing),
+and P's ceremony ends in `[power] run shutdown`. It runs every package with
+six actions, then again with five. Shots go to `$RIG/<id>.png`, `-rite.png`
+and `-end.png`; `SHOTS=1` writes `preview.webp`.
+
+## The game layer
+
+`ANOSHELL_GAME_STUB=<json file>` makes the shell's game service answer from a
+file instead of anod (re-read on each use), so lock screens and power menus
+can be tested with known stats and without a real progress file:
+
+```json
+{
+  "profile": {
+    "state": { "xp": 120, "level": 2, "rank": "ROOKIE", "nextLevelXP": 200, "streak": 1, "unlocks": 3, "trophies": [] },
+    "catalog": [],
+    "live": { "hp": 80, "mp": 60, "stamina": -1, "hpSource": "battery", "lives": 3, "maxLives": 3, "class": "Arch · sway", "equipment": [] },
+    "user": { "name": "tester", "realName": "", "avatar": "" }
+  },
+  "unlockReward": { "xp": 12, "lines": [{ "label": "Unlocked", "xp": 12 }], "levelUp": false, "newTrophies": [] },
+  "unlockDelayMs": 0
+}
+```
+
+`scripts/dev/test-game.sh` checks the reward read-out with a fixture lock
+screen (`scripts/dev/fixtures/lock-reward`): the reward shows and the preview
+ends by the 3 s hold; a key ends it early; the built-in lock screen shows
+none; a package dropped for the built-in one doesn't leave a hold behind; a
+reply later than 0.3 s is skipped; and with neither anod nor a stub, nothing
+shows and the preview still closes. The engine itself has Go tests
+(`cd anod && go test ./internal/game/ ./cmd/anod/`).
+
+## Safety rules
+
+- **Never engage a real session lock to test, and never type a wrong password
+  against PAM.** Failed tries count towards faillock, and a few of them lock
+  your account for ten minutes. Use previews and `previewDenied`. If a test
+  must exercise a real unlock, do it on a scratch copy of the shell whose PAM
+  service is a throwaway one, never by adding a test hook to the shell itself.
+- **A rig shell runs in your login session.** `loginctl lock-session` from it
+  (a Lock button, the corner revolver) locks your real session. Put a stub
+  `loginctl` first in the rig's `PATH` before testing anything that locks.
+- **Never run a real power action**: dry run only.
+- **Kill only your own processes, by PID.** Never `pkill -f qs` or
+  `pkill -f "qs -c ano"`: the pattern also matches your real shell, and the
+  shell running the command. Keep the PIDs your scripts start and kill those.
+  Quickshell crash dialogs are separate processes: check which config they
+  belong to before closing them.
+- **Test copies of compositor configs drop their autostart lines.**
+- **Check your desktop after a session.** Note
+  `gsettings get org.gnome.desktop.interface color-scheme` (and the icon theme,
+  cursor theme and size, and fonts) before, and compare after; run the
+  comparison outside the rig's environment (`env -u XDG_CONFIG_HOME gsettings
+  get …`). Check `systemctl --user --failed` after nested or headless
+  compositors.
+- **Testing on your real desktop** (a test shell beside your own bar): stop
+  your other bar and notification daemon for the test so they don't take the
+  same notifications or layer space, and start them again after.
+- **Don't edit QML with `sed -i`** in scripts: it has truncated files to zero
+  bytes. Use an editor, or a script that writes a new file and checks it.

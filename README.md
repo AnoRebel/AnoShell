@@ -17,7 +17,7 @@ backend is picked from the session at start.
 - **Looks and colours:** Liquid, Ink, Neo-tech and Clay looks, static themes or
   wallpaper colours (matugen), glass, colour modes, your own looks
   ([looks](docs/looks.md)).
-- **Atelier:** themes, looks, pieces, launcher plugins, lock screens,
+- **Atelier:** themes, looks, pieces, launcher plugins, lock screens, power menus,
   wallpapers (and Wallhaven) and whole-setup rices from built-in, your folders
   and catalogs, with previews, checksums, a code check and undo
   ([atelier](docs/atelier.md)).
@@ -34,7 +34,15 @@ backend is picked from the session at start.
 - **Lock screen** on every compositor with the session lock protocol (Hyprland
   included, or hand it to hyprlock), fingerprint unlock, intros (waves, padlock,
   portal), a layout editor, and replaceable lock screens (built-in, Simple,
-  Minimal, Bioma Gate, your own) ([lock screens](docs/lockscreens.md)).
+  Minimal, Bioma Gate, 17 themed ones ported from dhrruvsharma, your own)
+  ([lock screens](docs/lockscreens.md)).
+- **Power menus:** the built-in ring or one of 18 themed scenes where the
+  ceremony is the confirmation; the shell runs every action and falls back
+  to the ring if a scene fails ([power menus](docs/powermenus.md)).
+- **Game layer:** a level, XP, rank, streak, trophies and live stats (HP, MP,
+  stamina, faillock lives, equipment) drawn from real use of the machine, kept
+  locally by anod, on the themed lock screens and power menus and the Player
+  page in Settings ([game layer](docs/game.md)).
 - **Terminal looks** for kitty, foot, Ghostty and Alacritty (translucency, blur,
   padding, cursor, font) and prompt styles for zsh, bash and fish in the palette's
   colours, with Starship when installed ([terminal](docs/terminal.md)).
@@ -163,8 +171,9 @@ Service singletons sit under `services/` and are auto-loaded by `import "service
 | `FontService` | Installed font families (`fc-list`) for the Settings font pickers. |
 | `BarStyle` | Pill or classic bar (Ano family), and moving the pill or dock to an edge. |
 | `PillTransient` | The moments the pill morphs into (volume, brightness, mic, layout, notifications, charging, recording, devices). |
-| `Atelier` | The shell side of anod's content store (themes, looks, pieces, plugins, lock screens, wallpapers, rices). |
-| `LauncherPlugins` / `LockScreens` | Launcher plugin and lock screen packages, bundled and yours ([plugins](docs/plugins.md), [lock screens](docs/lockscreens.md)). |
+| `Atelier` | The shell side of anod's content store (themes, looks, pieces, plugins, lock screens, power menus, wallpapers, rices). |
+| `LauncherPlugins` / `LockScreens` / `PowerMenus` | Launcher plugin, lock screen and power menu packages, bundled and yours ([plugins](docs/plugins.md), [lock screens](docs/lockscreens.md), [power menus](docs/powermenus.md)). |
+| `Game` | The game layer's stats from anod (`game.*`), fetched when something shows them and leased for live values only while it stays open ([game layer](docs/game.md)). |
 | `Pieces` | Desktop piece registry (bundled `pieces/` + `~/.config/anoshell/pieces/`, live, broken ones marked) and the per-screen layout; the layer is `modules/pieces` ([docs/pieces.md](docs/pieces.md)). Off by default. |
 | `NightLight` | wlsunset wrapper. Warm now (the toggle), or automatically from sunset to sunrise or between set times. Opt-in. |
 
@@ -271,11 +280,12 @@ You can edit the user file directly if you prefer JSON over the GUI. The shell w
 
 ### Settings pages
 
-The Settings UI has 14 pages, opening on Home, each owning a set of top-level config keys. Search (`Ctrl+K`, or just start typing) takes plain words — "make the bar smaller", "square corners" — as well as config keys. The "Reset" header button on each page only clears keys it owns; the global "Reset every setting" card on the Home page wipes the entire user delta.
+The Settings UI has 15 pages, opening on Home, each owning a set of top-level config keys. Search (`Ctrl+K`, or just start typing) takes plain words — "make the bar smaller", "square corners" — as well as config keys. The "Reset" header button on each page only clears keys it owns; the global "Reset every setting" card on the Home page wipes the entire user delta.
 
 | Page         | Owns                                                                                     | What you'll find there |
 |--------------|------------------------------------------------------------------------------------------|------------------------|
 | Home         | `user`                                                                                   | Quick settings (dark/light, patterns, rounded corners, text size, wallpaper), presets, export/import, backup & restore (through anod, same archives as `anos backup`), avatar picker, system info, the shell's QML errors (Errors card; their count shows on Home in the page list), credits, global "Reset every setting" card |
+| Player       | —                                                                                        | Your level, rank, XP, streak, live HP/MP/stamina/lives, equipment and trophies; change your picture (`~/.face`) |
 | General      | `audio`, `battery`, `time`, `notifications`, `interactions`, `sounds.*` (but `theme`), `session` | Volume protection, battery thresholds (with ordering warning), clock/date format with live preview, notification timeout/silent/max popups and per-app rules, logout & shutdown confirmation, scroll speed |
 | Modules      | `enabledPanels`, `panelFamily`, `osd`, `screenCorners`, `revolver`, `pet`, `altSwitcher`, `apps`, `focusTime`, `taskView`, `media`, `compositor`, `displayManager`, `display.primaryMonitor`, `sounds.theme`, `bar.morphingPanels` | Searchable + categorised module enable/disable, OSD indicators, hot corners, app launcher options, compositor fallback, panel-family picker, advanced toggles |
 | Bar          | `bar`, `bars`, `tray`                                                                    | A live preview of the bar, pill and dock you drag things in; edge picker, per-group module chips, click/scroll actions, layout sliders, weather, tray pinning |
@@ -557,7 +567,7 @@ qs -c ano ipc call <target> <method>
 | `mpris` | `pauseAll`, `playPause`, `previous`, `next` |
 | `idle` | `toggle`, `enable`, `disable` |
 | `hud` | `toggle`, `open`, `close` |
-| `session` | `toggle`, `open`, `close` |
+| `session` | `toggle`, `open`, `close`, `status` (JSON), `choose key` (tests: only with `ANOSHELL_POWER_DRYRUN=1`) |
 | `actions` | `run name` (queued if one runs), `list`, `ring` (toggle) |
 | `dock` | `toggle`, `pin`, `unpin` |
 | `notifications` | `toggleDnd`, `setDnd on`, `clearAll`, `status`, `list`, `reply id text` |
@@ -580,7 +590,7 @@ qs -c ano ipc call <target> <method>
 | `calendar` | `toggle`, `open`, `close` |
 | `recordingOsd` | `toggle`, `open`, `close` |
 | `cheatsheet` | `toggle`, `open`, `close` |
-| `lock` | `lock` (or `lock.externalCommand`), `status`, `preview id`, `endPreview`, `editLayout id`, `endEditLayout`, `layout id` |
+| `lock` | `lock` (or `lock.externalCommand`), `status`, `preview id`, `endPreview`, `previewDenied` (tests: a played wrong password in a preview), `editLayout id`, `endEditLayout`, `layout id` |
 | `wallpapers` / `wallpaperSelector` | `apply path` / `toggle` |
 | `ai` | `run "text or /command"` |
 | `panelFamily` | `cycle`, `set family` |
@@ -786,9 +796,10 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Game mode indicator, performance mode during games | `gamemode` (gamemoded; games run with `gamemoderun` or libgamemode), `dbus` (`dbus-monitor`), `systemd` (`busctl`) | performance mode only by hand or for fullscreen windows |
 | Palette cursors and icons | `librsvg` (`rsvg-convert`), `imagemagick` (`magick`) | the palette themes can't be built |
 | Lock screen (`lock.locker` `shell`, `lock.screen`) | `pam` with `/etc/pam.d/login` (the password check, faillock included); a compositor with ext-session-lock-v1 (Hyprland, niri, sway, labwc, mango); `glib2` (`gdbus`) to lock on `loginctl lock-session` | Super+L and `qs ipc call lock lock` still lock; `loginctl lock-session` (session menu, idle tools) doesn't; no protocol: a notice and nothing locks |
-| Power menu packages (`session.powerMenu`) | `systemd` (`busctl`) to ask logind whether hibernate works (`anos doctor` warns without it) | packages don't offer hibernate; the built-in ring is unchanged |
+| Power menu packages (`session.powerMenu`) | `systemd` (`busctl`) to ask logind whether hibernate works (`anos doctor` warns without it); the actions as for the built-in ring (`loginctl`, `systemctl`); the fonts and pieces some reuse from `lockscreens/` (shipped together); level, streak and rank: anod running | packages don't offer hibernate; a package that can't load falls back to the ring; no stats without anod |
+| Game layer (lock screens, power menus, Settings → Player) | anod running; read access to faillock's record `/var/run/faillock/$USER` and `/etc/security/faillock.conf` (pam_faillock; the record is the user's own); `/proc`, `/sys/class/power_supply`, `/etc/os-release`; `systemd` (`systemctl --failed`) for the health score without a battery; active-time XP and the streak: Screen time on (`screenTime.enable`); update XP: pacman (`/var/log/pacman.log`); `anos doctor` reports the progress file | stats hidden without anod; lives shown full if the record can't be read; no failed-unit penalty without systemctl; no active-time XP with Screen time off; no update XP off Arch |
 | Lock intros (`lock.intro`) | screen capture in the compositor (`wlr-screencopy` or `ext-image-copy-capture`) for the still of the desktop | the wallpaper stands in for it |
-| Lock screens ported from dhrruvsharma (`lock.screen` `zen`, `terminal`, `cosmos`, `wabisabi`, `wasteland`, `artdeco`, `cyberpunk`, `gothic`, `abyss`, `newspaper`, `sekiro`, `devaloka`, `xianxia`, `grimoire`, `siege`) | fonts the packages can't carry because their licences don't allow it (each bundles the rest in its `fonts/`, or `modules/lock/dh/fonts/` for shared ones, OFL/Apache, licences beside them): ESPACION (Astral), KogniGear, Electroharmonix, Fragile Bombers (Black ICE); stats, lives and the unlock reward: anod running (`unlockTime` from `/etc/security/faillock.conf`); hold-to-confirm power buttons: `systemctl`; `anos doctor` warns about missing fonts | the shell's own title or main font stands in; without anod the stats and lives are hidden and lockouts last "a while" |
+| Lock screens ported from dhrruvsharma (`lock.screen` `zen`, `terminal`, `cosmos`, `wabisabi`, `wasteland`, `artdeco`, `cyberpunk`, `gothic`, `abyss`, `newspaper`, `sekiro`, `devaloka`, `xianxia`, `grimoire`, `siege`, `observatory`, `arcade`) | fonts the packages can't carry because their licences don't allow it (each bundles the rest in its `fonts/`, or `modules/lock/dh/fonts/` for shared ones, OFL/Apache, licences beside them): ESPACION (Astral), KogniGear, Electroharmonix, Fragile Bombers (Black ICE); stats, lives and the unlock reward: anod running (`unlockTime` from `/etc/security/faillock.conf`); hold-to-confirm power buttons: `systemctl`; `anos doctor` warns about missing fonts | the shell's own title or main font stands in; without anod the stats and lives are hidden and lockouts last "a while" |
 | External locker (`lock.locker` `external`) | whatever `lock.externalCommand` runs (`hyprlock` by default) | `qs ipc call lock lock` does nothing useful |
 | KDE Connect (`kdeConnect.enable`, off by default; bar module "Phone") | `kdeconnect` with `kdeconnectd` running (the shell doesn't start it; the bundled Hyprland/niri configs do), `systemd` (`busctl`), `glib2` (`gdbus`), `util-linux` (`setpriv`); sending a file: `zenity` | no pill and no phone actions; a hung kdeconnectd shows as not answering |
 | Fingerprint unlock (niri lock; `lock.fingerprint.enable`, off by default) | `fprintd` (`fprintd-list`, `pam_fprintd.so`) and at least one enrolled print (`fprintd-enroll`); the shell's own `modules/lock/pam/fprint` service, no faillock | password only |
@@ -827,13 +838,15 @@ Set `morphingPanel: true` on any bar in `bars[]` to use polygon-based ShapeCanva
 
 ## Credits
 Built from: **@rebels** (base), **@hyprview** (layouts), **@inir** (Niri/dock/alt-switcher/translator), **@ilyamiro** (FocusTime/display manager/Network Orbit/widget designs), **@caelestia** (animations/HUD), **@noctalia-shell** (spectrum/settings), **@end-4** (AI chat/anti-flashbang/systray menus), **@end-4 hefty-hype** (polygon morphing system), **wallpaperpicker** (wallpaper card deck, spectrum ribbon, Wallhaven source)
-**Bioma** (GPL-3.0: palette cursors and icon themes, the Bioma Gate lock screen, the sound effects in `assets/sounds` and their player, the files launcher plugin, the dock's icon menu and file drops (ideas), the desktop "organisms" in `pieces/bioma-*` with their support code in `pieces/_bioma`, downloads, ideas throughout), **novelmangareader** (GPL-3.0: the reader), **dhrruvsharma** (GPL-3.0: the clock faces piece, the kaomoji list; the idea of choosing LRCLIB lyrics by track length), **iNiR** theme presets (GPL-3.0: 37 colour themes).
+**Bioma** (GPL-3.0: palette cursors and icon themes, the Bioma Gate lock screen, the sound effects in `assets/sounds` and their player, the files launcher plugin, the dock's icon menu and file drops (ideas), the desktop "organisms" in `pieces/bioma-*` with their support code in `pieces/_bioma`, downloads, ideas throughout), **novelmangareader** (GPL-3.0: the reader), **dhrruvsharma** (GPL-3.0: the clock faces piece, the kaomoji list; the 17 lock screens in `lockscreens/` with their shared pieces in `modules/lock/dh/`, the 18 power menus in `powermenus/` with `modules/session/dh/`, and the game layer's trophies, ranks and unlock bonuses; the idea of choosing LRCLIB lyrics by track length), **iNiR** theme presets (GPL-3.0: 37 colour themes).
 **[minflair](https://github.com/t4lentles5/minflair)** (GPL-3.0; ideas only, reimplemented): the terminal font, the Hyprland pointer-warp switch and niri xray as a setting.
 **[Anserin](https://github.com/lukpednoi/Anserin)** (AGPL-3.0; ideas only, everything reimplemented and no code copied): Wi-Fi location, the desktop pets, the corner revolver, the system monitor views and Bubble Monitor, the wavy clock and gauge pieces, the animated weather scene, the Simple lock screen and lock layout editor, the terminal looks, scrolling workspaces on every compositor and the infinite desktop.
 
 ## Licence
 
 GPL-3.0 (`LICENSE`), as the ported Bioma and novelmangareader code requires.
+
+The fonts bundled with the lock screens and power menus (their `fonts/` folders and `modules/lock/dh/fonts/`) keep their own licences, each file beside its font: the SIL Open Font License 1.1, and Apache 2.0 for Special Elite. Most are cut down to the characters a package draws; fonts with a Reserved Font Name ship unmodified.
 
 ## Architecture
 
@@ -876,7 +889,7 @@ ano/
 │   ├── settings/                   # 10-page settings system + SettingsKeyHandler + SettingsPageHeader + SettingsCommandPalette (Ctrl+K) + SettingsRegistry (dynamic search index)
 │   ├── osd/                        # 6-indicator on-screen display
 │   ├── hud/                        # Heads-up display
-│   ├── session/                    # Power menu: actions around the avatar, press twice to confirm
+│   ├── session/                    # Power menu: the built-in ring (press twice to confirm) and the host for power menu packages
 │   ├── dock/                       # Pill / macOS application dock
 │   ├── clipboard/                  # cliphist browser
 │   ├── mediaControls/              # Full media player with vinyl art + lyrics
@@ -900,6 +913,8 @@ ano/
 │
 ├── assets/themes/                  # 75 bundled static themes
 ├── layouts/                        # 11 overview layout algorithms
+├── lockscreens/                    # Lock screen packages (lockscreen.json + QML, fonts/ with licences)
+├── powermenus/                     # Power menu packages (powermenu.json + QML)
 │
 ├── scripts/
 │   ├── colors/applycolor.sh                # app colours (an anod wallpaper hook)

@@ -41,26 +41,74 @@ which sharpens a little while you type; after the right password everything
 slides up and away), **Minimal** (a large clock on your wallpaper and one line
 to type on) and **Bioma Gate** (Bioma's lock screen: a large clock with a
 minute dial, your picture and name, one field; ported from Bioma, GPL-3.0).
-Ported from dhrruvsharma's quickshell config (GPL-3.0), with his shared lock pieces in
-`modules/lock/dh/` (`DhContext` gives his themes the context they expect, over `ctx`): **Still**
-(`zen`: a thin clock and a glass field over the blurred wallpaper), **Mainframe** (`terminal`: a
-phosphor CRT console you log in to; the unlock prints its XP as log lines), **Astral** (`cosmos`:
-your passcode charts a constellation in deep space), **Ensō** (`wabisabi`: washi paper, an ensō
-brushed a keystroke at a time), **Blast Door** (`wasteland`: a bunker's rusted shutter, code lamps
-and a Geiger counter for the lives), **Express Elevator** (`artdeco`: gold-and-lacquer lift doors,
-a floor a keystroke), **Black ICE** (`cyberpunk`: a breach into a neon city), **Rose Window**
-(`gothic`: a cathedral's rose window lit a pane a keystroke), **Bathysphere** (`abyss`: the deep
-through a porthole, a sonar ping a keystroke and air cylinders for the lives), **Extra! Extra!**
-(`newspaper`: your own front page, the passcode filling its crossword), **Deathblow** (`sekiro`: a
-duel by moonlight, each keystroke a deflected blow), **Samudra Manthan** (`devaloka`: the
-churning of the ocean of milk, a treasure a keystroke, with the day's panchang), **Sealed Cave
-Abode** (`xianxia`: the wallpaper as a moonlit ink painting under a golden formation, incense
-sticks for the lives), **Summoning** (`grimoire`: a circle chalked at the witching hour, a candle,
-a line, then a planet's name a keystroke) and **Portcullis** (`siege`: a gatehouse under siege,
-each letter winching the gate up a notch and calling a knight to the muster). They show your stats and the unlock's reward with anod, hold to
-confirm sleep, reboot and power off, and fade in from black (packages get no still of the
-desktop). Each one's description says what stands in for what his had. The packages carry their own fonts (`fonts/`, with their licences; shared ones in
-`modules/lock/dh/fonts/`); only fonts whose licences don't allow it fall back to the shell's.
+
+Seventeen more are ported from dhrruvsharma's quickshell config (GPL-3.0). His shared lock
+pieces live in `modules/lock/dh/` (`DhContext` gives his designs the context they expect, on top
+of `ctx`):
+
+| Name | id | |
+|---|---|---|
+| Still | `zen` | a thin clock and a glass field over the blurred wallpaper |
+| Mainframe | `terminal` | a phosphor CRT console you log in to; the unlock prints its XP as log lines |
+| Astral | `cosmos` | your passcode charts a constellation in deep space |
+| Ensō | `wabisabi` | washi paper, an ensō brushed a keystroke at a time |
+| Blast Door | `wasteland` | a bunker's rusted shutter, code lamps and a Geiger counter for the lives |
+| Express Elevator | `artdeco` | gold-and-lacquer lift doors, a floor a keystroke |
+| Black ICE | `cyberpunk` | a breach into a neon city |
+| Rose Window | `gothic` | a cathedral's rose window lit a pane a keystroke |
+| Bathysphere | `abyss` | the deep through a porthole, a sonar ping a keystroke and air cylinders for the lives |
+| Extra! Extra! | `newspaper` | your own front page, the passcode filling its crossword |
+| Deathblow | `sekiro` | a duel by moonlight, each keystroke a deflected blow |
+| Samudra Manthan | `devaloka` | the churning of the ocean of milk, a treasure a keystroke, with the day's panchang |
+| Sealed Cave Abode | `xianxia` | the wallpaper as a moonlit ink painting under a golden formation, incense sticks for the lives |
+| Summoning | `grimoire` | a circle chalked at the witching hour: a candle, a line, then a planet's name a keystroke |
+| Portcullis | `siege` | a gatehouse under siege, each letter winching the gate up a notch |
+| Astrolabe | `observatory` | tonight's sky as an engraved star chart, an astrolabe turned a star a keystroke; the lives are an eclipse |
+| Pause Menu | `arcade` | a sci-fi game HUD, as if the session were paused: player card, energy cells, PRESS ANY KEY |
+
+They show your stats, lives and the unlock's reward when anod runs (below), have hold-to-confirm
+buttons for sleep, reboot and power off (they run `systemctl`, never in a preview), and fade in
+from black or the wallpaper: lock screen packages get no still of the desktop. Each one's
+description in the Atelier says what stands in for what his had.
+
+### Fonts
+
+Each of these packages carries the fonts it was designed with in its own `fonts/` folder, with
+each font's licence file beside it; fonts several packages share are in
+`modules/lock/dh/fonts/`. A package loads its fonts only while it's on screen, so nothing is
+installed system-wide and the fonts cost nothing when you use another lock screen. Every
+bundled font is under the SIL Open Font License 1.1, except Special Elite (Blast Door), which
+is Apache 2.0. Most are cut down to the characters the package draws. Fonts with a Reserved
+Font Name (Limelight, Josefin Sans, Stardos Stencil, UnifrakturMaguntia, Playfair Display,
+Pirata One, Metamorphous, Germania One, Marcellus SC, Orbitron) ship unmodified, as their
+licence asks.
+
+A few of his fonts don't allow redistribution, so they aren't bundled: ESPACION (Astral) and
+KogniGear, Electroharmonix and Fragile Bombers (Black ICE). If you have them installed they're
+used; otherwise the shell's title or main font stands in. `anos doctor` reports whether they're
+installed.
+
+### Stats, lives and the reward
+
+With anod running, these lock screens draw the [game layer](game.md): your level, rank, XP,
+streak and trophies, and your **lives**: how many wrong passwords you have left before
+faillock locks the account, read from faillock's own record (`deny` in
+`/etc/security/faillock.conf`, 3 by default, minus the failures it counts within
+`fail_interval`). A wrong password takes a life at once. Without anod the stats and lives are
+hidden; a value anod doesn't know (no battery, say) is hidden rather than guessed.
+
+When the lives run out, faillock refuses every password for `unlock_time` seconds (600 by
+default). The lock screens say "up to N min" from that setting, since faillock doesn't say when
+the lockout started; without anod they say it lasts "a while", and with `unlock_time = 0` they
+say only an administrator can unlock it. The [fingerprint](#fingerprint) still works during a
+lockout.
+
+After the right password, a lock screen may show what the unlock earned for up to 3 seconds:
+XP line by line, bonuses, a level-up and new trophies. Your password has already been
+accepted when it shows; it's only something to look at. Any key or click ends it at once, and
+the shell lets the lock go after 3.5 seconds whatever the lock screen does. It's skipped with
+animations off or reduced, without anod, or when anod doesn't answer within 0.3 s. The
+built-in lock screen, Simple, Minimal, Bioma Gate and Still don't show one.
 
 With more than one screen, the field you type in is mirrored as dots on the
 others (the built-in one and Minimal): only the number of characters is shared
@@ -149,7 +197,9 @@ column (with the status row and on-screen keyboard) until you arrange it; an
 
 **Preview** (Settings or the Atelier) or `qs ipc call lock preview <id>` shows a
 lock screen on the focused screen without locking. Nothing is checked:
-Escape, any password, a minute or `qs ipc call lock endPreview` closes it.
+Escape, any password, a minute or `qs ipc call lock endPreview` closes it. Any
+password plays the unlock as if it were right; a lock screen that shows the reward
+shows a sample one (with anod running), and a preview never earns XP or trophies.
 
 ## Never locked out
 

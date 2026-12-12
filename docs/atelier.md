@@ -1,7 +1,7 @@
 # Atelier
 
 One place for shareable content: **themes**, **looks**, **pieces** (desktop widgets),
-**launcher plugins**, **lock screens**, **wallpapers** and **rices** (a whole
+**launcher plugins**, **lock screens**, **power menus**, **wallpapers** and **rices** (a whole
 setup). Open it at **Settings → Atelier**,
 or from a terminal:
 
@@ -22,7 +22,7 @@ Each tab merges three sources, and every card says which one it is:
 
 | Label | Where | Notes |
 |---|---|---|
-| Built-in | shipped with AnoShell (`assets/themes/`, `looks/`, `pieces/`, `plugins/`, `lockscreens/`) | can't be removed |
+| Built-in | shipped with AnoShell (`assets/themes/`, `looks/`, `pieces/`, `plugins/`, `lockscreens/`, `powermenus/`) | can't be removed |
 | Yours | `~/.config/anoshell/<type>/` (wallpapers: your wallpaper folder) | your files: the Atelier never deletes them |
 | Installed · *catalog* | installed from a catalog; a receipt in `~/.local/state/anoshell/atelier/receipts/` | can be updated and removed |
 | *catalog name* | in a catalog, not installed yet | Install |
@@ -45,6 +45,8 @@ Installing never changes your setup; **Apply** is a separate button:
 - **Lock screens**: **Use** sets `lock.screen`, **Preview** shows it on the
   focused screen without locking (nothing is checked; Escape closes it). See
   [Lock screens](lockscreens.md).
+- **Power menus**: **Use** sets `session.powerMenu`. See
+  [Power menus](powermenus.md).
 - **Rices**: see below.
 
 ## Wallhaven
