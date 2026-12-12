@@ -195,6 +195,7 @@ PanelWindow {
                                 case "Atelier": return atelierPage
                                 case "Actions": return actionsPage
                                 case "Home": return aboutPage
+                                case "Player": return playerPage
                                 default: return generalPage
                             }
                         }
@@ -313,5 +314,9 @@ PanelWindow {
     Component {
         id: aboutPage
         AboutPage {}
+    }
+    Component {
+        id: playerPage
+        PlayerPage {}
     }
 }

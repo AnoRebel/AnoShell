@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SETTINGS = ROOT / "modules/settings"
 OUT = SETTINGS / "settings-index.json"
 # Page order = SettingsRegistry.pages order.
-PAGES = ["AboutPage", "GeneralConfig", "ModulesConfig", "BarConfig", "DockConfig", "SidebarsConfig",
+PAGES = ["AboutPage", "PlayerPage", "GeneralConfig", "ModulesConfig", "BarConfig", "DockConfig", "SidebarsConfig",
          "AnoSpotConfig", "AppearanceConfig", "OverviewConfig", "ServicesConfig", "DisplaysPage",
          "KeybindsPage", "AtelierPage", "ActionsPage"]
 # Cards kept in their own files, indexed with the page that shows them.
