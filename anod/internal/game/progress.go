@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//
+
 // Package game is the progress engine behind the lock screen and power menu
 // game layer: XP, levels, ranks, a daily streak and trophies, saved in its own
 // JSON file. The trophies, ranks and unlock bonus rules are derived from
@@ -20,6 +20,7 @@ import (
 const (
 	activeXPPerHour = 60
 	minLockedForXP  = 5 * time.Minute
+	maxPaidPerDay   = 8
 	streakSeconds   = 30 * 60
 	trophyXP        = 40
 )
@@ -48,6 +49,8 @@ type State struct {
 	StreakDay   string  `json:"streakDay"`  // last day that reached 30 min
 	BonusDay    string  `json:"bonusDay"`   // last day the daily unlock bonus was paid
 	XPRemainder float64 `json:"xpRemainder"`
+	PaidDay     string  `json:"paidDay"`   // day PaidCount refers to
+	PaidCount   int     `json:"paidCount"` // unlocks that paid XP on PaidDay
 }
 
 // Attempt describes one successful unlock.
@@ -146,6 +149,9 @@ func (st *State) progressTrophies() map[string]bool {
 }
 
 func merge(a, b map[string]bool) map[string]bool {
+	if a == nil {
+		a = map[string]bool{}
+	}
 	for k, v := range b {
 		if v {
 			a[k] = true
@@ -285,7 +291,10 @@ func (s *Store) Unlock(a Attempt) (Reward, error) {
 	if at.IsZero() {
 		at = s.now()
 	}
-	away := max(at.Sub(a.LockedAt), 0)
+	away := time.Duration(0)
+	if !a.LockedAt.IsZero() {
+		away = max(at.Sub(a.LockedAt), 0)
+	}
 	today := dayKey(at)
 	var r Reward
 	add := func(label string, xp int) { r.Lines = append(r.Lines, RewardLine{label, xp}) }
@@ -297,7 +306,11 @@ func (s *Store) Unlock(a Attempt) (Reward, error) {
 	}
 	clutch := a.Failures > 0 && a.MaxLives > 1 && a.LivesLeft == 1
 
-	if away >= minLockedForXP {
+	if st.PaidDay != today {
+		st.PaidDay, st.PaidCount = today, 0
+	}
+	if away >= minLockedForXP && st.PaidCount < maxPaidPerDay {
+		st.PaidCount++
 		add("UNLOCKED", 20)
 		if st.BonusDay != today {
 			add("DAILY BONUS", 25)
@@ -351,7 +364,7 @@ func (s *Store) Unlock(a Attempt) (Reward, error) {
 	r.NewTrophies = st.awardTrophies(at, map[string]bool{
 		"player_one": true, "night_owl": h < 5, "early_bird": h >= 5 && h < 7,
 		"weekend": at.Weekday() == time.Saturday || at.Weekday() == time.Sunday,
-		"blink":   away < 10*time.Second, "well_rested": away >= 2*time.Hour,
+		"blink":   !a.LockedAt.IsZero() && away < 10*time.Second, "well_rested": away >= 2*time.Hour,
 		"speed_demon": kps >= 8, "clutch": clutch, "perfectionist": st.FlawlessRun >= 10,
 		"pi": h == 3 && at.Minute() == 14,
 	}, away < minLockedForXP)

@@ -168,3 +168,49 @@ func TestUnlockBonusLines(t *testing.T) {
 		t.Fatalf("state xp %d != %d", st.XP, r.XP)
 	}
 }
+
+func TestProgressTrophiesWithNilCondDoNotPanic(t *testing.T) {
+	s, _ := newStore(t, noon)
+	s.AddActive(60)
+	st, _ := s.Load()
+	st.Streak, st.StreakDay, st.Unlocks, st.ActiveSeconds = 30, st.Day, 1000, 100*3600-30
+	s.save(st)
+	st, err := s.AddActive(60)
+	if err != nil || !hasTrophy(st, "hundred_hours") || !hasTrophy(st, "centurion") || !hasTrophy(st, "unstoppable") {
+		t.Fatalf("%v %+v", err, st.Trophies)
+	}
+}
+
+func TestUnlockXPCappedAtEightPerDay(t *testing.T) {
+	s, c := newStore(t, noon)
+	unlock := func() Reward {
+		r, _ := s.Unlock(Attempt{LockedAt: c.t.Add(-10 * time.Minute), UnlockedAt: c.t})
+		return r
+	}
+	for i := 0; i < 8; i++ {
+		if unlock().XP <= 0 {
+			t.Fatalf("unlock %d paid nothing", i+1)
+		}
+	}
+	xp := func() int { st, _ := s.Load(); return st.XP }
+	before := xp()
+	if r := unlock(); len(r.Lines) != 0 || xp() != before {
+		t.Fatalf("9th paid: %+v", r)
+	}
+	if st, _ := s.Load(); st.Unlocks != 9 {
+		t.Fatalf("unlocks %d", st.Unlocks)
+	}
+	c.t = c.t.AddDate(0, 0, 1)
+	if unlock().XP <= 0 {
+		t.Fatal("next day did not pay")
+	}
+}
+
+func TestZeroLockedAtPaysNothing(t *testing.T) {
+	s, _ := newStore(t, noon)
+	r, _ := s.Unlock(Attempt{UnlockedAt: noon})
+	st, _ := s.Load()
+	if r.XP != 0 || st.Unlocks != 1 || hasTrophy(st, "well_rested") || hasTrophy(st, "blink") {
+		t.Fatalf("%+v %v", r, st.Trophies)
+	}
+}
