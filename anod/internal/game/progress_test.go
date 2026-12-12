@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package game
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time { return c.t }
+
+func newStore(t *testing.T, start time.Time) (*Store, *clock) {
+	c := &clock{start}
+	return &Store{Path: filepath.Join(t.TempDir(), "game.json"), Now: c.now}, c
+}
+
+var noon = time.Date(2026, 3, 10, 12, 0, 0, 0, time.Local) // a Tuesday
+
+func hasTrophy(st State, id string) bool { return st.has(id) }
+
+func TestLevelCurve(t *testing.T) {
+	for _, c := range []struct{ lvl, xp int }{{1, 0}, {2, 100}, {5, 1000}, {10, 4500}} {
+		if XPForLevel(c.lvl) != c.xp || LevelFor(c.xp) != c.lvl || LevelFor(c.xp-1) != max(c.lvl-1, 1) {
+			t.Fatalf("level %d", c.lvl)
+		}
+	}
+	if RankFor(1) != "ROOKIE" || RankFor(12) != "GATEKEEPER" || RankFor(99) != "MYTHIC" {
+		t.Fatal("ranks")
+	}
+}
+
+func TestActiveTimeIs60XPPerHour(t *testing.T) {
+	s, _ := newStore(t, noon)
+	st, err := s.AddActive(3600)
+	if err != nil || st.XP != 60 {
+		t.Fatalf("xp %d err %v", st.XP, err)
+	}
+}
+
+func TestUnlockXPNeedsFiveMinutesLocked(t *testing.T) {
+	s, _ := newStore(t, noon)
+	r, _ := s.Unlock(Attempt{LockedAt: noon, UnlockedAt: noon.Add(5*time.Minute - time.Second)})
+	if r.XP != 0 {
+		t.Fatalf("short lock gave %d xp", r.XP)
+	}
+	r, _ = s.Unlock(Attempt{LockedAt: noon, UnlockedAt: noon.Add(5 * time.Minute)})
+	if r.XP <= 0 {
+		t.Fatal("5 min lock gave no xp")
+	}
+}
+
+func TestTrophiesStillCountShortLocks(t *testing.T) {
+	s, _ := newStore(t, noon)
+	for i := 0; i < 3; i++ {
+		s.Unlock(Attempt{LockedAt: noon, UnlockedAt: noon.Add(9 * time.Second)})
+	}
+	st, _ := s.Load()
+	if st.Unlocks != 3 || !hasTrophy(st, "blink") || st.XP != 0 {
+		t.Fatalf("unlocks %d xp %d", st.Unlocks, st.XP)
+	}
+}
+
+func TestStreakNeeds30MinutesPerDay(t *testing.T) {
+	s, c := newStore(t, noon)
+	s.AddActive(1800)
+	c.t = noon.AddDate(0, 0, 1)
+	st, _ := s.AddActive(1740)
+	if st.Streak != 1 {
+		t.Fatalf("streak %d", st.Streak)
+	}
+	st, _ = s.AddActive(60)
+	if st.Streak != 2 || st.BestStreak != 2 {
+		t.Fatalf("streak %d", st.Streak)
+	}
+	c.t = noon.AddDate(0, 0, 4) // missed days
+	if st, _ = s.Load(); st.Streak != 0 {
+		t.Fatalf("stale streak %d", st.Streak)
+	}
+}
+
+func TestClockBackwardsDoesNotBreakStreak(t *testing.T) {
+	s, c := newStore(t, noon)
+	s.AddActive(1800)
+	c.t = noon.AddDate(0, 0, 1)
+	s.AddActive(1800)
+	c.t = noon.AddDate(0, 0, -3)
+	st, _ := s.AddActive(600)
+	if st.Streak != 2 {
+		t.Fatalf("streak %d", st.Streak)
+	}
+	c.t = noon.AddDate(0, 0, 2)
+	if st, _ = s.AddActive(1800); st.Streak != 3 {
+		t.Fatalf("streak %d", st.Streak)
+	}
+}
+
+func TestCorruptFileKeepsBackup(t *testing.T) {
+	s, _ := newStore(t, noon)
+	s.AddActive(3600)
+	s.AddActive(3600) // second save writes a .bak of the first
+	bak, _ := os.ReadFile(s.Path + ".bak")
+	if len(bak) == 0 {
+		t.Fatal("no backup written")
+	}
+	os.WriteFile(s.Path, []byte("{garbage"), 0o600)
+	st, err := s.Load()
+	if err != nil || st.XP != 60 {
+		t.Fatalf("xp %d err %v", st.XP, err)
+	}
+	// saving after a corrupt load must not clobber the good .bak with garbage
+	s.AddActive(3600)
+	if st, _ = s.Load(); st.XP != 120 {
+		t.Fatalf("xp %d", st.XP)
+	}
+}
+
+func TestPiOClockAndRespawnTrophies(t *testing.T) {
+	s, _ := newStore(t, noon)
+	at := time.Date(2026, 3, 10, 3, 14, 0, 0, time.Local)
+	r, _ := s.Unlock(Attempt{LockedAt: at.Add(-time.Hour), UnlockedAt: at})
+	found := false
+	for _, tr := range r.NewTrophies {
+		found = found || tr.ID == "pi"
+	}
+	if !found {
+		t.Fatal("no pi")
+	}
+	st, _ := s.Event("boot")
+	if !hasTrophy(st, "respawn") {
+		t.Fatal("no respawn")
+	}
+	if _, err := s.Event("nope"); err == nil {
+		t.Fatal("unknown event accepted")
+	}
+}
+
+func TestFreshStartIsLevelOne(t *testing.T) {
+	s, _ := newStore(t, noon)
+	st, err := s.Load()
+	if err != nil || st.Level != 1 || st.XP != 0 || st.Rank != "ROOKIE" || st.NextLevelXP != 100 {
+		t.Fatalf("%+v %v", st, err)
+	}
+}
+
+func TestUnlockBonusLines(t *testing.T) {
+	s, _ := newStore(t, noon)
+	r, _ := s.Unlock(Attempt{LockedAt: noon.Add(-3 * time.Hour), UnlockedAt: noon, Length: 16, TypeMs: 1000, LivesLeft: 3, MaxLives: 3})
+	labels := map[string]bool{}
+	sum := 0
+	for _, l := range r.Lines {
+		labels[l.Label] = true
+		sum += l.XP
+	}
+	for _, want := range []string{"UNLOCKED", "DAILY BONUS", "FLAWLESS", "LIGHTNING FINGERS", "WELL RESTED", "TROPHY"} {
+		if !labels[want] {
+			t.Fatalf("missing %s in %v", want, r.Lines)
+		}
+	}
+	if sum != r.XP {
+		t.Fatalf("lines sum %d != xp %d", sum, r.XP)
+	}
+	st, _ := s.Load()
+	if st.XP != r.XP {
+		t.Fatalf("state xp %d != %d", st.XP, r.XP)
+	}
+}
