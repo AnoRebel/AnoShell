@@ -18,7 +18,7 @@ import (
 	"ano/anod/internal/ipc"
 )
 
-const atelierUsage = `usage: anos atelier [themes|looks|pieces|plugins|lockscreens|wallpapers|rices]   open Settings on the Atelier
+const atelierUsage = `usage: anos atelier [themes|looks|pieces|plugins|lockscreens|powermenus|wallpapers|rices]   open Settings on the Atelier
        anos atelier list [type] [--json]
        anos atelier refresh
        anos atelier install <type> <id> [--catalog URL] [--yes]

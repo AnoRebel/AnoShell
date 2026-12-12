@@ -393,6 +393,49 @@ func TestPluginAndLockscreenInstall(t *testing.T) {
 	}
 }
 
+// Power menus: the same audited, fresh-folder install with powermenu.json, a
+// built-in "default" (the ring, modules/session) that no catalog can take,
+// and Pack recognising the manifest.
+func TestPowerMenusType(t *testing.T) {
+	h, c, tmp := setup(t)
+	if err := checkType("powermenus"); err != nil {
+		t.Fatal(err)
+	}
+	bad := targz(t, tarEnt{name: "lockscreen.json", body: `{"name":"X"}`}, tarEnt{name: "main.qml", body: "Item {}"})
+	c.put(Entry{ID: "x", Type: "powermenus", Version: "1"}, bad, bad)
+	h.Refresh("")
+	if _, err := h.Prepare("powermenus", "x", ""); err == nil || !strings.Contains(err.Error(), "powermenu.json") {
+		t.Fatalf("without powermenu.json: %v", err)
+	}
+	a := targz(t, tarEnt{name: "powermenu.json", body: `{"id":"x","name":"X"}`}, tarEnt{name: "main.qml", body: "Item {}"})
+	c.put(Entry{ID: "x", Type: "powermenus", Version: "1"}, a, a)
+	h.Refresh("")
+	p, err := h.Prepare("powermenus", "x", "")
+	if err != nil || !p.Code {
+		t.Fatalf("prepare: %+v %v", p, err)
+	}
+	path, err := h.Commit(p.Token)
+	if err != nil || path != filepath.Join(tmp, ".config/anoshell/powermenus/x~1") {
+		t.Fatalf("commit %s %v", path, err)
+	}
+	if _, err := h.Prepare("powermenus", "default", ""); err == nil {
+		t.Fatal("a catalog power menu took the built-in id")
+	}
+	res, _ := h.List("powermenus")
+	if !slices.ContainsFunc(res.Items, func(it Item) bool { return it.ID == "x" && it.Source == "installed" && it.Code }) ||
+		!slices.ContainsFunc(res.Items, func(it Item) bool {
+			return it.ID == "default" && it.Source == "builtin" && it.Path == filepath.Join(h.ShellDir, "modules", "session")
+		}) {
+		t.Fatalf("list %+v", res.Items)
+	}
+	src := t.TempDir()
+	os.WriteFile(src+"/powermenu.json", []byte(`{"id":"pm","name":"PM","version":"2.0.0"}`), 0o644)
+	os.WriteFile(src+"/main.qml", []byte("Item {}"), 0o644)
+	if _, e, err := Pack(src, PackOptions{OutDir: t.TempDir()}); err != nil || e.Type != "powermenus" || e.ID != "pm" {
+		t.Fatalf("pack %+v %v", e, err)
+	}
+}
+
 func readTree(t *testing.T, root string) map[string]string {
 	out := map[string]string{}
 	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {

@@ -9,12 +9,22 @@ import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
+import "."
 
 /**
  * Session/Power screen: lock, logout, sleep, reboot and shutdown on a ring
  * around your avatar. Logout, reboot and shutdown need a second press: the
  * first arms the action and a ring counts down (4 s); Esc or the countdown
  * disarms. Keys: ←/→ or Tab move, Enter/Space press, Esc disarms, then closes.
+ *
+ * With a power menu package selected (session.powerMenu, services/PowerMenus.qml)
+ * the package draws instead (PowerMenuHost), and the ring is its fallback. The
+ * press there is the confirmation: logout/reboot/shutdown/hibernate play a
+ * ceremony (riteMs) that Esc or a click turns back before it ends; lock and
+ * sleep act after a short beat. This file owns the ceremony's timer, so a
+ * package that throws or stops drawing can't run, hold or skip an action.
+ *
+ * ANOSHELL_POWER_DRYRUN=1 (tests): run() logs "[power] run <key>" and runs nothing.
  */
 Scope {
     id: root
@@ -22,6 +32,8 @@ Scope {
     // Tell anod (its logout/reboot/shutdown hook) first, giving the hook a
     // short head start before the session ends; immediate without anod.
     property var _pendingAction: null
+    readonly property bool dryRun: Quickshell.env("ANOSHELL_POWER_DRYRUN") === "1"
+    Component.onCompleted: if (root.dryRun) console.log("[power] dry run: actions are logged, not run")
     function endSession(event, action) {
         if (!Anod.available) { action(); return }
         Anod.emit(event, {})
@@ -55,7 +67,11 @@ Scope {
     onArmedChanged: if (armed === "") { armCountdown.stop(); root.armLeft = 0 }
     Connections {
         target: GlobalStates
-        function onSessionOpenChanged() { root.armed = ""; if (GlobalStates.sessionOpen) root.selected = 0 }
+        function onSessionOpenChanged() {
+            root.armed = ""
+            if (GlobalStates.sessionOpen) root.selected = 0
+            root._packageOpen(GlobalStates.sessionOpen)
+        }
     }
 
     function press(i) {
@@ -70,6 +86,7 @@ Scope {
     }
     function run(key) {
         GlobalStates.sessionOpen = false
+        if (root.dryRun) { console.log(`[power] run ${key}`); return }
         switch (key) {
         case "lock": Quickshell.execDetached(["loginctl", "lock-session"]); break
         case "sleep": Quickshell.execDetached(["systemctl", "suspend"]); break
@@ -86,6 +103,137 @@ Scope {
         }
     }
 
+    // ── Power menu packages (PowerMenuHost draws one per screen) ──
+    // Picked as the menu opens: a package edited meanwhile isn't swapped in mid-ceremony, and a
+    // fallback lasts until the menu closes.
+    property var entry: null
+    // Bound from the start so the registry has compile-checked the packages before the first open.
+    readonly property var _selectedMenu: PowerMenus.current
+    on_SelectedMenuChanged: if (root._selectedMenu && root.canHibernate === "" && !hibernateQuery.running) hibernateQuery.running = true
+    property bool fallback: false
+    readonly property bool usePackage: !!root.entry && !root.fallback
+    // From an open until its windows are gone after the outro: the package stays loaded that long.
+    property bool _live: false
+    property bool packageReady: false
+    // logind's CanHibernate, asked once: packages offer hibernate only on "yes".
+    property string canHibernate: ""
+    Process {
+        id: hibernateQuery
+        command: ["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "CanHibernate"]
+        stdout: StdioCollector { onStreamFinished: root.canHibernate = /"yes"/.test(text) ? "yes" : "no" }
+    }
+    readonly property var pkgActions: root.actions
+        .filter(a => a.key !== "hibernate" || root.canHibernate === "yes")
+        .map(a => ({ key: a.key, icon: a.icon, label: a.label, ceremony: a.key !== "lock" && a.key !== "sleep" }))
+    property int current: 0
+    property string chosen: ""         // the action whose ceremony (or beat) plays
+    property real rite: 0
+    property int riteMs: 1800          // what the package asked for, 1000–2500 (PowerMenuHost clamps)
+    property real intro: 0
+    property bool _returning: false    // a cancelled ceremony running back
+    property real _lastPress: 0
+    // Turned back by Esc or a click until it ends; with confirmation off it just runs.
+    readonly property bool cancellable: {
+        const a = root.actions.find(x => x.key === root.chosen)
+        return !!a && a.confirm && !root._returning && root.pkgActions.find(x => x.key === root.chosen)?.ceremony === true
+    }
+    property bool _holdingGame: false
+
+    function _packageOpen(open) {
+        riteAnim.stop(); unriteAnim.stop()
+        if (root.chosen !== "" && !root._returning) console.log(`[power] cancelled ${root.chosen} at ${Math.round(root.rite * 100)}% (closed)`)
+        root.chosen = ""; root.rite = 0; root._returning = false
+        if (open) {
+            // Reset first: _live loads the package (synchronously), which may be ready at once.
+            // Reopened while still fading out, the package loads afresh.
+            introAnim.stop()
+            root._live = false
+            root.fallback = false
+            root.packageReady = false
+            root.current = 0
+            root.intro = 0
+            root.entry = root._selectedMenu
+            root._live = true
+        } else {
+            introAnim.stop()
+            introAnim.to = 0
+            introAnim.duration = AnimationConfig.scaledDuration(340) * root.intro
+            introAnim.restart()
+        }
+        const hold = open && root.usePackage
+        if (hold !== root._holdingGame) { root._holdingGame = hold; Game.hold(hold) }
+    }
+    onPackageReadyChanged: if (root.packageReady && GlobalStates.sessionOpen) {
+        introAnim.stop()
+        introAnim.to = 1
+        introAnim.duration = AnimationConfig.scaledDuration(650)
+        introAnim.restart()
+    }
+    function fallBack(why) {
+        if (root.fallback || !root.entry) return
+        console.warn(`[power] fallback: ${root.entry.id}: ${why}; using the built-in ring`)
+        riteAnim.stop(); unriteAnim.stop()
+        root.chosen = ""; root.rite = 0; root._returning = false
+        root.fallback = true
+        if (root._holdingGame) { root._holdingGame = false; Game.hold(false) }
+    }
+    function pick(i) {
+        if (root.chosen === "" && i >= 0 && i < root.pkgActions.length) root.current = i
+    }
+    function choose(key) {
+        if (!GlobalStates.sessionOpen || !root.usePackage) return
+        // A double-click or a bounced key isn't a second press.
+        const now = Date.now()
+        if (now - root._lastPress < 400) return
+        root._lastPress = now
+        if (root.chosen !== "" && !root._returning) { root.cancel(); return } // a press during the ceremony turns it back
+        const i = root.pkgActions.findIndex(a => a.key === key)
+        if (i < 0) return
+        const a = root.pkgActions[i]
+        unriteAnim.stop()
+        root._returning = false
+        root.current = i
+        root.rite = 0
+        root.chosen = key
+        // A timeout, not motion: not scaled by the animation speed.
+        riteAnim.duration = a.ceremony ? root.riteMs : 240
+        console.log(`[power] ${a.ceremony ? "ceremony" : "beat"} ${key} ${riteAnim.duration} ms`)
+        riteAnim.restart()
+    }
+    function clickCancel() {
+        if (Date.now() - root._lastPress < 400) return // the click that chose isn't also a cancel
+        root.cancel()
+    }
+    function cancel() {
+        if (root.chosen === "" || !root.cancellable) return
+        riteAnim.stop()
+        console.log(`[power] cancelled ${root.chosen} at ${Math.round(root.rite * 100)}%`)
+        root._returning = true
+        unriteAnim.duration = Math.max(1, 360 * root.rite)
+        unriteAnim.restart()
+    }
+    // Esc: turns a ceremony back, else closes. One that can't be turned back runs in a moment.
+    function escapePressed() {
+        if (!root.usePackage) { if (root.armed) root.armed = ""; else GlobalStates.sessionOpen = false; return }
+        if (root.chosen !== "" && !root._returning) { root.cancel(); return }
+        GlobalStates.sessionOpen = false
+    }
+    function close() {
+        if (root.chosen !== "" && !root._returning) return
+        GlobalStates.sessionOpen = false
+    }
+    NumberAnimation {
+        id: riteAnim
+        target: root; property: "rite"; to: 1
+        onFinished: { const k = root.chosen; root.chosen = ""; root.run(k) }
+    }
+    NumberAnimation {
+        id: unriteAnim
+        target: root; property: "rite"; to: 0
+        onFinished: { root.chosen = ""; root._returning = false }
+    }
+    NumberAnimation { id: introAnim; target: root; property: "intro"; easing.type: Easing.OutCubic }
+
     Variants {
         model: Quickshell.screens
 
@@ -96,7 +244,7 @@ Scope {
 
             // Mapped until the card's exit animation ends (closing used to unmap at once).
 
-            visible: GlobalStates.sessionOpen || sessionCard.opacity > 0.01
+            visible: GlobalStates.sessionOpen || sessionCard.opacity > 0.01 || root.intro > 0.001
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:session"
@@ -107,9 +255,29 @@ Scope {
             mask: GlobalStates.sessionOpen ? null : noInput
             Region { id: noInput; item: null }
 
-            // Esc disarms first, then closes.
+            // Esc disarms (or turns a package's ceremony back) first, then closes.
             // autoRepeat off: holding Esc must not close (or disarm then close) in one go.
-            Shortcut { sequence: "Escape"; autoRepeat: false; onActivated: { if (root.armed) root.armed = ""; else GlobalStates.sessionOpen = false } }
+            Shortcut { sequence: "Escape"; autoRepeat: false; onActivated: root.escapePressed() }
+
+            // A package's ctx.world: the desktop, frozen as the menu opens, under the dim (so the
+            // grab is taken before the dim shows).
+            readonly property bool packageHere: root._live && root.usePackage && sessionWindow.visible
+            onVisibleChanged: if (!visible) root._live = false
+            property var worldShot: null
+            onPackageHereChanged: worldShot = null
+            ScreencopyView {
+                id: worldGrab
+                anchors.fill: parent
+                visible: sessionWindow.packageHere
+                captureSource: sessionWindow.packageHere ? sessionWindow.modelData : null
+                live: false
+                onHasContentChanged: if (hasContent && sessionWindow.packageHere) grabSoon.restart()
+            }
+            Timer {
+                id: grabSoon
+                interval: 32
+                onTriggered: worldGrab.grabToImage(r => { if (sessionWindow.packageHere) sessionWindow.worldShot = r }, worldGrab.sourceSize)
+            }
 
             // Dim backdrop
             Rectangle {
@@ -117,7 +285,7 @@ Scope {
                 color: "#000000"
                 opacity: GlobalStates.sessionOpen ? 0.7 : 0
                 Behavior on opacity { NumberAnimation { duration: AnimationConfig.scaledDuration(300) } }
-                MouseArea { anchors.fill: parent; onClicked: GlobalStates.sessionOpen = false }
+                MouseArea { anchors.fill: parent; onClicked: root.close() }
             }
 
             // The ring: avatar in the middle, actions around it.
@@ -125,7 +293,8 @@ Scope {
                 id: sessionCard
                 anchors.centerIn: parent
                 width: 460; height: 460
-                focus: GlobalStates.sessionOpen
+                visible: !root.usePackage
+                focus: GlobalStates.sessionOpen && !root.usePackage
                 opacity: GlobalStates.sessionOpen ? 1 : 0
                 Behavior on opacity { id: opacityMotion; NumberAnimation { duration: AnimationConfig.scaledDuration(opacityMotion.targetValue > 0.5 ? 250 : 180); easing.type: Easing.BezierSpline; easing.bezierCurve: (opacityMotion.targetValue > 0.5 ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel) } }
 
@@ -208,8 +377,17 @@ Scope {
                 }
             }
 
+            PowerMenuHost {
+                anchors.fill: parent
+                menu: root
+                url: sessionWindow.packageHere ? root.entry.url : ""
+                world: sessionWindow.worldShot?.url?.toString() ?? ""
+                focus: GlobalStates.sessionOpen && root.usePackage
+            }
+
             // Hint
             StyledText {
+                visible: !root.usePackage
                 anchors { horizontalCenter: parent.horizontalCenter; top: sessionCard.bottom; topMargin: 4 }
                 opacity: sessionCard.opacity * 0.6
                 text: root.armed !== ""
@@ -298,5 +476,12 @@ Scope {
         function toggle(): void { GlobalStates.sessionOpen = !GlobalStates.sessionOpen }
         function open(): void { GlobalStates.sessionOpen = true }
         function close(): void { GlobalStates.sessionOpen = false }
+        // A package's choose(), as a click would (the menu must be open on a package).
+        function choose(key: string): void { root.choose(key) }
+        function status(): string {
+            return JSON.stringify({ open: GlobalStates.sessionOpen, menu: root.entry?.id ?? "default", fallback: root.fallback,
+                ring: GlobalStates.sessionOpen && !root.usePackage, ready: root.packageReady, chosen: root.chosen,
+                rite: Math.round(root.rite * 100) / 100, dryRun: root.dryRun })
+        }
     }
 }

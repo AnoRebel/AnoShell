@@ -1451,6 +1451,8 @@ Singleton {
             property JsonObject session: JsonObject {
                 property bool confirmLogout: true
                 property bool confirmShutdown: true
+                // The power menu package (PowerMenus); "default" is the built-in ring.
+                property string powerMenu: "default"
             }
 
             // Removable drives (services/Drives.qml, bar module "drives").

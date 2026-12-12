@@ -111,7 +111,7 @@ ColumnLayout {
         const m = Atelier.apply(it)
         const name = it.name || it.id
         root.say(m || (it.type === "plugins" ? `${name} is ${LauncherPlugins.isEnabled(it.id) ? "on: try it in the launcher" : "off"}.`
-            : it.type === "lockscreens" ? `${name} is your lock screen.` : it.type === "pieces" ? `${name} is on the desktop page you're on.` : `${name} applied.`), !!m)
+            : it.type === "lockscreens" ? `${name} is your lock screen.` : it.type === "powermenus" ? `${name} is your power menu.` : it.type === "pieces" ? `${name} is on the desktop page you're on.` : `${name} applied.`), !!m)
     }
 
     // On the Pieces tab the registry compile-checks pieces, so a broken one
@@ -473,7 +473,7 @@ ColumnLayout {
                 RippleButton {
                     visible: isLocal && it.type !== "rices"
                     buttonText: ({ pieces: active ? "Add another" : "Add to desktop", plugins: active ? "Turn off" : "Turn on",
-                        lockscreens: active ? "In use" : "Use" })[it.type] ?? (active ? "Applied" : "Apply")
+                        lockscreens: active ? "In use" : "Use", powermenus: active ? "In use" : "Use" })[it.type] ?? (active ? "Applied" : "Apply")
                     enabled: (!active || it.type === "pieces" || it.type === "plugins") && !it.revoked
                         && (it.type === "pieces" ? Pieces.usable(it.id) : active || Atelier.problems(it).length === 0)
                     toggled: true // the primary fill
