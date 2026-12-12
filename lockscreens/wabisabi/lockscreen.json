@@ -1,0 +1,9 @@
+{
+  "id": "wabisabi",
+  "name": "Ensō",
+  "description": "Wabi-sabi: washi paper with your wallpaper printed faintly in sumi; each keystroke carries the brush round an ensō, a wrong password cracks it, and coming home mends the cracks with gold. Keeps its own paper, ink and gold palette (the look is the theme); the grade's accent is a muted tone of the shell's primary colour, as his desktop theme made it. Kanji need Noto Serif CJK JP; grades and practice need anod; the reward has no streak multiplier. Lives come from anod's faillock reading and hide when unknown; AnoShell doesn't know when a lockout ends, so it says \"a while\". AnoShell gives packages no still of the desktop, so the intro and outro fade from and to black instead of transforming it. The hold-to-confirm power buttons run systemctl (never in a preview). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.png"
+}

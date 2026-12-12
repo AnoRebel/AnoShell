@@ -1,0 +1,9 @@
+{
+  "id": "zen",
+  "name": "Still",
+  "description": "Minimal glass: a thin clock, your picture and a glass field over the softly blurred wallpaper; a check mark and it's gone. Keeps its own white-on-glass palette (the look is the theme). His Adwaita Sans is used when installed, else the default sans. Lives come from anod's faillock reading and hide when unknown; AnoShell doesn't know when a lockout ends, so it says \"a while\". AnoShell gives packages no still of the desktop, so the intro and outro fade from and to black instead of transforming it. The hold-to-confirm power buttons run systemctl (never in a preview). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.png"
+}

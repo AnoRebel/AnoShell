@@ -41,6 +41,14 @@ which sharpens a little while you type; after the right password everything
 slides up and away), **Minimal** (a large clock on your wallpaper and one line
 to type on) and **Bioma Gate** (Bioma's lock screen: a large clock with a
 minute dial, your picture and name, one field; ported from Bioma, GPL-3.0).
+Ported from dhrruvsharma's quickshell config (GPL-3.0), with his shared lock pieces in
+`modules/lock/dh/` (`DhContext` gives his themes the context they expect, over `ctx`): **Still**
+(`zen`: a thin clock and a glass field over the blurred wallpaper), **Mainframe** (`terminal`: a
+phosphor CRT console you log in to; the unlock prints its XP as log lines), **Astral** (`cosmos`:
+your passcode charts a constellation in deep space) and **Ensō** (`wabisabi`: washi paper, an ensō
+brushed a keystroke at a time). They show your stats and the unlock's reward with anod, hold to
+confirm sleep, reboot and power off, and fade in from black (packages get no still of the
+desktop). Each one's description says what stands in for what his had.
 
 With more than one screen, the field you type in is mirrored as dots on the
 others (the built-in one and Minimal): only the number of characters is shared

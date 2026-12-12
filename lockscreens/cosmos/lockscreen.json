@@ -1,0 +1,9 @@
+{
+  "id": "cosmos",
+  "name": "Astral",
+  "description": "Deep space: your passcode charts a constellation over a drifting starfield and nebula; a wrong one makes its stars fall, the unlock engages warp (light-years gained, new ranks, constellations charted). Accents follow the shell's colours. His ESPACION display font is replaced by the shell's title font; rank and light-years need anod; the reward has no streak multiplier. Lives come from anod's faillock reading and hide when unknown; AnoShell doesn't know when a lockout ends, so it says \"a while\". AnoShell gives packages no still of the desktop, so the intro and outro fade from and to black instead of transforming it. The hold-to-confirm power buttons run systemctl (never in a preview). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.png"
+}

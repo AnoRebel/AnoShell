@@ -1,0 +1,9 @@
+{
+  "id": "terminal",
+  "name": "Mainframe",
+  "description": "A phosphor CRT console: it powers on, types out its lockdown log, and you log in at the Password: prompt; the unlock prints what it earned (XP, level, trophies) as log lines. The phosphor follows the shell's primary colour. His Iosevka Nerd Font is replaced by the shell's monospace font; the PLAYER box needs anod; the reward has no streak multiplier. Lives come from anod's faillock reading and hide when unknown; AnoShell doesn't know when a lockout ends, so it says \"a while\". AnoShell gives packages no still of the desktop, so the intro and outro fade from and to black instead of transforming it. The hold-to-confirm power buttons run systemctl (never in a preview). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.png"
+}
