@@ -15,7 +15,7 @@ Item {
         id: loader
         anchors.centerIn: parent
         source: DesktopThemes.clock?.url ?? ""
-        onLoaded: item.now = Qt.binding(() => root.now)
+        onLoaded: if (item.hasOwnProperty("now")) item.now = Qt.binding(() => root.now)
         scale: item ? Math.min(1, root.width / Math.max(1, item.implicitWidth), root.height / Math.max(1, item.implicitHeight)) : 1
     }
 }

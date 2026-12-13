@@ -29,22 +29,28 @@ Item {
         now: root.now
     }
 
-    ColumnLayout {
-        visible: !themed.shown
-        anchors.centerIn: parent
-        spacing: 0
-        StyledText {
-            Layout.alignment: Qt.AlignHCenter
-            text: Qt.formatTime(root.now, root.seconds ? "hh:mm:ss" : (Config.options?.time?.format ?? "hh:mm"))
-            font.pixelSize: Math.min(root.height * 0.5, root.width / (root.seconds ? 5.2 : 3.4))
-            font.weight: Font.Light
-            color: Appearance.colors.colOnLayer1
-        }
-        StyledText {
-            Layout.alignment: Qt.AlignHCenter
-            text: Qt.formatDate(root.now, "dddd d MMMM")
-            font.pixelSize: Math.max(10, Math.min(root.height * 0.12, root.width / 11))
-            color: Appearance.colors.colSubtext
+    // Your face, unloaded while the theme's shows.
+    Loader {
+        anchors.fill: parent
+        active: !themed.shown
+        sourceComponent: Item {
+            ColumnLayout {
+                anchors.centerIn: parent
+                spacing: 0
+                StyledText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: Qt.formatTime(root.now, root.seconds ? "hh:mm:ss" : (Config.options?.time?.format ?? "hh:mm"))
+                    font.pixelSize: Math.min(root.height * 0.5, root.width / (root.seconds ? 5.2 : 3.4))
+                    font.weight: Font.Light
+                    color: Appearance.colors.colOnLayer1
+                }
+                StyledText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: Qt.formatDate(root.now, "dddd d MMMM")
+                    font.pixelSize: Math.max(10, Math.min(root.height * 0.12, root.width / 11))
+                    color: Appearance.colors.colSubtext
+                }
+            }
         }
     }
 }

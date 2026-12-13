@@ -185,7 +185,7 @@ Scope {
     PanelWindow {
         id: strip
         screen: root.screen
-        visible: !root.hidden && root.areaH > 0 && !root._remap
+        visible: !root.hidden && root.areaH > 0 && !root._remap && !(root.drawLayer === "bottom" && DesktopThemes.restack)
         color: "transparent"
         WlrLayershell.layer: root.wlLayer
         WlrLayershell.namespace: "quickshell:pet"
@@ -279,7 +279,7 @@ Scope {
     PanelWindow {
         id: air
         screen: root.screen
-        visible: !root.hidden && root.inAir && !root._remap
+        visible: !root.hidden && root.inAir && !root._remap && !(root.drawLayer === "bottom" && DesktopThemes.restack)
         color: "transparent"
         WlrLayershell.layer: root.wlLayer
         WlrLayershell.namespace: "quickshell:pet-air"

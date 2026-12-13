@@ -75,7 +75,7 @@ Singleton {
         { id: "anoWelcome", source: "modules/onboarding/Welcome.qml", listed: false },
         { id: "anoDisplayConfirm", source: "modules/displayManager/DisplayConfirm.qml", listed: false },
         { id: "anoMorphLayer", source: "modules/common/widgets/TopLayerPanel.qml", listed: false, effective: "morphingPanels" },
-        { id: "anoPieces", source: "modules/pieces/PieceLayer.qml", listed: false, effective: "piecesLayer" },
+        { id: "anoPieces", source: "modules/pieces/PieceLayer.qml", key: "pieces.enable", listed: false, effective: "piecesShown" },
         { id: "anoScratchpad", source: "modules/scratchpad/ScratchpadPanel.qml", key: "scratchpad.enable", listed: false },
         // Only its IPC target until xdph asks (the window is a LazyLoader).
         { id: "anoSharePicker", source: "modules/sharePicker/SharePicker.qml", key: "sharePicker.enable", compositor: "hyprland", listed: false },
@@ -101,14 +101,15 @@ Singleton {
 
     // Family-dependent effective values (computed, never written to config).
     // Hefty is the morphing family; Clean/Minimal never morph; Ano follows the setting.
-    // The background windows: the shell-drawn wallpaper, or a desktop theme's layer over awww's.
+    // The background windows: the shell-drawn wallpaper, a desktop theme's layer, or its clock
+    // while pieces are off (with pieces on, the pieces layer shows it).
     readonly property bool backgroundWindows: (Config.options?.background?.engine ?? "awww") === "shell" || DesktopThemes.layerUrl !== ""
+        || (DesktopThemes.clock !== null && !(Config.options?.pieces?.enable ?? false) && !GameMode.hidePieces)
     readonly property bool morphingPanels: family === "hefty" ? true
         : family === "ano" ? (Config.options?.bar?.morphingPanels ?? false) : false
 
-    // Pieces on, or a desktop theme's clock to place (Pieces.autoClock); performance
-    // mode puts them away (performance.hidePieces).
-    readonly property bool piecesLayer: !GameMode.hidePieces && ((Config.options?.pieces?.enable ?? false) || DesktopThemes.clock !== null)
+    // Performance mode puts the pieces away (performance.hidePieces).
+    readonly property bool piecesShown: !GameMode.hidePieces
     function module(id) { return root.modules.find(m => m.id === id) ?? null }
 
     function _keyValue(path) {

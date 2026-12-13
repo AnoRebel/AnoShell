@@ -107,6 +107,12 @@ Singleton {
     readonly property string _layerProblem: root.partOn("layer") ? (root.registry.qmlErrors[root._entry?.url] ?? "") : ""
     on_LayerProblemChanged: if (root._layerProblem) console.warn(`[desktopTheme] ${root._entry?.id}: the layer didn't compile, the theme goes on without it`)
 
+    // True for a moment each time a theme layer window maps: the shell's other
+    // Bottom-layer surfaces hide and show again (re-map) so they stack above it
+    // (surfaces of one layer stack in map order).
+    property bool restack: false
+    function restackBottom(): void { root.restack = true; Qt.callLater(() => root.restack = false) }
+
     // The theme clock while the theme and its Clock part are on, else null: theme.json `clock`,
     // { "face": "terminal" } (a clock-faces face) or { "file": "Clock.qml" } (its own, in the
     // theme's folder; takes `now`), and "spot": { x, y, w, h } in piece cells (negative x/y

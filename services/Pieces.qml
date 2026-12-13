@@ -278,7 +278,8 @@ Singleton {
     // An override-layer placement, never saved: with a desktop theme's clock
     // on (DesktopThemes.clock) and no `clock` or `clock-faces` piece on any
     // of the screen's pages (or pieces off), its spot on a cols × rows grid,
-    // { x, y, w, h }, moved to the nearest free cell of the shown page; else null.
+    // { x, y, w, h }, moved to the nearest free cell of the shown page; else
+    // null (also when your pieces leave no room for it: it never covers one).
     function autoClock(screenName: string, cols: int, rows: int): var {
         const c = DesktopThemes.clock
         if (!c) return null
@@ -288,8 +289,9 @@ Singleton {
         const w = Math.min(c.spot.w, cols), h = Math.min(c.spot.h, rows)
         const at = (v, n, size) => Math.max(0, Math.min(n - size, v < 0 ? n - size + 1 + v : v))
         const x = at(c.spot.x, cols, w), y = at(c.spot.y, rows, h)
-        const free = on ? Arrange.nearestFree(Array.from(l.pages[l.page]), w, h, cols, rows, x, y) : null
-        return { x: free?.x ?? x, y: free?.y ?? y, w, h }
+        if (!on) return { x, y, w, h }
+        const free = Arrange.nearestFree(Array.from(l.pages[l.page]), w, h, cols, rows, x, y)
+        return free ? { x: free.x, y: free.y, w, h } : null
     }
     function _hasClock(l): bool {
         return l.pages.some(p => Array.from(p).some(o => o.id === "clock" || o.id === "clock-faces"))

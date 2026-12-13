@@ -22,11 +22,14 @@ import qs.services
  * maximised or fullscreen window.
  *
  * The active desktop theme's layer (DesktopThemes.layerUrl) is drawn here
- * too, over the wallpaper and under everything else, on every screen; with
- * awww drawing the wallpaper these windows are clear and hold only the layer.
- * A layer takes boot (0..1, its switch-on, then still), now (the minute),
- * pxScale, still, accent, accent2 and player (from a one-shot game.profile:
- * { name, level, rank, xp }, null without anod), and must sit idle once drawn.
+ * too, on every screen: a clear, click-through window on the Bottom layer, so
+ * it is above any Background-layer wallpaper (awww, swaybg, this one) and
+ * under windows whatever was mapped first. The shell's other Bottom-layer
+ * surfaces (pieces, the pet, desktop pins) re-map after it each time it maps
+ * (DesktopThemes.restack), staying above it. A layer takes boot (0..1,
+ * its switch-on, then still), now (the minute), pxScale, still, accent,
+ * accent2 and player (from a one-shot game.profile: { name, level, rank,
+ * xp }, null without anod), and must sit idle once drawn.
  * The contract and the boot (1.1 s, OutCubic) follow dhrruvsharma's
  * modules/desktoptheme/ThemeLayer.qml (GPL-3.0).
  */
@@ -73,14 +76,12 @@ Scope {
     readonly property int fillMode: ({ crop: Image.PreserveAspectCrop, fit: Image.PreserveAspectFit, stretch: Image.Stretch, no: Image.Pad })[root.resize] ?? Image.PreserveAspectFit
 
     Variants {
-        id: windows
-        model: Quickshell.screens
+        model: root.shellEngine ? Quickshell.screens : []
         PanelWindow {
             id: win
             required property var modelData
             screen: modelData
-            // Clear for awww's wallpaper under it (a window that starts opaque can't turn clear).
-            color: "transparent"
+            color: "black"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Background
             WlrLayershell.namespace: "quickshell:background"
@@ -89,7 +90,7 @@ Scope {
             // layer) must get the desktop's clicks whichever was mapped last.
             mask: Region {}
 
-            readonly property string path: root.shellEngine ? root.imageFor(modelData.name) : ""
+            readonly property string path: root.imageFor(modelData.name)
             readonly property bool covered: CompositorService.isCovered(modelData.name)
             readonly property bool decodes: root.allScreens || CompositorService.focusedMonitorName === "" || CompositorService.focusedMonitorName === modelData.name
 
@@ -134,7 +135,6 @@ Scope {
                 onFinished: win.finish()
             }
 
-            Rectangle { anchors.fill: parent; color: "black"; visible: root.shellEngine }
             Item {
                 id: wall
                 anchors.fill: parent
@@ -174,7 +174,7 @@ Scope {
             // Soften under Settings: the wallpaper blurred at quarter size and
             // scaled back up, plus a light dim. Exists only while soften > 0.
             Loader {
-                active: root.shellEngine && root.soften > 0 && !GameMode.stopBlur
+                active: root.soften > 0 && !GameMode.stopBlur
                 sourceComponent: Item {
                     width: win.width / 4; height: win.height / 4
                     transformOrigin: Item.TopLeft
@@ -202,19 +202,72 @@ Scope {
                 anchors.fill: parent
                 color: "black"
                 opacity: 0.18 * root.soften
-                visible: root.shellEngine && opacity > 0
+                visible: opacity > 0
             }
+        }
+    }
 
-            Loader {
-                id: themeLayer
-                anchors.fill: parent
-                active: DesktopThemes.layerUrl !== ""
-                sourceComponent: ThemeLayer {}
-            }
+    // The theme layer's windows, one per screen while there is a layer.
+    Variants {
+        id: layerWindows
+        model: DesktopThemes.layerUrl !== "" ? Quickshell.screens : []
+        PanelWindow {
+            id: lwin
+            required property var modelData
+            screen: modelData
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Bottom
+            WlrLayershell.namespace: "quickshell:desktopTheme"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            anchors { top: true; bottom: true; left: true; right: true }
+            mask: Region {}
+            ThemeLayer { id: host; anchors.fill: parent }
             function layerStatus() {
-                const h = themeLayer.item
-                return { screen: win.modelData.name, loaded: !!h?.themeItem, boot: h?.boot ?? 0, frames: h?.frames ?? 0,
-                         busy: h ? h.busy() : [], player: h?.player ?? null }
+                return { screen: lwin.modelData.name, loaded: !!host.themeItem, source: String(host.themeItem ? DesktopThemes.layerUrl : ""),
+                         boot: host.boot, frames: host.frames, busy: host.busy(), player: host.player }
+            }
+        }
+    }
+
+    // The theme clock while pieces are off (Pieces.autoClock; with pieces on the pieces
+    // layer shows it): on the pieces' grid of the area the bars leave free, input only on it.
+    Variants {
+        model: DesktopThemes.clock !== null && !(Config.options?.pieces?.enable ?? false) && !GameMode.hidePieces ? Quickshell.screens : []
+        PanelWindow {
+            id: cwin
+            required property var modelData
+            screen: modelData
+            readonly property string screenName: modelData.name
+            visible: !DesktopThemes.restack
+            color: "transparent"
+            exclusionMode: ExclusionMode.Normal
+            exclusiveZone: 0
+            WlrLayershell.layer: WlrLayer.Bottom
+            WlrLayershell.namespace: "quickshell:themeClock"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            anchors { top: true; bottom: true; left: true; right: true }
+            mask: Region { item: autoClock }
+
+            readonly property int cell: Math.max(32, Config.options?.pieces?.cell ?? 96)
+            readonly property int step: cwin.cell + Math.max(0, Config.options?.pieces?.gap ?? 12)
+            readonly property var grid: Pieces.gridSize(cwin.width, cwin.height)
+            onGridChanged: Pieces.setGrid(cwin.screenName, cwin.grid.cols, cwin.grid.rows)
+            Component.onCompleted: Pieces.setGrid(cwin.screenName, cwin.grid.cols, cwin.grid.rows)
+            readonly property var spot: Pieces.autoClock(cwin.screenName, cwin.grid.cols, cwin.grid.rows) ?? ({ x: 0, y: 0, w: 1, h: 1 })
+            readonly property real originX: Math.round((cwin.width - (cwin.grid.cols * cwin.step - (cwin.step - cwin.cell))) / 2)
+            readonly property real originY: Math.round((cwin.height - Pieces.pagerHeight - (cwin.grid.rows * cwin.step - (cwin.step - cwin.cell))) / 2)
+
+            ThemeAutoClock {
+                id: autoClock
+                x: cwin.originX + cwin.spot.x * cwin.step
+                y: cwin.originY + cwin.spot.y * cwin.step
+                width: cwin.spot.w * cwin.step - (cwin.step - cwin.cell)
+                height: cwin.spot.h * cwin.step - (cwin.step - cwin.cell)
+                screenName: cwin.screenName
+                cols: cwin.grid.cols
+                rows: cwin.grid.rows
+                live: !GlobalStates.screenLocked && !CompositorService.isCovered(cwin.screenName)
             }
         }
     }
@@ -245,14 +298,18 @@ Scope {
                                accent: () => DesktopThemes.accent, accent2: () => DesktopThemes.accent2, player: () => host.player }
                 for (const k in bind) if (item.hasOwnProperty(k)) item[k] = Qt.binding(bind[k])
                 bootAnim.restart()
-                Game.refresh() // once on appear; Game refetches after game events
             }
         }
-        // Frames this window drew (desktopLayer status: an idle layer draws none).
+        // The game profile, one-shot (fetched when the first layer appears, again when anod
+        // connects and after game events); never the live lease.
+        Component.onCompleted: Game.wantProfile(true)
+        Component.onDestruction: Game.wantProfile(false)
+        // Frames this window drew (desktopLayer status: an idle layer draws none). Its first
+        // frame is on screen: the other Bottom-layer surfaces re-map above it.
         property int frames: 0
         Connections {
             target: host.Window.window
-            function onFrameSwapped() { host.frames++ }
+            function onFrameSwapped() { if (++host.frames === 1) DesktopThemes.restackBottom() }
         }
         // What's still running under the layer (animations, timers), by type.
         function busy() {
@@ -271,7 +328,7 @@ Scope {
     IpcHandler {
         target: "desktopLayer"
         // Per screen: { screen, loaded, boot, frames, busy[], player } (rig tests).
-        function status(): string { return JSON.stringify(windows.instances.map(w => w.layerStatus())) }
+        function status(): string { return JSON.stringify(layerWindows.instances.map(w => w.layerStatus())) }
     }
 
     // One wallpaper: a still, a GIF or a video (a still of it when this screen

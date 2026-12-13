@@ -35,8 +35,8 @@ export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
 export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
-SWAY="" QS="" SET=""
-cleanup() { for p in $SET $QS $SWAY; do kill "$p" 2>/dev/null || true; done; }
+SWAY="" QS="" SET="" FAKE=""
+cleanup() { for p in $FAKE $SET $QS $SWAY; do kill "$p" 2>/dev/null || true; done; }
 trap cleanup EXIT
 fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; tail -n 30 "$RIG/qs.log" 2>/dev/null; exit 1; }
 
@@ -215,6 +215,13 @@ F0=$(lyq '[.[].frames]'); sleep 5; F1=$(lyq '[.[].frames]')
 expect_ly '[.[].player]' '[{"name":"tester","level":2,"rank":"Novice","xp":120},{"name":"tester","level":2,"rank":"Novice","xp":120}]' "player from game.profile"
 expect gameHolds 0 "the layer takes no game lease"
 echo "ok: layer on both screens, booted, idle (frames $F1 over 5 s unchanged), player from game.profile, no game lease"
+# A -> B directly: B's layer replaces A's on each screen, booted again.
+cfg set desktopTheme.id '"test-theme-b"'
+expect_ly '[.[].source | test("/test-theme-b/")]' '[true,true]' "A -> B: B's layer"
+expect_ly '[.[].boot]' '[1,1]' "A -> B: booted"
+cfg set desktopTheme.id '"test-theme"'
+expect_ly '[.[].source | test("/test-theme/")]' '[true,true]' "B -> A: A's layer"
+echo "ok: test-theme -> test-theme-b -> test-theme: each one's layer, nothing of the other"
 cfg set desktopTheme.parts.layer false
 expect_ly 'length' 0 "layer part off: no layer"
 cfg reset desktopTheme.parts.layer
@@ -294,6 +301,26 @@ expect active '""' "missing theme"
 for _ in $(seq 100); do tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q '\[desktopTheme\] no-such-theme: no desktop-themes package' && break; sleep 0.05; done
 tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q '\[desktopTheme\] no-such-theme: no desktop-themes package' || fail "missing theme: not logged"
 echo "ok: a missing package is logged, no theme"
+
+# anod arriving after the layer (as at login): the player readout is fetched when it connects,
+# one-shot (game.profile), never the live lease (game.watch).
+kill "$QS"; wait "$QS" 2>/dev/null || true
+jq '.desktopTheme.id = "test-theme"' "$CFG" > "$CFG.new" && mv "$CFG.new" "$CFG"
+setsid qs -c ano >>"$RIG/qs.log" 2>&1 &
+QS=$!
+for _ in $(seq 200); do qs ipc --pid "$QS" call config get bar.layout.height >/dev/null 2>&1 && break; sleep 0.1; done
+expect_ly '[.[].loaded]' '[true,true]' "restart: layer on both screens" 8
+expect_ly '[.[].player]' '[null,null]' "no anod: no player"
+jq '.profile' "$RIG/game-stub.json" > "$RIG/fake-profile.json"
+: > "$RIG/fake-anod.log"
+python3 -I "$ROOT/scripts/dev/fixtures/fake-anod.py" "$RIG/run/ano/anod.sock" "$RIG/fake-profile.json" "$RIG/fake-anod.log" &
+FAKE=$!
+expect_ly '[.[].player.level]' '[2,2]' "anod connects: player fetched" 8
+grep -qx 'game.profile' "$RIG/fake-anod.log" || fail "late anod: no game.profile"
+! grep -qx 'game.watch' "$RIG/fake-anod.log" || fail "late anod: the layer took the live lease (game.watch)"
+expect gameHolds 0 "late anod: no lease"
+echo "ok: anod after the layer: player fetched when it connects ($(grep -cx 'game.profile' "$RIG/fake-anod.log") game.profile, no game.watch)"
+kill "$FAKE"; FAKE=""
 
 if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/test-theme" "$RIG/qs.log" "$RIG/settings.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
