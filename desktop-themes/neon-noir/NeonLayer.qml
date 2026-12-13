@@ -15,7 +15,7 @@ import "../../lockscreens/cyberpunk"
 // AnoShell: the two neons are the layer contract's toned accents (tone "neon"); street cred
 // is the contract's player (a one-shot game profile, never the live lease; left out without
 // anod); the bar's room from the compositor's reserved area (0 where it can't tell); his
-// Fragile Bombers is the Black ICE lock screen's copy (CC0), the kana a cut of Noto Sans JP (OFL).
+// Fragile Bombers is the Black ICE lock screen's copy (CC0), its Noto Sans JP cut (OFL) too.
 Item {
     id: root
 
@@ -26,10 +26,9 @@ Item {
     property var player: null
 
     readonly property string ui: Neon.ui
-    // The sign's and the clock's kana and kanji, cut from Noto Sans JP Black (the Black ICE
-    // lock screen's cut lacks ネ, ン, 営 and 業).
-    readonly property FontLoader _kana: FontLoader { source: "fonts/NotoSansJP-Black-subset.ttf" }
-    readonly property string kana: LockTheme.font("Noto Sans CJK JP", Neon.kana, root._kana)
+    // The sign's and the clock's kana and kanji: the Black ICE lock screen's Noto Sans JP Bold
+    // cut (it carries ネ, ン, 営 and 業 for this theme), so one copy loads.
+    readonly property string kana: Neon.kana
     readonly property color night: Qt.tint("#05060a", Neon.alpha(root.accent2, 0.05))
 
     // The room the bars take on each edge: [left, top, right, bottom].
@@ -39,7 +38,7 @@ Item {
     readonly property real clearBottom: root._r[3] ?? 0
 
     // What it shows (rig tests).
-    function report() { return { sign: kana.text, ui: root.ui, cred: cred.text, lockFont: Neon._bombers.status === FontLoader.Ready ? Neon._bombers.name : "" } }
+    function report() { return { sign: kana.text, ui: root.ui, cred: cred.text, lockFont: Neon._bombers.status === FontLoader.Ready ? Neon._bombers.name : "", kana: root.kana } }
 
     // A neon tube doesn't fade in, it stutters on: `boot` through from..to
     // as a flicker ending lit.
@@ -100,7 +99,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             lineHeight: 1.05
             font.family: root.kana
-            font.weight: Font.Black
+            font.weight: Font.Bold
             font.pixelSize: 34
             color: Qt.lighter(root.accent, 1.3)
         }
@@ -111,7 +110,7 @@ Item {
             anchors.bottom: parent.bottom
             text: "営業中"
             font.family: root.kana
-            font.weight: Font.Black
+            font.weight: Font.Bold
             font.pixelSize: 13
             font.letterSpacing: 1
             color: Qt.lighter(root.accent2, 1.2)

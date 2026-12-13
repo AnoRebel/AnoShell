@@ -483,6 +483,7 @@ expect ' | [.accent, .accent2]' "$TONED" "neon-noir: accents are the neon tone o
 expect_ly '[.[].accent]' "[$(jq '.[0]' <<<"$TONED"),$(jq '.[0]' <<<"$TONED")]" "neon-noir: the layer's neon is the toned accent"
 expect_ly '[.[].info.ui]' '["Fragile Bombers","Fragile Bombers"]' "neon-noir: the layer's sign type is the bundled Fragile Bombers"
 expect_ly '[.[].info.lockFont]' '["Fragile Bombers","Fragile Bombers"]' "neon-noir: Fragile Bombers is the Black ICE lock's own copy (Neon.ui, shared with the Neon power menu)"
+expect_ly '[.[].info.kana]' '["Noto Sans JP","Noto Sans JP"]' "neon-noir: the sign's kana is the Black ICE lock's one Noto Sans JP cut (Neon.kana, its FontLoader's family)"
 expect_ly '[.[].info.cred]' '["STREET CRED 2  //  NOVICE","STREET CRED 2  //  NOVICE"]' "neon-noir: street cred from game.profile"
 expect gameHolds 0 "neon-noir: no game lease"
 cfg set bar.style '"classic"'

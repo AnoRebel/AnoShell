@@ -8,11 +8,12 @@ import "../../lockscreens/cyberpunk"
 // Ported from dhrruvsharma's quickshell config (modules/desktopwidgets/NeonClock.qml), GPL-3.0.
 // Neon Noir clock face: the time as a neon sign slipping out of register
 // (a ghost in each neon either side of a glowing core), the weekday in kanji
-// and the date, and which shift the city is on. Still: the glow is a static
-// layer, drawn again only when the minute changes.
+// and the date, and which shift the city is on. As he planned it, the sign
+// glitches once as it lights and once on each new minute (under half a
+// second), then holds still: nothing animates between minutes.
 // AnoShell: the theme's clock file (theme.json clock); the neons are the theme's toned
-// accents; his KogniGear (not redistributable) when installed, else Orbitron (the Pause
-// Menu lock screen's copy); Fragile Bombers is the Black ICE lock screen's copy.
+// accents; his KogniGear (FontStruct, non-commercial licence: not bundled) when installed, else Orbitron (the Pause
+// Menu lock screen's copy); Fragile Bombers and the kana's Noto Sans JP are the Black ICE lock screen's copies.
 Item {
     id: root
 
@@ -21,11 +22,31 @@ Item {
     readonly property color accent2: DesktopThemes.accent2
 
     readonly property FontLoader _orbitron: FontLoader { source: "../../lockscreens/arcade/fonts/Orbitron.ttf" }
-    readonly property FontLoader _kana: FontLoader { source: "fonts/NotoSansJP-Black-subset.ttf" }
     readonly property string display: LockTheme.font("KogniGear", LockTheme.font("Orbitron", Appearance.font.family.title, root._orbitron))
     readonly property string ui: Neon.ui
     // The face's numbers font (ThemeClockFace.drawn: rig tests).
     readonly property string mono: root.display
+
+    // The glitch: the ghosts tear further out of register and the core
+    // flickers for a few frames, then everything settles back to 0.
+    property real jolt: 0
+    readonly property string minute: Qt.formatDateTime(root.now, "hh:mm")
+    onMinuteChanged: glitch.restart()
+    Component.onCompleted: glitch.restart()
+    SequentialAnimation {
+        id: glitch
+        PropertyAction { target: root; property: "jolt"; value: 1 }
+        PauseAnimation { duration: 60 }
+        PropertyAction { target: root; property: "jolt"; value: -0.7 }
+        PauseAnimation { duration: 50 }
+        PropertyAction { target: root; property: "jolt"; value: 0 }
+        PauseAnimation { duration: 90 }
+        PropertyAction { target: root; property: "jolt"; value: 0.5 }
+        PauseAnimation { duration: 40 }
+        PropertyAction { target: root; property: "jolt"; value: -0.3 }
+        PauseAnimation { duration: 60 }
+        PropertyAction { target: root; property: "jolt"; value: 0 }
+    }
 
     implicitWidth: col.implicitWidth
     implicitHeight: col.implicitHeight
@@ -49,16 +70,16 @@ Item {
                 height: implicitHeight
 
                 Text {
-                    x: -digits.split
-                    y: digits.split * 0.5
+                    x: -digits.split - root.jolt * 16
+                    y: digits.split * 0.5 + root.jolt * 3
                     text: core.text
                     font: core.font
                     color: Neon.alpha(root.accent2, 0.75)
                 }
 
                 Text {
-                    x: digits.split
-                    y: -digits.split * 0.3
+                    x: digits.split + root.jolt * 11
+                    y: -digits.split * 0.3 - root.jolt * 2
                     text: core.text
                     font: core.font
                     color: Neon.alpha(root.accent, 0.45)
@@ -70,6 +91,7 @@ Item {
                     width: core.implicitWidth + 2 * pad
                     height: core.implicitHeight + 2 * pad
                     glow: root.accent
+                    opacity: root.jolt === 0 ? 1 : 0.55 + 0.3 * Math.abs(root.jolt)
 
                     Text {
                         id: core
@@ -102,8 +124,8 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Neon.weekdays[root.now.getDay()]
-                font.family: LockTheme.font("Noto Sans CJK JP", Neon.kana, root._kana)
-                font.weight: Font.Black
+                font.family: Neon.kana
+                font.weight: Font.Bold
                 font.pixelSize: 22
                 color: root.accent2
             }

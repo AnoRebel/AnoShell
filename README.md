@@ -853,7 +853,7 @@ Built from: **@rebels** (base), **@hyprview** (layouts), **@inir** (Niri/dock/al
 
 GPL-3.0 (`LICENSE`), as the ported Bioma and novelmangareader code requires.
 
-The fonts bundled with the lock screens, power menus and desktop themes (their `fonts/` folders and `modules/lock/dh/fonts/`) keep their own licences, each file beside its font: the SIL Open Font License 1.1, Apache 2.0 for Special Elite, and CC0 (public domain) for Fragile Bombers (Ray Larabie, Typodermic) in `lockscreens/cyberpunk`. The desktop themes reuse the lock screens' Orbitron, JetBrains Mono and Iosevka and bundle Rubik and a Noto Sans JP cut (both OFL) in `desktop-themes/neon-noir/fonts/`. Most are cut down to the characters a package draws; fonts with a Reserved Font Name ship unmodified.
+The fonts bundled with the lock screens, power menus and desktop themes (their `fonts/` folders and `modules/lock/dh/fonts/`) keep their own licences, each file beside its font: the SIL Open Font License 1.1, Apache 2.0 for Special Elite, and CC0 (public domain) for Fragile Bombers (Ray Larabie, Typodermic) in `lockscreens/cyberpunk`. The desktop themes reuse the lock screens' Orbitron, JetBrains Mono, Iosevka and Noto Sans JP cut and bundle Rubik (OFL) in `desktop-themes/neon-noir/fonts/`. Most are cut down to the characters a package draws; fonts with a Reserved Font Name ship unmodified.
 
 ## Architecture
 
