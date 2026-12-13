@@ -343,7 +343,10 @@ Scope {
         function busy() {
             const out = bootAnim.running ? ["boot"] : []
             const walk = o => {
-                for (const c of (o?.data ?? [])) {
+                // An object's children list; not a FileView's data(), a function.
+                const kids = o?.data
+                if (!kids || typeof kids !== "object") return
+                for (const c of kids) {
                     if (c.running === true) out.push(String(c).split("(")[0])
                     walk(c)
                 }

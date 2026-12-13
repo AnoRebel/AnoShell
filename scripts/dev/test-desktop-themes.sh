@@ -12,7 +12,7 @@
 # clock piece (pieces off, nothing saved), "Keep this clock" adds clock-faces at its spot, which then
 # shows the theme face; a theme naming a clock-faces face (test-theme-b: Terminal);
 # widget dressing (frame, meter, art, wording and type reach the clock, media, system and lyrics pieces; none
-# with the Dressing part or the theme off); the bundled packages (hud: every part, its fonts, idle layer, preview, the auto clock fitting its card with pieces on and off, a palette change recolouring the layer and clock); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
+# with the Dressing part or the theme off); the bundled packages (hud and mainframe: every part, its fonts, idle layer, preview, the auto clock fitting its card with pieces on and off, a palette change recolouring the layer and clock); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
 # Run: bash scripts/dev/test-desktop-themes.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -371,7 +371,8 @@ echo "ok: a missing package is logged, no theme"
 
 # The bundled packages (desktop-themes/<id>): each loads with no errors, every part resolves, its fonts
 # load, its layer is idle once booted, and it has a preview.
-for id in hud; do
+package_checks() { # package_checks <id>: switches it on
+    local id=$1
     [[ "$(file -b "$ROOT/desktop-themes/$id/preview.webp" 2>/dev/null)" == *"WebP image"* ]] || fail "$id: no preview.webp"
     cfg set desktopTheme.id "\"$id\""
     expect active "\"$id\"" "$id: on"
@@ -385,16 +386,7 @@ for id in hud; do
     [[ "$F0" == "$F1" ]] || fail "$id: the idle layer redrew: frames $F0 -> $F1"
     [[ "$(field clock.url)" == *"/desktop-themes/$id/"* || "$(field clock.url)" == *'/pieces/clock-faces/'* ]] || fail "$id: clock is $(field clock)"
     [[ "$(field 'dressing.frame')" != '""' && "$(field dressing)" != null ]] || fail "$id: no dressing: $(field dressing)"
-done
-expect windowRounding 0 "hud: square corners"
-expect lockScreen '"arcade"' "hud: the Pause Menu lock screen"
-expect powerMenu '"hud"' "hud: its power menu"
-expect barFont '"JetBrains Mono"' "hud: JetBrains Mono on the bar"
-expect barDressing '"chamfer"' "hud: chamfered bar"
-expect fonts '["Orbitron","JetBrains Mono","JetBrains Mono"]' "hud: its fonts loaded"
-expect 'dressing | [.frame, .bar, .display, .labels.musicIdle]' '["chamfer","segments","Orbitron","No signal"]' "hud: dressing"
-expect_ly '[.[].player.level]' '[2,2]' "hud: player readout from game.profile"
-expect gameHolds 0 "hud: no game lease"
+}
 # The auto clock fits its card and its window never changed size after its first frame (a resized
 # one kept its first buffer stretched), with pieces on (its own window) and off (in the layer window).
 fits() { # fits <what>: on both screens
@@ -406,6 +398,31 @@ fits() { # fits <what>: on both screens
     done
     fail "$1: the auto clock doesn't fit its card on both screens: $d"
 }
+package_checks mainframe
+expect windowRounding 0 "mainframe: square corners"
+expect lockScreen '"terminal"' "mainframe: the Mainframe lock screen"
+expect powerMenu '"terminal"' "mainframe: its power menu"
+expect barFont '"Iosevka"' "mainframe: Iosevka on the bar"
+expect barDressing '"boxed"' "mainframe: boxed bar"
+expect fonts '["Iosevka"]' "mainframe: its font loaded"
+expect 'dressing | [.frame, .bar, .art, .display, .labels.musicIdle, .labels.temp]' '["console","ascii","square","Iosevka","no players found","tmp"]' "mainframe: dressing"
+[[ "$(field clock.url)" == *'/pieces/clock-faces/TerminalFace.qml"' ]] || fail "mainframe: clock is $(field clock), not clock-faces' Terminal face"
+expect gameHolds 0 "mainframe: no game lease"
+cfg set desktopTheme.id '""'
+expect fonts '[]' "mainframe off: its font let go"
+echo "ok: bundled packages (mainframe): no errors, every part, Iosevka loaded, layer idle (frames $F1), preview"
+# Each package's idle check before any pieces on/off: after those, the next layer switched on draws one
+# more frame on the first screen some seconds in (seen with hud and mainframe alike).
+package_checks hud
+expect windowRounding 0 "hud: square corners"
+expect lockScreen '"arcade"' "hud: the Pause Menu lock screen"
+expect powerMenu '"hud"' "hud: its power menu"
+expect barFont '"JetBrains Mono"' "hud: JetBrains Mono on the bar"
+expect barDressing '"chamfer"' "hud: chamfered bar"
+expect fonts '["Orbitron","JetBrains Mono","JetBrains Mono"]' "hud: its fonts loaded"
+expect 'dressing | [.frame, .bar, .display, .labels.musicIdle]' '["chamfer","segments","Orbitron","No signal"]' "hud: dressing"
+expect_ly '[.[].player.level]' '[2,2]' "hud: player readout from game.profile"
+expect gameHolds 0 "hud: no game lease"
 pc remove clock >/dev/null || true
 cfg set pieces.enable true
 fits "hud, pieces on"
@@ -427,6 +444,16 @@ echo "ok: hud's auto clock fits its card (pieces on and off); a new palette reco
 cfg set desktopTheme.id '""'
 expect fonts '[]' "theme off: its fonts let go"
 echo "ok: bundled packages (hud): no errors, every part, fonts loaded, layer idle (frames $F1), preview"
+cfg set desktopTheme.id '"mainframe"'
+expect active '"mainframe"' "mainframe: on again"
+pc remove clock >/dev/null || true
+cfg set pieces.enable true
+fits "mainframe, pieces on"
+[[ "$(pc autoClockDrawn | jq -c '[.[].mono] | unique')" == '["Iosevka"]' ]] || fail "mainframe: the clock isn't in Iosevka: $(pc autoClockDrawn)"
+cfg set pieces.enable false
+fits "mainframe, pieces off"
+cfg set desktopTheme.id '""'
+echo "ok: mainframe's Terminal face clock fits its card (pieces on and off), in Iosevka"
 
 # anod arriving after the layer (as at login): the player readout is fetched when it connects,
 # one-shot (game.profile), never the live lease (game.watch).
@@ -448,7 +475,7 @@ expect gameHolds 0 "late anod: no lease"
 echo "ok: anod after the layer: player fetched when it connects ($(grep -cx 'game.profile' "$RIG/fake-anod.log") game.profile, no game.watch)"
 kill "$FAKE"; FAKE=""
 
-if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|ThemeAutoClock\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/(test-theme|hud)|powermenus/hud|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
+if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|ThemeAutoClock\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/(test-theme|hud|mainframe)|powermenus/(hud|terminal)|TerminalFace\.qml|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi

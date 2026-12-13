@@ -10,10 +10,10 @@ Item {
     id: root
     property date now: new Date()
     readonly property bool shown: loader.status === Loader.Ready
-    // The face as drawn: { w, h, scale, accent } (rig tests: it fits its spot, it recolours).
+    // The face as drawn: { w, h, scale, accent, mono } (rig tests: it fits its spot, it recolours, its font).
     function drawn() {
         const i = loader.item
-        return i ? { w: i.width * loader.scale, h: i.height * loader.scale, scale: loader.scale, accent: String(i.accent ?? "") } : null
+        return i ? { w: i.width * loader.scale, h: i.height * loader.scale, scale: loader.scale, accent: String(i.accent ?? ""), mono: String(i.mono ?? "") } : null
     }
 
     Loader {

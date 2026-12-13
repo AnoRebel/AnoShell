@@ -11,7 +11,9 @@ Item {
     id: root
 
     property date now: new Date()
-    readonly property string mono: LockTheme.mono
+    // His Iosevka Nerd Font when installed, else the terminal lock screen's Iosevka.
+    readonly property FontLoader _iosevka: FontLoader { source: "../../lockscreens/terminal/fonts/Iosevka-Regular.ttf" }
+    readonly property string mono: LockTheme.mono === "Iosevka Nerd Font" || root._iosevka.status !== FontLoader.Ready ? LockTheme.mono : root._iosevka.name
     readonly property color accent: Colors.primary
     readonly property string host: hostFile.text().trim() || "mainframe"
     readonly property string prompt: (Quickshell.env("USER") || "user") + "@" + host + ":~$"
