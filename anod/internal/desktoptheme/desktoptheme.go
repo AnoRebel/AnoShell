@@ -154,6 +154,16 @@ func (p *Package) Apply(m map[string]any) {
 	}
 }
 
+// SetsWindowCorners says whether the theme's Corners part sets the window
+// rounding now (overrides.corners or window.rounding).
+func (p *Package) SetsWindowCorners(m map[string]any) bool {
+	if p == nil || !PartOn(m, "corners") {
+		return false
+	}
+	_, set := p.Overrides["corners"]["appearance.radius.levels.windows"]
+	return set || (p.Window != nil && p.Window.Rounding != nil)
+}
+
 // Reaches says whether the theme changes anything the compositor shows
 // (its Windows or Corners part is on): what the compositor had before
 // must then be kept to put back.

@@ -54,15 +54,15 @@ func TestEffectsThemed(t *testing.T) {
 	os.MkdirAll(d, 0o755)
 	os.WriteFile(filepath.Join(d, "theme.json"), []byte(`{"name": "Sq", "window": {"rounding": 0, "range": 5, "power": 1, "shadow": "00000080"}}`), 0o644)
 	for _, c := range []struct {
-		cfg            string
-		themed, window bool
-		rounding       int
+		cfg                     string
+		themed, window, corners bool
+		rounding                int
 	}{
-		{`{"desktopTheme":{"id":"sq"}}`, true, true, 0},
-		{`{"desktopTheme":{"id":"sq","parts":{"windows":false}}}`, true, false, 0}, // window.rounding is the Corners part's
-		{`{"desktopTheme":{"id":"sq","parts":{"corners":false}},"appearance":{"radius":{"levels":{"windows":9}}}}`, true, true, 9},
-		{`{"desktopTheme":{"id":"sq","parts":{"corners":false,"windows":false}}}`, false, false, -1},
-		{`{}`, false, false, -1},
+		{`{"desktopTheme":{"id":"sq"}}`, true, true, true, 0},
+		{`{"desktopTheme":{"id":"sq","parts":{"windows":false}}}`, true, false, true, 0}, // window.rounding is the Corners part's
+		{`{"desktopTheme":{"id":"sq","parts":{"corners":false}},"appearance":{"radius":{"levels":{"windows":9}}}}`, true, true, false, 9},
+		{`{"desktopTheme":{"id":"sq","parts":{"corners":false,"windows":false}}}`, false, false, false, -1},
+		{`{}`, false, false, false, -1},
 	} {
 		m, _ := config.Parse([]byte(c.cfg))
 		e := effectsFrom(m, []string{root}, nil, nil)
@@ -70,8 +70,8 @@ func TestEffectsThemed(t *testing.T) {
 		if e.Rounding != nil {
 			r = *e.Rounding
 		}
-		if e.Themed != c.themed || (e.Theme != nil) != c.window || r != c.rounding {
-			t.Errorf("%s: themed %v window %v rounding %d", c.cfg, e.Themed, e.Theme != nil, r)
+		if e.Themed != c.themed || (e.Theme != nil) != c.window || e.ThemeCorners != c.corners || r != c.rounding {
+			t.Errorf("%s: themed %v window %v corners %v rounding %d", c.cfg, e.Themed, e.Theme != nil, e.ThemeCorners, r)
 		}
 	}
 }

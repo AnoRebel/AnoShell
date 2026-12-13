@@ -14,8 +14,11 @@ func TestEffects(t *testing.T) {
 	if got := hyprEffects(&Effects{Warp: false}); !strings.Contains(got, "no_warps = true") {
 		t.Fatalf("no warps: %q", got)
 	}
-	if got := hyprWarpLive(&Effects{Warp: true}); !strings.Contains(got, "no_warps = false") {
+	if got := hyprWarpLive(&Effects{Warp: true}, true); !strings.Contains(got, "no_warps = false") {
 		t.Fatalf("live back on: %q", got)
+	}
+	if got := hyprWarpLive(&Effects{Warp: true}, false); strings.Contains(got, "no_warps") {
+		t.Fatalf("the user's own no_warps must stay: %q", got)
 	}
 	got := niriEffects(&Effects{Warp: true, Xray: false})
 	if strings.Count(got, "xray false") != 3 || strings.Contains(got, "blur") {
@@ -109,7 +112,7 @@ func TestWindowThemeSway(t *testing.T) {
 }
 
 func TestWindowThemeMango(t *testing.T) {
-	got := MangoTheme(&Effects{Rounding: &zero, Theme: neonNoir, Themed: true})
+	got := MangoTheme(&Effects{Rounding: &zero, Theme: neonNoir, Themed: true, ThemeCorners: true})
 	for _, s := range []string{"border_radius=0\n", "shadows=1\n", "shadow_only_floating=0\n", "shadows_blur=26\n", "shadows_color=0x3d8bff80\n",
 		"focus_color=0x3d8bffff\n", "border_color=0x111318cc\n", "dim_enable=1\n", "dim_unfocused_color=0x0000001f\n", "dim_focused_color=0x00000000\n"} {
 		if !strings.Contains(got, s) {
@@ -121,8 +124,12 @@ func TestWindowThemeMango(t *testing.T) {
 		t.Errorf("mango: no theme, no lines")
 	}
 	// Corners part alone: the rounding only.
-	if got := MangoTheme(&Effects{Rounding: &zero, Themed: true}); !strings.Contains(got, "border_radius=0\n") || strings.Contains(got, "shadows") {
+	if got := MangoTheme(&Effects{Rounding: &zero, Themed: true, ThemeCorners: true}); !strings.Contains(got, "border_radius=0\n") || strings.Contains(got, "shadows") {
 		t.Errorf("mango corners only: %q", got)
+	}
+	// Corners part off: the user's rounding isn't the theme's to write.
+	if got := MangoTheme(&Effects{Rounding: &six, Theme: neonNoir, Themed: true}); strings.Contains(got, "border_radius") {
+		t.Errorf("mango corners off: %q", got)
 	}
 }
 
@@ -281,7 +288,7 @@ func TestWindowThemeHyprlandNoSnapshot(t *testing.T) {
 		return &Effects{Warp: true, Xray: true, Rounding: &zero, Theme: neonNoir, Themed: true}
 	})
 	s.RefreshEffects()
-	if len(evals) != 1 || strings.Contains(evals[0], "dim") || strings.Contains(evals[0], "rounding") {
+	if len(evals) != 0 {
 		t.Errorf("no snapshot: live %q", evals)
 	}
 	if m, _ := os.ReadFile(s.HyprFile); !strings.Contains(string(m), "dim_strength = 0.12") {
@@ -338,15 +345,24 @@ func TestWindowThemeSwayLive(t *testing.T) {
 	}
 }
 
-// Umbriel: runtime overrides set while a theme is on, unset when it goes.
+// Umbriel: runtime overrides set while a theme is on; off unsets only what
+// anod set (the user's own overrides stay), and nothing at all with no theme.
 func TestWindowThemeUmbriel(t *testing.T) {
+	dir := t.TempDir()
 	var cmds []string
-	var e *Effects = &Effects{Rounding: &zero, Theme: neonNoir, Themed: true}
+	e := &Effects{}
 	s := &Service{Backend: Umbriel{Run: func(...string) ([]byte, error) { return []byte(`{}`), nil }}, Effects: func() *Effects { return e },
+		ThemeBase: filepath.Join(dir, "base.umbriel"),
 		Exec: func(name string, args ...string) error {
 			cmds = append(cmds, name+" "+strings.Join(args, " "))
 			return nil
 		}}
+	s.StartEffects()
+	s.RefreshEffects()
+	if len(cmds) != 0 {
+		t.Fatalf("no theme: nothing to set or unset: %q", cmds)
+	}
+	e = &Effects{Rounding: &zero, Theme: neonNoir, Themed: true, ThemeCorners: true}
 	s.RefreshEffects()
 	for _, w := range []string{`umbriel config set colors.border.focused "#3d8bffff"`, `umbriel config set colors.border.unfocused "#111318cc"`,
 		`umbriel config set colors.shadow "#3d8bff80"`, "umbriel config set appearance.shadow.enabled true",
@@ -355,10 +371,88 @@ func TestWindowThemeUmbriel(t *testing.T) {
 			t.Errorf("umbriel on: missing %q in %q", w, cmds)
 		}
 	}
+	// Corners part off: the radius goes back to the user's, the rest stays.
+	cmds = nil
+	six := 6
+	e = &Effects{Rounding: &six, Theme: neonNoir, Themed: true}
+	s.RefreshEffects()
+	if j := strings.Join(cmds, "\n"); strings.Contains(j, "config set appearance.corner_radius") || !strings.Contains(j, "unset appearance.corner_radius") || strings.Count(j, "unset") != 1 {
+		t.Errorf("umbriel corners off: %q", cmds)
+	}
+	// Off after an anod restart: unsets the five anod set, from the state file.
 	cmds = nil
 	e = &Effects{}
-	s.RefreshEffects()
-	if len(cmds) != 6 || strings.Count(strings.Join(cmds, "\n"), "umbriel config unset ") != 6 {
+	s2 := &Service{Backend: s.Backend, Effects: s.Effects, ThemeBase: s.ThemeBase, Exec: s.Exec}
+	s2.StartEffects()
+	if len(cmds) != 5 || strings.Count(strings.Join(cmds, "\n"), "umbriel config unset ") != 5 {
 		t.Errorf("umbriel off: %q", cmds)
+	}
+	cmds = nil
+	s.RefreshEffects()
+	if len(cmds) != 0 {
+		t.Errorf("umbriel off again: %q", cmds)
+	}
+}
+
+// sway: no snapshot of the config's colours (get_config failed): the theme
+// isn't applied live, the managed file has it.
+func TestWindowThemeSwayNoSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	var cmds []string
+	s := &Service{
+		Backend: Sway{Run: func(args ...string) ([]byte, error) {
+			if len(args) == 2 && args[1] == "get_config" {
+				return nil, os.ErrPermission
+			}
+			return []byte(`[]`), nil
+		}},
+		SwayFile:  filepath.Join(dir, "ano-managed.conf"),
+		ThemeBase: filepath.Join(dir, "base.sway"),
+		Effects:   func() *Effects { return &Effects{Warp: true, Xray: true, Theme: neonNoir, Themed: true} },
+		Exec:      func(name string, args ...string) error { cmds = append(cmds, name); return nil },
+	}
+	s.RefreshEffects()
+	if len(cmds) != 0 {
+		t.Errorf("applied live without a snapshot: %q", cmds)
+	}
+	if m, _ := os.ReadFile(s.SwayFile); !strings.Contains(string(m), "client.focused #3d8bffff") {
+		t.Errorf("managed file:\n%s", m)
+	}
+}
+
+// Hyprland: a refresh sends no_warps = false only when anod's own file had
+// turned warping off; the user's cursor:no_warps is otherwise never touched.
+func TestHyprlandWarpOnlyWhatAnodSet(t *testing.T) {
+	dir := t.TempDir()
+	var evals []string
+	warp := true
+	six := 6
+	s := hyprRig(t, dir, hyprOpts(), &evals, func() *Effects { return &Effects{Warp: warp, Xray: true, Rounding: &six} })
+	s.RefreshEffects()
+	s.RefreshEffects()
+	for _, ev := range evals {
+		if strings.Contains(ev, "no_warps") {
+			t.Fatalf("warp unchanged: %q", evals)
+		}
+	}
+	evals = nil
+	warp = false
+	s.RefreshEffects()
+	warp = true
+	s.RefreshEffects()
+	s.RefreshEffects()
+	if len(evals) != 3 || !strings.Contains(evals[0], "no_warps = true") || !strings.Contains(evals[1], "no_warps = false") || strings.Contains(evals[2], "no_warps") {
+		t.Errorf("warp off, on, unchanged: %q", evals)
+	}
+	// anod down while cursor.warp went back on: its start says so once.
+	evals = nil
+	warp = false
+	s.RefreshEffects()
+	warp = true
+	evals = nil
+	s.Effects = func() *Effects { return &Effects{Warp: true, Xray: true} }
+	s.StartEffects()
+	if len(evals) != 1 || !strings.Contains(evals[0], "no_warps = false") {
+		t.Errorf("start after warp back on: %q", evals)
 	}
 }

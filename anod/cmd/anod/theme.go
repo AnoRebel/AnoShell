@@ -33,7 +33,7 @@ func effectsFrom(m map[string]any, dirs []string, pal map[string]string, logf fu
 		r = 0
 	}
 	e := &display.Effects{Warp: config.Bool(m, "cursor.warp", true), Xray: config.Bool(m, "niri.xray", true),
-		Theme: theme.WindowTheme(m, pal), Themed: theme.Reaches(m)}
+		Theme: theme.WindowTheme(m, pal), Themed: theme.Reaches(m), ThemeCorners: theme.SetsWindowCorners(m)}
 	if r >= 0 {
 		e.Rounding = &r
 	}

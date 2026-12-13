@@ -136,7 +136,7 @@ func MangoTheme(e *Effects) string {
 	}
 	var b strings.Builder
 	b.WriteString("# desktop theme\n")
-	if r := e.rounding(); r >= 0 {
+	if r := e.rounding(); r >= 0 && e.ThemeCorners {
 		fmt.Fprintf(&b, "border_radius=%d\n", r)
 	}
 	t := e.Theme
@@ -167,7 +167,7 @@ func umbrielTheme(e *Effects) [][2]string {
 	if e == nil || !e.Themed {
 		return out
 	}
-	if r := e.rounding(); r >= 0 {
+	if r := e.rounding(); r >= 0 && e.ThemeCorners {
 		out[5][1] = strconv.Itoa(r)
 	}
 	if t := e.Theme; t != nil {

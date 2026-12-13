@@ -53,8 +53,8 @@ and headless rigs, 2026-12-13):
 | Hyprland | glow (focused window's shadow), inactive shadow, dimming, border gradient, rounding | managed file, and live through `hyprctl eval`; what Hyprland had before a theme is kept and put back without a reload |
 | niri | glow (window-rule shadow with `inactive-color`), border and focus-ring colours or gradient (whichever you have on), rounding; no dimming (niri has none) | managed file; niri reloads it |
 | sway | border colours (`client.focused` / `client.unfocused`, a gradient's first colour); no shadows, dimming or rounding | managed file, and live through `swaymsg`; your config's colours are put back |
-| mango | shadow (every window alike, in the glow's colour), dimming, focus and border colours, rounding | managed file; anod reloads mango |
-| Umbriel | focused and unfocused border colours, shadow (one colour for every window, softness), corner radius; no dimming or gradients | runtime overrides (`umbriel config set` / `unset`); they end with umbriel, and anod sets them again when it starts |
+| mango | shadow (every window alike, in the glow's colour), dimming, focus and border colours, the Corners part's rounding | managed file; anod reloads mango |
+| Umbriel | focused and unfocused border colours, shadow (one colour for every window, softness), the Corners part's corner radius; no dimming or gradients | runtime overrides (`umbriel config set`); anod unsets only the ones it set, so your own stay; they end with umbriel, and anod sets them again when it starts |
 | labwc | none (no IPC; theme files only) | — |
 
 Not wired, and why: mango blur is one global switch (no per-app rule for
