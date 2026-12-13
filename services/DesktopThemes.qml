@@ -69,6 +69,21 @@ Singleton {
         onTriggered: if (root.selected && !root._entry) console.warn(`[desktopTheme] ${root.selected}: no desktop-themes package of that id; no theme`)
     }
 
+    // theme.json `fonts`: font files (relative to the package; a bundled one may reuse the
+    // shell's copies by ../ path) loaded while the theme is on, so its overrides and dressing
+    // can name their families. Gone with the theme.
+    readonly property var fontUrls: root.active && Array.isArray(root.current?.fonts)
+        ? root.current.fonts.filter(f => typeof f === "string" && /\.(ttf|otf)$/i.test(f)).map(f => `file://${root.packageDir}/${f}`) : []
+    Instantiator {
+        id: fontLoaders
+        model: root.fontUrls
+        delegate: FontLoader {
+            required property string modelData
+            source: modelData
+            onStatusChanged: if (status === FontLoader.Error) console.warn(`[desktopTheme] ${root.active}: font ${modelData} didn't load`)
+        }
+    }
+
     function partOn(part: string): bool {
         return root.active !== "" && (Config.options?.desktopTheme?.parts?.[part] ?? true)
     }
@@ -208,6 +223,7 @@ Singleton {
                 windowRounding: Appearance.rounding.windowRounding, barFont: Appearance.font.forLevel("bar"), barDressing: BarDressing.kind,
                 lockScreen: LockScreens.selected, powerMenu: PowerMenus.selected,
                 layerUrl: root.layerUrl, clock: root.clock, dressing: root.dressing, gameHolds: Game._holds,
+                fonts: Array.from({ length: fontLoaders.count }, (_, i) => fontLoaders.objectAt(i)?.status === FontLoader.Ready ? fontLoaders.objectAt(i).name : "?"),
                 radiusScale: Looks.current.shape?.radiusScale ?? 1,
                 accent: root._toned.accent, accent2: root._toned.accent2, palette: {
                     primary: root._hex(Appearance.m3colors.m3primary), tertiary: root._hex(Appearance.m3colors.m3tertiary),
