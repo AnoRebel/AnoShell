@@ -22,7 +22,8 @@ Item {
     property color accent: Appearance.m3colors.m3primary
 
     readonly property FontLoader _iosevka: FontLoader { source: "../../lockscreens/terminal/fonts/Iosevka-Regular.ttf" }
-    readonly property string mono: LockTheme.font("Iosevka", Appearance.font.family.monospace, root._iosevka)
+    // His Iosevka Nerd Font when installed, else the lock screen's Iosevka (as clock-faces' Terminal face).
+    readonly property string mono: LockTheme.font("Iosevka Nerd Font", LockTheme.font("Iosevka", Appearance.font.family.monospace, root._iosevka))
     readonly property string user: Quickshell.env("USER") || "user"
     readonly property string host: hostFile.text().trim() || "mainframe"
 
@@ -32,6 +33,9 @@ Item {
     readonly property real clearTop: root._r[1] ?? 0
     readonly property real clearRight: root._r[2] ?? 0
     readonly property real clearBottom: root._r[3] ?? 0
+
+    // The tabs' text (rig tests).
+    function report() { return { tabs: [tty.text, os.text] } }
 
     FileView {
         id: hostFile
@@ -95,12 +99,14 @@ Item {
         }
 
         Tab {
+            id: tty
             x: 24
             y: -10
             text: "tty1 · " + root.user + "@" + root.host
         }
 
         Tab {
+            id: os
             x: parent.width - width - 24
             y: -10
             text: root.host.toUpperCase() + "-OS · SECURE CONSOLE"

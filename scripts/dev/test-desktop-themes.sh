@@ -64,7 +64,10 @@ swaymsg -s "$(ls "$RIG"/run/sway-ipc.*.sock | head -1)" create_output >/dev/null
 printf '%s\n' '{"profile":{"state":{"xp":120,"level":2,"rank":"Novice"},"catalog":[],"live":null,"user":{"name":"tester"}}}' > "$RIG/game-stub.json"
 
 : > "$RIG/qs.log"
-ANOSHELL_GAME_STUB="$RIG/game-stub.json" setsid qs -c ano >>"$RIG/qs.log" 2>&1 &
+# /etc/hostname reads "rigbox" for the shell (a private mount namespace): Mainframe's tabs and prompt
+# show it, so the test can tell the file is read (its fallback is "mainframe").
+printf 'rigbox\n' > "$RIG/hostname"
+ANOSHELL_GAME_STUB="$RIG/game-stub.json" setsid unshare -rm sh -c 'mount --bind "$1" /etc/hostname && exec qs -c ano' sh "$RIG/hostname" >>"$RIG/qs.log" 2>&1 &
 QS=$!
 dt() { qs ipc --pid "$QS" call desktopTheme "$@"; }
 cfg() { local r; r=$(qs ipc --pid "$QS" call config "$@"); [[ "$r" == ok ]] || fail "config $*: $r"; }
@@ -408,9 +411,19 @@ expect fonts '["Iosevka"]' "mainframe: its font loaded"
 expect 'dressing | [.frame, .bar, .art, .display, .labels.musicIdle, .labels.temp]' '["console","ascii","square","Iosevka","no players found","tmp"]' "mainframe: dressing"
 [[ "$(field clock.url)" == *'/pieces/clock-faces/TerminalFace.qml"' ]] || fail "mainframe: clock is $(field clock), not clock-faces' Terminal face"
 expect gameHolds 0 "mainframe: no game lease"
+expect_ly '[.[].info.tabs[0]]' '["tty1 · tester@rigbox","tty1 · tester@rigbox"]' "mainframe: the tabs show the user and /etc/hostname"
+expect_ly '[.[].info.tabs[1]]' '["RIGBOX-OS · SECURE CONSOLE","RIGBOX-OS · SECURE CONSOLE"]' "mainframe: the OS tab"
+# A module that hides itself but keeps its size gets no tag (the boxed tags would frame nothing): on the
+# classic bar, whose Bluetooth and Battery modules hide in the rig (no adapter, no battery on its buses).
+cfg set bar.style '"classic"'
+for _ in $(seq 100); do T=$(field barTags); [[ "$(jq '[.[] | select(.shown and (.moduleVisible | not))] | length' <<<"$T")" -gt 0 ]] && break; sleep 0.1; done
+[[ "$(jq '[.[] | select(.shown and (.moduleVisible | not) and .tag)] | length' <<<"$T")" == 0 ]] || fail "mainframe: a hidden module has a tag: $T"
+[[ "$(jq '[.[] | select(.shown and (.moduleVisible | not))] | length' <<<"$T")" -gt 0 ]] || fail "mainframe: no hidden bar module in the rig to check the tags against: $T"
+[[ "$(jq '[.[] | select(.shown and .moduleVisible and .tag)] | length' <<<"$T")" -gt 0 ]] || fail "mainframe: no tags at all: $T"
+cfg reset bar.style
 cfg set desktopTheme.id '""'
 expect fonts '[]' "mainframe off: its font let go"
-echo "ok: bundled packages (mainframe): no errors, every part, Iosevka loaded, layer idle (frames $F1), preview"
+echo "ok: bundled packages (mainframe): no errors, every part, Iosevka loaded, layer idle (frames $F1), tabs from /etc/hostname, no tag on a hidden module ($(jq -c '[.[] | select(.shown and (.moduleVisible | not)) | .module] | unique' <<<"$T")), preview"
 # Each package's idle check before any pieces on/off: after those, the next layer switched on draws one
 # more frame on the first screen some seconds in (seen with hud and mainframe alike).
 package_checks hud
@@ -450,10 +463,11 @@ pc remove clock >/dev/null || true
 cfg set pieces.enable true
 fits "mainframe, pieces on"
 [[ "$(pc autoClockDrawn | jq -c '[.[].mono] | unique')" == '["Iosevka"]' ]] || fail "mainframe: the clock isn't in Iosevka: $(pc autoClockDrawn)"
+[[ "$(pc autoClockDrawn | jq -c '[.[].info.prompt] | unique')" == '["tester@rigbox:~$"]' ]] || fail "mainframe: the clock's prompt isn't user@/etc/hostname: $(pc autoClockDrawn)"
 cfg set pieces.enable false
 fits "mainframe, pieces off"
 cfg set desktopTheme.id '""'
-echo "ok: mainframe's Terminal face clock fits its card (pieces on and off), in Iosevka"
+echo "ok: mainframe's Terminal face clock fits its card (pieces on and off), in Iosevka, prompt from /etc/hostname"
 
 # anod arriving after the layer (as at login): the player readout is fetched when it connects,
 # one-shot (game.profile), never the live lease (game.watch).

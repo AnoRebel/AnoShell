@@ -228,7 +228,7 @@ Singleton {
         function status(): string {
             return JSON.stringify({
                 selected: root.selected, active: root.active, errors: root._errors, overrides: root.overrides,
-                windowRounding: Appearance.rounding.windowRounding, barFont: Appearance.font.forLevel("bar"), barDressing: BarDressing.kind,
+                windowRounding: Appearance.rounding.windowRounding, barFont: Appearance.font.forLevel("bar"), barDressing: BarDressing.kind, barTags: BarDressing.tagReport(),
                 lockScreen: LockScreens.selected, powerMenu: PowerMenus.selected,
                 layerUrl: root.layerUrl, clock: root.clock, dressing: root.dressing, gameHolds: Game._holds,
                 fonts: Array.from({ length: fontLoaders.count }, (_, i) => fontLoaders.objectAt(i)?.status === FontLoader.Ready ? fontLoaders.objectAt(i).name : "?"),

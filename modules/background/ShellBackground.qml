@@ -241,7 +241,9 @@ Scope {
             function layerStatus() {
                 return { screen: lwin.modelData.name, loaded: !!host.themeItem, source: String(host.themeItem ? DesktopThemes.layerUrl : ""),
                          boot: host.boot, frames: host.frames, busy: host.busy(), player: host.player,
-                         accent: String(host.themeItem?.accent ?? "") }
+                         accent: String(host.themeItem?.accent ?? ""),
+                         // What the layer says it shows, if it says (its report()).
+                         info: typeof host.themeItem?.report === "function" ? host.themeItem.report() : null }
             }
         }
     }

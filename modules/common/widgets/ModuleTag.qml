@@ -16,6 +16,10 @@ DressedTag {
     anchors.centerIn: parent
     width: root.vertical ? 28 : (host?.width ?? 0) + BarDressing.tagPad
     height: root.vertical ? (host?.height ?? 0) + BarDressing.tagPad : 28
-    visible: BarDressing.on && (host?.width ?? 0) > 0 && (host?.height ?? 0) > 0
+    // Not around a module that hides itself but keeps its size (Bluetooth, Battery without one).
+    visible: BarDressing.on && (host?.width ?? 0) > 0 && (host?.height ?? 0) > 0 && (host?.item?.visible ?? true)
     fill: Appearance?.colors.colLayer1 ?? "#2B2930"
+    function report(): var { return { module: String(root.host?.item ?? root.host).split(/[(_]/)[0], shown: root.host?.visible ?? false, moduleVisible: root.host?.item?.visible ?? true, tag: root.visible } }
+    Component.onCompleted: BarDressing.track(root, true)
+    Component.onDestruction: BarDressing.track(root, false)
 }

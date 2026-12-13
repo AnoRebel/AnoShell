@@ -18,6 +18,8 @@ Item {
     readonly property string host: hostFile.text().trim() || "mainframe"
     readonly property string prompt: (Quickshell.env("USER") || "user") + "@" + host + ":~$"
 
+    function report() { return { prompt: root.prompt } } // rig tests
+
     implicitWidth: col.implicitWidth
     implicitHeight: col.implicitHeight
 

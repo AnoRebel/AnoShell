@@ -41,6 +41,15 @@ Singleton {
     // How much wider (and taller, vertical) a module's tag is than the module: the bar keeps its modules this much further apart (ModuleTag, BarContent).
     readonly property real tagPad: 14
 
+    // The bar's module tags (ModuleTag), for the rig: [{ module, shown (its slot is), moduleVisible, tag }].
+    property var _tags: []
+    function track(tag: Item, alive: bool): void {
+        const i = root._tags.indexOf(tag)
+        if (alive && i < 0) root._tags.push(tag)
+        else if (!alive && i >= 0) root._tags.splice(i, 1)
+    }
+    function tagReport(): var { return root._tags.map(t => t.report()) }
+
     function outline(w: real, h: real, inset: real): var { return Geo.outline(root.kind, w, h, root.cut, inset) }
     function markPath(w: real, h: real, inset: real): var { return Geo.mark(root.kind, w, h, root.cut, inset) }
     // The same shapes for a `kind` of the caller's (widget frames and art: DressedTag with its own kind and cut).
