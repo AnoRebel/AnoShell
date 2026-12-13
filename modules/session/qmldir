@@ -1,0 +1,4 @@
+module qs.modules.session
+SessionScreen 1.0 SessionScreen.qml
+PowerMenuHost 1.0 PowerMenuHost.qml
+PowerMenuContext 1.0 PowerMenuContext.qml

@@ -1,0 +1,9 @@
+{
+  "id": "newspaper",
+  "name": "Extra! Extra!",
+  "description": "Your own broadsheet: the wallpaper as the front-page photograph, the passcode filling today's crossword, wrong ones printing corrections, a lockout halting the presses, and getting in spins an EXTRA edition onto the screen. The spot colour is his \"print\" tone of the shell's primary colour (his desktop themes made it; AnoShell has none). Its newsroom titles are its own (Copy Runner to Press Baron) on anod's level, not anod's rank names. Its fonts come with the package (Playfair Display, Anton, Old Standard TT: OFL). Circulation (XP), title, streaks, the fastest password, unlocks on file and awards (trophies) come from anod and are hidden without it; the power items hide without a battery; corrections are the faillock lives (\"not to hand\" while unknown); the EXTRA's time away counts from when the lock screen came up; the reward has no streak multiplier. Lives come from anod's faillock reading (hidden when unknown; a wrong password takes one at once). A lockout's length is faillock.conf's unlock_time from anod (shown as \"up to N min\"; a vaguer wording when it's unknown; with unlock_time 0 it says only an admin can unlock); when one ends isn't known. AnoShell gives packages no still of the desktop, so the page prints the wallpaper and fades from and to black. The hold-to-confirm power buttons end the session as the session menu does (anod's reboot/shutdown hooks first, then systemctl; never in a preview). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

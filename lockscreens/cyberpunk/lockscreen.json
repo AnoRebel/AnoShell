@@ -1,0 +1,9 @@
+{
+  "id": "cyberpunk",
+  "name": "Black ICE",
+  "description": "Neon noir: the wallpaper regraded as a rain-slick neon city; each keystroke drops a breach code into the buffer (by position, never what was typed), a wrong one raises the trace, and getting in pays street cred and data shards. The two neons are his \"neon\" tones of the shell's primary and tertiary colours (his desktop themes made them; AnoShell has none). Street cred levels and rank names are anod's. JetBrains Mono (shared with the Pause Menu lock) and Noto Sans JP (cut down to the kana and kanji of this theme and the Neon Noir power menu, plus Latin) come with the package (OFL). His KogniGear, Electroharmonix and Fragile Bombers aren't redistributable: they're used when installed, else the shell's title and main fonts stand in. Street cred, streak and shards need anod (hidden without it); the trace reads the faillock lives (hidden when they're unknown); the battery reading hides without a battery; the reward has no streak multiplier. Lives come from anod's faillock reading (hidden when unknown; a wrong password takes one at once). A lockout's length is faillock.conf's unlock_time from anod (shown as \"up to N min\"; a vaguer wording when it's unknown; with unlock_time 0 it says only an admin can unlock); when one ends isn't known. AnoShell gives packages no still of the desktop, so the intro and outro fade from and to black instead of transforming it. The hold-to-confirm power buttons end the session as the session menu does (anod's reboot/shutdown hooks first, then systemctl; never in a preview). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

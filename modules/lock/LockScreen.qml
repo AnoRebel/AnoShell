@@ -55,7 +55,8 @@ Scope {
         GlobalStates.screenLocked = persist.held
         // Already held (a reload or crash while locked): held won't change,
         // so do here what onHeldChanged would.
-        if (persist.held) { fp.detect(); root._lockedHint() }
+        if (persist.held) { fp.detect(); root._lockedHint(); root._resetAttempt() }
+        root._syncGame(root._wantsGame)
     }
     function _lockedHint() {
         if (root.sessionPath) Quickshell.execDetached(["gdbus", "call", "--system", "--dest", "org.freedesktop.login1",
@@ -79,6 +80,8 @@ Scope {
         if (persist.held) return
         root.introKind = root.introWanted ? root.intro : "none"
         root.outroMs = 0
+        root.rewardMs = 0
+        root.statsWanted = false
         persist.held = true
         markerProc.command = ["sh", "-c", 'mkdir -p "$(dirname "$1")" && printf 1 > "$1"', "sh", root.markerPath]
         markerProc.running = true
@@ -86,7 +89,7 @@ Scope {
     // A right password: a lock screen that asked for an outro (ctx.wantOutro) gets that long to play it.
     property bool leaving: false
     function _release() {
-        if (root.leaving) return
+        if (root.leaving || root.reward || root._rewardWait) return
         if (root.outroMs > 0 && AnimationConfig.transitions && !AnimationConfig.reducedMotion) {
             root.leaving = true
             outroTimer.interval = root.outroMs
@@ -95,6 +98,8 @@ Scope {
     }
     Timer { id: outroTimer; onTriggered: root._unlocked() }
     function _unlocked() {
+        if (root._successAt) console.log(`[lock] released after ${Date.now() - root._successAt} ms`)
+        root._successAt = 0
         root.leaving = false
         root.introKind = "none"
         root.stills = ({})
@@ -103,10 +108,137 @@ Scope {
         markerProc.running = true
     }
     Process { id: markerProc }
+
+    // ── The unlock's reward (services/Game.qml) ─────────────────────────
+    // Every unlock reports the attempt to anod (XP, trophies). A lock screen that asked
+    // (ctx.wantReward) then shows what it earned for up to its hold (≤ 3 s), if anod answers
+    // within 300 ms and animations are on; any key or click ends it. The session is already
+    // unlocked in PAM terms: the hold is only visual, and its timer always releases.
+    property int rewardMs: 0           // the longest a lock screen asked for (0: none asked)
+    property var reward: null          // showing: ctx.reward
+    property bool _rewardWait: false   // asked anod, ≤ 300 ms
+    property var _rewardDone: null
+    property double _successAt: 0
+    signal rewardEnded()
+    // The attempt, for game.unlock: corrections (the field got shorter), typing time (first
+    // key → submit) and failed tries this lock; only lengths, never the text.
+    property string _lockedAt: ""
+    property double _firstKeyAt: 0
+    property int _lastLen: 0
+    property int _corrections: 0
+    property int _failures: 0
+    property int _typeMs: 0
+    property int _length: 0
+    function _resetAttempt() {
+        root._lockedAt = new Date().toISOString()
+        root._firstKeyAt = 0; root._lastLen = 0; root._corrections = 0; root._failures = 0; root._typeMs = 0; root._length = 0
+    }
+    function _typed(n) {
+        if (n < root._lastLen) root._corrections++
+        if (n > 0 && !root._firstKeyAt) root._firstKeyAt = Date.now()
+        root._lastLen = n
+    }
+    function _submitted(password) {
+        root._length = password.length
+        root._typeMs = root._firstKeyAt ? Date.now() - root._firstKeyAt : 0
+    }
+    function _failedTry() { root._failures++; root._firstKeyAt = 0; root._lastLen = 0 }
+    // Lives for Clutch: faillock's deny minus this lock's failures, never a pushed value (up to 2 s
+    // old, or reset by faillock after the success). maxLives 0 (no live stats: the built-in lock
+    // screen holds no game lease) lets anod read deny from faillock.conf itself.
+    function _attempt() {
+        const maxLives = Math.max(0, Game.live?.maxLives ?? 0)
+        return { lockedAt: root._lockedAt || new Date().toISOString(), unlockedAt: new Date().toISOString(),
+            failures: root._failures, corrections: root._corrections, typeMs: root._typeMs, length: root._length,
+            livesLeft: Math.max(0, maxLives - root._failures), maxLives: maxLives }
+    }
+    // A right password (or finger): report it, then the read-out or the plain outro.
+    function _succeeded() {
+        if (root.leaving || root.reward || root._rewardWait) return
+        root._successAt = Date.now()
+        root._offerReward(root.rewardMs, root._attempt(), false, shown => shown ? root._unlocked() : root._release())
+    }
+    // done(shown) once the read-out is over or skipped. A preview passes no attempt and earns nothing.
+    // Each offer has its own number (_rewardGen): a late or stale answer (a closed preview's, one
+    // Game cut short) finds a newer number and does nothing, so it can never eat this one's release.
+    property int _rewardGen: 0
+    function _offerReward(wantMs, attempt, preview, done) {
+        const gen = ++root._rewardGen
+        const hold = wantMs > 0 && AnimationConfig.transitions && !AnimationConfig.reducedMotion
+        if (!hold) {
+            if (wantMs > 0) console.log("[lock] reward skipped (animations off or reduced)")
+            done(false) // the release first: the report below can't hold it up
+            if (!preview) { try { Game.unlock(attempt, () => {}, false) } catch (e) { console.warn(`[lock] game.unlock: ${e}`) } }
+            return
+        }
+        root._rewardWait = true
+        root._rewardDone = done
+        rewardCap.gen = gen
+        rewardCap.restart() // started before asking: releases even if Game never calls back
+        const answer = r => {
+            if (gen !== root._rewardGen || !root._rewardWait) return
+            root._rewardWait = false
+            if (!r) { rewardCap.stop(); root._rewardDone = null; console.log("[lock] reward skipped (no reward from anod within 300 ms)"); done(false); return }
+            root.reward = r
+            rewardTimer.interval = Math.max(preview ? 0 : root.outroMs, wantMs)
+            rewardTimer.restart()
+            console.log(`[lock] reward shown (+${r.xp ?? 0} XP, up to ${rewardTimer.interval} ms)`)
+        }
+        try { Game.unlock(attempt, answer, preview) } catch (e) { console.warn(`[lock] game.unlock: ${e}`); answer(null) }
+    }
+    function _endReward() {
+        if (!root.reward) return
+        root._rewardGen++
+        rewardTimer.stop()
+        rewardCap.stop()
+        const done = root._rewardDone
+        root._rewardDone = null
+        root.reward = null
+        root.rewardEnded()
+        if (done) done(true)
+    }
+    // Drop a read-out without its done (the preview closed, or a real lock starting under it).
+    function _cancelReward() {
+        root._rewardGen++
+        Game.cancelUnlock()
+        rewardTimer.stop(); rewardCap.stop()
+        root._rewardWait = false; root._rewardDone = null; root._successAt = 0
+        if (root.reward) { root.reward = null; root.rewardEnded() }
+    }
+    // "ran out" tells a read-out that ended on its own from one a key ended (scripts/dev/test-lockscreens.sh).
+    Timer { id: rewardTimer; onTriggered: { console.log("[lock] reward ran out"); root._endReward() } }
+    // Whatever happens (Game never answering, a package misbehaving), the lock goes by 3.5 s.
+    Timer {
+        id: rewardCap
+        property int gen: 0
+        interval: 3500
+        onTriggered: {
+            if (rewardCap.gen !== root._rewardGen) return
+            if (root.reward) { console.log("[lock] reward ran out (cap)"); root._endReward(); return }
+            if (!root._rewardWait) return
+            root._rewardWait = false
+            root._rewardGen++
+            console.warn("[lock] reward: no answer; releasing")
+            const done = root._rewardDone
+            root._rewardDone = null
+            if (done) done(false)
+        }
+    }
+    // Stats for ctx.game only while a lock screen that shows them (ctx.wantStats) is up, the lock
+    // or its preview: the built-in one and the plain packages hold no game lease, so nothing is
+    // sampled for hours behind them.
+    property bool statsWanted: false
+    property bool previewStatsWanted: false
+    readonly property bool _wantsGame: (root.held && root.statsWanted) || (LockScreens.previewId !== "" && root.previewStatsWanted)
+    property bool _gameHeld: false
+    function _syncGame(want) { if (want !== root._gameHeld) { root._gameHeld = want; Game.hold(want) } }
+    on_WantsGameChanged: root._syncGame(root._wantsGame)
+    Component.onDestruction: root._syncGame(false)
     // The focused surface's field length, mirrored on every screen (ctx.typedLength).
     property int typedLength: 0
     onHeldChanged: {
         root.typedLength = 0
+        if (root.held) { root._cancelReward(); root._resetAttempt() }
         GlobalStates.screenLocked = root.held
         auth.reset()
         if (pam.active) pam.abort()
@@ -146,7 +278,7 @@ Scope {
         property string _pending: ""
         signal failed()
         function submit(password) {
-            if (auth.busy || !root.held || root.leaving) return
+            if (auth.busy || !root.held || root.leaving || root.reward || root._rewardWait) return
             auth._pending = password
             auth.busy = true
             auth.error = ""
@@ -170,6 +302,7 @@ Scope {
                     auth.error = pam.message || "PAM asked for more than a password"
                     pam.abort()
                     auth.busy = false
+                    root._failedTry()
                     auth.failed()
                 }
             } else if (pam.messageIsError && pam.message) {
@@ -181,10 +314,11 @@ Scope {
             auth._pending = ""
             if (result === PamResult.Success) {
                 auth.error = ""
-                root._release()
+                root._succeeded()
                 return
             }
             auth.error = result === PamResult.MaxTries ? "Too many tries: wait a moment" : (auth.error || "Wrong password")
+            root._failedTry()
             auth.failed()
         }
         // completed(PamResult.Error) follows, which ends the try.
@@ -276,7 +410,8 @@ Scope {
             if (result === PamResult.Success) {
                 if (pam.active) pam.abort()
                 auth.reset()
-                root._release()
+                root._length = 0; root._typeMs = 0 // a finger, not typing
+                root._succeeded()
                 return
             }
             // The scan ran out of time with no finger: start again, uncounted.
@@ -363,12 +498,19 @@ Scope {
                     error: auth.error
                     fingerprint: fp.view
                     typedLength: root.typedLength
-                    leaving: root.leaving
-                    onSubmitted: password => auth.submit(password)
-                    onTypedLengthReported: length => root.typedLength = length
+                    leaving: root.leaving || !!root.reward
+                    reward: root.reward
+                    onSubmitted: password => { root._submitted(password); auth.submit(password) }
+                    onTypedLengthReported: length => { root._typed(length); root.typedLength = length }
                     onOutroRequested: ms => root.outroMs = Math.min(600, Math.max(root.outroMs, ms))
+                    onRewardRequested: ms => root.rewardMs = Math.min(3000, Math.max(root.rewardMs, ms))
+                    onRewardSkipRequested: root._endReward()
+                    onStatsRequested: root.statsWanted = true
+                    // The built-in lock screen asks for none of these (one screen falling back is enough).
+                    onFellBack: { root.outroMs = 0; root.rewardMs = 0; root.statsWanted = false }
                 }
                 Connections { target: auth; function onFailed() { lockHost.ctx.failed() } }
+                Connections { target: root; function onRewardEnded() { lockHost.ctx.rewardDone() } }
             }
             LockIntro {
                 anchors.fill: parent
@@ -422,9 +564,17 @@ Scope {
     Timer { id: rewatch; interval: 5000; onTriggered: logindWatch.running = Qt.binding(() => root._watchWanted) }
 
     // ── Preview ─────────────────────────────────────────────────────────
+    property int previewRewardMs: 0
+    // The preview's field length (ctx.typedLength there; `typed` in status, for tests).
+    property int previewTyped: 0
+    // Plays a wrong password in the open preview (IPC previewDenied, for tests): ctx.failed() only,
+    // nothing goes to PAM or faillock.
+    signal previewDeniedRequested()
     PanelWindow {
         id: previewWin
         visible: LockScreens.previewId !== ""
+        // Closed (Escape, 60 s), maybe during the read-out: the next preview's lock screen asks afresh.
+        onVisibleChanged: if (!visible) { if (!root.held) root._cancelReward(); root.previewRewardMs = 0; root.previewTyped = 0; root.previewStatsWanted = false }
         screen: Quickshell.screens.find(s => s.name === CompositorService.focusedMonitorName) ?? Quickshell.screens[0]
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
@@ -440,12 +590,36 @@ Scope {
             sourceComponent: LockSurfaceHost {
                 focus: true
                 packageId: LockScreens.previewId
+                id: previewHost
                 ctx: LockContext {
                     preview: true
                     screen: previewWin.screen
-                    onSubmitted: LockScreens.endPreview()
+                    leaving: !!root.reward
+                    reward: root.reward
+                    typedLength: root.previewTyped
+                    onTypedLengthReported: length => root.previewTyped = length
+                    // Nothing is checked: the reward path plays with a sample (no XP), then the preview ends.
+                    onSubmitted: {
+                        if (root.reward || root._rewardWait) return
+                        root._successAt = Date.now()
+                        root._offerReward(root.previewRewardMs, null, true, () => {
+                            console.log(`[lock] released after ${Date.now() - root._successAt} ms`)
+                            root._successAt = 0
+                            LockScreens.endPreview()
+                        })
+                    }
+                    onRewardRequested: ms => root.previewRewardMs = Math.min(3000, Math.max(root.previewRewardMs, ms))
+                    onStatsRequested: root.previewStatsWanted = true
+                    onFellBack: { root.previewRewardMs = 0; root.previewStatsWanted = false }
+                    onRewardSkipRequested: root._endReward()
                 }
-                Keys.onEscapePressed: LockScreens.endPreview()
+                Connections { target: root; function onRewardEnded() { previewHost.ctx.rewardDone() } }
+                Connections { target: root; function onPreviewDeniedRequested() { previewHost.ctx.failed() } }
+                // Ctrl+Shift+Escape goes on to the host (switch to the built-in lock screen, as when locked).
+                Keys.onEscapePressed: event => {
+                    if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) event.accepted = false
+                    else LockScreens.endPreview()
+                }
             }
         }
         Rectangle {
@@ -454,6 +628,7 @@ Scope {
             radius: height / 2
             color: Qt.rgba(0, 0, 0, 0.6)
             z: 10
+            visible: Quickshell.env("ANOSHELL_SHOT") !== "1" // package preview pictures (scripts/dev/test-lockscreens.sh)
             Text {
                 id: note
                 anchors.centerIn: parent
@@ -482,10 +657,14 @@ Scope {
         function endEditLayout(): void { LockScreens.endEdit() }
         function layout(id: string): string { return JSON.stringify({ editing: LockScreens.editingId, layout: LockScreens.layoutOf(id || LockScreens.selected) }) }
         function endPreview(): void { LockScreens.endPreview() }
+        // Tests: a wrong password in the open preview (only the lock screen's failed(); never PAM).
+        function previewDenied(): void { if (LockScreens.previewId !== "" && !root.reward && !root._rewardWait) root.previewDeniedRequested() }
         function status(): string {
             return JSON.stringify({ enabled: root.lockEnabled, locker: Config.options?.lock?.locker ?? "shell", locked: root.held,
                 secure: sessionLock.secure, intro: root.introKind, stills: Object.keys(root.stills).length, leaving: root.leaving, outroMs: root.outroMs,
-                screen: LockScreens.selected, using: LockScreens.current?.id ?? "default" })
+                rewardMs: root.rewardMs, reward: !!root.reward, game: Game.profile !== null, gameHeld: root._gameHeld, preview: LockScreens.previewId,
+                screen: LockScreens.selected, using: LockScreens.current?.id ?? "default",
+                typed: root.previewTyped, previewRewardMs: root.previewRewardMs })
         }
     }
 }

@@ -1,0 +1,5 @@
+ArtdecoSurface 1.0 ArtdecoSurface.qml
+singleton Deco 1.0 Deco.qml
+DecoDial 1.0 DecoDial.qml
+DecoFrame 1.0 DecoFrame.qml
+DecoMask 1.0 DecoMask.qml

@@ -1,0 +1,8 @@
+{
+  "id": "late",
+  "name": "Power test late",
+  "description": "Test fixture for scripts/dev/test-powermenu.sh: ready only after 4 s, past the host's 3 s; the built-in ring must open instead.",
+  "author": "AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml"
+}

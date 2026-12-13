@@ -1,0 +1,19 @@
+module qs.modules.lock.dh
+singleton LockTheme 1.0 LockTheme.qml
+singleton Battery 1.0 Battery.qml
+singleton Media 1.0 Media.qml
+singleton LockStats 1.0 LockStats.qml
+DhContext 1.0 DhContext.qml
+LockInput 1.0 LockInput.qml
+Glyph 1.0 Glyph.qml
+HoldArea 1.0 HoldArea.qml
+RollDigit 1.0 RollDigit.qml
+Spark 1.0 Spark.qml
+CaptureImage 1.0 CaptureImage.qml
+singleton ThemeShapes 1.0 ThemeShapes.qml
+singleton Clocks 1.0 Clocks.qml
+AdwaitaSans 1.0 AdwaitaSans.qml
+ScaleTicks 1.0 ScaleTicks.qml
+singleton Sky 1.0 Sky.qml
+JetBrainsMono 1.0 JetBrainsMono.qml
+AnoShellSymbols 1.0 AnoShellSymbols.qml

@@ -1,0 +1,9 @@
+{
+  "id": "xianxia",
+  "name": "Sealed Cave Abode",
+  "description": "A cultivator seals the cave for closed-door cultivation: the wallpaper redrawn as a moonlit ink painting with drifting mist and qi motes, under a golden formation; each keystroke kindles one of its runes, a wrong password is a qi deviation (走火入魔) that burns an incense stick, a lockout is closed-door seclusion, and the right one stamps 开 and raises a pillar of light, with a breakthrough (突破) when the realm advances. The hour is the traditional double-hour (shichen) and the date is written in Chinese numerals; the time sealed counts from when the lock screen came up. Its cultivation realms are its own (Qi Refining to True Immortal) on anod's level, not anod's rank names. Its fonts come with the package (Noto Serif SC, cut to the theme's own characters, and Noto Serif: OFL). Cultivation (XP), realm, streak and Dao insights (trophies) need anod (hidden without it); the incense sticks are the faillock lives; the spirit power (灵力) line is the battery and hides without one; the reward has no streak multiplier. Lives come from anod's faillock reading (hidden when unknown; a wrong password takes one at once). A lockout's length is faillock.conf's unlock_time from anod (shown as \"up to N min\"; a vaguer wording when it's unknown; with unlock_time 0 it says only an admin can unlock); when one ends isn't known. AnoShell gives packages no still of the desktop, so the ink washes in from and back to black. The hold-to-confirm power buttons end the session as the session menu does (anod's reboot/shutdown hooks first, then systemctl; never in a preview). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

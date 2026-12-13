@@ -1,0 +1,8 @@
+{
+  "id": "throw",
+  "name": "Power test throw",
+  "description": "Test fixture for scripts/dev/test-powermenu.sh: throws while loading, never ready: the ring opens instead.",
+  "author": "AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml"
+}

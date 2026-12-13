@@ -108,7 +108,21 @@ Singleton {
         return JSON.stringify(list.map(notif => notifToJSON(notif)), null, 2)
     }
 
+    // Inbox Zero (the game layer's trophy): the list going from some to none. At most once an
+    // hour; anod ignores it anyway once the trophy is earned, and it's worth no XP of its own.
+    property int _lastCount: 0
+    property real _inboxZeroAt: 0
+    function _checkInboxZero() {
+        const n = root.list.length
+        if (root._lastCount > 0 && n === 0 && Date.now() - root._inboxZeroAt > 3600000) {
+            root._inboxZeroAt = Date.now()
+            Game.event("inbox_zero")
+        }
+        root._lastCount = n
+    }
+
     onListChanged: {
+        root._checkInboxZero()
         root.list.forEach(notif => {
             if (!root.latestTimeForApp[notif.appName] || notif.time > root.latestTimeForApp[notif.appName]) {
                 root.latestTimeForApp[notif.appName] = Math.max(root.latestTimeForApp[notif.appName] || 0, notif.time)

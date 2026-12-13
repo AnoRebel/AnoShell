@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"ano/anod/internal/config"
+	"ano/anod/internal/game"
 	"ano/anod/internal/gpu"
 	"ano/anod/internal/ipc"
 	"ano/anod/internal/shelllog"
@@ -223,6 +225,20 @@ func runChecks() []check {
 			add("fail", "required: "+b, "not found in PATH")
 		}
 	}
+	// The power menu asks logind's CanHibernate through busctl (modules/session/SessionScreen.qml).
+	if have("busctl") {
+		add("ok", "power menu: busctl", "found")
+	} else {
+		add("warn", "power menu: busctl", "not found: hibernate can't be offered in power menu packages")
+	}
+
+	// Fonts of the lock screens ported from dhrruvsharma that their packages can't bundle.
+	for _, f := range lockFonts {
+		out = append(out, fontCheck(f[0], f[1]))
+	}
+	for _, g := range lockFontSets {
+		out = append(out, fontSetCheck(g.name, g.families))
+	}
 
 	// Shell and daemon.
 	if res, err := shellCall("compositor", "status"); err == nil {
@@ -257,6 +273,23 @@ func runChecks() []check {
 		} else {
 			add("ok", "notification history", "%d kept in %s", st.Count, st.Dir)
 		}
+	}
+
+	// Game progress: read directly, since Store.Load would move a corrupt file aside.
+	stateHome := os.Getenv("XDG_STATE_HOME")
+	if stateHome == "" {
+		home, _ := os.UserHomeDir()
+		stateHome = filepath.Join(home, ".local", "state")
+	}
+	gamePath := filepath.Join(stateHome, "anoshell", "game.json")
+	if b, err := os.ReadFile(gamePath); errors.Is(err, os.ErrNotExist) {
+		add("warn", "game", "no progress yet (%s)", gamePath)
+	} else if err != nil {
+		add("warn", "game", "can't read %s: %v", gamePath, err)
+	} else if gs := (game.State{}); json.Unmarshal(b, &gs) != nil {
+		add("warn", "game", "%s is corrupt (anod starts over from game.json.bak)", gamePath)
+	} else {
+		add("ok", "game", "level %d, %d XP", game.LevelFor(gs.XP), gs.XP)
 	}
 
 	// Config.
@@ -539,4 +572,52 @@ func jsHeapCheck() (check, bool) {
 		return check{"ok", name, fmt.Sprintf("%d leftover JS heap mappings", n)}, true
 	}
 	return check{}, false
+}
+
+// Optional fonts a bundled lock screen uses that it can't carry itself (the packages bundle
+// the rest in their fonts/): {family, what it's for}.
+var lockFonts = [][2]string{
+	{"ESPACION", "lock screen Astral's (cosmos) display type"},
+}
+
+// Lock screens with several such fonts: one row each, naming the missing ones (each falls back
+// to one of the shell's own fonts).
+var lockFontSets = []struct {
+	name     string
+	families []string
+}{
+	{"Black ICE (cyberpunk)", []string{"KogniGear", "Electroharmonix", "Fragile Bombers"}},
+}
+
+// fontSetCheck is fontCheck for a lock screen's set of fonts: ok when fontconfig has them all.
+func fontSetCheck(screen string, families []string) check {
+	name := "fonts: lock screen " + screen
+	if !have("fc-list") {
+		return check{"info", name, "fc-list not found; can't check"}
+	}
+	var missing []string
+	for _, f := range families {
+		o, err := exec.Command("fc-list", ":family="+f, "family").Output()
+		if err != nil || strings.TrimSpace(string(o)) == "" {
+			missing = append(missing, f)
+		}
+	}
+	if len(missing) == 0 {
+		return check{"ok", name, "found"}
+	}
+	return check{"info", name, "not installed: " + strings.Join(missing, ", ") + " (the shell's fonts stand in)"}
+}
+
+// fontCheck asks fontconfig for one family: info when it's missing (optional, only for one
+// lock screen, and Qt falls back), so users of other lock screens see no warning.
+func fontCheck(family, use string) check {
+	name := "font: " + family
+	if !have("fc-list") {
+		return check{"info", name, "fc-list not found; can't check"}
+	}
+	o, err := exec.Command("fc-list", ":family="+family, "family").Output()
+	if err == nil && strings.TrimSpace(string(o)) != "" {
+		return check{"ok", name, "found"}
+	}
+	return check{"info", name, "not installed: " + use + " fall back to another font"}
 }

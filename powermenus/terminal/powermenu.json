@@ -1,0 +1,9 @@
+{
+  "id": "terminal",
+  "name": "Mainframe",
+  "description": "The desktop goes to a phosphor CRT: a shell prompt has just run `power`, and its dialog lists the session's actions in line-drawn boxes with the command the shell runs for each, the current one in inverse video, < OK > and < Cancel > under them and a tmux status line along the foot. Choosing types the command, the stop log scrolls past (his, a show, not the machine's) and the tube powers off to a dot. The phosphor is the shell's accent; Iosevka (OFL) is the Mainframe lock screen's, loaded from lockscreens/terminal/fonts. The host name is /etc/hostname, the uptime /proc/uptime. The cursor and the tube's flicker stop after 25 s without input. With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s (his was 3 s), and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). It loads that font from ../../lockscreens/terminal by relative path: a copy outside the AnoShell tree (e.g. ~/.config/anoshell/powermenus) can't find it and uses the shell's mono font instead. Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

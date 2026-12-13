@@ -28,6 +28,7 @@ FocusScope {
         if (host.fallback) return
         console.warn(`[lock] ${host.entry?.id ?? "?"}: ${why}; using the built-in lock screen`)
         host.fallback = true
+        host.ctx.fellBack() // its wantOutro/wantReward no longer apply
     }
 
     // ctx is set as the package is created (setSource), so its bindings and
@@ -66,6 +67,24 @@ FocusScope {
         active: !host.usePackage
         sourceComponent: DefaultLockSurface { ctx: host.ctx }
     }
+
+    // The reward read-out (ctx.reward): any key press (not a held key's repeats) or click ends it. Over the package and with the
+    // keys, so its field can't swallow them.
+    readonly property bool _rewarding: !!host.ctx.reward
+    on_RewardingChanged: if (host._rewarding) rewardCatcher.forceActiveFocus()
+    Item {
+        id: rewardCatcher
+        anchors.fill: parent
+        z: 100
+        visible: host._rewarding
+        // Auto-repeat is swallowed, not a skip: an Enter held a little long after the password
+        // mustn't end the read-out it just started.
+        Keys.onPressed: event => { if (!event.isAutoRepeat) host.ctx.skipReward(); event.accepted = true }
+        MouseArea { anchors.fill: parent; onPressed: host.ctx.skipReward() }
+    }
+
+    // The game layer's "Critical!" flash (battery under 5 %), once per lock.
+    CriticalFlash { active: true }
 
     // Keys the package leaves alone reach here (a Shortcut doesn't fire in
     // the lock's layer surface).

@@ -1,0 +1,246 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Dialogs
+import Quickshell
+import Quickshell.Io
+import qs
+import qs.modules.common
+import qs.modules.common.widgets
+import qs.modules.common.functions
+import qs.services
+import "."
+
+/**
+ * Player: the lock-screen game's card (avatar, level, rank, XP, streak), live
+ * HP/MP/Stamina/lives, equipment and trophies, from Game.profile. Changing the
+ * picture works without anod.
+ */
+ColumnLayout {
+    id: root
+    spacing: 16
+
+    readonly property var p: Game.profile
+    readonly property var st: p?.state ?? null
+    readonly property var live: Game.live
+    property string _avatarError: ""
+
+    // The lease: live stats are pushed only while this page is on screen.
+    property bool _leased: false
+    function _lease(on) {
+        if (on === root._leased) return
+        root._leased = on
+        Game.hold(on)
+        console.log(`[player] lease ${on ? "on" : "off"}`)
+    }
+    onVisibleChanged: root._lease(visible)
+    Component.onCompleted: root._lease(visible)
+    Component.onDestruction: root._lease(false)
+
+    // Every trophy (anod's catalog; hidden ones show "???" until earned).
+    readonly property var catalog: root.p?.catalog ?? []
+    function _earned(id) { return (root.st?.trophies ?? []).some(t => t.id === id) }
+    readonly property int earnedCount: catalog.filter(t => root._earned(t.id)).length
+
+    SettingsPageHeader {
+        title: "Player"
+        subtitle: "Your level, live stats, equipment and trophies from the lock screen game"
+        configRoots: []
+    }
+
+    // ═══ Card ═══
+    SettingsCard {
+        icon: "sports_esports"
+        title: "Profile"
+        subtitle: "Level, XP, rank, streak, avatar and profile picture"
+        configKeys: ["user.avatarPath"]
+        collapsible: false
+
+        StyledText {
+            visible: !root.p
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Appearance.colors.colSubtext
+            text: "Stats need anod (the AnoShell daemon), which isn't running. You can still change your picture."
+        }
+
+        PlayerSummary { id: summary }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            RippleButton { buttonText: "Change picture"; onClicked: avatarDialog.open() }
+            StyledText {
+                visible: root._avatarError !== ""
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Appearance.colors.colError
+                text: root._avatarError
+            }
+        }
+    }
+
+    // ═══ Live stats ═══
+    SettingsCard {
+        icon: "monitor_heart"
+        title: "Live stats"
+        subtitle: "Updated every couple of seconds while this page is open"
+        configKeys: []
+        collapsible: false
+        visible: root.live !== null
+
+        StatBars { live: root.live }
+        RowLayout {
+            visible: (root.live?.maxLives ?? 0) > 0 && (root.live?.lives ?? -1) >= 0 // -1: faillock's record unreadable
+            spacing: 10
+            MaterialSymbol { text: "shield"; iconSize: 20; color: Appearance.colors.colPrimary }
+            StyledText { text: "Lives"; Layout.preferredWidth: 90 }
+            Repeater {
+                model: root.live?.maxLives ?? 0
+                delegate: MaterialSymbol {
+                    required property int index
+                    text: "favorite"
+                    iconSize: 20
+                    fill: index < (root.live?.lives ?? 0) ? 1 : 0
+                    color: index < (root.live?.lives ?? 0) ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                }
+            }
+        }
+    }
+
+    // ═══ Equipment ═══
+    SettingsCard {
+        icon: "construction"
+        title: "Equipment"
+        subtitle: "What the machine is running, as gear"
+        configKeys: []
+        collapsible: false
+        visible: (root.live?.equipment ?? []).length > 0
+
+        Repeater {
+            model: root.live?.equipment ?? []
+            delegate: RowLayout {
+                id: eq
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: 12
+                StyledText {
+                    text: eq.modelData.slot
+                    Layout.preferredWidth: 90
+                    color: Appearance.colors.colSubtext
+                    font.capitalization: Font.Capitalize
+                }
+                StyledText { text: eq.modelData.name; font.weight: Font.DemiBold }
+                StyledText {
+                    text: eq.modelData.detail
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    color: Appearance.colors.colSubtext
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                }
+            }
+        }
+    }
+
+    // ═══ Trophies ═══
+    SettingsCard {
+        icon: "emoji_events"
+        title: "Trophies"
+        subtitle: "Earned ones light up; the rest show how to get them"
+        configKeys: []
+        collapsible: false
+
+        StyledText {
+            visible: root.st !== null
+            text: `${root.earnedCount} of ${root.catalog.length} earned`
+            color: Appearance.colors.colSubtext
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 10
+            rowSpacing: 10
+            Repeater {
+                model: root.catalog
+                delegate: Rectangle {
+                    id: tro
+                    required property var modelData
+                    readonly property bool earned: root._earned(modelData.id)
+                    readonly property bool secret: !!modelData.hidden && !earned
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: troRow.implicitHeight + 20
+                    radius: Appearance.rounding.normal
+                    color: earned ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer2
+                    opacity: earned ? 1 : 0.55
+                    RowLayout {
+                        id: troRow
+                        anchors { fill: parent; margins: 10 }
+                        spacing: 10
+                        MaterialSymbol {
+                            text: tro.secret ? "help" : tro.modelData.icon
+                            iconSize: 26
+                            color: tro.earned ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            StyledText {
+                                text: tro.secret ? "???" : tro.modelData.name
+                                font.weight: Font.DemiBold
+                                color: tro.earned ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
+                            }
+                            StyledText {
+                                visible: !tro.secret
+                                Layout.fillWidth: true
+                                text: tro.modelData.desc
+                                wrapMode: Text.WordWrap
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: tro.earned ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ═══ Change picture ═══
+    // Back up ~/.face, copy the pick over it (argv, no shell), drop the config override so ~/.face shows.
+    FileDialog {
+        id: avatarDialog
+        title: "Choose a profile picture"
+        nameFilters: ["Images (*.png *.jpg *.jpeg *.webp *.bmp)"]
+        onAccepted: {
+            root._avatarError = ""
+            avatarCopy.src = FileUtils.trimFileProtocol(String(selectedFile))
+            // ~/.face itself: nothing to copy (cp would fail with "same file"); just show it.
+            if (avatarCopy.src === Directories.userAvatarPathFace) { root._avatarDone(); return }
+            avatarBackup.running = true
+        }
+    }
+    Process {
+        id: avatarBackup
+        // Only the first change keeps the original (-n: never overwrite an existing .bak); no ~/.face yet is fine.
+        command: ["cp", "-n", "--", Directories.userAvatarPathFace, `${Directories.userAvatarPathFace}.bak`]
+        onExited: avatarCopy.running = true
+    }
+    Process {
+        id: avatarCopy
+        property string src: ""
+        command: ["cp", "--", src, Directories.userAvatarPathFace]
+        stderr: StdioCollector { id: avatarCopyErr }
+        onExited: (code) => {
+            if (code !== 0) {
+                root._avatarError = `Couldn't copy the picture: ${avatarCopyErr.text.trim() || `cp exited ${code}`}`
+                return
+            }
+            root._avatarDone()
+        }
+    }
+    function _avatarDone() {
+        if ((Config.options?.user?.avatarPath ?? "").trim() !== "") Config.setNestedValue("user.avatarPath", "")
+        summary.reloadAvatar()
+        Game.refresh()
+    }
+}

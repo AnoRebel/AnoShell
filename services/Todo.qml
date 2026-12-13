@@ -51,6 +51,10 @@ Singleton {
     }
     function save(list) {
         if (!root.writable) { console.warn(`[Todo] ${root.path} didn't load; not saving`); return }
+        // Tasks that were open and are now done (by text; a done task brought back by undo isn't new).
+        const open = {}
+        root.items.forEach(i => { if (!i.done) open[i.text] = (open[i.text] ?? 0) + 1 })
+        list.forEach(i => { if (i.done && open[i.text] > 0) { open[i.text]--; Game.event("todo") } })
         root.items = list
         file.setText(root.serialize(list))
         // The save replaces the file (atomic rename), which drops the watch: re-arm it.

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -50,5 +52,94 @@ func TestAnyBoolValue(t *testing.T) {
 	}
 	if !anyBool(m, "lock.locker=external|pet.sound") || anyBool(m, "lock.missing=shell") {
 		t.Fatal("alternatives and missing keys")
+	}
+}
+
+func TestDoctorReportsGameFile(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	find := func() check {
+		for _, c := range runChecks() {
+			if c.Name == "game" {
+				return c
+			}
+		}
+		t.Fatal("no game row")
+		return check{}
+	}
+	if c := find(); c.Level != "warn" || !strings.Contains(c.Msg, "no progress yet") {
+		t.Errorf("absent: %+v", c)
+	}
+	p := filepath.Join(os.Getenv("XDG_STATE_HOME"), "anoshell", "game.json")
+	os.MkdirAll(filepath.Dir(p), 0o755)
+	os.WriteFile(p, []byte(`{"xp":120}`), 0o644)
+	if c := find(); c.Level != "ok" || !strings.Contains(c.Msg, "level 2, 120 XP") {
+		t.Errorf("present: %+v", c)
+	}
+	os.WriteFile(p, []byte(`{nope`), 0o644)
+	if c := find(); c.Level != "warn" {
+		t.Errorf("corrupt: %+v", c)
+	}
+}
+
+// busctl answers logind's CanHibernate for power menu packages.
+func TestDoctorReportsBusctl(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	row := func() check {
+		for _, c := range runChecks() {
+			if c.Name == "power menu: busctl" {
+				return c
+			}
+		}
+		return check{}
+	}
+	t.Setenv("PATH", t.TempDir())
+	if c := row(); c.Level != "warn" || !strings.Contains(c.Msg, "hibernate can't be offered in power menu packages") {
+		t.Fatalf("missing busctl: %+v", c)
+	}
+	bin := t.TempDir()
+	os.WriteFile(filepath.Join(bin, "busctl"), []byte("#!/bin/sh\n"), 0o755)
+	t.Setenv("PATH", bin)
+	if c := row(); c.Level != "ok" {
+		t.Fatalf("busctl found: %+v", c)
+	}
+}
+
+// Optional lock screen fonts (the ones packages can't bundle): info (not warn: only one lock
+// screen uses each) when fontconfig doesn't list them; bundled ones get no row.
+func TestDoctorReportsLockFonts(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	rows := func() []check { return runChecks() }
+	row := func(name string) check {
+		for _, c := range rows() {
+			if c.Name == name {
+				return c
+			}
+		}
+		return check{}
+	}
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	if c := row("font: ESPACION"); c.Level != "info" {
+		t.Fatalf("no fc-list: %+v", c)
+	}
+	// An fc-list that knows only ESPACION and Electroharmonix.
+	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *ESPACION*|*Electroharmonix*) echo x;; esac\n"), 0o755)
+	if c := row("font: ESPACION"); c.Level != "ok" {
+		t.Fatalf("installed: %+v", c)
+	}
+	if c := row("fonts: lock screen Black ICE (cyberpunk)"); c.Level != "info" || !strings.Contains(c.Msg, "KogniGear, Fragile Bombers") || strings.Contains(c.Msg, "Electroharmonix") {
+		t.Fatalf("set missing: %+v", c)
+	}
+	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Electroharmonix*) echo x;; esac\n"), 0o755)
+	if c := row("font: ESPACION"); c.Level != "info" || !strings.Contains(c.Msg, "Astral") {
+		t.Fatalf("missing: %+v", c)
+	}
+	// Fonts the packages bundle aren't checked.
+	for _, c := range rows() {
+		for _, f := range []string{"Noto Serif CJK JP", "Adwaita", "Iosevka", "Cinzel", "Poiret One", "Stardos Stencil", "JetBrains"} {
+			if strings.Contains(c.Name, f) || strings.Contains(c.Msg, f) {
+				t.Fatalf("bundled font %s still checked: %+v", f, c)
+			}
+		}
 	}
 }

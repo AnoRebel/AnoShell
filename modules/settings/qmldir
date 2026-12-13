@@ -1,5 +1,9 @@
 module qs.modules.settings
 AboutPage 1.0 AboutPage.qml
+PlayerPage 1.0 PlayerPage.qml
+PlayerSummary 1.0 PlayerSummary.qml
+StatBars 1.0 StatBars.qml
+StatMeter 1.0 StatMeter.qml
 AnoSpotConfig 1.0 AnoSpotConfig.qml
 AppearanceConfig 1.0 AppearanceConfig.qml
 BarConfig 1.0 BarConfig.qml

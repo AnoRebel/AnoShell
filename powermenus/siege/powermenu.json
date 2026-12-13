@@ -1,0 +1,9 @@
+{
+  "id": "siege",
+  "name": "Siege",
+  "description": "Night falls on the desktop and you stand on the battlements: torches burn along the parapet and war banners fly between the merlons, each its own tincture and charge, with your arms and motto over them. Pointed at, a banner lifts and the torchlight catches it. Striking camp lowers the banners one by one and puts the torches out; regrouping dips them all and raises them again. Palette, arms, scroll and fonts (Germania One, Texturina; OFL) are the Portcullis lock screen's, loaded from lockscreens/siege; the parapet shader is his. The banners and torches stop moving after 25 s without input. With six actions (logind can hibernate) a sixth slot for hibernate appears (key H). The shell runs every action, its keys (arrows/Tab, Enter, 1–6, L O S H R P, Esc) and its timing: the ceremony is the confirmation, and Esc or a click turns it back before it ends (unless confirmation is off in Settings); the shell keeps a ceremony within 2.5 s (his was 3.2 s), and times the intro, outro and the lock/sleep beat itself. The desktop picture is the shell's grab as the menu opens (without one it fades in over the live desktop). It loads those from ../../lockscreens/siege by relative path, so it only works inside the AnoShell tree: a copy under ~/.config/anoshell/powermenus can't find them and the built-in ring opens instead. Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "preview": "preview.webp"
+}

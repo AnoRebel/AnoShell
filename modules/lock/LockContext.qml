@@ -39,11 +39,24 @@ QtObject {
     property var layout: []
     // Previews and the layout editor: the arrangement being edited, drawn instead of the saved one.
     property var layoutOverride: null
+    // The player (services/Game.qml): { state, live, user } from anod, null without it. Fetched,
+    // and kept live, only for a lock screen that asks with wantStats().
+    // game.live follows the 2 s pushes (Game.live); the rest is the fetched profile.
+    readonly property var game: Game.profile ? Object.assign({}, Game.profile, { live: Game.live }) : null
+    // After the right password, for a lock screen that asked with wantReward: what the unlock
+    // earned, { xp, lines: [{ label, xp }], levelUp, newTrophies }, while it shows (leaving is
+    // true too); null otherwise. The host sets it.
+    property var reward: null
 
     signal failed()                    // a wrong password: clear the field, shake
     signal submitted(string password)  // the host's; lock screens call submit()
     signal typedLengthReported(int length) // the host's; lock screens call reportTyped()
     signal outroRequested(int ms)      // the host's; lock screens call wantOutro()
+    signal rewardRequested(int ms)     // the host's; lock screens call wantReward()
+    signal rewardSkipRequested()       // the host's; lock screens call skipReward()
+    signal statsRequested()            // the host's; lock screens call wantStats()
+    signal rewardDone()                // the reward read-out is over (the lock goes now)
+    signal fellBack()                  // the host's: the package was dropped for the built-in lock screen
 
     function submit(password) {
         if (typeof password !== "string" || password.length === 0 || ctx.busy) return
@@ -56,6 +69,17 @@ QtObject {
     function wantOutro(ms) {
         if (typeof ms === "number" && ms > 0) ctx.outroRequested(Math.min(600, Math.round(ms)))
     }
+    // Ask for a reward read-out after the right password: up to `ms` (at most 3000) showing
+    // ctx.reward. Any key or click ends it (or call skipReward()); skipped when animations are
+    // off or reduced, without anod, or when anod doesn't answer within 300 ms.
+    function wantReward(ms) {
+        if (typeof ms === "number" && ms > 0) ctx.rewardRequested(Math.min(3000, Math.round(ms)))
+    }
+    function skipReward() { ctx.rewardSkipRequested() }
+    // Call once (on load) if this lock screen shows the player's stats (ctx.game): the shell then
+    // fetches them and keeps the live HP/MP/Stamina/lives coming every 2 s while it shows. A lock
+    // screen that never calls it costs nothing: no stats are sampled for it.
+    function wantStats() { ctx.statsRequested() }
     function reportTyped(length) {
         if (typeof length === "number") ctx.typedLengthReported(Math.max(0, Math.floor(length)))
     }

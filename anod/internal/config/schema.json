@@ -499,6 +499,7 @@
   "search.userPlugins": "var",
   "session.confirmLogout": "bool",
   "session.confirmShutdown": "bool",
+  "session.powerMenu": "string",
   "settings.showAdvanced": "bool",
   "settings.softenWallpaper": "bool",
   "sharePicker.enable": "bool",

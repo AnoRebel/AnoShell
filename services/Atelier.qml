@@ -28,6 +28,7 @@ Singleton {
         { id: "pieces", name: "Pieces", icon: "widgets", code: true },
         { id: "plugins", name: "Plugins", icon: "extension", code: true },
         { id: "lockscreens", name: "Lock screens", icon: "lock", code: true },
+        { id: "powermenus", name: "Power menus", icon: "power_settings_new", code: true },
         { id: "wallpapers", name: "Wallpapers", icon: "wallpaper", code: false },
         { id: "rices", name: "Rices", icon: "auto_awesome_mosaic", code: false }
     ]
@@ -96,6 +97,7 @@ Singleton {
         }
         case "plugins": return LauncherPlugins.isEnabled(item.id)
         case "lockscreens": return LockScreens.selected === item.id
+        case "powermenus": return PowerMenus.selected === item.id
         }
         return false
     }
@@ -105,6 +107,7 @@ Singleton {
         case "pieces": return Pieces.errorsOf(item.id)
         case "plugins": return LauncherPlugins.registry.errorsOf(item.id)
         case "lockscreens": return item.id === "default" ? [] : LockScreens.registry.errorsOf(item.id)
+        case "powermenus": return item.id === "default" ? [] : PowerMenus.registry.errorsOf(item.id)
         }
         return []
     }
@@ -135,6 +138,9 @@ Singleton {
             return ""
         case "lockscreens":
             LockScreens.select(item.id)
+            return ""
+        case "powermenus":
+            PowerMenus.select(item.id)
             return ""
         }
         return "Nothing to apply for this type."
