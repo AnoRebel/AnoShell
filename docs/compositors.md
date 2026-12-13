@@ -57,6 +57,13 @@ and headless rigs, 2026-12-13):
 | Umbriel | focused and unfocused border colours, shadow (one colour for every window, softness), the Corners part's corner radius; no dimming or gradients | runtime overrides (`umbriel config set`); anod unsets only the ones it set, so your own stay; they end with umbriel, and anod sets them again when it starts |
 | labwc | none (no IPC; theme files only) | — |
 
+The rest of a desktop theme works on every compositor: the bar, the desktop layer, the clock,
+colours, fonts, corners (the shell's own surfaces), widget dressing, the lock screen and the
+power menu are drawn by the shell. The **screen effect** needs a compositor screen shader,
+which only Hyprland has; elsewhere its switch in Settings → Appearance → Desktop theme is
+greyed out with "not available on <compositor>", and the **Windows** switch says what this
+compositor takes (or "not available" on labwc and the generic backend).
+
 Not wired, and why: mango blur is one global switch (no per-app rule for
 terminal blur) and its layout list isn't readable for "previous layout";
 Umbriel's scrolling is per active workspace only and its screen effects need

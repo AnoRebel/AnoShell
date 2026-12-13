@@ -213,6 +213,37 @@ Singleton {
     readonly property string _badDressing: root._dressing.bad
     on_BadDressingChanged: if (root._badDressing) console.warn(`[desktopTheme] ${root.selected}: dressing ${root._badDressing}; left out`)
 
+    // The picker's action (Atelier, IPC pick): the theme on, or off when it's the one on.
+    function pick(id: string): void { Config.setNestedValue("desktopTheme.id", root.selected === id ? "" : id) }
+
+    // The parts, in the order Settings lists them (desktopTheme.parts.<id>).
+    readonly property var partList: [
+        { id: "windows", name: "Windows", what: "The focused window's glow, shadows, dimming and borders" },
+        { id: "bar", name: "Bar", what: "The bar's tags and workspace pips" },
+        { id: "layer", name: "Desktop layer", what: "What the theme draws over the wallpaper" },
+        { id: "clock", name: "Clock", what: "The theme's clock in your clock piece, or in its own spot" },
+        { id: "effect", name: "Screen effect", what: "A colour grade over the whole screen, in place of your screen filter" },
+        { id: "colours", name: "Colours", what: "The theme's two accents from your palette (Neon Noir pushes them to neon)" },
+        { id: "fonts", name: "Fonts", what: "The bar's and the panels' fonts" },
+        { id: "corners", name: "Corners", what: "Square corners on windows and every shell surface" },
+        { id: "lock", name: "Lock screen", what: "The theme's lock screen" },
+        { id: "power", name: "Power menu", what: "The theme's power menu" },
+        { id: "dressing", name: "Widget dressing", what: "Frames, meters and type on the clock, media, system and lyrics pieces" }
+    ]
+    readonly property string compositorName: ({ hyprland: "Hyprland", niri: "niri", sway: "sway", mango: "mango", labwc: "labwc", umbriel: "Umbriel" })[CompositorService.compositor] ?? "this compositor"
+    // "" where a part works fully on this compositor; else what it does here (docs/compositors.md).
+    // Starts with "not available" where it does nothing.
+    function availability(part: string): string {
+        const c = CompositorService.compositor
+        if (part === "windows") return ({
+            hyprland: "", niri: "Partial on niri: glow and borders, no dimming",
+            sway: "Partial on sway: border colours only", mango: "Partial on mango: one shadow for every window, dimming and border colours",
+            umbriel: "Partial on Umbriel: border colours and a shadow, no dimming or gradients"
+        })[c] ?? `not available on ${root.compositorName}`
+        if (part === "effect") return CompositorService.supports?.screenShader ? "" : `not available on ${root.compositorName}`
+        return ""
+    }
+
     // undefined when the theme doesn't set `key`.
     function override(key: string): var { return root.overrides[key] }
     // The theme's name when it sets `key`, else "".
@@ -223,11 +254,13 @@ Singleton {
     IpcHandler {
         target: "desktopTheme"
         function set(id: string): void { Config.setNestedValue("desktopTheme.id", id) }
+        function pick(id: string): void { root.pick(id) }
         function overriddenBy(key: string): string { return root.overriddenBy(key) }
         // What the shell resolves with the theme as it is (rig tests, anos).
         function status(): string {
             return JSON.stringify({
                 selected: root.selected, active: root.active, errors: root._errors, overrides: root.overrides,
+                parts: root.partList.reduce((o, p) => (o[p.id] = { on: root.partOn(p.id), note: root.availability(p.id) }, o), {}),
                 windowRounding: Appearance.rounding.windowRounding, barFont: Appearance.font.forLevel("bar"), barDressing: BarDressing.kind, barTags: BarDressing.tagReport(),
                 lockScreen: LockScreens.selected, powerMenu: PowerMenus.selected,
                 layerUrl: root.layerUrl, clock: root.clock, dressing: root.dressing, gameHolds: Game._holds,

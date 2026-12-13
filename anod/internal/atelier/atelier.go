@@ -1,6 +1,6 @@
 // Package atelier is the AnoShell Atelier's content store: built-in, user
 // and catalog-installed themes, looks, pieces (desktop widgets), launcher
-// plugins, lock screens, power menus,
+// plugins, lock screens, power menus, desktop themes,
 // wallpapers and rices, verified
 // installs with receipts, a static audit for code content, and rice
 // apply/undo/export. The shell's Settings → Atelier page drives it over anod.
@@ -13,6 +13,7 @@
 //	plugins     <shell>/plugins/<id>/plugin.json     cfg/anoshell/plugins/<id>[~<n>]/plugin.json
 //	lockscreens <shell>/lockscreens/<id>/lockscreen.json  cfg/anoshell/lockscreens/<id>[~<n>]/lockscreen.json
 //	powermenus  <shell>/powermenus/<id>/powermenu.json    cfg/anoshell/powermenus/<id>[~<n>]/powermenu.json
+//	desktop-themes <shell>/desktop-themes/<id>/theme.json  cfg/anoshell/desktop-themes/<id>[~<n>]/theme.json
 //	wallpapers  (none built in)                      <wallpaper folder>/*, installs in <wallpaper folder>/atelier/<id>.<ext>
 //	rices       (none built in)                      cfg/anoshell/rices/<id>/rice.json
 //
@@ -44,12 +45,12 @@ import (
 )
 
 // Types the Atelier handles; "pieces" are desktop widgets, "plugins" launcher plugins.
-var Types = []string{"themes", "looks", "pieces", "plugins", "lockscreens", "powermenus", "wallpapers", "rices"}
+var Types = []string{"themes", "looks", "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes", "wallpapers", "rices"}
 
 // codeManifest: the code types (QML that runs with the shell's rights), each
 // a folder with this manifest at its root, installed into a fresh <id>~<n>
 // folder per version so the shell never loads stale cached QML.
-var codeManifest = map[string]string{"pieces": "piece.json", "plugins": "plugin.json", "lockscreens": "lockscreen.json", "powermenus": "powermenu.json"}
+var codeManifest = map[string]string{"pieces": "piece.json", "plugins": "plugin.json", "lockscreens": "lockscreen.json", "powermenus": "powermenu.json", "desktop-themes": "theme.json"}
 
 var idRe = regexp.MustCompile(`^[a-z0-9-]+$`)
 
@@ -69,6 +70,8 @@ func checkType(t string) error {
 		return errors.New(`lock screens are "lockscreens"`)
 	case "power-menus":
 		return errors.New(`power menus are "powermenus"`)
+	case "desktopthemes", "desktop_themes":
+		return errors.New(`desktop themes are "desktop-themes"`)
 	}
 	return fmt.Errorf("unknown content type %q (want one of %s)", t, strings.Join(Types, ", "))
 }
@@ -556,7 +559,7 @@ func (h *Store) localItems(t string) []Item {
 			}
 			add(Item{ID: e.ID, Name: e.Name, Author: m.Author, Version: m.Version, Description: m.Description, Source: src, Path: e.Path})
 		}
-	case "pieces", "plugins", "lockscreens", "powermenus":
+	case "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes":
 		for _, d := range []struct{ dir, src string }{{filepath.Join(h.ShellDir, t), "builtin"}, {h.userDir(t), "user"}} {
 			ents, _ := os.ReadDir(d.dir)
 			for _, e := range ents {

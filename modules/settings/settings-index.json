@@ -2889,6 +2889,33 @@
  },
  {
   "page": 8,
+  "card": "Desktop theme",
+  "label": "Desktop theme",
+  "sublabel": "A whole-desktop look over your settings: HUD, Mainframe (terminal look), Neon Noir (cyberpunk neon)",
+  "keys": [
+   "desktopTheme"
+  ]
+ },
+ {
+  "page": 8,
+  "card": "",
+  "label": "Theme",
+  "sublabel": "Windows, bar, desktop, clock, screen, lock screen and power menu change together. Your own settings are never overwritten: off brings back exactly what you had",
+  "keys": [
+   "desktopTheme.id"
+  ]
+ },
+ {
+  "page": 8,
+  "card": "",
+  "label": "Screen effect strength",
+  "sublabel": "The theme's grade over the whole screen. ",
+  "keys": [
+   "desktopTheme.screenEffect"
+  ]
+ },
+ {
+  "page": 8,
   "card": "Look",
   "label": "Look",
   "sublabel": "The shell's visual identity: shape, material, texture, type and motion",

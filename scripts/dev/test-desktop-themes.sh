@@ -5,7 +5,8 @@
 # Checks: test-theme's values win (panels square, its lock screen, power menu and bar font, the Look
 # paused); each part off brings your own value back; on -> off leaves config.json byte-identical; a
 # save with the theme on (bar.layout.height over IPC) writes that key and no theme value; test-theme ->
-# "" -> test-theme; a standalone Settings process shows the same override ("Set by Test Theme");
+# "" -> test-theme; a standalone Settings process shows the same override ("Set by Test Theme") and parts;
+# each part's compositor note; the picker (desktopTheme pick) on and off; the "Set by" chip's reveal hook;
 # the desktop layer on both screens (boot to 1, then nothing running and no redraws for 5 s, player from
 # a one-shot game.profile, the game lease never taken), off with its part or the theme; broken-layer
 # (a Layer.qml that doesn't compile) drops only the layer; the theme clock: placed by the theme with no
@@ -165,8 +166,38 @@ by=""
 for _ in $(seq 60); do by=$(qs ipc --pid "$SET" call desktopTheme overriddenBy appearance.radius.levels.panels 2>/dev/null || true); [[ "$by" == "Test Theme" ]] && break; sleep 0.05; done
 [[ "$by" == "Test Theme" ]] || fail "Settings: panels corner not \"Set by Test Theme\" (got \"$by\")"
 [[ "$(qs ipc --pid "$SET" call desktopTheme overriddenBy bar.layout.height)" == "" ]] || fail "Settings: bar.layout.height shows as set by the theme"
+# The parts' state (on, and what each does on this compositor) is the same in both processes.
+cfg set desktopTheme.parts.clock false
+expect 'parts.clock.on' false "clock part off"
+sp=""
+for _ in $(seq 60); do sp=$(qs ipc --pid "$SET" call desktopTheme status 2>/dev/null | jq -c .parts); [[ "$sp" == "$(field parts)" ]] && break; sleep 0.05; done
+[[ "$sp" == "$(field parts)" ]] || fail "Settings: parts $sp, the shell's $(field parts)"
+cfg reset desktopTheme.parts.clock
+expect 'parts.clock.on' true "clock part back on"
 kill "$SET" 2>/dev/null || true; SET=""
-echo "ok: Settings shows \"Set by Test Theme\" on the panels corner, not on bar.layout.height"
+echo "ok: Settings shows \"Set by Test Theme\" on the panels corner, not on bar.layout.height, and the same parts"
+
+# Each part's note on this compositor (the rig unsets SWAYSOCK: the generic backend): no window
+# styling, no screen effect, the rest work.
+expect 'parts | map_values(.note) | with_entries(select(.value != ""))' \
+    '{"windows":"not available on this compositor","effect":"not available on this compositor"}' "parts' notes (generic)"
+echo "ok: parts' notes (generic backend): window styling and screen effect not available, the rest are"
+
+# The picker (Atelier, desktopTheme pick): picking a theme turns it on, picking it again turns it off.
+dt pick test-theme-b >/dev/null
+expect active '"test-theme-b"' "picker: on"
+dt pick test-theme-b >/dev/null
+expect active '""' "picker: picked again, off"
+dt pick test-theme >/dev/null
+expect active '"test-theme"' "picker: back to test-theme"
+echo "ok: the picker selects a theme and deselects it"
+
+# The "Set by" chip's hook: Settings opens on the Desktop theme card's page.
+qs ipc --pid "$QS" call settings reveal desktopTheme >/dev/null
+for _ in $(seq 60); do [[ "$(qs ipc --pid "$QS" call settings status | jq -r .page)" == Appearance ]] && break; sleep 0.05; done
+[[ "$(qs ipc --pid "$QS" call settings status | jq -r .page)" == Appearance ]] || fail "reveal: Settings is on $(qs ipc --pid "$QS" call settings status)"
+qs ipc --pid "$QS" call settings close >/dev/null
+echo "ok: the \"Set by\" chip's hook opens Settings on Appearance (the Desktop theme card)"
 
 # Switching away and back.
 cfg set desktopTheme.id '""'
@@ -541,7 +572,7 @@ expect gameHolds 0 "late anod: no lease"
 echo "ok: anod after the layer: player fetched when it connects ($(grep -cx 'game.profile' "$RIG/fake-anod.log") game.profile, no game.watch)"
 kill "$FAKE"; FAKE=""
 
-if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|ThemeAutoClock\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/(test-theme|hud|mainframe|neon-noir)|powermenus/(hud|terminal|neon)|lockscreens/cyberpunk|TerminalFace\.qml|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
+if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|ThemeAutoClock\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|AppearanceConfig\.qml|SettingsCommandPalette\.qml|SettingsOverlay\.qml|desktop-themes/(test-theme|hud|mainframe|neon-noir)|powermenus/(hud|terminal|neon)|lockscreens/cyberpunk|TerminalFace\.qml|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi

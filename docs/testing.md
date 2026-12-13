@@ -282,6 +282,42 @@ With a stub, game events are logged (`[game] event <kind> (stub)`) instead of
 sent. The engine itself has Go tests
 (`cd anod && go test ./internal/game/ ./cmd/anod/`).
 
+## Desktop themes
+
+- `scripts/dev/test-desktop-themes.sh` (headless sway, its own D-Bus session that activates
+  nothing, `TZ=UTC`, no anod; the fixtures in `scripts/dev/fixtures/desktop-themes/` copied into
+  the rig's `~/.config/anoshell/desktop-themes/`): a theme's values win and each part off brings
+  yours back; on and off leave `config.json` byte-identical; a save with a theme on writes only
+  your change; theme A to B leaves nothing of A; a standalone Settings process shows the same
+  "Set by" notes and parts; each part's compositor note; the picker (`desktopTheme pick <id>`)
+  turns a theme on and, picked again, off; the "Set by" chip's hook (`settings reveal
+  desktopTheme`) opens Settings on Appearance; the layer on both screens, booted and then idle (no
+  redraws for 5 s), its player read once from `game.profile`, never the live lease; the theme
+  clock, Keep this clock, widget dressing; the bundled packages (every part, fonts, previews);
+  broken and missing packages logged and counted as no theme; no QML warnings from the files it
+  touches.
+- `scripts/dev/test-desktop-theme-effect.sh` and `scripts/dev/test-desktop-layer-stack.sh`
+  (nested Hyprland, through `lib-nested-ws.sh`): the baked screen effect replaces your screen
+  filter and gives it back; the layer stays above the wallpaper and under the shell's desktop
+  surfaces whatever maps first.
+- anod: `go test ./internal/display ./internal/desktoptheme ./cmd/anod` (each compositor's
+  managed-file lines for a theme's `window` block, part off, palette change, unknown roles),
+  `./internal/atelier` (the `desktop-themes` Atelier type), `./cmd/anos` (the doctor's font rows);
+  `node scripts/dev/test-desktop-theme-tone.js` (the tone transform, one test vector for Go and
+  JS); `node scripts/dev/test-settings-search.js` (search finds the Desktop theme card from
+  "desktop theme", "neon", "HUD", "mainframe", "cyberpunk", "terminal look").
+- **Memory.** In the nested Hyprland rig: one headless 1280×800 output, the nested window's
+  own output disabled, a fresh shell per case, pieces off, a static palette; 25 s after start,
+  `Rss` and `Pss` from `/proc/<pid>/smaps_rollup`. No theme and the themes run in turns in
+  the same session, six or seven rounds, and the paired differences are compared (one run
+  alone is ±3 to 7 MB). The budget is 30 MB over no theme.
+- **Docs pictures and clips** of the themes come from the same nested Hyprland rig with a
+  test anod for window styling. Its runtime dir needs a short path: a unix socket path holds
+  at most 107 bytes, and under a long scratch path `hyprctl` can't connect (exit 4). anod reads
+  its palette from `$XDG_STATE_HOME/anoshell/generated/colors.json`, which the rig fills from
+  the static theme's file. Two foot windows floated by a window rule show the glow; the clip
+  is `wf-recorder -D -o <output>` around `config set desktopTheme.id`.
+
 ## Safety rules
 
 - **Never engage a real session lock to test, and never type a wrong password

@@ -233,7 +233,7 @@ func runChecks() []check {
 		add("warn", "power menu: busctl", "not found: hibernate can't be offered in power menu packages")
 	}
 
-	// Fonts of the lock screens ported from dhrruvsharma that their packages can't bundle.
+	// Fonts of the lock screens and desktop themes ported from dhrruvsharma that their packages can't bundle.
 	for _, f := range lockFonts {
 		out = append(out, fontCheck(f[0], f[1]))
 	}
@@ -598,18 +598,19 @@ var lockFonts = [][2]string{
 	{"ESPACION", "lock screen Astral's (cosmos) display type"},
 }
 
-// Lock screens with several such fonts: one row each, naming the missing ones (each falls back
-// to one of the shell's own fonts).
+// Packages with several such fonts (lock screens, desktop themes): one row each, naming the
+// missing ones (each falls back to one of the shell's own fonts).
 var lockFontSets = []struct {
 	name     string
 	families []string
 }{
-	{"Black ICE (cyberpunk)", []string{"KogniGear", "Electroharmonix"}},
+	{"lock screen Black ICE (cyberpunk)", []string{"KogniGear", "Electroharmonix"}},
+	{"desktop theme Neon Noir (neon-noir)", []string{"KogniGear", "Electroharmonix"}},
 }
 
-// fontSetCheck is fontCheck for a lock screen's set of fonts: ok when fontconfig has them all.
-func fontSetCheck(screen string, families []string) check {
-	name := "fonts: lock screen " + screen
+// fontSetCheck is fontCheck for a package's set of fonts: ok when fontconfig has them all.
+func fontSetCheck(what string, families []string) check {
+	name := "fonts: " + what
 	if !have("fc-list") {
 		return check{"info", name, "fc-list not found; can't check"}
 	}

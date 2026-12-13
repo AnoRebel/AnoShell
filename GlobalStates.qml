@@ -60,6 +60,9 @@ Singleton {
     property int settingsPage: 0
     // In-place Customize: "bar", "pill" or "dock" while its sheet is open.
     property string customizeSurface: ""
+    // A config key for Settings to show (its page, its card scrolled to and opened): set by the
+    // "Set by <theme>" chip, taken by the palette (SettingsCommandPalette) in either Settings.
+    property string settingsReveal: ""
     // The palette jumped to an advanced option: show advanced cards until Settings closes.
     property bool settingsRevealAdvanced: false
     // What advanced Settings cards follow: your choice, or a palette jump.

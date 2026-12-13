@@ -1,3 +1,4 @@
+import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
@@ -7,7 +8,8 @@ import QtQuick.Layouts
 /**
  * "Set by <theme>" next to a settings control whose value a desktop theme
  * sets while it's on (DesktopThemes.override). A change still saves, and
- * shows once the theme or that part of it is off.
+ * shows once the theme or that part of it is off. A click shows the
+ * Desktop theme card (Settings, Appearance), where its parts switch off.
  */
 Rectangle {
     id: root
@@ -37,9 +39,10 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.NoButton
+        cursorShape: Qt.PointingHandCursor
+        onClicked: GlobalStates.settingsReveal = "desktopTheme"
         StyledToolTip {
-            text: `${root.theme} sets this while it's on. Your choice still saves and comes back when you turn the theme, or this part of it, off.`
+            text: `${root.theme} sets this while it's on. Your choice still saves and comes back when you turn the theme, or this part of it, off. Click for the theme's parts.`
         }
     }
 }

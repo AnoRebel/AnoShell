@@ -2,6 +2,7 @@
   "name": "Mainframe",
   "tagline": "Phosphor terminal desktop",
   "icon": "terminal",
+  "preview": "preview.webp",
   "description": "A mainframe console in your accent colour: square windows with a faint phosphor halo, a boxed monospace bar, scanlines and a console frame over the wallpaper, and a shell-prompt clock (clock-faces' Terminal face). The console frame's tabs and the clock show your user and host name. Iosevka is the bar's and the panels' font while the Fonts part is on. It comes with the shell: the Mainframe lock screen's Iosevka (OFL, cut to Latin, box drawing and blocks) in place of his Iosevka Nerd Font, whose icons are Material Symbols here; characters it lacks come from the fallback font. Ported from dhrruvsharma's quickshell config (GPL-3.0).",
   "changes": [
     { "icon": "crop_square", "text": "Square windows with a faint phosphor halo on the focused one" },

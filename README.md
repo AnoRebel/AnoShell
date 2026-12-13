@@ -39,6 +39,11 @@ backend is picked from the session at start.
 - **Power menus:** the built-in ring or one of 18 themed scenes where the
   ceremony is the confirmation; the shell runs every action and falls back
   to the ring if a scene fails ([power menus](docs/powermenus.md)).
+- **Desktop themes:** HUD, Mainframe and Neon Noir restyle the whole desktop as
+  one thing (windows, bar, a layer over the wallpaper, the clock, a screen
+  grade, widget dressing, lock screen and power menu), part by part, as a layer
+  over your settings that never overwrites them; on every compositor, window
+  styling and the screen effect where it allows ([desktop themes](docs/desktop-themes.md)).
 - **Game layer:** a level, XP, rank, streak, trophies and live stats (HP, MP,
   stamina, faillock lives, equipment) drawn from real use of the machine, kept
   locally by anod, on the themed lock screens and power menus and the Player
@@ -292,12 +297,12 @@ The Settings UI has 15 pages, opening on Home, each owning a set of top-level co
 | Dock         | `dock`                                                                                   | Position, style (pill/macOS), sizing, hover-reveal, window previews, pinned apps and their order |
 | Sidebars     | `sidebar`                                                                                | Behavior toggles (instant open, keep loaded), right-sidebar widget picker with empty-state warning, quick-slider sub-toggles |
 | AnoSpot      | `anoSpot`                                                                                | Position, per-widget visibility, click bindings, event border animation, drag/drop config + custom drop actions |
-| Appearance   | `appearance`, `background`, `animations`                                                 | Theme source (Material You / static) with hover-preview, Corners (on/off, roundness, a size per place), Fonts (six families, text size, a font per place), bezel preview, animation speed, wallpaper rotation |
+| Appearance   | `appearance`, `background`, `animations`, `desktopTheme`                                                 | Desktop theme (HUD, Mainframe, Neon Noir; a switch per part, screen effect strength), Theme source (Material You / static) with hover-preview, Corners (on/off, roundness, a size per place), Fonts (six families, text size, a font per place), bezel preview, animation speed, wallpaper rotation |
 | Overview     | `overview`, `scrolling`                                                                  | AnoView layout selector (11 cards); scrolling workspaces; infinite desktop |
 | Services     | `ai`, `autostart`, `gameMode`, `performance`, `powerProfiles`, `network`, `vpn`, `nightLight`, `lyrics`, `calendar`, `resources`, `light`, `shell`, `weather` | Toggle and configure every optional service (see Optional services below) |
 | Displays     | `cursor`, `icons`                                                                        | Monitor arrangement, mode, scale, rotation, VRR and profiles (through anod), cursor and icon themes |
 | Keybinds     | `keyboard`                                                                               | Search, record, add, change or remove binds (Hyprland, niri, sway, mango, Umbriel); keyboard layouts |
-| Atelier      | `atelier`                                                                                | Themes, looks, pieces, plugins, lock screens, wallpapers and rices: browse, preview, install, use, undo |
+| Atelier      | `atelier`                                                                                | Themes, looks, pieces, plugins, lock screens, power menus, desktop themes, wallpapers and rices: browse, preview, install, use, undo |
 | Actions      | `actions`                                                                                | Macros: build, reorder, test and run step lists; the ring on Super+Ctrl+X (see docs/actions.md) |
 
 Settings opens via `qs -c ano ipc call settings toggle`, the standalone window via `qs -n -p ~/.config/quickshell/ano/settings.qml` (or **AnoShell Settings** in your app launcher: `anod/install.sh` writes `anoshell-settings.desktop`; the window's app id is `anoshell-settings`, floating under the bundled Hyprland and niri rules), or `Super+,` (Hyprland default).
@@ -561,7 +566,7 @@ qs -c ano ipc call <target> <method>
 | `sidebarLeft` / `sidebarRight` | `toggle`, `open`, `close` |
 | `anoview` | `toggle`, `open`, `openLayout <layout>`, `close` |
 | `overviewWorkspacesToggle` | `toggle` (workspace-strip overview) |
-| `settings` / `settingsStandalone` | `toggle`, `open` / `open` |
+| `settings` / `settingsStandalone` | `toggle`, `open`, `close`, `page n`, `palette query`, `reveal key` (open on a setting's card), `status` / `open` |
 | `audio` | `toggleMute`, `toggleMicMute`, `increment`, `decrement` |
 | `brightness` | `increment`, `decrement`, `status` (per screen: percent, backlight or DDC, as JSON) |
 | `mpris` | `pauseAll`, `playPause`, `previous`, `next` |
@@ -591,6 +596,7 @@ qs -c ano ipc call <target> <method>
 | `recordingOsd` | `toggle`, `open`, `close` |
 | `cheatsheet` | `toggle`, `open`, `close` |
 | `lock` | `lock` (or `lock.externalCommand`), `status`, `preview id`, `endPreview`, `previewDenied` (tests: a played wrong password in a preview), `editLayout id`, `endEditLayout`, `layout id` |
+| `desktopTheme` | `set id` (`""`: none), `pick id` (on, or off when it's the one on), `status` (what the shell resolves, as JSON), `overriddenBy key` |
 | `wallpapers` / `wallpaperSelector` | `apply path` / `toggle` |
 | `ai` | `run "text or /command"` |
 | `panelFamily` | `cycle`, `set family` |
@@ -800,6 +806,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Game layer (lock screens, power menus, Settings → Player) | anod running; read access to faillock's record `/var/run/faillock/$USER` and `/etc/security/faillock.conf` (pam_faillock; the record is the user's own); `/proc`, `/sys/class/power_supply`, `/etc/os-release`; `systemd` (`systemctl --failed`) for the health score without a battery; active-time XP and the streak: Screen time or FocusTime on (FocusTime is by default); update XP: pacman (`/var/log/pacman.log`); "Critical!" flash: UPower battery; `anos doctor` reports the progress file | stats hidden without anod; lives hidden if the record can't be read; no failed-unit penalty without systemctl; no active-time XP with both Screen time and FocusTime off; no update XP off Arch; no flash without a battery |
 | Lock intros (`lock.intro`) | screen capture in the compositor (`wlr-screencopy` or `ext-image-copy-capture`) for the still of the desktop | the wallpaper stands in for it |
 | Lock screens ported from dhrruvsharma (`lock.screen` `zen`, `terminal`, `cosmos`, `wabisabi`, `wasteland`, `artdeco`, `cyberpunk`, `gothic`, `abyss`, `newspaper`, `sekiro`, `devaloka`, `xianxia`, `grimoire`, `siege`, `observatory`, `arcade`) | fonts the packages can't carry because their licences don't allow it (each bundles the rest in its `fonts/`, or `modules/lock/dh/fonts/` for shared ones, OFL/Apache, licences beside them): ESPACION (Astral), KogniGear, Electroharmonix (Black ICE); stats, lives and the unlock reward: anod running (`unlockTime` from `/etc/security/faillock.conf`); hold-to-confirm power buttons: `systemctl` (anod's reboot/shutdown hooks first, as in the session menu); `anos doctor` reports missing fonts (info) | the shell's own title or main font stands in; without anod the stats and lives are hidden and lockouts last "a while" |
+| Desktop themes (`desktopTheme.id` `hud`, `mainframe`, `neon-noir`; Settings → Appearance → Desktop theme) | nothing new for the bar, layer, clock, fonts, corners, dressing, lock screen and power menu (their fonts ship in the packages); window styling: anod running (it writes the compositor's managed file; Hyprland, niri, sway, mango and Umbriel, each what it supports); the screen effect: Hyprland (its screen shader); the player level and street cred: anod; optional fonts KogniGear and Electroharmonix (Neon Noir's clock digits and street name, not redistributable), `anos doctor` reports them (info) | without anod, no window styling and no player readout; the screen effect's switch is greyed out off Hyprland; Orbitron and Fragile Bombers stand in for the two fonts |
 | External locker (`lock.locker` `external`) | whatever `lock.externalCommand` runs (`hyprlock` by default) | `qs ipc call lock lock` does nothing useful |
 | KDE Connect (`kdeConnect.enable`, off by default; bar module "Phone") | `kdeconnect` with `kdeconnectd` running (the shell doesn't start it; the bundled Hyprland/niri configs do), `systemd` (`busctl`), `glib2` (`gdbus`), `util-linux` (`setpriv`); sending a file: `zenity` | no pill and no phone actions; a hung kdeconnectd shows as not answering |
 | Fingerprint unlock (niri lock; `lock.fingerprint.enable`, off by default) | `fprintd` (`fprintd-list`, `pam_fprintd.so`) and at least one enrolled print (`fprintd-enroll`); the shell's own `modules/lock/pam/fprint` service, no faillock | password only |
@@ -846,7 +853,7 @@ Built from: **@rebels** (base), **@hyprview** (layouts), **@inir** (Niri/dock/al
 
 GPL-3.0 (`LICENSE`), as the ported Bioma and novelmangareader code requires.
 
-The fonts bundled with the lock screens, power menus and desktop themes (their `fonts/` folders and `modules/lock/dh/fonts/`) keep their own licences, each file beside its font: the SIL Open Font License 1.1, Apache 2.0 for Special Elite, and CC0 (public domain) for Fragile Bombers in `lockscreens/cyberpunk`. Most are cut down to the characters a package draws; fonts with a Reserved Font Name ship unmodified.
+The fonts bundled with the lock screens, power menus and desktop themes (their `fonts/` folders and `modules/lock/dh/fonts/`) keep their own licences, each file beside its font: the SIL Open Font License 1.1, Apache 2.0 for Special Elite, and CC0 (public domain) for Fragile Bombers (Ray Larabie, Typodermic) in `lockscreens/cyberpunk`. The desktop themes reuse the lock screens' Orbitron, JetBrains Mono and Iosevka and bundle Rubik and a Noto Sans JP cut (both OFL) in `desktop-themes/neon-noir/fonts/`. Most are cut down to the characters a package draws; fonts with a Reserved Font Name ship unmodified.
 
 ## Architecture
 

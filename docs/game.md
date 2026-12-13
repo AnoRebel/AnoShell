@@ -157,7 +157,7 @@ keeps its live values coming for as long as the screen is locked.
 |---|---|
 | `game` | your level and XP; warns when there's no progress yet or the file can't be read |
 | `power menu: busctl` | warns when `busctl` is missing (power menu packages can't offer hibernate) |
-| `font: ESPACION`, `fonts: lock screen Black ICE (cyberpunk)` | info when fonts the packages can't bundle aren't installed (another font stands in; only Astral and Black ICE use them) |
+| `font: ESPACION`, `fonts: lock screen Black ICE (cyberpunk)`, `fonts: desktop theme Neon Noir (neon-noir)` | info when fonts the packages can't bundle aren't installed (another font stands in; only Astral, Black ICE and Neon Noir use them) |
 
 ## Privacy
 

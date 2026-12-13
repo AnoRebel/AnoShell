@@ -1,13 +1,48 @@
 # Desktop themes
 
-A desktop theme restyles the whole desktop as one thing: corners, fonts, the
-bar, the lock screen and power menu, and (as the themes land) the windows, a
-desktop layer, the clock and a screen effect. It is a **layer over your
-settings**: while it's on its values win, but it never writes into your
-config, so turning it off brings back exactly what you had. Each part can be
-switched off on its own.
+A desktop theme restyles the whole desktop as one thing: the windows, the bar, a layer over the
+wallpaper, the desktop clock, a screen grade, the lock screen and the power menu change together,
+and switch on with a short choreography. Three come with AnoShell, ported from
+[dhrruvsharma's quickshell config](https://github.com/dhrruvsharma/shell) (GPL-3.0): **HUD**,
+**Mainframe** and **Neon Noir**.
+
+![HUD: a dot grid and corner brackets, the stage clock, chamfered cards and bar tags, and the focused window glowing in the accent](images/theme-hud.webp)
+
+[Watch HUD switching on (WebM)](images/theme-hud.webm)
+
+![Mainframe: scanlines and a console frame, the shell-prompt clock, boxed cards with ASCII meters, a phosphor halo on the focused window](images/theme-mainframe.webp)
+
+[Watch Mainframe switching on (WebM)](images/theme-mainframe.webm)
+
+![Neon Noir: rain and a katakana neon sign, the neon-sign clock, cut-corner neon cards, the focused window in a neon glow](images/theme-neon-noir.webp)
+
+[Watch Neon Noir switching on (WebM)](images/theme-neon-noir.webm)
+
+| Part | HUD | Mainframe | Neon Noir |
+|---|---|---|---|
+| Windows | square, the focused window glows in the accent | square, a faint phosphor halo on the focused window | square, a two-colour neon edge, the others dimmed |
+| Bar | chamfered tags, mono type, diamond workspace pips | boxed monospace tags with a hairline, square pips | cut-corner neon tags, condensed display type |
+| Desktop layer | dot grid, corner brackets, your player level | scanlines and a console frame | noir shade, neon spill, haze, still rain, a katakana neon sign, your street cred |
+| Clock | stage clock with a day-progress meter | shell-prompt clock | glitching neon-sign clock |
+| Screen effect | vignette and accent edge light (strong: CRT scanlines) | fine scanlines and a phosphor tint (strong: heavier, tube vignette) | neon split-toning, noir vignette, edge aberration (strong: film grain) |
+| Colours | your palette's | your palette's | your wallpaper's accents pushed to neon |
+| Lock screen | Pause Menu (`arcade`) | Mainframe (`terminal`) | Black ICE (`cyberpunk`) |
+| Power menu | HUD (`hud`) | Mainframe (`terminal`) | Neon Noir (`neon`) |
+| Widget dressing | chamfer frames, segment meters | console frames, ASCII meters | neon frames and tubes |
+| Corners | square windows and shell surfaces | same | same |
+| Fonts | JetBrains Mono | Iosevka | Fragile Bombers on the bar, Rubik in panels |
 
 ## Choosing one
+
+**Settings → Appearance → Desktop theme**: pick a theme (or None), then switch off any part
+you don't want ("HUD, but keep my bar"). Each switch says what the part does, and what it
+can't do on your compositor (below). **Screen effect strength** is Subtle, Strong or Off.
+
+![Settings → Appearance → Desktop theme with HUD on: the theme, its preview and a switch per part](images/settings-desktop-theme.webp)
+
+Or in **Settings → Atelier → Desktop themes**: **Turn on**, and **Turn off** on the theme that's
+on. Settings search finds the card from "desktop theme", "HUD", "neon", "mainframe",
+"cyberpunk" or "terminal look".
 
 | Setting | Values |
 |---|---|
@@ -15,14 +50,69 @@ switched off on its own.
 | `desktopTheme.parts.<part>` | `true` (default) / `false`, for `windows`, `bar`, `layer`, `clock`, `effect`, `colours`, `fonts`, `corners`, `lock`, `power`, `dressing` |
 | `desktopTheme.screenEffect` | `subtle` (default), `strong`, `off` |
 
-`qs -c ano ipc call desktopTheme set <id>` (empty for none) picks one;
-`... desktopTheme status` prints what the shell resolves.
+From a terminal: `qs -c ano ipc call desktopTheme set <id>` (empty for none), `... desktopTheme
+pick <id>` (on, or off when it's the one on, as the Atelier does), `... desktopTheme status`
+(what the shell resolves, as JSON).
 
-While a theme is on, your Look is paused (the theme alone decides how panels
-look) and comes back unchanged when it's off. The order is: theme value >
-your saved setting > the default. A Settings control whose value the theme
-sets shows **Set by &lt;theme&gt;**; changing it still saves, and shows once the
-theme or that part is off.
+## Your settings stay yours
+
+A theme is a **layer over your settings**, never a preset written into them. While it's on its
+values win; it never writes into your config, so turning it off, or one of its parts, brings
+back exactly what you had (your `config.json` is byte for byte the same).
+
+- **Your Look pauses** while a theme is on: the theme alone decides how panels look (no Look
+  radius scale, type or textures under it). It comes back unchanged when the theme is off. The
+  order is: the theme's value, then your saved setting, then the default.
+- A Settings control whose value the theme sets shows **Set by &lt;theme&gt;**. Changing it still
+  saves, and shows once the theme or that part is off. Click the note for the Desktop theme
+  card.
+- Turning a theme off, switching straight to another, a shell crash or a reboot leaves nothing
+  of it behind: anod writes window styling from your settings when it starts and whenever they
+  change. After a shell crash the window styling stays (the theme is still your choice) and the
+  rest comes back with the shell.
+
+## The parts on each compositor
+
+The shell draws most of a theme itself, so it works the same everywhere. Window styling and the
+screen effect depend on the compositor:
+
+| Part | Hyprland | niri | sway | mango | Umbriel | labwc, generic |
+|---|---|---|---|---|---|---|
+| Windows | glow, shadows, dimming, border gradient | glow and borders, no dimming | border colours only | one shadow for every window, dimming, border colours | border colours and a shadow, no dimming or gradients | not available |
+| Screen effect | yes | not available | not available | not available | not available | not available |
+| Bar, layer, clock, colours, fonts, corners, dressing, lock screen, power menu | yes | yes | yes | yes | yes | yes |
+
+The Settings switches say the same ("Partial on niri: glow and borders, no dimming", "not
+available on sway"). Details per compositor are in [compositors](compositors.md).
+
+## Fonts
+
+Each theme's fonts come with the shell, under licences that allow it, mostly the lock screens'
+own copies: Orbitron and JetBrains Mono (HUD), Iosevka (Mainframe), Fragile Bombers (public
+domain), Rubik and a Noto Sans JP cut (Neon Noir). Two of his Neon Noir fonts can't be included:
+KogniGear (the clock digits, non-commercial licence) and Electroharmonix (the street name).
+Installed, they're used; otherwise Orbitron and Fragile Bombers stand in. `anos doctor` lists
+them as info (`fonts: desktop theme Neon Noir (neon-noir)`).
+
+## Making a theme
+
+1. Make a folder `~/.config/anoshell/desktop-themes/<id>/` (`<id>`: lowercase letters, digits
+   and dashes, as catalog ids are) with a `theme.json` holding at least a `name`. It shows up in Settings and the
+   Atelier at once; the same id as a bundled theme replaces it.
+2. Add what the theme changes, part by part (the fields below): `overrides` for settings
+   (corners, fonts, `bar.dressing`), `lockscreen` and `powermenu` (any lock screen or power
+   menu package), `window` for window styling, `dressing` for the pieces, `clock`,
+   `screenEffect` and `layer`. Start from a bundled one (`desktop-themes/hud/theme.json`).
+3. A `layer` is plain QML on the desktop. It must sit still once drawn: no running animations,
+   timers or shader time after its `boot` (it gets `boot` going 0 to 1 as it appears, and `now`
+   once a minute). The theme stays on without it if it doesn't compile; the error is logged.
+4. Fonts go in its `fonts/`, with their licence files, listed in `fonts`. Only fonts whose
+   licence lets you share them.
+5. Check it: `qs -c ano ipc call desktopTheme status` shows the errors, the overrides and what
+   the shell resolves, and the shell's log has a `[desktopTheme]` line for anything it left out.
+6. Add a `preview.webp` (1440×900 works well; no personal data), name it in `"preview"`, and
+   share it with `anos atelier pack <folder>` ([Atelier](atelier.md)). A theme from a catalog
+   is code, so installing it shows the audit first.
 
 ## Package format
 
@@ -45,7 +135,8 @@ active theme's layer is created.
 | Field | Meaning |
 |---|---|
 | `name` | required; shown in Settings ("Set by …") |
-| `tagline`, `description`, `icon` | for the picker |
+| `tagline`, `description`, `icon` | for the picker (Settings, Atelier) |
+| `preview` | a picture in the folder (`preview.webp`), shown in Settings and the Atelier |
 | `changes` | `[{ "icon", "text" }]`: what the theme changes, a line each, for the picker |
 | `fonts` | font files to load while the theme is on, relative to its folder (a bundled theme may reuse the shell's copies, `../../lockscreens/arcade/fonts/Orbitron.ttf`), so its `overrides` and `dressing` can name their families; a file that doesn't load is logged |
 | `layer` | the desktop layer's QML file (default `main.qml`): drawn on every screen while the theme and its `layer` part are on, on the Bottom layer: over any wallpaper (awww, swaybg, the shell's own) and under windows, the bar and the shell's desktop surfaces (pieces, the pet, desktop pins, which re-map above it whenever it maps). It gets `boot` (0 to 1 over 1.1 s as it appears, then 1), `now` (a date that changes on the minute), `pxScale` (1 on the desktop), `still` (false), `accent`, `accent2` (the toned accents) and `player` (`{ name, level, rank, xp }` from the game profile, fetched when it appears, when anod connects and after game events, never with the live lease; null without anod), each only if it declares it. It must sit still once booted: no running animations, timers or shader time. A layer that doesn't compile is logged and left out; the rest of the theme stays on |

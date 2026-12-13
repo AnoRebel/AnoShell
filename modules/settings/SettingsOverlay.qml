@@ -83,6 +83,14 @@ Scope {
             SettingsRegistry.query = query
             GlobalStates.settingsCommandPaletteOpen = true
         }
+        // Open on a setting's card, as a "Set by <theme>" chip does (reveal desktopTheme).
+        function reveal(key: string): void {
+            GlobalStates.settingsOpen = true
+            GlobalStates.settingsReveal = key
+        }
+        function status(): string {
+            return JSON.stringify({ open: GlobalStates.settingsOpen, page: SettingsRegistry.pages[GlobalStates.settingsPage]?.name ?? "" })
+        }
     }
 
     // `anos atelier [type]`: the Atelier page on a type's tab — in the overlay
