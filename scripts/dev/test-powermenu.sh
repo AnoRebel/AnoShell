@@ -87,12 +87,25 @@ open_menu() { mark; ipc session open >/dev/null; }
 # wtype's keyboard is new each run: -s 500 lets the compositor focus it before the keys.
 key() { wtype -s 500 -k "$1"; }
 closed() { for _ in $(seq 40); do status | grep -q '"open":false' && return 0; sleep 0.05; done; return 1; }
+# The bar and pill windows themselves: every one at the given opacity, input off (1) or on (0).
+shell_veil() { # shell_veil <opacity> <noInput true|false>
+    local b p chk='length > 0 and all(.opacity == $o and .noInput == $n)'
+    for _ in $(seq 60); do
+        b=$(ipc bar status); p=$(ipc anospot status)
+        jq -e --argjson o "$1" --argjson n "$2" "$chk" <<<"$b" >/dev/null 2>&1 \
+            && jq -e --argjson o "$1" --argjson n "$2" "$chk" <<<"$p" >/dev/null 2>&1 && return 0
+        sleep 0.1
+    done
+    echo "bar: $b pill: $p"; return 1
+}
 
 fixtures() {
 # 1. The stub package loads with ctx; reboot's ceremony (asked 9999 ms, capped at 2500); Esc at
 #    about half way turns it back and nothing runs.
 status | grep -q '"veil":1[,}]' || fail "veil before open: $(status)"
+shell_veil 1 false || fail "bar/pill not drawn before the menu opens"
 open_menu
+shell_veil 0 true || fail "bar/pill windows still drawn or clickable under the menu"
 # The bar and the pill fade out under the menu (GlobalStates.shellVeil, 300 ms) and are back on close.
 for _ in $(seq 40); do status | grep -q '"veil":0[,}]' && break; sleep 0.05; done
 status | grep -q '"veil":0[,}]' || fail "bar and pill didn't fade out under the menu: $(status)"
@@ -115,6 +128,12 @@ key Escape
 closed || fail "the second Esc didn't close"
 for _ in $(seq 40); do status | grep -q '"veil":1[,}]' && break; sleep 0.05; done
 status | grep -q '"veil":1[,}]' || fail "bar and pill didn't come back on close: $(status)"
+shell_veil 1 false || fail "bar/pill windows didn't come back on close"
+# A lock preview (preview mode: nothing goes to PAM) veils them too.
+ipc lock preview "" >/dev/null
+shell_veil 0 true || fail "bar/pill windows still drawn or clickable under a lock preview"
+ipc lock endPreview >/dev/null
+shell_veil 1 false || fail "bar/pill windows didn't come back after the lock preview"
 echo "ok: bar and pill veiled while open, back on close"
 echo "ok: reboot ceremony cancelled at half way, nothing ran"
 

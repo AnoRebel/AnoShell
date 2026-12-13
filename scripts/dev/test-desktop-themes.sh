@@ -17,9 +17,16 @@
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
-# dbus-run-session (our parent, exec'd above) kills its bus only when it exits normally: stop it by PID
-# from the trap, so a killed or timed-out run doesn't leave a daemon behind.
-rig_bus_stop() { kill $(pgrep -x -P "$PPID" dbus-daemon) 2>/dev/null || true; }
+# dbus-run-session (our parent, exec'd above) kills its bus only when it exits normally: stop that bus by
+# PID from the trap, so a killed or timed-out run doesn't leave a daemon behind. Only when we really are
+# its child (RIG_DBUS inherited from elsewhere leaves RIG_BUS_PID empty: nothing of ours to stop).
+RIG_BUS_PID=""
+if [[ "$(ps -o comm= -p "$PPID")" == dbus-run-sessio* ]]; then   # comm is cut at 15 characters
+    for p in $(pgrep -x -P "$PPID" dbus-daemon || true); do
+        [[ "$(ps -o args= -p "$p")" == *rig-session-bus.conf* ]] && RIG_BUS_PID=$p
+    done
+fi
+rig_bus_stop() { [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true; }
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RIG="${RIG:-$(mktemp -d)}"
 mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/desktop-themes,state,data,cache,run,home}

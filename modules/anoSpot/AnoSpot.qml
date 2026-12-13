@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import qs
 import qs.modules.common
@@ -134,12 +135,23 @@ Scope {
         function onActiveWorkspaceIndexChanged() { root.triggerBorder("workspace") }
     }
 
+    // Tests: every pill window's opacity and whether its input is off (the power-menu veil).
+    IpcHandler {
+        target: "anospot"
+        function status(): string {
+            return JSON.stringify(Array.from(spotVariants.instances).map(s => ({ opacity: Math.round(s.pill.contentItem.opacity * 100) / 100,
+                noInput: s.pill.mask === s.pill.noInput })))
+        }
+    }
+
     Variants {
+        id: spotVariants
         model: root.enabled ? Quickshell.screens : []
 
       Scope {
         id: spotScope
         required property var modelData
+        readonly property var pill: spotWindow
 
         // Edge strip that brings a tucked pill back on hover (fullscreen, or
         // auto-hide: then past whatever reserves the edge, where the pill sits).
@@ -351,8 +363,9 @@ Scope {
             // Fully tucked: click-through (only the peek strip takes input).
             // Explicit geometry (an item region doesn't reliably follow the
             // body's moves), in window coordinates incl. the tuck slide.
-            mask: GlobalStates.shellVeiled ? noInput : pillMask
-            Region { id: noInput; item: null }
+            mask: GlobalStates.shellVeiled ? noInputRegion : pillMask
+            property alias noInput: noInputRegion
+            Region { id: noInputRegion; item: null }
             Region {
                 id: pillMask
                 x: spotWindow.tuck > 0.99 ? 0 : pillBody.x + spotWindow.contentItem.x
