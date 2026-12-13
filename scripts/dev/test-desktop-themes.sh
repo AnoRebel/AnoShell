@@ -9,13 +9,14 @@
 # broken-theme is logged and counts as no theme; no QML warnings from the touched files.
 # Run: bash scripts/dev/test-desktop-themes.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
-[[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session -- bash "$0" "$@"
+# Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
+[[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RIG="${RIG:-$(mktemp -d)}"
 mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/desktop-themes,state,data,cache,run,home}
 chmod 700 "$RIG/run"
 ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
-for t in test-theme broken-theme; do
+for t in test-theme test-theme-b broken-theme; do
     rm -rf "$RIG/cfg/anoshell/desktop-themes/$t"
     cp -r "$ROOT/scripts/dev/fixtures/desktop-themes/$t" "$RIG/cfg/anoshell/desktop-themes/$t"
 done
@@ -123,7 +124,7 @@ by=""
 for _ in $(seq 60); do by=$(qs ipc --pid "$SET" call desktopTheme overriddenBy appearance.radius.levels.panels 2>/dev/null || true); [[ "$by" == "Test Theme" ]] && break; sleep 0.05; done
 [[ "$by" == "Test Theme" ]] || fail "Settings: panels corner not \"Set by Test Theme\" (got \"$by\")"
 [[ "$(qs ipc --pid "$SET" call desktopTheme overriddenBy bar.layout.height)" == "" ]] || fail "Settings: bar.layout.height shows as set by the theme"
-kill "$SET"; SET=""
+kill "$SET" 2>/dev/null || true; SET=""
 echo "ok: Settings shows \"Set by Test Theme\" on the panels corner, not on bar.layout.height"
 
 # Switching away and back.
@@ -134,15 +135,38 @@ expect windowRounding 0 "switch: back on"
 expect lockScreen '"simple"' "switch: back on"
 echo "ok: test-theme -> \"\" -> test-theme"
 
-# A broken package is logged and counts as no theme.
+# A -> B directly: B's values, nothing of A left (B sets no font).
+cfg set desktopTheme.id '"test-theme-b"'
+expect active '"test-theme-b"' "A -> B"
+expect windowRounding 4 "A -> B: B's corners"
+expect lockScreen '"terminal"' "A -> B: B's lock screen"
+expect powerMenu '"terminal"' "A -> B: B's power menu"
+[[ "$(field barFont)" != '"monospace"' ]] || fail "A -> B: A's bar font left behind"
+[[ "$(field overrides)" == '{"appearance.radius.levels.panels":4,"lock.screen":"terminal","session.powerMenu":"terminal"}' ]] \
+    || fail "A -> B: overrides are $(field overrides)"
+echo "ok: test-theme -> test-theme-b directly, nothing of A left"
+
+# A broken package is logged (each problem) and counts as no theme.
 OFF=$(wc -l < "$RIG/qs.log")
 cfg set desktopTheme.id '"broken-theme"'
 expect active '""' "broken theme"
 expect windowRounding 12 "broken theme: your panels"
 expect lockScreen '"zen"' "broken theme: your lock screen"
 for _ in $(seq 40); do tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q '\[desktopTheme\] broken-theme: .*no theme' && break; sleep 0.05; done
-tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q '\[desktopTheme\] broken-theme: .*no theme' || fail "broken theme: no error logged"
-echo "ok: broken-theme logged, no theme"
+LOG=$(tail -n +$((OFF + 1)) "$RIG/qs.log")
+grep -q '\[desktopTheme\] broken-theme: .*overrides.corners must be an object.*no theme' <<<"$LOG" || fail "broken theme: no error logged"
+grep -q 'appearance.radius.scale must be a number' <<<"$LOG" || fail "broken theme: a string radius scale wasn't refused"
+[[ "$(grep -c '\[desktopTheme\] broken-theme' <<<"$LOG")" == 1 ]] || fail "broken theme: logged more than once"
+expect radiusScale 1.15 "broken theme: your Look"
+echo "ok: broken-theme logged once (bad part, string radius scale), no theme"
+
+# An id with no package: logged once both folders have been scanned, no theme.
+OFF=$(wc -l < "$RIG/qs.log")
+cfg set desktopTheme.id '"no-such-theme"'
+expect active '""' "missing theme"
+for _ in $(seq 100); do tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q '\[desktopTheme\] no-such-theme: no desktop-themes package' && break; sleep 0.05; done
+tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q '\[desktopTheme\] no-such-theme: no desktop-themes package' || fail "missing theme: not logged"
+echo "ok: a missing package is logged, no theme"
 
 if grep -E "DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/test-theme" "$RIG/qs.log" "$RIG/settings.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then

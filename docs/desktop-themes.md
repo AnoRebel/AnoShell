@@ -28,7 +28,8 @@ theme or that part is off.
 
 A theme is a folder: bundled ones in the shell's `desktop-themes/<id>/`, yours
 in `~/.config/anoshell/desktop-themes/<id>/` (the same id overrides a bundled
-one). Only the active theme is loaded.
+one). Every package's `theme.json` is read and its layer compile-checked, but only the
+active theme's layer is created.
 
 ```
 <id>/
@@ -59,5 +60,6 @@ Overrides currently read: `appearance.radius.enable`, `appearance.radius.scale`,
 `appearance.fonts.levels.*`.
 
 A `theme.json` that isn't valid JSON, has no `name`, or whose `overrides` isn't
-an object of objects is logged (`[desktopTheme] <id>: …; no theme`) and the
-theme counts as off.
+an object of objects, or that sets a key that isn't a setting or with a value of the wrong
+type, is logged (`[desktopTheme] <id>: …; no theme`) and the
+theme counts as off. So is a `desktopTheme.id` with no package of that id.

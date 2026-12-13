@@ -33,14 +33,40 @@ Singleton {
         const ov = root._entry.manifest.overrides
         if (ov !== undefined && (!ov || typeof ov !== "object" || Array.isArray(ov)))
             e.push("theme.json: overrides must be an object of parts")
-        else for (const part in (ov ?? {}))
-            if (!ov[part] || typeof ov[part] !== "object" || Array.isArray(ov[part]))
+        else for (const part in (ov ?? {})) {
+            if (!ov[part] || typeof ov[part] !== "object" || Array.isArray(ov[part])) {
                 e.push(`theme.json: overrides.${part} must be an object of settings`)
+                continue
+            }
+            // Each value must be a setting's own type, so a string can't NaN a radius.
+            for (const key in ov[part]) {
+                if (!Config.isDeclared(key)) { e.push(`theme.json: overrides.${part}: ${key} is not a setting`); continue }
+                const mine = root._saved(key)
+                if (mine !== undefined && mine !== null && typeof ov[part][key] !== typeof mine)
+                    e.push(`theme.json: overrides.${part}: ${key} must be a ${typeof mine}`)
+            }
+        }
         return e
+    }
+    function _saved(key: string): var {
+        let v = Config.options
+        for (const k of key.split(".")) { if (v === undefined || v === null) return undefined; v = v[k] }
+        return v
     }
     readonly property string active: root._entry && root._errors.length === 0 ? root.selected : ""
     readonly property var current: root.active ? root._entry.manifest : null
-    on_ErrorsChanged: if (root._errors.length) console.warn(`[desktopTheme] ${root.selected}: ${root._errors.join("; ")}; no theme`)
+    // Logged once per distinct problem (the registry re-reads packages on every change).
+    readonly property string _problem: root._errors.length ? root._errors.join("; ") : ""
+    on_ProblemChanged: if (root._problem) console.warn(`[desktopTheme] ${root.selected}: ${root._problem}; no theme`)
+    // A missing package: once both folders have had time to list it.
+    // ponytail: fixed grace period, PackageRegistry has no "scanned" signal; add one if this misfires.
+    onSelectedChanged: missingCheck.restart()
+    Timer {
+        id: missingCheck
+        interval: 3000
+        running: true
+        onTriggered: if (root.selected && !root._entry) console.warn(`[desktopTheme] ${root.selected}: no desktop-themes package of that id; no theme`)
+    }
 
     function partOn(part: string): bool {
         return root.active !== "" && (Config.options?.desktopTheme?.parts?.[part] ?? true)

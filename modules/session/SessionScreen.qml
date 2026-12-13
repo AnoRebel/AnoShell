@@ -98,6 +98,7 @@ Scope {
     property var entry: null
     // Bound from the start so the registry has compile-checked the packages before the first open;
     // with the built-in ring selected, the registry isn't created at all.
+    // Same resolution as PowerMenus.selected (keep them in step), without creating PowerMenus.
     readonly property var _selectedMenu: (DesktopThemes.override("session.powerMenu") ?? Config.options?.session?.powerMenu ?? "default") !== "default" ? PowerMenus.current : null
     on_SelectedMenuChanged: if (root._selectedMenu && root.canHibernate === "" && !hibernateQuery.running) {
         // Tests (dry run only): ANOSHELL_POWER_HIBERNATE=yes|no stands in for logind's answer, so a

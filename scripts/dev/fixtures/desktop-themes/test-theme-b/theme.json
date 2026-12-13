@@ -1,0 +1,10 @@
+{
+  "name": "Test Theme B",
+  "description": "scripts/dev/test-desktop-themes.sh: the second theme for a direct switch: 4 px panels, the terminal lock screen and power menu, no fonts.",
+  "layer": "Layer.qml",
+  "lockscreen": "terminal",
+  "powermenu": "terminal",
+  "overrides": {
+    "corners": { "appearance.radius.levels.panels": 4 }
+  }
+}

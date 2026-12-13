@@ -2,5 +2,5 @@
   "name": "Broken Theme",
   "layer": "Layer.qml",
   "lockscreen": "terminal",
-  "overrides": { "corners": 0 }
+  "overrides": { "corners": 0, "bar": { "appearance.radius.scale": "big" } }
 }
