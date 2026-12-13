@@ -343,7 +343,7 @@ Item {
                 anchors.centerIn: parent
                 vertical: root.isVertical
                 padding: grp.zone === "center" ? root.centerGroupPadding : 0
-                spacing: root._zoneSpacing(grp.zone)
+                spacing: root._zoneSpacing(grp.zone) + (BarDressing.on ? 10 : 0)
                 showBackground: grp.zone === "center" && root.showCenterBackground
                 backgroundColor: Appearance?.colors.colLayer1 ?? "#E5E1EC"
                 backgroundRadius: root.centerGroupRadius
@@ -359,6 +359,7 @@ Item {
                         Layout.fillWidth: root.isVertical
                         Layout.alignment: root.isVertical ? Qt.AlignHCenter : Qt.AlignVCenter
                         sourceComponent: BarModuleLoader.getModule(modelData)
+                        ModuleTag { vertical: root.isVertical }
                         onLoaded: { root._place(item, grp.zone === "start" ? "left" : grp.zone === "end" ? "right" : "center"); grp._modRev++ }
                         // ponytail: every flexible module in the group gets the whole squeeze; fine while the title is the only one.
                         Binding { when: !!modLoader.item && modLoader.item.hasOwnProperty("barSqueeze"); target: modLoader.item; property: "barSqueeze"; value: grp.squeeze }

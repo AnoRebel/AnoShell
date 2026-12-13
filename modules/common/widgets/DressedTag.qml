@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Shapes
 import qs.services
 
+// Ported from dhrruvsharma's HudFrame, NeonFrame and Workspaces (https://github.com/dhrruvsharma, GPL-3.0).
+
 /**
  * A tag in the shape bar.dressing gives it (services/BarDressing.qml): the
  * fill and hairline over its outline (cut corners for chamfer and neon, a

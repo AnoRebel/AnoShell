@@ -135,7 +135,8 @@ Item {
                 required property var modelData // the workspace number
                 readonly property bool isActive: root.currentWorkspaceNumber === modelData
                 readonly property bool isOccupied: root.workspaceOccupied[modelData - 1] ?? false
-                // The dressing's pip (bar.dressing), or null for the plain dot.
+                // The dressing's pip (bar.dressing), or null for the plain dot. The pips and their
+                // colours are ported from dhrruvsharma's Workspaces.qml (GPL-3.0).
                 readonly property var dressedPip: BarDressing.pip(isOccupied, root.vertical)
                 implicitWidth: buttonSize
                 implicitHeight: vertical ? buttonSize : Appearance.sizes.barHeight
@@ -200,6 +201,7 @@ Item {
                     color: BarDressing.on && cell.isOccupied ? BarDressing.accent
                         : cell.isOccupied
                         ? (Appearance?.m3colors.m3onSecondaryContainer ?? "#1D1B20")
+                        : BarDressing.on ? BarDressing.pipEmpty
                         : (Appearance?.colors.colOnLayer1Inactive ?? "#A0A0A0")
                 }
                 StyledText {

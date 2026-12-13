@@ -5,6 +5,8 @@ import Quickshell
 import qs.modules.common
 import "desktopThemes/barDressing.js" as Geo
 
+// Ported from dhrruvsharma's HudFrame, NeonFrame and Workspaces (https://github.com/dhrruvsharma, GPL-3.0).
+
 /**
  * BarDressing: the tag shape and workspace pips a desktop theme (or you, by
  * hand) put on the bar (bar.dressing: "" | chamfer | boxed | neon). Drawn by
@@ -20,9 +22,28 @@ Singleton {
     readonly property bool on: root.kind !== ""
     readonly property color accent: DesktopThemes.accent
     readonly property color accent2: DesktopThemes.accent2
-    // The tag's hairline (his borderAlpha per theme: HUD's faint, Mainframe's, Neon Noir's lit).
-    readonly property color line: root.kind === "chamfer" ? Qt.rgba(Appearance.colors.colOnLayer1.r, Appearance.colors.colOnLayer1.g, Appearance.colors.colOnLayer1.b, 0.12)
-        : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, root.kind === "neon" ? 0.8 : 0.45)
+    // The theme's `bar` block in theme.json (his bar look: border, borderRole, borderAlpha), while
+    // the bar part is on; absent, the dressing's own defaults.
+    readonly property var _look: DesktopThemes.partOn("bar") ? (DesktopThemes.current?.bar ?? null) : null
+    function _role(name: string): color {
+        switch (name) {
+        case "accent2": return root.accent2
+        case "primary": return Appearance.m3colors.m3primary
+        case "tertiary": return Appearance.m3colors.m3tertiary
+        case "secondary": return Appearance.m3colors.m3secondary
+        case "on_surface": return Appearance.m3colors.m3onSurface
+        default: return root.accent
+        }
+    }
+    function _alpha(c: color, a: real): color { return Qt.rgba(c.r, c.g, c.b, a) }
+    // The tag's hairline: the theme's (border 1: its role at its alpha), else his per-look defaults
+    // (HUD's faint on-surface, Mainframe's accent .45, Neon Noir's lit accent .8).
+    readonly property color line: root._look?.border
+        ? root._alpha(root._role(root._look.borderRole ?? "accent"), root._look.borderAlpha ?? 0.4)
+        : root.kind === "chamfer" ? root._alpha(Appearance.m3colors.m3onSurface, 0.3)
+        : root._alpha(root.accent, root.kind === "neon" ? 0.8 : 0.45)
+    // An empty workspace's pip (his: secondary, Neon Noir's on-surface at .35).
+    readonly property color pipEmpty: root.kind === "neon" ? root._alpha(Appearance.m3colors.m3onSurface, 0.35) : Appearance.m3colors.m3secondary
     // The mark along the cut: HUD's tick in the accent, Neon Noir's edge in the second.
     readonly property color mark: root.kind === "neon" ? root.accent2 : root.accent
     readonly property real cut: 7

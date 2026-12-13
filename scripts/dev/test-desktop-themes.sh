@@ -128,7 +128,7 @@ echo "ok: bar dressing: the theme's, yours by hand, an unknown one is none"
 cfg set bar.layout.height 37
 settle
 [[ "$(jq -c '.bar.layout.height' "$CFG")" == 37 ]] || fail "bar.layout.height not saved: $(cat "$CFG")"
-[[ "$(jq -c '[.appearance.radius.levels, .lock.screen, .session.powerMenu, .appearance.fonts.levels]' "$CFG")" == '[{"panels":12},"zen","zen",null]' ]] \
+[[ "$(jq -c '[.appearance.radius.levels, .lock.screen, .session.powerMenu, .appearance.fonts.levels, .bar.dressing]' "$CFG")" == '[{"panels":12},"zen","zen",null,null]' ]] \
     || fail "a save with the theme on wrote a theme value: $(cat "$CFG")"
 echo "ok: a save with the theme on persists only your change"
 

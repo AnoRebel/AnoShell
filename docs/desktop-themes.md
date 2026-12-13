@@ -52,6 +52,7 @@ active theme's layer is created.
 | `overrides` | settings the theme sets, grouped by part: `{ "corners": { "appearance.radius.levels.panels": 0 }, "fonts": { "appearance.fonts.levels.bar": "JetBrains Mono" }, "bar": { … } }`; a part switched off drops its group |
 | `tone` | how the theme's accents come from the palette |
 | `screenEffect` | `{ "template": "screen.frag.in", "subtle": "<what it does>", "strong": "<what it does>" }`: a GLSL screen shader (compositors with a screen shader: Hyprland) in the theme's folder. While the theme and its `effect` part are on and `desktopTheme.screenEffect` isn't `off`, it takes the place of your screen filter, which comes back after. `@ACCENT@` and `@ACCENT2@` (the toned accents, as `r, g, b`), `@STRENGTH@` (1.0, strong 1.8), `@STRONG@` and `@SCANLINES@` (0.0, strong 1.0) are filled in and the result is written to `~/.cache/anoshell/desktop-theme-<hash>.frag` (a template that can't be read, or a bake that fails, is logged and your filter stays on) |
+| `bar` | the bar dressing's hairline, as his bar looks have it: `{ "border": 1, "borderRole": "primary" \| "tertiary" \| "accent" \| "accent2" \| "secondary" \| "on_surface", "borderAlpha": 0.45 }`; absent, each dressing's own default |
 | `window`, `clock`, `dressing` | window styling, desktop clock and widget dressing |
 | `launcherFace` | reserved |
 | `credits` | who made it, licence |
@@ -65,8 +66,8 @@ Overrides currently read: `appearance.radius.enable`, `appearance.radius.scale`,
 `""` (the plain bar, unchanged) | `chamfer` (HUD: top-left and bottom-right cut, diamond workspace pips) |
 `boxed` (Mainframe: a square tag with a hairline, square pips) | `neon` (Neon Noir: top-right cut,
 glow, bar pips). A theme sets it under `overrides.bar` (the `bar` part); you can set it by hand
-(Settings, Bar, Tag shape). The bar draws it for every style: the group tags (classic, connected
-frame) and the workspaces' own tag in the pill bar. The hairline and the cut's mark take the
+(Settings, Bar, Tag shape). Every module on the bar is a tag of its own, as in his themes (classic, left and
+pill bars; in the connected frame, the modules inside it). The hairline and the cut's mark take the
 theme's accents.
 
 A `theme.json` that isn't valid JSON, has no `name`, or whose `overrides` isn't
