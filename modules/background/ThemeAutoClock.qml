@@ -24,7 +24,26 @@ Item {
         interval: 60000 - (root.now.getSeconds() * 1000 + root.now.getMilliseconds())
         onTriggered: root.now = new Date()
     }
-    ThemeClockFace { anchors.fill: parent; now: root.now }
+    ThemeClockFace { id: face; anchors.fill: parent; now: root.now }
+    // Registered while shown, so the rig can check the face fits (pieces autoClockDrawn).
+    // The window's size at its first frame and now: a window resized after it mapped once kept
+    // showing its first buffer stretched (PieceLayer), so the rig checks they match.
+    property var _firstFrame: null
+    Connections {
+        target: root.Window.window
+        function onFrameSwapped() { if (!root._firstFrame) root._firstFrame = { w: root.Window.window.width, h: root.Window.window.height } }
+    }
+    function drawn() {
+        const f = face.drawn(), w = root.Window.window
+        return f ? Object.assign({ cardW: root.width, cardH: root.height, winW: w?.width ?? 0, winH: w?.height ?? 0,
+                                   firstW: root._firstFrame?.w ?? 0, firstH: root._firstFrame?.h ?? 0 }, f) : null
+    }
+    function _register() { Pieces.showAutoClock(root.screenName, root, root.visible && root.width > 0) }
+    onVisibleChanged: root._register()
+    onWidthChanged: root._register()
+    onScreenNameChanged: root._register()
+    Component.onCompleted: root._register()
+    Component.onDestruction: Pieces.showAutoClock(root.screenName, root, false)
     HoverHandler { id: hover }
     RippleButton {
         visible: hover.hovered

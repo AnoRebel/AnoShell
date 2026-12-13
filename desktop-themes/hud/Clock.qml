@@ -28,7 +28,8 @@ Item {
 
     HudFrame {
         cut: 14
-        fill: LockTheme.alpha(Appearance.m3colors.m3background, 0.62)
+        // The theme's fill (dressing fillAlpha, as its pieces) or his .62.
+        fill: LockTheme.alpha(Appearance.m3colors.m3background, (DesktopThemes.dressing?.fillAlpha ?? -1) >= 0 ? DesktopThemes.dressing.fillAlpha : 0.62)
         stroke: LockTheme.alpha(root.accent, 0.35)
         tickColor: root.accent
     }
@@ -51,6 +52,8 @@ Item {
         Row {
             spacing: 10
 
+            // As he wrote it: "hh:mm" and "AP" formatted apart, so a 24-hour time with its AM/PM
+            // ("14:10 PM", as in his screenshot). Deliberate, not a bug.
             Text {
                 id: hm
                 text: Qt.formatDateTime(root.now, "hh:mm")

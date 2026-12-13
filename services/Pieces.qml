@@ -295,6 +295,15 @@ Singleton {
         const free = Arrange.nearestFree(Array.from(l.pages[l.page]), w, h, cols, rows, x, y)
         return free ? { x: free.x, y: free.y, w, h } : null
     }
+    // The auto clocks on screen, by screen name (ThemeAutoClock registers itself while shown).
+    property var _autoShown: ({})
+    function showAutoClock(screenName: string, item: Item, on: bool): void {
+        const m = Object.assign({}, root._autoShown)
+        if (on) m[screenName] = item
+        else if (m[screenName] === item) delete m[screenName]
+        else return
+        root._autoShown = m
+    }
     function _hasClock(l): bool {
         return l.pages.some(p => Array.from(p).some(o => o.id === "clock" || o.id === "clock-faces"))
     }
@@ -394,6 +403,12 @@ Singleton {
         function autoClock(): string {
             const out = {}
             for (const s in root.grids) out[s] = root.autoClock(s, root.grids[s].cols, root.grids[s].rows)
+            return JSON.stringify(out)
+        }
+        // The auto clock as drawn per screen: { cardW, cardH, w, h, scale } (the face fits its card).
+        function autoClockDrawn(): string {
+            const out = {}
+            for (const s in root._autoShown) out[s] = root._autoShown[s].drawn()
             return JSON.stringify(out)
         }
         // "Keep this clock" on the focused screen.

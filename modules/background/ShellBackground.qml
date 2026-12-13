@@ -221,24 +221,43 @@ Scope {
             WlrLayershell.namespace: "quickshell:desktopTheme"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             anchors { top: true; bottom: true; left: true; right: true }
-            mask: Region {}
+            // Click-through but for the theme clock it hosts (Keep this clock).
+            mask: Region { item: lwin.clockHere ? layerClock.clock : noInput }
+            Item { id: noInput }
             ThemeLayer { id: host; anchors.fill: parent }
+            // The theme clock with pieces off, here rather than in a window of its own, where the
+            // compositor reports the bars' room (its free area); else the clock windows below.
+            readonly property var reserved: CompositorService.reservedOf(lwin.modelData.name)
+            readonly property bool clockHere: root.autoClockOn && lwin.reserved !== null
+            AutoClockArea {
+                id: layerClock
+                visible: lwin.clockHere
+                x: lwin.reserved?.[0] ?? 0
+                y: lwin.reserved?.[1] ?? 0
+                width: parent.width - x - (lwin.reserved?.[2] ?? 0)
+                height: parent.height - y - (lwin.reserved?.[3] ?? 0)
+                screenName: lwin.modelData.name
+            }
             function layerStatus() {
                 return { screen: lwin.modelData.name, loaded: !!host.themeItem, source: String(host.themeItem ? DesktopThemes.layerUrl : ""),
-                         boot: host.boot, frames: host.frames, busy: host.busy(), player: host.player }
+                         boot: host.boot, frames: host.frames, busy: host.busy(), player: host.player,
+                         accent: String(host.themeItem?.accent ?? "") }
             }
         }
     }
 
     // The theme clock while pieces are off (Pieces.autoClock; with pieces on the pieces
-    // layer shows it): on the pieces' grid of the area the bars leave free, input only on it.
+    // layer shows it).
+    readonly property bool autoClockOn: DesktopThemes.clock !== null && !(Config.options?.pieces?.enable ?? false) && !GameMode.hidePieces
+    // A window of its own (the free area the bars leave, input only on the clock) on screens
+    // whose theme layer can't host it: no layer, or a compositor that doesn't report the bars' room.
     Variants {
-        model: DesktopThemes.clock !== null && !(Config.options?.pieces?.enable ?? false) && !GameMode.hidePieces ? Quickshell.screens : []
+        id: clockWins
+        model: root.autoClockOn ? Quickshell.screens.filter(s => DesktopThemes.layerUrl === "" || CompositorService.reservedOf(s.name) === null) : []
         PanelWindow {
             id: cwin
             required property var modelData
             screen: modelData
-            readonly property string screenName: modelData.name
             visible: !DesktopThemes.restack
             color: "transparent"
             exclusionMode: ExclusionMode.Normal
@@ -247,28 +266,37 @@ Scope {
             WlrLayershell.namespace: "quickshell:themeClock"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             anchors { top: true; bottom: true; left: true; right: true }
-            mask: Region { item: autoClock }
+            mask: Region { item: area.clock }
+            AutoClockArea { id: area; anchors.fill: parent; screenName: cwin.modelData.name }
+        }
+    }
 
-            readonly property int cell: Math.max(32, Config.options?.pieces?.cell ?? 96)
-            readonly property int step: cwin.cell + Math.max(0, Config.options?.pieces?.gap ?? 12)
-            readonly property var grid: Pieces.gridSize(cwin.width, cwin.height)
-            onGridChanged: Pieces.setGrid(cwin.screenName, cwin.grid.cols, cwin.grid.rows)
-            Component.onCompleted: Pieces.setGrid(cwin.screenName, cwin.grid.cols, cwin.grid.rows)
-            readonly property var spot: Pieces.autoClock(cwin.screenName, cwin.grid.cols, cwin.grid.rows) ?? ({ x: 0, y: 0, w: 1, h: 1 })
-            readonly property real originX: Math.round((cwin.width - (cwin.grid.cols * cwin.step - (cwin.step - cwin.cell))) / 2)
-            readonly property real originY: Math.round((cwin.height - Pieces.pagerHeight - (cwin.grid.rows * cwin.step - (cwin.step - cwin.cell))) / 2)
+    // The theme clock on the pieces' grid of a free area (this item): at its spot (Pieces.autoClock).
+    component AutoClockArea: Item {
+        id: area
+        property string screenName
+        readonly property Item clock: autoClock
+        readonly property int cell: Math.max(32, Config.options?.pieces?.cell ?? 96)
+        readonly property int step: area.cell + Math.max(0, Config.options?.pieces?.gap ?? 12)
+        readonly property var grid: Pieces.gridSize(area.width, area.height)
+        onGridChanged: if (area.visible) Pieces.setGrid(area.screenName, area.grid.cols, area.grid.rows)
+        onVisibleChanged: if (area.visible) Pieces.setGrid(area.screenName, area.grid.cols, area.grid.rows)
+        Component.onCompleted: if (area.visible) Pieces.setGrid(area.screenName, area.grid.cols, area.grid.rows)
+        readonly property var spot: Pieces.autoClock(area.screenName, area.grid.cols, area.grid.rows) ?? ({ x: 0, y: 0, w: 1, h: 1 })
+        readonly property real originX: Math.round((area.width - (area.grid.cols * area.step - (area.step - area.cell))) / 2)
+        readonly property real originY: Math.round((area.height - Pieces.pagerHeight - (area.grid.rows * area.step - (area.step - area.cell))) / 2)
 
-            ThemeAutoClock {
-                id: autoClock
-                x: cwin.originX + cwin.spot.x * cwin.step
-                y: cwin.originY + cwin.spot.y * cwin.step
-                width: cwin.spot.w * cwin.step - (cwin.step - cwin.cell)
-                height: cwin.spot.h * cwin.step - (cwin.step - cwin.cell)
-                screenName: cwin.screenName
-                cols: cwin.grid.cols
-                rows: cwin.grid.rows
-                live: !GlobalStates.screenLocked && !CompositorService.isCovered(cwin.screenName)
-            }
+        ThemeAutoClock {
+            id: autoClock
+            visible: area.visible
+            x: area.originX + area.spot.x * area.step
+            y: area.originY + area.spot.y * area.step
+            width: area.spot.w * area.step - (area.step - area.cell)
+            height: area.spot.h * area.step - (area.step - area.cell)
+            screenName: area.screenName
+            cols: area.grid.cols
+            rows: area.grid.rows
+            live: area.visible && !GlobalStates.screenLocked && !CompositorService.isCovered(area.screenName)
         }
     }
 

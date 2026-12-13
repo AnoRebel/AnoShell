@@ -12,7 +12,7 @@
 # clock piece (pieces off, nothing saved), "Keep this clock" adds clock-faces at its spot, which then
 # shows the theme face; a theme naming a clock-faces face (test-theme-b: Terminal);
 # widget dressing (frame, meter, art, wording and type reach the clock, media, system and lyrics pieces; none
-# with the Dressing part or the theme off); the bundled packages (hud: every part, its fonts, idle layer, preview); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
+# with the Dressing part or the theme off); the bundled packages (hud: every part, its fonts, idle layer, preview, the auto clock fitting its card with pieces on and off, a palette change recolouring the layer and clock); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
 # Run: bash scripts/dev/test-desktop-themes.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -209,6 +209,10 @@ expect_ly '[.[].loaded]' '[true,true]' "layer on both screens" 8
 expect_ly '[.[].boot]' '[1,1]' "boot reaches 1"
 expect_ly '[.[].busy]' '[[],[]]' "nothing running once booted"
 # Idle: no frame for 5 s (kept off a minute boundary: the layer shows the minute).
+# The frame that ends boot can land just after busy empties (seen once: [69,67] -> [70,68]), so
+# the count starts once it has held for a second.
+settled_frames() { local a b; a=$(lyq '[.[].frames]'); for _ in $(seq 10); do sleep 1; b=$(lyq '[.[].frames]'); [[ "$a" == "$b" ]] && break; a=$b; done; echo "$b"; }
+settled_frames >/dev/null
 while (( 10#$(date +%S) > 50 )); do sleep 0.5; done
 F0=$(lyq '[.[].frames]'); sleep 5; F1=$(lyq '[.[].frames]')
 [[ "$(jq -c 'all(. > 0)' <<<"$F0")" == true ]] || fail "the frame probe counted nothing ($F0)"
@@ -261,6 +265,7 @@ echo "ok: no clock piece: the theme's clock at its spot on $FOC, nothing saved"
 S0=$(shown)
 [[ "$(pc keepClock)" == ok ]] || fail "keepClock: $(pc keepClock)"
 settle
+for _ in $(seq 60); do [[ "$(jq -c '.pieces.enable' "$CFG")" == true ]] && break; sleep 0.05; done # the save can land late under load
 [[ "$(jq -c '.pieces.enable' "$CFG")" == true ]] || fail "keep: pieces not switched on: $(jq -c '.pieces' "$CFG")"
 [[ "$(jq -c --arg s "$FOC" '.pieces.screens[$s].pages[0] | map([.id, .x, .y, .w, .h])' "$CFG")" == '[["clock-faces",1,1,4,2]]' ]] \
     || fail "keep: pieces.screens is $(jq -c '.pieces.screens' "$CFG")"
@@ -362,6 +367,7 @@ for id in hud; do
     expect_ly '[.[].loaded]' '[true,true]' "$id: layer on both screens" 8
     expect_ly '[.[].boot]' '[1,1]' "$id: boot reaches 1"
     expect_ly '[.[].busy]' '[[],[]]' "$id: nothing running once booted"
+    settled_frames >/dev/null
     while (( 10#$(date +%S) > 50 )); do sleep 0.5; done
     F0=$(lyq '[.[].frames]'); sleep 5; F1=$(lyq '[.[].frames]')
     [[ "$F0" == "$F1" ]] || fail "$id: the idle layer redrew: frames $F0 -> $F1"
@@ -377,6 +383,35 @@ expect fonts '["Orbitron","JetBrains Mono","JetBrains Mono"]' "hud: its fonts lo
 expect 'dressing | [.frame, .bar, .display, .labels.musicIdle]' '["chamfer","segments","Orbitron","No signal"]' "hud: dressing"
 expect_ly '[.[].player.level]' '[2,2]' "hud: player readout from game.profile"
 expect gameHolds 0 "hud: no game lease"
+# The auto clock fits its card and its window never changed size after its first frame (a resized
+# one kept its first buffer stretched), with pieces on (its own window) and off (in the layer window).
+fits() { # fits <what>: on both screens
+    local d
+    for _ in $(seq 80); do
+        d=$(pc autoClockDrawn)
+        [[ "$(jq -c '[.[] | select(.w <= .cardW and .h <= .cardH and .scale > 0 and .firstW == .winW and .firstH == .winH and .firstW > 0)] | length' <<<"$d")" == 2 ]] && return 0
+        sleep 0.05
+    done
+    fail "$1: the auto clock doesn't fit its card on both screens: $d"
+}
+pc remove clock >/dev/null || true
+cfg set pieces.enable true
+fits "hud, pieces on"
+cfg set pieces.enable false
+fits "hud, pieces off"
+# A new palette with the theme on: the layer and the clock take the new accent, no theme switch.
+A0=$(field accent)
+cfg set appearance.theme.source '"static"'
+cfg set appearance.theme.name '"material-ocean-dark"'
+for _ in $(seq 80); do [[ "$(field accent)" != "$A0" ]] && break; sleep 0.05; done
+A1=$(field accent)
+[[ "$A1" != "$A0" ]] || fail "palette change: the accent stayed $A0"
+expect_ly '[.[].accent]' "[$A1,$A1]" "palette change: the layer recoloured"
+for _ in $(seq 80); do [[ "$(pc autoClockDrawn | jq -c '[.[].accent] | unique')" == "[$A1]" ]] && break; sleep 0.05; done
+[[ "$(pc autoClockDrawn | jq -c '[.[].accent] | unique')" == "[$A1]" ]] || fail "palette change: the clock is $(pc autoClockDrawn | jq -c '[.[].accent]'), expected $A1"
+cfg reset appearance.theme.source
+cfg reset appearance.theme.name
+echo "ok: hud's auto clock fits its card (pieces on and off); a new palette recolours the layer and clock ($A0 -> $A1)"
 cfg set desktopTheme.id '""'
 expect fonts '[]' "theme off: its fonts let go"
 echo "ok: bundled packages (hud): no errors, every part, fonts loaded, layer idle (frames $F1), preview"
@@ -401,7 +436,7 @@ expect gameHolds 0 "late anod: no lease"
 echo "ok: anod after the layer: player fetched when it connects ($(grep -cx 'game.profile' "$RIG/fake-anod.log") game.profile, no game.watch)"
 kill "$FAKE"; FAKE=""
 
-if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/(test-theme|hud)|powermenus/hud|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
+if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|ThemeAutoClock\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/(test-theme|hud)|powermenus/hud|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi

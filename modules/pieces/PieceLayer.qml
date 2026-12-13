@@ -267,11 +267,14 @@ Scope {
 
             // ── The theme clock, placed by the theme (Pieces.autoClock) ──
             readonly property var autoClock: Pieces.autoClock(win.screenName, win.cols, win.rows)
-            LazyLoader {
-                active: !!win.autoClock
-                PanelWindow {
+            // A new window for each spot and grid: one resized after it mapped (the grid settling
+            // after a restack) kept showing its first buffer stretched, the face zoomed and clipped.
+            Instantiator {
+                model: win.autoClock ? [JSON.stringify([win.autoClock, win.grid])] : []
+                delegate: PanelWindow {
                     id: autoCard
-                    readonly property var spot: win.autoClock ?? ({ x: 0, y: 0, w: 1, h: 1 })
+                    required property string modelData
+                    readonly property var spot: JSON.parse(autoCard.modelData)[0]
                     screen: win.modelData
                     visible: !DesktopThemes.restack
                     WlrLayershell.layer: WlrLayer.Bottom

@@ -5,13 +5,14 @@
 # with a test shell on scratch XDG dirs, its own D-Bus session and runtime dir, GSETTINGS_BACKEND=memory.
 # awww-daemon runs on the rig's runtime dir (never meets yours) and starts AFTER the shell, then is
 # restarted, then a second output is created. Each time: Hyprland's layer list has the wallpaper on the
-# Background layer and, on the Bottom layer, quickshell:desktopTheme under the pieces surfaces
-# (quickshell:themeClock: the theme's clock, pieces being off); and a grim of the output shows the
+# Background layer and, on the Bottom layer, quickshell:desktopTheme under the pieces surfaces (pieces
+# off: the theme's clock drawn in the layer's own window, no window of its own); and a grim of the output shows the
 # layer's centre line (test-theme Layer.qml) over the green wallpaper.
 # Run: bash scripts/dev/test-desktop-layer-stack.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$ROOT/scripts/dev/lib-nested-ws.sh"
 RIG="${RIG:-$(mktemp -d)}"
 REAL_RUN="${XDG_RUNTIME_DIR:?needs your session's runtime dir (the nested Hyprland's sockets)}"
 HOST_WL="${WAYLAND_DISPLAY:?run this inside a Wayland session (Hyprland runs nested)}"
@@ -31,6 +32,7 @@ LUA
 
 HL="" QS="" SIG="" AWWW=""
 cleanup() {
+    nested_ws_leave
     for p in $AWWW $QS $HL; do kill "$p" 2>/dev/null || true; done
     [[ -n "$SIG" ]] && { sleep 0.5; rm -rf -- "${REAL_RUN:?}/hypr/$SIG"; } # the nested instance's leftover socket dir
 }
@@ -39,6 +41,7 @@ fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; tail -n 30 "$RIG/qs.log" 2>/
 
 ls "$REAL_RUN/hypr" > "$RIG/hypr-before" 2>/dev/null || true
 ls "$REAL_RUN" | grep '^wayland-[0-9]*$' > "$RIG/wl-before" || true
+nested_ws_enter # the nested window on a fresh workspace of yours; back to yours on exit
 env -u HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY="$HOST_WL" setsid Hyprland -c "$RIG/hypr.lua" >"$RIG/hypr.log" 2>&1 &
 HL=$!
 WL=""
@@ -75,11 +78,22 @@ check() { # check <monitor> <what>
         bg=$(ns "$1" 0); bottom=$(ns "$1" 1)
         th=$(jq 'index("quickshell:desktopTheme")' <<<"$bottom")
         pc=$(jq '[index("quickshell:pieces"), index("quickshell:piece"), index("quickshell:themeClock")] | map(select(. != null)) | min' <<<"$bottom")
-        [[ "$bg" == *awww* && "$th" != null && "$pc" != null ]] && (( th < pc )) && break
+        # No pieces surface: pieces are off and the theme clock is drawn in the layer's own window.
+        [[ "$bg" == *awww* && "$th" != null ]] && { [[ "$pc" == null ]] || (( th < pc )); } && break
         sleep 0.1
     done
     [[ "$bg" == *awww* ]] || fail "$2: no awww surface on $1's Background layer: $bg"
-    [[ "$th" != null && "$pc" != null ]] && (( th < pc )) || fail "$2: Bottom layer on $1 is $bottom (want quickshell:desktopTheme under the theme clock)"
+    [[ "$th" != null ]] && { [[ "$pc" == null ]] || (( th < pc )); } || fail "$2: Bottom layer on $1 is $bottom (want quickshell:desktopTheme under the pieces)"
+    if [[ "$pc" == null ]]; then
+        local lw mw
+        mw=$(hc monitors -j | jq -r --arg m "$1" '.[] | select(.name == $m) | .width')
+        for _ in $(seq 50); do # (a new output's clock registers a moment after its layer maps)
+            lw=$(qs ipc --pid "$QS" call pieces autoClockDrawn 2>/dev/null | jq -r --arg m "$1" '.[$m].winW // 0' 2>/dev/null || echo "?")
+            [[ "$lw" == "$mw" ]] && break
+            sleep 0.1
+        done
+        [[ "$lw" == "$mw" ]] || fail "$2: the theme clock on $1 isn't in the layer window ($(qs ipc --pid "$QS" call pieces autoClockDrawn 2>&1))"
+    fi
     # The layer's centre line over the green wallpaper; a point off it is the wallpaper.
     sleep 1.5 # past the layer's boot
     local w h line wall

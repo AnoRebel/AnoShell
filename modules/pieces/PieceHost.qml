@@ -151,8 +151,10 @@ Item {
         visible: host.dressFrame === "chamfer" || host.dressFrame === "neon"
         kind: host.dressFrame === "chamfer" || host.dressFrame === "neon" ? host.dressFrame : ""
         cut: host.dressFrame === "neon" ? 18 : 14
-        fill: host.dressFrame === "neon" ? Qt.rgba(Appearance.m3colors.m3background.r * 0.65, Appearance.m3colors.m3background.g * 0.65, Appearance.m3colors.m3background.b * 0.65, 0.8)
-            : Qt.rgba(Appearance.m3colors.m3background.r, Appearance.m3colors.m3background.g, Appearance.m3colors.m3background.b, 0.68)
+        // The theme's fillAlpha (dressing) or his: HUD .68, Neon Noir .8.
+        readonly property real fillAlpha: (host.dressing?.fillAlpha ?? -1) >= 0 ? host.dressing.fillAlpha : host.dressFrame === "neon" ? 0.8 : 0.68
+        fill: host.dressFrame === "neon" ? Qt.rgba(Appearance.m3colors.m3background.r * 0.65, Appearance.m3colors.m3background.g * 0.65, Appearance.m3colors.m3background.b * 0.65, fillAlpha)
+            : Qt.rgba(Appearance.m3colors.m3background.r, Appearance.m3colors.m3background.g, Appearance.m3colors.m3background.b, fillAlpha)
         line: host.dressFrame === "neon" ? (host.dressing?.accent ?? "transparent") : Qt.rgba(host.dressing?.accent.r ?? 0, host.dressing?.accent.g ?? 0, host.dressing?.accent.b ?? 0, 0.35)
         mark: (host.dressFrame === "neon" ? host.dressing?.accent2 : host.dressing?.accent) ?? "transparent"
         glow: host.dressing?.accent ?? "transparent"
@@ -168,7 +170,7 @@ Item {
         visible: host.dressFrame === "console"
         anchors.fill: parent
         anchors.topMargin: 10
-        color: Qt.rgba(Appearance.m3colors.m3background.r, Appearance.m3colors.m3background.g, Appearance.m3colors.m3background.b, 0.8)
+        color: Qt.rgba(Appearance.m3colors.m3background.r, Appearance.m3colors.m3background.g, Appearance.m3colors.m3background.b, (host.dressing?.fillAlpha ?? -1) >= 0 ? host.dressing.fillAlpha : 0.8)
         border.width: 1
         border.color: Qt.rgba(host.dressing?.accent.r ?? 0, host.dressing?.accent.g ?? 0, host.dressing?.accent.b ?? 0, 0.45)
         Rectangle {

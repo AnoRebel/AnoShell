@@ -73,7 +73,14 @@ Singleton {
     // shell's copies by ../ path) loaded while the theme is on, so its overrides and dressing
     // can name their families. Gone with the theme.
     readonly property var fontUrls: root.active && Array.isArray(root.current?.fonts)
-        ? root.current.fonts.filter(f => typeof f === "string" && /\.(ttf|otf)$/i.test(f)).map(f => `file://${root.packageDir}/${f}`) : []
+        ? root.current.fonts.filter(f => typeof f === "string" && /\.(ttf|otf)$/i.test(f)).map(f => `file://${root._normal(`${root.packageDir}/${f}`)}`) : []
+    // A path with its ".." resolved: the same URL a package QML's own FontLoader resolves to, so
+    // Qt's font loader cache registers the file once.
+    function _normal(path: string): string {
+        const out = []
+        for (const p of path.split("/")) { if (p === "..") out.pop(); else if (p !== "." && p !== "") out.push(p) }
+        return "/" + out.join("/")
+    }
     Instantiator {
         id: fontLoaders
         model: root.fontUrls
@@ -169,6 +176,7 @@ Singleton {
     //   frame chamfer | console | neon     bar segments | ascii | neon     art chamfer | square | neon
     //   font, display, mono, ui (families), weight light | normal | medium | demibold | bold,
     //   labelCase upper | lower | none, labelSpacing (px), labelRole (a colour role), pad (px),
+    //   fillAlpha (0..1, the frame's fill; -1/absent: the frame's own),
     //   labels { music, musicIdle, sysmon, cpu, ram, temp, disk } (wording)
     readonly property var dressing: root._dressing.value
     readonly property var _dressing: {
@@ -198,7 +206,7 @@ Singleton {
             font, display: fam("display") || font, mono: fam("mono") || font, ui: fam("ui") || font,
             weight: weights[d.weight] ?? Font.Normal, labelCase: pick("labelCase", ["upper", "lower", "none"]) || "none",
             labelSpacing: num("labelSpacing", 0, 8, 0), labelColor: root.roleColor(roles.includes(d.labelRole) ? d.labelRole : "accent"),
-            pad: num("pad", 6, 32, 16), labels, accent: root.accent, accent2: root.accent2
+            pad: num("pad", 6, 32, 16), fillAlpha: num("fillAlpha", 0, 1, -1), labels, accent: root.accent, accent2: root.accent2
         }
         return { value, bad: bad.join(", ") }
     }

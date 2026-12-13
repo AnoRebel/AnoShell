@@ -105,6 +105,13 @@ validate`).
   Hyprland's own binds don't fire from a virtual keyboard, so binds can't be
   tested nested. On a silent workspace it keeps working over IPC but stops
   painting (grim hangs).
+- **Where the nested window opens.** A rig script that opens a nested
+  compositor window on your Hyprland sources `scripts/dev/lib-nested-ws.sh`,
+  calls `nested_ws_enter` just before launching it (while the environment is
+  still your session's) and `nested_ws_leave` first in its exit trap: the
+  window opens on a fresh empty workspace, shown so it paints, not tiled among
+  your windows, and you're put back on your workspace after. Run one nested
+  rig at a time.
 - **sway, labwc, mango**: `WLR_BACKENDS=wayland <compositor> -c <config>` for a
   window, or `WLR_BACKENDS=headless` for none.
 - **Umbriel**: `umbriel -c config.toml -s 'env > umbriel-env.txt'` and read

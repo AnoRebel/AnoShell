@@ -11,6 +11,7 @@
 set -euo pipefail
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+source "$ROOT/scripts/dev/lib-nested-ws.sh"
 RIG="${RIG:-$(mktemp -d)}"
 REAL_RUN="${XDG_RUNTIME_DIR:?needs your session's runtime dir (the nested Hyprland's sockets)}"
 HOST_WL="${WAYLAND_DISPLAY:?run this inside a Wayland session (Hyprland runs nested)}"
@@ -28,6 +29,7 @@ LUA
 
 HL="" QS="" SIG=""
 cleanup() {
+    nested_ws_leave
     for p in $QS $HL; do kill "$p" 2>/dev/null || true; done
     [[ -n "$SIG" ]] && { sleep 0.5; rm -rf -- "${REAL_RUN:?}/hypr/$SIG"; } # the nested instance's leftover socket dir
 }
@@ -37,6 +39,7 @@ fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; tail -n 30 "$RIG/qs.log" 2>/
 # The nested Hyprland: find its signature and wayland socket by what is new after it starts.
 ls "$REAL_RUN/hypr" > "$RIG/hypr-before" 2>/dev/null || true
 ls "$REAL_RUN" | grep '^wayland-[0-9]*$' > "$RIG/wl-before" || true
+nested_ws_enter # the nested window on a fresh workspace of yours; back to yours on exit
 env -u HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY="$HOST_WL" setsid Hyprland -c "$RIG/hypr.lua" >"$RIG/hypr.log" 2>&1 &
 HL=$!
 WL=""
