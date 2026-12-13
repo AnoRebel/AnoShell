@@ -27,6 +27,7 @@ import (
 	"ano/anod/internal/autostart"
 	"ano/anod/internal/camera"
 	"ano/anod/internal/config"
+	"ano/anod/internal/desktoptheme"
 	"ano/anod/internal/display"
 	"ano/anod/internal/downloads"
 	"ano/anod/internal/events"
@@ -754,6 +755,27 @@ func main() {
 		return res, nil
 	})
 
+	// The managed files' Effects (cursor.warp, niri.xray, window rounding, the
+	// desktop theme's window styling), from the settings and the palette.
+	themeLog := onceLog(log.Printf)
+	effects := func() *display.Effects {
+		m, err := config.Effective()
+		if err != nil {
+			return nil
+		}
+		return effectsFrom(m, desktoptheme.Dirs(), colorsFile(wp.ColorsPath), themeLog)
+	}
+	// effectsRefresh rewrites the managed file and sets it live (set below
+	// per compositor); new colours redo a desktop theme's window colours.
+	var effectsRefresh func() error
+	wp.OnColors = func() {
+		if e := effects(); effectsRefresh != nil && e != nil && e.Theme != nil {
+			if err := effectsRefresh(); err != nil {
+				log.Printf("desktop theme: window colours: %v", err)
+			}
+		}
+	}
+
 	// Scrolling workspaces (scrolling.*): the managed files. Hyprland and niri
 	// through the display service below; mango's own file here.
 	var scrollRefresh func() error
@@ -765,6 +787,9 @@ func main() {
 				return err
 			}
 			text := display.MangoScrolling(scrollingFrom(m))
+			if e := effects(); e != nil {
+				text += display.MangoTheme(e.Theme)
+			}
 			if old, _ := os.ReadFile(mangoFile); string(old) == text {
 				return nil
 			}
@@ -783,6 +808,7 @@ func main() {
 		if err := scrollRefresh(); err != nil {
 			log.Printf("scrolling (mango): %v", err)
 		}
+		effectsRefresh = scrollRefresh
 	}
 	srv.Handle("scrolling.refresh", func(json.RawMessage) (any, error) {
 		if scrollRefresh == nil {
@@ -826,21 +852,8 @@ func main() {
 				}
 				return &display.TerminalLook{Translucent: config.String(m, "terminal.background", "translucent") != "solid", Blur: config.Bool(m, "terminal.blur", true)}
 			},
-			Effects: func() *display.Effects {
-				m, err := config.Effective()
-				if err != nil {
-					return nil
-				}
-				r := config.Int(m, "appearance.radius.levels.windows", -1)
-				if !config.Bool(m, "appearance.radius.enable", true) {
-					r = 0
-				}
-				e := &display.Effects{Warp: config.Bool(m, "cursor.warp", true), Xray: config.Bool(m, "niri.xray", true)}
-				if r >= 0 {
-					e.Rounding = &r
-				}
-				return e
-			},
+			Effects:   effects,
+			ThemeBase: filepath.Join(stateDir, "hypr-theme-base.lua"),
 			Scrolling: func() *display.Scrolling {
 				m, err := config.Effective()
 				if err != nil {
@@ -942,8 +955,16 @@ func main() {
 		})
 		// The terminal look changed (scripts/terminal/apply-terminal.sh ran): its window rules.
 		srv.Handle("terminal.refresh", func(json.RawMessage) (any, error) { return true, disp.Refresh() })
-		// cursor.warp / niri.xray changed.
-		srv.Handle("effects.refresh", func(json.RawMessage) (any, error) { return true, disp.RefreshEffects() })
+		effectsRefresh = disp.RefreshEffects
+		// The managed file from the settings now, so a crash or reboot can't
+		// leave a desktop theme's window styling behind (Umbriel has none).
+		if dispBackend.Name() != "umbriel" {
+			go func() {
+				if err := disp.RefreshEffects(); err != nil {
+					log.Printf("display: managed file at start: %v", err)
+				}
+			}()
+		}
 		disp.SeedScrolling()
 		scrollRefresh = disp.RefreshScrolling
 		srv.Handle("display.confirm", func(json.RawMessage) (any, error) { return true, disp.Confirm() })
@@ -980,6 +1001,13 @@ func main() {
 			return nil, ipc.Errorf(ipc.CodeFailed, "applying keyboard layouts isn't supported on this compositor yet; set them in its own config")
 		})
 	}
+	// cursor.warp / niri.xray / window rounding / desktopTheme.* changed.
+	srv.Handle("effects.refresh", func(json.RawMessage) (any, error) {
+		if effectsRefresh == nil {
+			return false, nil
+		}
+		return true, effectsRefresh()
+	})
 	srv.Handle("keyboard.catalogue", func(json.RawMessage) (any, error) { return xkb.Catalogue(xkb.Path) })
 
 	// Screen time: the shell reports focused time; stored per day, pruned

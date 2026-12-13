@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"ano/anod/internal/config"
+	"ano/anod/internal/desktoptheme"
 	"ano/anod/internal/game"
 	"ano/anod/internal/gpu"
 	"ano/anod/internal/ipc"
@@ -322,6 +323,22 @@ func runChecks() []check {
 		} else {
 			eff = user
 		}
+	}
+
+	// The desktop theme (desktopTheme.id): its package, and what of its window
+	// styling this compositor takes (anod's managed file; docs/compositors.md).
+	if p, err := desktoptheme.Active(eff, desktoptheme.Dirs()); err != nil {
+		add("warn", "desktop theme", "%v: no theme", err)
+	} else if p != nil {
+		windows := map[string]string{"hyprland": "glow, shadows, dimming and borders", "niri": "glow and borders (niri can't dim)",
+			"sway": "border colours", "mango": "shadow, dimming and border colours"}[comp]
+		if windows == "" {
+			windows = "none on this compositor"
+		}
+		if p.WindowErr != nil {
+			windows = p.WindowErr.Error()
+		}
+		add("ok", "desktop theme", "%s (%s); window styling: %s", p.Name, p.Dir, windows)
 	}
 
 	// Optional dependencies of enabled features.

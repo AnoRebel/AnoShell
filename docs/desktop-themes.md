@@ -63,3 +63,37 @@ A `theme.json` that isn't valid JSON, has no `name`, or whose `overrides` isn't
 an object of objects, or that sets a key that isn't a setting or with a value of the wrong
 type, is logged (`[desktopTheme] <id>: …; no theme`) and the
 theme counts as off. So is a `desktopTheme.id` with no package of that id.
+
+## Window styling (`window`)
+
+anod writes the theme's window styling into its managed compositor file
+(`~/.config/hypr/ano-managed.lua`, `niri/ano-managed.kdl`,
+`sway/ano-managed.conf`, `mango/ano-managed.conf`) while the theme and its
+**Windows** part are on, rewrites it when `desktopTheme.*` or the palette
+changes, and writes it from your settings when it starts, so turning a theme
+off, a crash or a reboot leaves nothing of it behind.
+
+```json
+"window": { "rounding": 0, "glow": "accent", "glowAlpha": "80", "range": 26, "power": 2,
+            "inactive": "000000aa", "dim": 0.12,
+            "border": { "active": ["accent", "accent2"], "angle": 135, "inactive": "background", "inactiveAlpha": "cc" } }
+```
+
+| Field | Meaning |
+|---|---|
+| `rounding` | window corners in px (over `appearance.radius.levels.windows`) |
+| `glow` + `glowAlpha` | the focused window's shadow: a colour role and a hex alpha; or `shadow`, a fixed `rrggbbaa` |
+| `range`, `power` | shadow size (px) and Hyprland's `render_power` |
+| `inactive` | the other windows' shadow, `rrggbbaa` |
+| `dim` | dim unfocused windows, 0–1 |
+| `border` | `active`: roles as a gradient at `angle` (default 45); `inactive`: a role with `inactiveAlpha` |
+
+Colour roles are the palette's (`primary`, `tertiary`, `background`,
+`surface_container_high`, … as in `colors.json`) plus `accent` and `accent2`,
+the theme's two accents after its `tone` (`""`: primary and tertiary as they
+are; `neon`: pushed to full-saturation neon, always two distinct hues). With
+the **Colours** part off the accents are the palette's own. An unknown role
+is left out. On Hyprland the values Hyprland had before the theme went on are
+kept (`~/.local/state/anoshell/hypr-theme-base.lua`) and put back when it goes
+or another theme comes, without a config reload. What each compositor takes
+is in [compositors](compositors.md); labwc and Umbriel take none yet.

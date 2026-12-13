@@ -43,6 +43,7 @@ Hyprland, niri, sway, mango and Umbriel (labwc keeps its bundled binds). What ea
 | Outer gaps (connected mode) | — | `gaps outer` | `setoption gap_outer_*` | struts: outer = `layout.gap` + strut |
 | Move to workspace (dock menu) | yes | yes | `tagsilent` | focus, then move |
 | Infinite desktop | yes | yes | yes (no edge push: mango reports no moves) | yes; floated windows keep their size (umbriel sizes only the focused one, by fraction) |
+| Desktop theme window styling ([desktop themes](desktop-themes.md)) | glow (shadow of the focused window), inactive shadow, border and focus-ring colours or gradient; no dimming (niri has none) | border colours (`client.focused` / `client.unfocused`, a gradient's first colour; set live too); no shadows or dimming | shadow (every window alike, the glow's colour), dimming, focus/border colours | not yet (its config keys aren't checked in a rig) |
 
 Not wired, and why: mango blur is one global switch (no per-app rule for
 terminal blur) and its layout list isn't readable for "previous layout";

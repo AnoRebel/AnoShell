@@ -146,6 +146,19 @@ expect powerMenu '"terminal"' "A -> B: B's power menu"
     || fail "A -> B: overrides are $(field overrides)"
 echo "ok: test-theme -> test-theme-b directly, nothing of A left"
 
+# Tone (services/desktopThemes/tone.js): B's neon accents from the palette; the palette's own with
+# its Colours part off (and with A, which has no tone).
+TONED=$(node -e 'const fs=require("fs");const s=fs.readFileSync(process.argv[1],"utf8").replace(".pragma library","");
+  const t=new Function(s+";return tone;")()("neon",JSON.parse(process.argv[2]));console.log(JSON.stringify([t.accent,t.accent2]))' \
+  "$ROOT/services/desktopThemes/tone.js" "$(field palette)")
+[[ "$(dt status | jq -c '[.accent,.accent2]')" == "$TONED" ]] || fail "tone: accents $(dt status | jq -c '[.accent,.accent2]'), expected $TONED"
+[[ "$TONED" != "$(dt status | jq -c '[.palette.primary,.palette.tertiary]')" ]] || fail "tone: neon left the accents as they were"
+cfg set desktopTheme.parts.colours false
+expect accent "$(field palette.primary)" "colours part off: the palette's primary"
+cfg set desktopTheme.parts.colours true
+expect accent "$(jq -c '.[0]' <<<"$TONED")" "colours part back on"
+echo "ok: neon tone accents $TONED; the palette's own with the Colours part off"
+
 # A broken package is logged (each problem) and counts as no theme.
 OFF=$(wc -l < "$RIG/qs.log")
 cfg set desktopTheme.id '"broken-theme"'

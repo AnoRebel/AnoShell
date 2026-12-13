@@ -24,9 +24,12 @@ Singleton {
     property string _applied: ""
     property string lastLog: ""
 
-    // Pointer warping (Hyprland) and niri's xray live in anod's managed file too:
-    // a change asks anod to rewrite it (Hyprland also sets it live).
-    readonly property string effectsKey: JSON.stringify([Config.options?.cursor?.warp ?? true, Config.options?.niri?.xray ?? true, Config.options?.appearance?.radius?.enable ?? true, Config.options?.appearance?.radius?.levels?.windows ?? -1])
+    // Pointer warping (Hyprland), niri's xray, window rounding and the desktop
+    // theme's window styling live in anod's managed file too: a change asks anod
+    // to rewrite it (Hyprland and sway also set it live). anod resolves the
+    // theme from desktopTheme.* itself (and recolours on a new palette).
+    readonly property string effectsKey: JSON.stringify([Config.options?.cursor?.warp ?? true, Config.options?.niri?.xray ?? true, Config.options?.appearance?.radius?.enable ?? true, Config.options?.appearance?.radius?.levels?.windows ?? -1,
+        DesktopThemes.active, DesktopThemes.partOn("windows"), DesktopThemes.partOn("corners"), DesktopThemes.partOn("colours")])
     property string _effects: ""
     // A second later, like the script: anod reads the config file, which is written just after the change.
     onEffectsKeyChanged: if (Config.ready && root._effects !== "") effectsSoon.restart()

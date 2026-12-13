@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.common
+import "desktopThemes/tone.js" as Tone
 
 /**
  * DesktopThemes: desktop theme packages (docs/desktop-themes.md), bundled in
@@ -82,6 +83,19 @@ Singleton {
         if (root.current.powermenu && root.partOn("power")) out["session.powerMenu"] = root.current.powermenu
         return out
     }
+    // The theme's two accents from the palette (theme.json `tone`, the same
+    // transform anod uses for window colours; the palette's own primary and
+    // tertiary while the Colours part is off or no theme is on).
+    function _hex(c: color): string {
+        return "#" + [c.r, c.g, c.b].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("")
+    }
+    readonly property var _toned: Tone.tone(root.partOn("colours") ? (root.current?.tone ?? "") : "", {
+        primary: root._hex(Appearance.m3colors.m3primary), tertiary: root._hex(Appearance.m3colors.m3tertiary),
+        background: root._hex(Appearance.m3colors.m3background)
+    })
+    readonly property color accent: root._toned.accent
+    readonly property color accent2: root._toned.accent2
+
     // undefined when the theme doesn't set `key`.
     function override(key: string): var { return root.overrides[key] }
     // The theme's name when it sets `key`, else "".
@@ -99,7 +113,11 @@ Singleton {
                 selected: root.selected, active: root.active, errors: root._errors, overrides: root.overrides,
                 windowRounding: Appearance.rounding.windowRounding, barFont: Appearance.font.forLevel("bar"),
                 lockScreen: LockScreens.selected, powerMenu: PowerMenus.selected,
-                radiusScale: Looks.current.shape?.radiusScale ?? 1
+                radiusScale: Looks.current.shape?.radiusScale ?? 1,
+                accent: root._toned.accent, accent2: root._toned.accent2, palette: {
+                    primary: root._hex(Appearance.m3colors.m3primary), tertiary: root._hex(Appearance.m3colors.m3tertiary),
+                    background: root._hex(Appearance.m3colors.m3background)
+                }
             })
         }
     }
