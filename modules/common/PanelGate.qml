@@ -68,14 +68,14 @@ Singleton {
         { id: "anoLockScreen", name: "Lock Screen", icon: "lock", desc: "Locks the session with your chosen lock screen (lock.locker), its intros and the layout editor", category: "Utilities", source: "modules/lock/LockScreen.qml" },
         // Features with their own Settings pages (not listed on the Modules page)
         { id: "anoScreen", source: "modules/anoScreen/AnoScreen.qml", key: "appearance.connectedCorners.enable", listed: false },
-        { id: "anoBackground", source: "modules/background/ShellBackground.qml", effective: "shellBackground", listed: false },
+        { id: "anoBackground", source: "modules/background/ShellBackground.qml", effective: "backgroundWindows", listed: false },
         { id: "anoSpot", source: "modules/anoSpot/AnoSpot.qml", key: "anoSpot.enable", orPillBar: true, listed: false },
         { id: "anoSpotStash", source: "modules/anoSpot/AnoSpotStashPopout.qml", key: "anoSpot.enable", orPillBar: true, listed: false },
         { id: "anoCustomize", source: "modules/settings/CustomizeSheet.qml", listed: false },
         { id: "anoWelcome", source: "modules/onboarding/Welcome.qml", listed: false },
         { id: "anoDisplayConfirm", source: "modules/displayManager/DisplayConfirm.qml", listed: false },
         { id: "anoMorphLayer", source: "modules/common/widgets/TopLayerPanel.qml", listed: false, effective: "morphingPanels" },
-        { id: "anoPieces", source: "modules/pieces/PieceLayer.qml", key: "pieces.enable", listed: false, effective: "piecesShown" },
+        { id: "anoPieces", source: "modules/pieces/PieceLayer.qml", listed: false, effective: "piecesLayer" },
         { id: "anoScratchpad", source: "modules/scratchpad/ScratchpadPanel.qml", key: "scratchpad.enable", listed: false },
         // Only its IPC target until xdph asks (the window is a LazyLoader).
         { id: "anoSharePicker", source: "modules/sharePicker/SharePicker.qml", key: "sharePicker.enable", compositor: "hyprland", listed: false },
@@ -101,12 +101,14 @@ Singleton {
 
     // Family-dependent effective values (computed, never written to config).
     // Hefty is the morphing family; Clean/Minimal never morph; Ano follows the setting.
-    readonly property bool shellBackground: (Config.options?.background?.engine ?? "awww") === "shell"
+    // The background windows: the shell-drawn wallpaper, or a desktop theme's layer over awww's.
+    readonly property bool backgroundWindows: (Config.options?.background?.engine ?? "awww") === "shell" || DesktopThemes.layerUrl !== ""
     readonly property bool morphingPanels: family === "hefty" ? true
         : family === "ano" ? (Config.options?.bar?.morphingPanels ?? false) : false
 
-    // Performance mode puts the pieces away (performance.hidePieces).
-    readonly property bool piecesShown: !GameMode.hidePieces
+    // Pieces on, or a desktop theme's clock to place (Pieces.autoClock); performance
+    // mode puts them away (performance.hidePieces).
+    readonly property bool piecesLayer: !GameMode.hidePieces && ((Config.options?.pieces?.enable ?? false) || DesktopThemes.clock !== null)
     function module(id) { return root.modules.find(m => m.id === id) ?? null }
 
     function _keyValue(path) {

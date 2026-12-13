@@ -274,6 +274,48 @@ Singleton {
         })) })
     }
 
+    // ── The theme clock where no clock piece is placed ──
+    // An override-layer placement, never saved: with a desktop theme's clock
+    // on (DesktopThemes.clock) and no `clock` or `clock-faces` piece on any
+    // of the screen's pages (or pieces off), its spot on a cols × rows grid,
+    // { x, y, w, h }, moved to the nearest free cell of the shown page; else null.
+    function autoClock(screenName: string, cols: int, rows: int): var {
+        const c = DesktopThemes.clock
+        if (!c) return null
+        const l = root.layoutOf(screenName)
+        const on = Config.options?.pieces?.enable ?? false
+        if (on && root._hasClock(l)) return null
+        const w = Math.min(c.spot.w, cols), h = Math.min(c.spot.h, rows)
+        const at = (v, n, size) => Math.max(0, Math.min(n - size, v < 0 ? n - size + 1 + v : v))
+        const x = at(c.spot.x, cols, w), y = at(c.spot.y, rows, h)
+        const free = on ? Arrange.nearestFree(Array.from(l.pages[l.page]), w, h, cols, rows, x, y) : null
+        return { x: free?.x ?? x, y: free?.y ?? y, w, h }
+    }
+    function _hasClock(l): bool {
+        return l.pages.some(p => Array.from(p).some(o => o.id === "clock" || o.id === "clock-faces"))
+    }
+    // "Keep this clock": the theme clock becomes a clock-faces piece at its
+    // spot in your own layout (with the theme's face, if it names one),
+    // switching pieces on. A normal saved change: it stays after the theme.
+    function keepClock(screenName: string, cols: int, rows: int): bool {
+        const s = root.autoClock(screenName, cols, rows)
+        if (!s) return false
+        const l = root.layoutOf(screenName)
+        if (!(Config.options?.pieces?.enable ?? false)) {
+            Config.setNestedValue("pieces.enable", true)
+            if (root._hasClock(l)) return true // yours, back with pieces
+            // shown page may hold pieces that were hidden: land beside them
+            const free = Arrange.nearestFree(Array.from(l.pages[l.page]), s.w, s.h, cols, rows, s.x, s.y)
+            if (free) { s.x = free.x; s.y = free.y }
+        }
+        const face = DesktopThemes.clock?.face ?? ""
+        const pages = l.pages.slice()
+        pages[l.page] = Array.from(l.pages[l.page]).concat([{ uid: `clock-faces-${Date.now().toString(36)}`, id: "clock-faces",
+            x: s.x, y: s.y, w: s.w, h: s.h, settings: face ? { face } : {} }])
+        root._save(screenName, { page: l.page, pages })
+        return true
+    }
+
     // Edit mode (the layers go above windows and show handles): from IPC,
     // Settings, or a piece's right-click menu.
     property bool editing: false
@@ -339,5 +381,17 @@ Singleton {
             return "ok"
         }
         function grid(): string { return JSON.stringify({ focused: CompositorService.focusedMonitorName, grids: root.grids }) }
+        // The theme clock's placement per screen (null: none there).
+        function autoClock(): string {
+            const out = {}
+            for (const s in root.grids) out[s] = root.autoClock(s, root.grids[s].cols, root.grids[s].rows)
+            return JSON.stringify(out)
+        }
+        // "Keep this clock" on the focused screen.
+        function keepClock(): string {
+            const scr = CompositorService.focusedMonitorName, g = root.grids[scr]
+            if (!g) return `no desktop layer on ${scr}`
+            return root.keepClock(scr, g.cols, g.rows) ? "ok" : "no theme clock placed on this screen"
+        }
     }
 }

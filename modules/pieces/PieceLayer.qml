@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.background
 import qs.services
 
 /**
@@ -29,6 +30,11 @@ import qs.services
  * window covers it: pieces run their timers and animations only while it's
  * true. (A tiled window covering the desktop isn't detected; niri doesn't
  * report where tiled windows are.)
+ *
+ * With a desktop theme's clock and no clock piece (Pieces.autoClock), the
+ * theme's clock sits at its spot in a window of its own: not draggable, not
+ * saved, with "Keep this clock" on hover. The layer also runs for it while
+ * pieces are off, showing nothing else.
  */
 Scope {
     id: root
@@ -43,8 +49,9 @@ Scope {
             screen: modelData
             readonly property string screenName: modelData.name
 
+            readonly property bool piecesOn: Config.options?.pieces?.enable ?? false
             // Edit mode: above windows, with the keyboard (Escape leaves).
-            readonly property bool editing: Pieces.editing
+            readonly property bool editing: Pieces.editing && win.piecesOn
             WlrLayershell.layer: win.editing ? WlrLayer.Top : WlrLayer.Bottom
             WlrLayershell.namespace: "quickshell:pieces"
             WlrLayershell.keyboardFocus: win.editing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -54,7 +61,7 @@ Scope {
             color: "transparent"
 
             readonly property bool live: !GlobalStates.screenLocked && !CompositorService.isCovered(win.screenName)
-            readonly property var layout: Pieces.layoutOf(win.screenName)
+            readonly property var layout: win.piecesOn ? Pieces.layoutOf(win.screenName) : ({ page: 0, pages: [[]] })
             readonly property int pageCount: win.layout.pages.length
 
             // The grid: whole cells, centred in the free area.
@@ -253,6 +260,49 @@ Scope {
                             acc += event.angleDelta.x
                             if (Math.abs(acc) > 240) { win.go(win.shownPage + (acc < 0 ? 1 : -1)); acc = 0 }
                         }
+                    }
+                }
+            }
+
+            // ── The theme clock, placed by the theme (Pieces.autoClock) ──
+            readonly property var autoClock: Pieces.autoClock(win.screenName, win.cols, win.rows)
+            LazyLoader {
+                active: !!win.autoClock
+                PanelWindow {
+                    id: autoCard
+                    readonly property var spot: win.autoClock ?? ({ x: 0, y: 0, w: 1, h: 1 })
+                    screen: win.modelData
+                    WlrLayershell.layer: WlrLayer.Bottom
+                    WlrLayershell.namespace: "quickshell:piece"
+                    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                    exclusionMode: ExclusionMode.Normal
+                    exclusiveZone: 0
+                    anchors { top: true; left: true }
+                    margins { left: win.originX + autoCard.spot.x * win.grid.step; top: win.originY + autoCard.spot.y * win.grid.step }
+                    implicitWidth: Math.max(1, autoCard.spot.w * win.grid.step - win.gap)
+                    implicitHeight: Math.max(1, autoCard.spot.h * win.grid.step - win.gap)
+                    color: "transparent"
+
+                    property date now: new Date()
+                    Timer {
+                        running: win.live
+                        repeat: true
+                        triggeredOnStart: true
+                        interval: 60000 - (autoCard.now.getSeconds() * 1000 + autoCard.now.getMilliseconds())
+                        onTriggered: autoCard.now = new Date()
+                    }
+                    ThemeClockFace { anchors.fill: parent; now: autoCard.now }
+                    HoverHandler { id: autoHover }
+                    RippleButton {
+                        visible: autoHover.hovered
+                        anchors { right: parent.right; bottom: parent.bottom; margins: 4 }
+                        implicitHeight: 30
+                        implicitWidth: keepLabel.implicitWidth + 24
+                        buttonRadius: 15
+                        colBackground: Appearance.colors.colLayer2
+                        onClicked: Pieces.keepClock(win.screenName, win.cols, win.rows)
+                        contentItem: StyledText { id: keepLabel; text: "Keep this clock"; horizontalAlignment: Text.AlignHCenter; color: Appearance.colors.colOnLayer2 }
+                        StyledToolTip { text: `Add it to your desktop pieces (it stays after ${DesktopThemes.current?.name ?? "the theme"})` }
                     }
                 }
             }

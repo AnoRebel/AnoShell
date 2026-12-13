@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Effects
 import QtMultimedia
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import qs
 import qs.modules.common
@@ -19,10 +20,20 @@ import qs.services
  * screen decodes (background.video.allScreens: false); the others show a still
  * of it. Decoding — and GIF animation — pause while the screen is covered by a
  * maximised or fullscreen window.
+ *
+ * The active desktop theme's layer (DesktopThemes.layerUrl) is drawn here
+ * too, over the wallpaper and under everything else, on every screen; with
+ * awww drawing the wallpaper these windows are clear and hold only the layer.
+ * A layer takes boot (0..1, its switch-on, then still), now (the minute),
+ * pxScale, still, accent, accent2 and player (from a one-shot game.profile:
+ * { name, level, rank, xp }, null without anod), and must sit idle once drawn.
+ * The contract and the boot (1.1 s, OutCubic) follow dhrruvsharma's
+ * modules/desktoptheme/ThemeLayer.qml (GPL-3.0).
  */
 Scope {
     id: root
 
+    readonly property bool shellEngine: (Config.options?.background?.engine ?? "awww") === "shell"
     readonly property var bg: Config.options?.background ?? ({})
     readonly property string resize: bg.resize ?? "fit"
     readonly property bool allScreens: bg.video?.allScreens ?? false
@@ -62,12 +73,14 @@ Scope {
     readonly property int fillMode: ({ crop: Image.PreserveAspectCrop, fit: Image.PreserveAspectFit, stretch: Image.Stretch, no: Image.Pad })[root.resize] ?? Image.PreserveAspectFit
 
     Variants {
+        id: windows
         model: Quickshell.screens
         PanelWindow {
             id: win
             required property var modelData
             screen: modelData
-            color: "black"
+            // Clear for awww's wallpaper under it (a window that starts opaque can't turn clear).
+            color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Background
             WlrLayershell.namespace: "quickshell:background"
@@ -76,7 +89,7 @@ Scope {
             // layer) must get the desktop's clicks whichever was mapped last.
             mask: Region {}
 
-            readonly property string path: root.imageFor(modelData.name)
+            readonly property string path: root.shellEngine ? root.imageFor(modelData.name) : ""
             readonly property bool covered: CompositorService.isCovered(modelData.name)
             readonly property bool decodes: root.allScreens || CompositorService.focusedMonitorName === "" || CompositorService.focusedMonitorName === modelData.name
 
@@ -121,6 +134,7 @@ Scope {
                 onFinished: win.finish()
             }
 
+            Rectangle { anchors.fill: parent; color: "black"; visible: root.shellEngine }
             Item {
                 id: wall
                 anchors.fill: parent
@@ -160,7 +174,7 @@ Scope {
             // Soften under Settings: the wallpaper blurred at quarter size and
             // scaled back up, plus a light dim. Exists only while soften > 0.
             Loader {
-                active: root.soften > 0 && !GameMode.stopBlur
+                active: root.shellEngine && root.soften > 0 && !GameMode.stopBlur
                 sourceComponent: Item {
                     width: win.width / 4; height: win.height / 4
                     transformOrigin: Item.TopLeft
@@ -188,9 +202,76 @@ Scope {
                 anchors.fill: parent
                 color: "black"
                 opacity: 0.18 * root.soften
-                visible: opacity > 0
+                visible: root.shellEngine && opacity > 0
+            }
+
+            Loader {
+                id: themeLayer
+                anchors.fill: parent
+                active: DesktopThemes.layerUrl !== ""
+                sourceComponent: ThemeLayer {}
+            }
+            function layerStatus() {
+                const h = themeLayer.item
+                return { screen: win.modelData.name, loaded: !!h?.themeItem, boot: h?.boot ?? 0, frames: h?.frames ?? 0,
+                         busy: h ? h.busy() : [], player: h?.player ?? null }
             }
         }
+    }
+
+    // One screen's theme layer: loads the theme's Layer.qml, plays its boot
+    // once, then leaves it still (only the minute it may show changes).
+    component ThemeLayer: Item {
+        id: host
+        property real boot: 0
+        readonly property Item themeItem: layerLoader.item
+        readonly property var player: {
+            const p = Game.profile
+            return p ? { name: p.user?.name ?? "", level: p.state?.level ?? 0, rank: p.state?.rank ?? "", xp: p.state?.xp ?? 0 } : null
+        }
+        SystemClock { id: minute; precision: SystemClock.Minutes }
+        NumberAnimation {
+            id: bootAnim
+            target: host; property: "boot"; from: 0; to: 1
+            duration: AnimationConfig.scaledDuration(1100)
+            easing.type: Easing.OutCubic
+        }
+        Loader {
+            id: layerLoader
+            anchors.fill: parent
+            source: DesktopThemes.layerUrl
+            onLoaded: {
+                const bind = { boot: () => host.boot, now: () => minute.date, pxScale: () => 1, still: () => false,
+                               accent: () => DesktopThemes.accent, accent2: () => DesktopThemes.accent2, player: () => host.player }
+                for (const k in bind) if (item.hasOwnProperty(k)) item[k] = Qt.binding(bind[k])
+                bootAnim.restart()
+                Game.refresh() // once on appear; Game refetches after game events
+            }
+        }
+        // Frames this window drew (desktopLayer status: an idle layer draws none).
+        property int frames: 0
+        Connections {
+            target: host.Window.window
+            function onFrameSwapped() { host.frames++ }
+        }
+        // What's still running under the layer (animations, timers), by type.
+        function busy() {
+            const out = bootAnim.running ? ["boot"] : []
+            const walk = o => {
+                for (const c of (o?.data ?? [])) {
+                    if (c.running === true) out.push(String(c).split("(")[0])
+                    walk(c)
+                }
+            }
+            walk(host.themeItem)
+            return out
+        }
+    }
+
+    IpcHandler {
+        target: "desktopLayer"
+        // Per screen: { screen, loaded, boot, frames, busy[], player } (rig tests).
+        function status(): string { return JSON.stringify(windows.instances.map(w => w.layerStatus())) }
     }
 
     // One wallpaper: a still, a GIF or a video (a still of it when this screen

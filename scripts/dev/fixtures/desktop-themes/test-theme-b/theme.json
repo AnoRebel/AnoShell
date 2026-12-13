@@ -4,6 +4,7 @@
   "tone": "neon",
   "window": { "rounding": 3 },
   "layer": "Layer.qml",
+  "clock": { "face": "terminal" },
   "screenEffect": { "template": "screen.frag.in", "subtle": "Flat accent", "strong": "Flat accent" },
   "lockscreen": "terminal",
   "powermenu": "terminal",

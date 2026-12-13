@@ -2,14 +2,16 @@ import QtQuick
 import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.background
 
 // Bundled piece: the time and date. The host (modules/pieces) sets ctx
-// (live, screenName) and settings; timers run only while ctx.live.
+// (live, screenName) and settings; timers run only while ctx.live. While a
+// desktop theme's Clock part is on it shows the theme's face.
 Item {
     id: root
     property var ctx
     property var settings: ({})
-    readonly property bool seconds: root.settings?.seconds ?? false
+    readonly property bool seconds: !themed.shown && (root.settings?.seconds ?? false)
 
     property date now: new Date()
     Timer {
@@ -21,7 +23,14 @@ Item {
         onTriggered: root.now = new Date()
     }
 
+    ThemeClockFace {
+        id: themed
+        anchors.fill: parent
+        now: root.now
+    }
+
     ColumnLayout {
+        visible: !themed.shown
         anchors.centerIn: parent
         spacing: 0
         StyledText {

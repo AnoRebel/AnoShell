@@ -6,6 +6,11 @@
 # paused); each part off brings your own value back; on -> off leaves config.json byte-identical; a
 # save with the theme on (bar.layout.height over IPC) writes that key and no theme value; test-theme ->
 # "" -> test-theme; a standalone Settings process shows the same override ("Set by Test Theme");
+# the desktop layer on both screens (boot to 1, then nothing running and no redraws for 5 s, player from
+# a one-shot game.profile, the game lease never taken), off with its part or the theme; broken-layer
+# (a Layer.qml that doesn't compile) drops only the layer; the theme clock: placed by the theme with no
+# clock piece (pieces off, nothing saved), "Keep this clock" adds clock-faces at its spot, which then
+# shows the theme face; a theme naming a clock-faces face (test-theme-b: Terminal);
 # broken-theme is logged and counts as no theme; no QML warnings from the touched files.
 # Run: bash scripts/dev/test-desktop-themes.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
@@ -16,7 +21,7 @@ RIG="${RIG:-$(mktemp -d)}"
 mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/desktop-themes,state,data,cache,run,home}
 chmod 700 "$RIG/run"
 ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
-for t in test-theme test-theme-b broken-theme; do
+for t in test-theme test-theme-b broken-theme broken-layer; do
     rm -rf "$RIG/cfg/anoshell/desktop-themes/$t"
     cp -r "$ROOT/scripts/dev/fixtures/desktop-themes/$t" "$RIG/cfg/anoshell/desktop-themes/$t"
 done
@@ -40,9 +45,13 @@ SWAY=$!
 for _ in $(seq 100); do [[ -S "$RIG/run/wayland-1" ]] && break; sleep 0.1; done
 [[ -S "$RIG/run/wayland-1" ]] || fail "sway didn't start"
 ln -sf "$RIG/run/wayland-1" "$RIG/run/wayland-rig"
+# A second screen: the layer is drawn on each.
+swaymsg -s "$(ls "$RIG"/run/sway-ipc.*.sock | head -1)" create_output >/dev/null || fail "no second output"
+# game.profile from a file instead of anod (services/Game.qml).
+printf '%s\n' '{"profile":{"state":{"xp":120,"level":2,"rank":"Novice"},"catalog":[],"live":null,"user":{"name":"tester"}}}' > "$RIG/game-stub.json"
 
 : > "$RIG/qs.log"
-setsid qs -c ano >>"$RIG/qs.log" 2>&1 &
+ANOSHELL_GAME_STUB="$RIG/game-stub.json" setsid qs -c ano >>"$RIG/qs.log" 2>&1 &
 QS=$!
 dt() { qs ipc --pid "$QS" call desktopTheme "$@"; }
 cfg() { local r; r=$(qs ipc --pid "$QS" call config "$@"); [[ "$r" == ok ]] || fail "config $*: $r"; }
@@ -184,6 +193,86 @@ for _ in $(seq 60); do [[ "$(sf themeEffectUnavailable)" == true ]] && break; sl
 [[ -z "$(ls "$RIG"/cache/anoshell/desktop-theme-*.frag 2>/dev/null)" ]] || fail "screen effect on sway: a shader was baked"
 echo "ok: screen effect without a compositor screen shader: unavailable, nothing applied"
 
+# The desktop layer: test-theme's, on each screen (only once its Layer.qml compiled).
+ly() { # [] while there's no layer host (no desktopLayer target)
+    local r; r=$(qs ipc --pid "$QS" call desktopLayer status 2>/dev/null || true)
+    jq -e 'type == "array"' <<<"$r" >/dev/null 2>&1 && echo "$r" || echo '[]'
+}
+lyq() { ly | jq -c "$1" 2>/dev/null || echo "?"; }
+expect_ly() { # expect_ly <jq> <json value> <what> [seconds]
+    local got
+    for _ in $(seq $(( ${4:-3} * 20 ))); do got=$(lyq "$1"); [[ "$got" == "$2" ]] && return 0; sleep 0.05; done
+    fail "$3: desktopLayer $1 is $got, expected $2"
+}
+expect_ly '[.[].loaded]' '[true,true]' "layer on both screens" 8
+expect_ly '[.[].boot]' '[1,1]' "boot reaches 1"
+expect_ly '[.[].busy]' '[[],[]]' "nothing running once booted"
+# Idle: no frame for 5 s (kept off a minute boundary: the layer shows the minute).
+while (( 10#$(date +%S) > 50 )); do sleep 0.5; done
+F0=$(lyq '[.[].frames]'); sleep 5; F1=$(lyq '[.[].frames]')
+[[ "$(jq -c 'all(. > 0)' <<<"$F0")" == true ]] || fail "the frame probe counted nothing ($F0)"
+[[ "$F0" == "$F1" ]] || fail "the idle layer redrew: frames $F0 -> $F1"
+expect_ly '[.[].player]' '[{"name":"tester","level":2,"rank":"Novice","xp":120},{"name":"tester","level":2,"rank":"Novice","xp":120}]' "player from game.profile"
+expect gameHolds 0 "the layer takes no game lease"
+echo "ok: layer on both screens, booted, idle (frames $F1 over 5 s unchanged), player from game.profile, no game lease"
+cfg set desktopTheme.parts.layer false
+expect_ly 'length' 0 "layer part off: no layer"
+cfg reset desktopTheme.parts.layer
+expect_ly '[.[].loaded]' '[true,true]' "layer part back on" 5
+cfg set desktopTheme.id '""'
+expect_ly 'length' 0 "theme off: no layer"
+echo "ok: layer off with its part and with the theme"
+
+# A layer that doesn't compile drops only the layer, logged once.
+OFF=$(wc -l < "$RIG/qs.log")
+cfg set desktopTheme.id '"broken-layer"'
+expect active '"broken-layer"' "broken layer: the theme is on"
+expect lockScreen '"simple"' "broken layer: its lock screen"
+expect windowRounding 0 "broken layer: its corners"
+for _ in $(seq 60); do tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q '\[desktopTheme\] broken-layer: the layer' && break; sleep 0.05; done
+[[ "$(tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -c '\[desktopTheme\] broken-layer: the layer')" == 1 ]] || fail "broken layer: not logged once"
+sleep 1
+[[ "$(lyq length)" == 0 ]] || fail "broken layer: a layer is drawn: $(ly)"
+expect clock null "broken layer: a clock naming no face is none"
+[[ "$(tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -c '\[desktopTheme\] broken-layer: clock needs')" == 1 ]] || fail "broken layer: bad clock not logged once"
+echo "ok: broken-layer: the theme without its layer or its bad clock, each logged once"
+
+# The theme clock. Pieces are off and no clock piece is placed: the theme places its own, unsaved.
+pc() { qs ipc --pid "$QS" call pieces "$@"; }
+shown() { grep -c '\[test-theme clock\] shown' "$RIG/qs.log" || true; }
+cfg set desktopTheme.id '"test-theme"'
+FOC=""
+for _ in $(seq 100); do FOC=$(pc grid | jq -r '.focused'); [[ -n "$FOC" && "$(pc autoClock | jq -c --arg s "$FOC" '.[$s]')" == '{"x":1,"y":1,"w":4,"h":2}' ]] && break; sleep 0.05; done
+[[ "$(pc autoClock | jq -c --arg s "$FOC" '.[$s]')" == '{"x":1,"y":1,"w":4,"h":2}' ]] || fail "auto clock: $(pc autoClock)"
+for _ in $(seq 60); do (( $(shown) >= 2 )) && break; sleep 0.05; done
+(( $(shown) >= 2 )) || fail "auto clock: the theme's face isn't shown on both screens ($(shown))"
+settle
+[[ "$(jq -c '.pieces' "$CFG")" == null ]] || fail "auto clock saved something: $(jq -c '.pieces' "$CFG")"
+echo "ok: no clock piece: the theme's clock at its spot on $FOC, nothing saved"
+# Keep this clock: a real clock-faces piece at that spot, which shows the theme face.
+S0=$(shown)
+[[ "$(pc keepClock)" == ok ]] || fail "keepClock: $(pc keepClock)"
+settle
+[[ "$(jq -c '.pieces.enable' "$CFG")" == true ]] || fail "keep: pieces not switched on: $(jq -c '.pieces' "$CFG")"
+[[ "$(jq -c --arg s "$FOC" '.pieces.screens[$s].pages[0] | map([.id, .x, .y, .w, .h])' "$CFG")" == '[["clock-faces",1,1,4,2]]' ]] \
+    || fail "keep: pieces.screens is $(jq -c '.pieces.screens' "$CFG")"
+for _ in $(seq 60); do [[ "$(pc autoClock | jq -c --arg s "$FOC" '.[$s]')" == null ]] && break; sleep 0.05; done
+[[ "$(pc autoClock | jq -c --arg s "$FOC" '.[$s]')" == null ]] || fail "keep: the auto clock is still placed: $(pc autoClock)"
+for _ in $(seq 100); do (( $(shown) > S0 )) && break; sleep 0.05; done
+(( $(shown) > S0 )) || fail "keep: the clock-faces piece doesn't show the theme face"
+echo "ok: Keep this clock: clock-faces at 1,1 4x2 in pieces.screens, showing the theme face"
+# A theme naming a clock-faces face, and no theme clock with the theme off.
+cfg set desktopTheme.id '"test-theme-b"'
+for _ in $(seq 60); do [[ "$(field clock.url)" == *'/pieces/clock-faces/TerminalFace.qml"' ]] && break; sleep 0.05; done
+[[ "$(field clock.url)" == *'/pieces/clock-faces/TerminalFace.qml"' ]] || fail "test-theme-b: clock is $(field clock)"
+cfg set desktopTheme.parts.clock false
+expect clock null "clock part off"
+cfg reset desktopTheme.parts.clock
+cfg set desktopTheme.id '""'
+expect clock null "theme off: no theme clock"
+[[ "$(pc autoClock | jq -c '[.[]] | unique')" == '[null]' ]] || fail "theme off: auto clock $(pc autoClock)"
+echo "ok: test-theme-b's clock is clock-faces Terminal; none with the part or the theme off"
+
 # A broken package is logged (each problem) and counts as no theme.
 OFF=$(wc -l < "$RIG/qs.log")
 cfg set desktopTheme.id '"broken-theme"'
@@ -206,7 +295,7 @@ for _ in $(seq 100); do tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q '\[desktop
 tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q '\[desktopTheme\] no-such-theme: no desktop-themes package' || fail "missing theme: not logged"
 echo "ok: a missing package is logged, no theme"
 
-if grep -E "DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/test-theme" "$RIG/qs.log" "$RIG/settings.log" \
+if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/test-theme" "$RIG/qs.log" "$RIG/settings.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi

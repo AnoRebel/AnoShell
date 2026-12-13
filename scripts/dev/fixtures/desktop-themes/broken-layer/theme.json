@@ -1,0 +1,8 @@
+{
+  "name": "Broken Layer",
+  "description": "scripts/dev/test-desktop-themes.sh: its Layer.qml doesn't compile and its clock names no face; the rest of the theme still applies.",
+  "layer": "Layer.qml",
+  "clock": { "face": "no-such-face" },
+  "lockscreen": "simple",
+  "overrides": { "corners": { "appearance.radius.levels.panels": 0 } }
+}

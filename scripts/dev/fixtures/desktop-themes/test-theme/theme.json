@@ -12,5 +12,6 @@
     "bar": { "bar.dressing": "chamfer" }
   },
   "bar": { "border": 1, "borderRole": "accent2", "borderAlpha": 0.5 },
-  "screenEffect": { "template": "screen.frag.in", "subtle": "A faint accent lift", "strong": "A stronger accent lift and scanlines" }
+  "screenEffect": { "template": "screen.frag.in", "subtle": "A faint accent lift", "strong": "A stronger accent lift and scanlines" },
+  "clock": { "file": "Clock.qml", "spot": { "x": 1, "y": 1, "w": 4, "h": 2 } }
 }

@@ -72,8 +72,11 @@ Singleton {
     // "uptime_week" are anod's own: refused over IPC.)
     function event(kind: string): void {
         if (root._stubPath) { console.log(`[game] event ${kind} (stub)`); return }
-        Anod.call("game.event", { kind })
+        Anod.call("game.event", { kind }, () => root._changed())
     }
+    // After an event or an unlock: a fetched profile is fetched again (the
+    // desktop layers' player readout reads it, never the live lease).
+    function _changed() { if (root.profile) root.refresh() }
 
     // The unlock's reward (game.unlock with the attempt: lockedAt, unlockedAt, failures,
     // corrections, typeMs, length, livesLeft, maxLives), or null: cb runs once, within 300 ms
@@ -93,7 +96,7 @@ Singleton {
         } else if (preview) {
             Qt.callLater(() => { if (root._unlockCb === cb) root._finish(root.sampleReward) })
         } else {
-            Anod.call("game.unlock", attempt, (r, err) => { if (root._unlockCb === cb) root._finish(r) }, 5000)
+            Anod.call("game.unlock", attempt, (r, err) => { if (root._unlockCb === cb) root._finish(r); if (r) root._changed() }, 5000)
         }
     }
     // Forget the pending unlock's callback without calling it (its asker went away).

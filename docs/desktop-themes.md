@@ -46,14 +46,15 @@ active theme's layer is created.
 |---|---|
 | `name` | required; shown in Settings ("Set by …") |
 | `tagline`, `description`, `icon` | for the picker |
-| `layer` | the desktop layer's QML file (default `main.qml`) |
+| `layer` | the desktop layer's QML file (default `main.qml`): drawn over the wallpaper and under everything else on every screen while the theme and its `layer` part are on. It gets `boot` (0 to 1 over 1.1 s as it appears, then 1), `now` (a date that changes on the minute), `pxScale` (1 on the desktop), `still` (false), `accent`, `accent2` (the toned accents) and `player` (`{ name, level, rank, xp }` from the game profile, fetched when it appears and after game events; null without anod), each only if it declares it. It must sit still once booted: no running animations, timers or shader time. A layer that doesn't compile is logged and left out; the rest of the theme stays on |
+| `clock` | `{ "face": "terminal" }` (a `clock-faces` face: zen, plain, terminal, cosmos, wavy) or `{ "file": "Clock.qml" }` (its own, in the folder; takes `now`), plus `"spot": { "x": 1, "y": 1, "w": 4, "h": 2 }` in piece cells (negative x/y count from the right/bottom; default 0, 0, 5 × 3). While the `clock` part is on, the `clock` and `clock-faces` pieces show it; on a screen with no clock piece (or with pieces off) the theme places it at its spot, not draggable and not saved, with **Keep this clock** on hover, which adds a `clock-faces` piece there (switching pieces on). Anything else is logged and there's no theme clock |
 | `lockscreen` | a lock screen package id; wins over `lock.screen` while the `lock` part is on |
 | `powermenu` | a power menu package id; wins over `session.powerMenu` while the `power` part is on |
 | `overrides` | settings the theme sets, grouped by part: `{ "corners": { "appearance.radius.levels.panels": 0 }, "fonts": { "appearance.fonts.levels.bar": "JetBrains Mono" }, "bar": { … } }`; a part switched off drops its group |
 | `tone` | how the theme's accents come from the palette |
 | `screenEffect` | `{ "template": "screen.frag.in", "subtle": "<what it does>", "strong": "<what it does>" }`: a GLSL screen shader (compositors with a screen shader: Hyprland) in the theme's folder. While the theme and its `effect` part are on and `desktopTheme.screenEffect` isn't `off`, it takes the place of your screen filter, which comes back after. `@ACCENT@` and `@ACCENT2@` (the toned accents, as `r, g, b`), `@STRENGTH@` (1.0, strong 1.8), `@STRONG@` and `@SCANLINES@` (0.0, strong 1.0) are filled in and the result is written to `~/.cache/anoshell/desktop-theme-<hash>.frag` (a template that can't be read, or a bake that fails, is logged and your filter stays on) |
 | `bar` | the bar dressing's hairline, as his bar looks have it: `{ "border": 1, "borderRole": "primary" \| "tertiary" \| "accent" \| "accent2" \| "secondary" \| "on_surface", "borderAlpha": 0.45 }`; absent, each dressing's own default |
-| `window`, `clock`, `dressing` | window styling, desktop clock and widget dressing |
+| `window`, `dressing` | window styling and widget dressing |
 | `launcherFace` | reserved |
 | `credits` | who made it, licence |
 

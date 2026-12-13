@@ -1,16 +1,18 @@
 import QtQuick
+import qs.modules.background
 
 // Clock faces from dhrruvsharma's dotfiles (GPL-3.0), plus AnoShell's Wavy:
 // the chosen face, drawn at its own size and scaled to fit the piece. The time
 // steps on each minute boundary, or each second for Wavy with seconds on,
-// only while ctx.live.
+// only while ctx.live. While a desktop theme's Clock part is on it shows the
+// theme's face instead.
 Item {
     id: root
     property var ctx
     property var settings: ({})
     readonly property string face: ["Zen", "Plain", "Terminal", "Cosmos", "Wavy"].includes(root.settings?.face) ? root.settings.face : "Zen"
 
-    readonly property bool seconds: root.face === "Wavy" && (root.settings?.seconds ?? true)
+    readonly property bool seconds: root.face === "Wavy" && !themed.shown && (root.settings?.seconds ?? true)
     property date now: new Date()
     Timer {
         running: root.ctx?.live ?? false
@@ -21,8 +23,15 @@ Item {
         onTriggered: root.now = new Date()
     }
 
+    ThemeClockFace {
+        id: themed
+        anchors.fill: parent
+        now: root.now
+    }
+
     Loader {
         id: faceLoader
+        active: !themed.shown
         anchors.centerIn: parent
         source: `${root.face}Face.qml`
         onLoaded: {

@@ -100,6 +100,36 @@ Singleton {
     readonly property color accent: root._toned.accent
     readonly property color accent2: root._toned.accent2
 
+    // The desktop layer's QML (modules/background/ShellBackground.qml draws it) while the theme
+    // and its Layer part are on, once it compiled; "" otherwise. A layer that doesn't compile
+    // drops only this part.
+    readonly property string layerUrl: root.partOn("layer") && root.registry.usable(root.active) ? (root._entry?.url ?? "") : ""
+    readonly property string _layerProblem: root.partOn("layer") ? (root.registry.qmlErrors[root._entry?.url] ?? "") : ""
+    on_LayerProblemChanged: if (root._layerProblem) console.warn(`[desktopTheme] ${root._entry?.id}: the layer didn't compile, the theme goes on without it`)
+
+    // The theme clock while the theme and its Clock part are on, else null: theme.json `clock`,
+    // { "face": "terminal" } (a clock-faces face) or { "file": "Clock.qml" } (its own, in the
+    // theme's folder; takes `now`), and "spot": { x, y, w, h } in piece cells (negative x/y
+    // count from the right/bottom) where it's placed when no clock piece is. The `clock` and
+    // `clock-faces` pieces show it (ThemeClockFace).
+    readonly property var _faces: ["Zen", "Plain", "Terminal", "Cosmos", "Wavy"]
+    readonly property var clock: root._clock.value
+    // { value, bad } in one binding, all from _entry (active and packageDir may lag a switch by one).
+    readonly property var _clock: {
+        const e = root._entry
+        const c = root.partOn("clock") && e ? e.manifest.clock : undefined
+        if (c === undefined || c === null) return { value: null, bad: "" }
+        const face = root._faces.find(f => f.toLowerCase() === String(c?.face ?? "").toLowerCase()) ?? ""
+        const file = typeof c?.file === "string" && /^[A-Za-z0-9_.-]+\.qml$/.test(c.file) ? c.file : ""
+        if (!face && !file) return { value: null, bad: e.id }
+        const s = c.spot ?? {}
+        const n = (v, d) => Number.isInteger(v) ? v : d
+        return { bad: "", value: { face, url: face ? `file://${Quickshell.shellPath(`pieces/clock-faces/${face}Face.qml`)}` : `file://${e.dir}/${file}`,
+                 spot: { x: n(s.x, 0), y: n(s.y, 0), w: Math.max(1, n(s.w, 5)), h: Math.max(1, n(s.h, 3)) } } }
+    }
+    readonly property string _badClock: root._clock.bad
+    on_BadClockChanged: if (root._badClock) console.warn(`[desktopTheme] ${root._badClock}: clock needs a clock-faces "face" or a .qml "file"; no theme clock`)
+
     // undefined when the theme doesn't set `key`.
     function override(key: string): var { return root.overrides[key] }
     // The theme's name when it sets `key`, else "".
@@ -117,6 +147,7 @@ Singleton {
                 selected: root.selected, active: root.active, errors: root._errors, overrides: root.overrides,
                 windowRounding: Appearance.rounding.windowRounding, barFont: Appearance.font.forLevel("bar"), barDressing: BarDressing.kind,
                 lockScreen: LockScreens.selected, powerMenu: PowerMenus.selected,
+                layerUrl: root.layerUrl, clock: root.clock, gameHolds: Game._holds,
                 radiusScale: Looks.current.shape?.radiusScale ?? 1,
                 accent: root._toned.accent, accent2: root._toned.accent2, palette: {
                     primary: root._hex(Appearance.m3colors.m3primary), tertiary: root._hex(Appearance.m3colors.m3tertiary),
