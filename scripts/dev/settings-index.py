@@ -67,7 +67,7 @@ def own_props(body):
     for name, rhs in PROP_STR_RE.findall("\n".join(flat)):
         lits = re.findall(STR, rhs)
         if lits:  # first literal: plain text or the main branch of a ternary
-            out.setdefault(name, lits[-1] if "?" in rhs and len(lits) > 1 and "overrideNote" in rhs else lits[0])
+            out.setdefault(name, (lits[-1] if "?" in rhs and len(lits) > 1 and "overrideNote" in rhs else lits[0]).strip())
     return out
 
 

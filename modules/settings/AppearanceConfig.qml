@@ -1137,6 +1137,7 @@ ColumnLayout {
 
         FontPickerRow {
             label: "Main font"
+            configKey: "appearance.fonts.main"
             sublabel: "Primary UI text"
             value: Config.options?.appearance?.fonts?.main ?? ""
             onChosen: v => Config.setNestedValue("appearance.fonts.main", v)

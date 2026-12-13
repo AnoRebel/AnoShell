@@ -66,10 +66,10 @@ back exactly what you had (your `config.json` is byte for byte the same).
 - A Settings control whose value the theme sets shows **Set by &lt;theme&gt;**. Changing it still
   saves, and shows once the theme or that part is off. Click the note for the Desktop theme
   card.
-- Turning a theme off, switching straight to another, a shell crash or a reboot leaves nothing
-  of it behind: anod writes window styling from your settings when it starts and whenever they
-  change. After a shell crash the window styling stays (the theme is still your choice) and the
-  rest comes back with the shell.
+- Turning a theme off, switching straight to another, or a reboot leaves nothing of it behind:
+  anod writes window styling from your settings when it starts and whenever they change. After
+  a shell crash the window styling stays (the theme is still your choice) and the rest comes
+  back with the shell.
 
 ## The parts on each compositor
 
@@ -89,7 +89,7 @@ available on sway"). Details per compositor are in [compositors](compositors.md)
 
 Each theme's fonts come with the shell, under licences that allow it, mostly the lock screens'
 own copies: Orbitron and JetBrains Mono (HUD), Iosevka (Mainframe), Fragile Bombers (public
-domain), Rubik and a Noto Sans JP cut (Neon Noir). Two of his Neon Noir fonts can't be included:
+domain), Rubik and the Black ICE lock screen's Noto Sans JP cut (Neon Noir). Two of his Neon Noir fonts can't be included:
 KogniGear (the clock digits, non-commercial licence) and Electroharmonix (the street name).
 Installed, they're used; otherwise Orbitron and Fragile Bombers stand in. `anos doctor` lists
 them as info (`fonts: desktop theme Neon Noir (neon-noir)`).

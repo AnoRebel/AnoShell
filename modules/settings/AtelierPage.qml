@@ -33,6 +33,11 @@ ColumnLayout {
     property var layers: ({ keybinds: false })
 
     function say(text, error) { root.message = text; root.messageIsError = !!error }
+    // The choice is saved, but a desktop theme's part may be showing its own.
+    function underTheme(text, key, part) {
+        const t = DesktopThemes.overriddenBy(key)
+        return t ? `${text} once ${t} or its ${part} part is off; ${t} is overriding it now.` : `${text}.`
+    }
 
     readonly property string tab: Atelier.tab
     readonly property var shown: {
@@ -111,7 +116,8 @@ ColumnLayout {
         const m = Atelier.apply(it)
         const name = it.name || it.id
         root.say(m || (it.type === "plugins" ? `${name} is ${LauncherPlugins.isEnabled(it.id) ? "on: try it in the launcher" : "off"}.`
-            : it.type === "lockscreens" ? `${name} is your lock screen.` : it.type === "powermenus" ? `${name} is your power menu.`
+            : it.type === "lockscreens" ? root.underTheme(`${name} is your lock screen`, "lock.screen", "Lock")
+            : it.type === "powermenus" ? root.underTheme(`${name} is your power menu`, "session.powerMenu", "Power")
             : it.type === "desktop-themes" ? (DesktopThemes.selected === it.id ? `${name} is on. Its parts switch off one by one in Settings, Appearance, Desktop theme.` : `${name} is off: your own settings are back.`) : it.type === "pieces" ? `${name} is on the desktop page you're on.` : `${name} applied.`), !!m)
     }
 

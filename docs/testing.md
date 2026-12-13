@@ -284,7 +284,8 @@ sent. The engine itself has Go tests
 
 ## Desktop themes
 
-- `scripts/dev/test-desktop-themes.sh` (headless sway, its own D-Bus session that activates
+- `scripts/dev/test-desktop-themes.sh` (a headless sway output, but `SWAYSOCK` unset so the shell
+  runs its generic backend; its own D-Bus session that activates
   nothing, `TZ=UTC`, no anod; the fixtures in `scripts/dev/fixtures/desktop-themes/` copied into
   the rig's `~/.config/anoshell/desktop-themes/`): a theme's values win and each part off brings
   yours back; on and off leave `config.json` byte-identical; a save with a theme on writes only

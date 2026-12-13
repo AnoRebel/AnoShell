@@ -313,10 +313,16 @@ Singleton {
     function keepClock(screenName: string, cols: int, rows: int): bool {
         const s = root.autoClock(screenName, cols, rows)
         if (!s) return false
+        // Later, not in the click: switching pieces on can destroy the
+        // window whose button called this (ShellBackground clockWins).
+        Qt.callLater(root._keepClock, screenName, Object.assign({}, s), cols, rows)
+        return true
+    }
+    function _keepClock(screenName: string, s: var, cols: int, rows: int): void {
         const l = root.layoutOf(screenName)
         if (!(Config.options?.pieces?.enable ?? false)) {
             Config.setNestedValue("pieces.enable", true)
-            if (root._hasClock(l)) return true // yours, back with pieces
+            if (root._hasClock(l)) return // yours, back with pieces
             // shown page may hold pieces that were hidden: land beside them
             const free = Arrange.nearestFree(Array.from(l.pages[l.page]), s.w, s.h, cols, rows, s.x, s.y)
             if (free) { s.x = free.x; s.y = free.y }
@@ -326,7 +332,6 @@ Singleton {
         pages[l.page] = Array.from(l.pages[l.page]).concat([{ uid: `clock-faces-${Date.now().toString(36)}`, id: "clock-faces",
             x: s.x, y: s.y, w: s.w, h: s.h, settings: face ? { face } : {} }])
         root._save(screenName, { page: l.page, pages })
-        return true
     }
 
     // Edit mode (the layers go above windows and show handles): from IPC,
