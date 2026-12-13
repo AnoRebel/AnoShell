@@ -91,7 +91,11 @@ closed() { for _ in $(seq 40); do status | grep -q '"open":false' && return 0; s
 fixtures() {
 # 1. The stub package loads with ctx; reboot's ceremony (asked 9999 ms, capped at 2500); Esc at
 #    about half way turns it back and nothing runs.
+status | grep -q '"veil":1[,}]' || fail "veil before open: $(status)"
 open_menu
+# The bar and the pill fade out under the menu (GlobalStates.shellVeil, 300 ms) and are back on close.
+for _ in $(seq 40); do status | grep -q '"veil":0[,}]' && break; sleep 0.05; done
+status | grep -q '"veil":0[,}]' || fail "bar and pill didn't fade out under the menu: $(status)"
 wait_log '\[powertest\] loaded' 3 || fail "stub: not loaded"
 since | grep -q '\[powertest\] loaded, actions: lock,logout,sleep,.*reboot,shutdown' || fail "stub: ctx.actions"
 status | grep -q '"menu":"stub"' || fail "stub: status $(status)"
@@ -109,6 +113,9 @@ since | grep -q '\[power\] run' && fail "an action ran after cancel"
 status | grep -q '"open":true' || fail "cancel closed the menu (Esc cancels first)"
 key Escape
 closed || fail "the second Esc didn't close"
+for _ in $(seq 40); do status | grep -q '"veil":1[,}]' && break; sleep 0.05; done
+status | grep -q '"veil":1[,}]' || fail "bar and pill didn't come back on close: $(status)"
+echo "ok: bar and pill veiled while open, back on close"
 echo "ok: reboot ceremony cancelled at half way, nothing ran"
 
 # 2. Lock acts after its short beat (key L on the host's keys).

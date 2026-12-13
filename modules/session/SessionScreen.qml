@@ -492,7 +492,8 @@ Scope {
             return JSON.stringify({ open: GlobalStates.sessionOpen, menu: root.entry?.id ?? "default", fallback: root.fallback,
                 ring: GlobalStates.sessionOpen && !root.usePackage, ready: root.packageReady, chosen: root.chosen,
                 current: root.current, actions: root.pkgActions.map(a => a.key),
-                rite: Math.round(root.rite * 100) / 100, dryRun: root.dryRun })
+                rite: Math.round(root.rite * 100) / 100, dryRun: root.dryRun,
+                veil: Math.round(GlobalStates.shellVeil * 100) / 100 })
         }
     }
 }

@@ -11,6 +11,9 @@
 # Run: bash scripts/dev/test-desktop-layer-stack.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
+# dbus-run-session (our parent, exec'd above) kills its bus only when it exits normally: stop it by PID
+# from the trap, so a killed or timed-out run doesn't leave a daemon behind.
+rig_bus_stop() { kill $(pgrep -x -P "$PPID" dbus-daemon) 2>/dev/null || true; }
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/scripts/dev/lib-nested-ws.sh"
 RIG="${RIG:-$(mktemp -d)}"
@@ -33,6 +36,7 @@ LUA
 HL="" QS="" SIG="" AWWW=""
 cleanup() {
     nested_ws_leave
+    rig_bus_stop
     for p in $AWWW $QS $HL; do kill "$p" 2>/dev/null || true; done
     [[ -n "$SIG" ]] && { sleep 0.5; rm -rf -- "${REAL_RUN:?}/hypr/$SIG"; } # the nested instance's leftover socket dir
 }

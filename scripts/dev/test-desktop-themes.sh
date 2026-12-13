@@ -17,6 +17,9 @@
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
+# dbus-run-session (our parent, exec'd above) kills its bus only when it exits normally: stop it by PID
+# from the trap, so a killed or timed-out run doesn't leave a daemon behind.
+rig_bus_stop() { kill $(pgrep -x -P "$PPID" dbus-daemon) 2>/dev/null || true; }
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RIG="${RIG:-$(mktemp -d)}"
 mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/desktop-themes,state,data,cache,run,home}
@@ -37,7 +40,9 @@ export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GS
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
 SWAY="" QS="" SET="" FAKE=""
-cleanup() { for p in $FAKE $SET $QS $SWAY; do kill "$p" 2>/dev/null || true; done; }
+cleanup() { for p in $FAKE $SET $QS $SWAY; do kill "$p" 2>/dev/null || true; done;
+    rig_bus_stop
+}
 trap cleanup EXIT
 fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; tail -n 30 "$RIG/qs.log" 2>/dev/null; exit 1; }
 

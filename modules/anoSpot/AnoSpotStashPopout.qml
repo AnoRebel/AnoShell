@@ -210,7 +210,10 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:anospot:stash"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: visible && !GlobalStates.shellVeiled ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            mask: GlobalStates.shellVeiled ? noInput : null
+            Region { id: noInput; item: null }
+            Binding { target: popoutWindow.contentItem; property: "opacity"; value: GlobalStates.shellVeil }
 
             // Anchor opposite the spot. If spot is top, popout drops down
             // from the top edge; if bottom, popout rises from the bottom.
