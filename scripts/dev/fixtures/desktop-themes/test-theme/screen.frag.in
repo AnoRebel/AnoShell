@@ -1,0 +1,20 @@
+#version 320 es
+// Rig fixture for the screen effect: scripts/dev/test-desktop-theme-effect.sh.
+precision highp float;
+
+in vec2 v_texcoord;
+uniform sampler2D tex;
+out vec4 fragColor;
+
+const vec3 accent = vec3(@ACCENT@);
+const vec3 accent2 = vec3(@ACCENT2@);
+const float strength = @STRENGTH@;
+const float strong = @STRONG@;
+const float scanlines = @SCANLINES@;
+
+void main() {
+    vec4 c = texture(tex, v_texcoord);
+    c.rgb += (accent + accent2) * 0.02 * strength;
+    c.rgb *= 1.0 - scanlines * 0.07 * step(2.0, mod(gl_FragCoord.y, 3.0));
+    fragColor = vec4(clamp(c.rgb, 0.0, 1.0), c.a);
+}

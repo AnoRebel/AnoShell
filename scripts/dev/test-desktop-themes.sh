@@ -159,6 +159,15 @@ cfg set desktopTheme.parts.colours true
 expect accent "$(jq -c '.[0]' <<<"$TONED")" "colours part back on"
 echo "ok: neon tone accents $TONED; the palette's own with the Colours part off"
 
+# The screen effect needs a compositor screen shader (sway has none): wanted but unavailable, nothing
+# baked or applied (the applied shader itself: scripts/dev/test-desktop-theme-effect.sh, Hyprland).
+cfg set desktopTheme.id '"test-theme"'
+sf() { qs ipc --pid "$QS" call screenFilter status | jq -c ".$1"; }
+for _ in $(seq 60); do [[ "$(sf themeEffectUnavailable)" == true ]] && break; sleep 0.05; done
+[[ "$(sf themeEffectUnavailable)" == true && "$(sf themeEffectActive)" == false ]] || fail "screen effect on sway: $(qs ipc --pid "$QS" call screenFilter status)"
+[[ ! -e "$RIG/cache/anoshell/desktop-theme.frag" ]] || fail "screen effect on sway: a shader was baked"
+echo "ok: screen effect without a compositor screen shader: unavailable, nothing applied"
+
 # A broken package is logged (each problem) and counts as no theme.
 OFF=$(wc -l < "$RIG/qs.log")
 cfg set desktopTheme.id '"broken-theme"'
