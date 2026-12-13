@@ -12,7 +12,7 @@
 # clock piece (pieces off, nothing saved), "Keep this clock" adds clock-faces at its spot, which then
 # shows the theme face; a theme naming a clock-faces face (test-theme-b: Terminal);
 # widget dressing (frame, meter, art, wording and type reach the clock, media, system and lyrics pieces; none
-# with the Dressing part or the theme off); the bundled packages (hud and mainframe: every part, its fonts, idle layer, preview, the auto clock fitting its card with pieces on and off, a palette change recolouring the layer and clock); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
+# with the Dressing part or the theme off); the bundled packages (hud, mainframe and neon-noir: every part, its fonts, idle layer, preview, the auto clock fitting its card with pieces on and off, a palette change recolouring the layer and clock); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
 # Run: bash scripts/dev/test-desktop-themes.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -424,6 +424,34 @@ cfg reset bar.style
 cfg set desktopTheme.id '""'
 expect fonts '[]' "mainframe off: its font let go"
 echo "ok: bundled packages (mainframe): no errors, every part, Iosevka loaded, layer idle (frames $F1), tabs from /etc/hostname, no tag on a hidden module ($(jq -c '[.[] | select(.shown and (.moduleVisible | not)) | .module] | unique' <<<"$T")), preview"
+package_checks neon-noir
+expect windowRounding 0 "neon-noir: square corners"
+expect lockScreen '"cyberpunk"' "neon-noir: the Black ICE lock screen"
+expect powerMenu '"neon"' "neon-noir: its power menu"
+expect barFont '"Fragile Bombers"' "neon-noir: Fragile Bombers on the bar"
+expect barDressing '"neon"' "neon-noir: neon bar tags"
+expect fonts '["Fragile Bombers","Rubik","Rubik","Orbitron","JetBrains Mono"]' "neon-noir: its fonts loaded"
+expect 'dressing | [.frame, .bar, .art, .ui, .labels.musicIdle, .labels.cpu]' '["neon","neon","neon","Fragile Bombers","Dead air","Neural core"]' "neon-noir: dressing"
+[[ "$(field clock.url)" == *'/desktop-themes/neon-noir/NeonClock.qml"' ]] || fail "neon-noir: clock is $(field clock), not its NeonClock"
+# Tone neon: the accents are tone.js's neon of the palette (anod's Go port is held to the same vectors),
+# and the layer draws in them.
+TONED=$(node -e 'const fs=require("fs");const s=fs.readFileSync(process.argv[1],"utf8").replace(".pragma library","");
+const T=new Function(s+";return {tone};")();const p=JSON.parse(process.argv[2]);const t=T.tone("neon",p);console.log(JSON.stringify([t.accent,t.accent2]))' \
+    "$ROOT/services/desktopThemes/tone.js" "$(field palette)")
+expect ' | [.accent, .accent2]' "$TONED" "neon-noir: accents are the neon tone of the palette"
+[[ "$TONED" != "$(field ' | [.palette.primary, .palette.tertiary]')" ]] || fail "neon-noir: the neon tone left the palette as it is ($TONED)"
+expect_ly '[.[].accent]' "[$(jq '.[0]' <<<"$TONED"),$(jq '.[0]' <<<"$TONED")]" "neon-noir: the layer's neon is the toned accent"
+expect_ly '[.[].info.ui]' '["Fragile Bombers","Fragile Bombers"]' "neon-noir: the layer's sign type is the bundled Fragile Bombers"
+expect_ly '[.[].info.cred]' '["STREET CRED 2  //  NOVICE","STREET CRED 2  //  NOVICE"]' "neon-noir: street cred from game.profile"
+expect gameHolds 0 "neon-noir: no game lease"
+cfg set bar.style '"classic"'
+for _ in $(seq 100); do T=$(field barTags); [[ "$(jq '[.[] | select(.shown and (.moduleVisible | not))] | length' <<<"$T")" -gt 0 ]] && break; sleep 0.1; done
+[[ "$(jq '[.[] | select(.shown and (.moduleVisible | not) and .tag)] | length' <<<"$T")" == 0 ]] || fail "neon-noir: a hidden module has a tag: $T"
+[[ "$(jq '[.[] | select(.shown and .moduleVisible and .tag)] | length' <<<"$T")" -gt 0 ]] || fail "neon-noir: no tags at all: $T"
+cfg reset bar.style
+cfg set desktopTheme.id '""'
+expect fonts '[]' "neon-noir off: its fonts let go"
+echo "ok: bundled packages (neon-noir): no errors, every part, fonts loaded, layer idle (frames $F1), neon tone $TONED in the layer, street cred, no tag on a hidden module, preview"
 # Each package's idle check before any pieces on/off: after those, the next layer switched on draws one
 # more frame on the first screen some seconds in (seen with hud and mainframe alike).
 package_checks hud
@@ -468,6 +496,17 @@ cfg set pieces.enable false
 fits "mainframe, pieces off"
 cfg set desktopTheme.id '""'
 echo "ok: mainframe's Terminal face clock fits its card (pieces on and off), in Iosevka, prompt from /etc/hostname"
+cfg set desktopTheme.id '"neon-noir"'
+expect active '"neon-noir"' "neon-noir: on again"
+pc remove clock >/dev/null || true
+cfg set pieces.enable true
+fits "neon-noir, pieces on"
+NM=$(pc autoClockDrawn | jq -c '[.[].mono] | unique')
+[[ "$NM" == '["Orbitron"]' || "$NM" == '["KogniGear"]' ]] || fail "neon-noir: the clock's digits aren't KogniGear or Orbitron: $(pc autoClockDrawn)"
+cfg set pieces.enable false
+fits "neon-noir, pieces off"
+cfg set desktopTheme.id '""'
+echo "ok: neon-noir's clock fits its card (pieces on and off), digits in $NM"
 
 # anod arriving after the layer (as at login): the player readout is fetched when it connects,
 # one-shot (game.profile), never the live lease (game.watch).
@@ -489,7 +528,7 @@ expect gameHolds 0 "late anod: no lease"
 echo "ok: anod after the layer: player fetched when it connects ($(grep -cx 'game.profile' "$RIG/fake-anod.log") game.profile, no game.watch)"
 kill "$FAKE"; FAKE=""
 
-if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|ThemeAutoClock\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/(test-theme|hud|mainframe)|powermenus/(hud|terminal)|TerminalFace\.qml|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
+if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|ThemeAutoClock\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/(test-theme|hud|mainframe|neon-noir)|powermenus/(hud|terminal|neon)|lockscreens/cyberpunk|TerminalFace\.qml|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi

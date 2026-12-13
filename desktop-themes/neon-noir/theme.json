@@ -1,0 +1,56 @@
+{
+  "name": "Neon Noir",
+  "tagline": "Cyberpunk city desktop",
+  "icon": "location_city",
+  "description": "A rain-slick city at night: your wallpaper's colours pushed to glowing neon, windows edged in a neon duotone, cut-corner tags on the bar, rain and a katakana sign over the wallpaper, your street cred, and a neon-sign clock slipping out of register. Street cred needs anod (left out without it). Fragile Bombers is the bar's font and Rubik the panels' while the Fonts part is on. Its fonts come with the shell: Fragile Bombers (Ray Larabie, Typodermic, public domain, CC0), Rubik (OFL, cut to Latin), Noto Sans JP Black (OFL, cut to the sign's and the clock's kana and kanji), JetBrains Mono (OFL, the lock screens' copy) and Orbitron (OFL, the Pause Menu lock screen's copy). His KogniGear clock digits are under a non-commercial licence, so they aren't included: used when installed, else Orbitron; his Electroharmonix (the street name) likewise, else Fragile Bombers. Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "changes": [
+    { "icon": "crop_square", "text": "Square windows edged in a neon duotone; the rest sink into the dark" },
+    { "icon": "sell", "text": "Cut-corner neon tags with condensed type on the bar" },
+    { "icon": "grain", "text": "Rain, city haze and a katakana neon sign over the wallpaper" },
+    { "icon": "schedule", "text": "A neon-sign clock slipping out of register" }
+  ],
+  "layer": "NeonLayer.qml",
+  "clock": { "file": "NeonClock.qml", "spot": { "x": 0, "y": 0, "w": 4, "h": 2 } },
+  "lockscreen": "cyberpunk",
+  "powermenu": "neon",
+  "tone": "neon",
+  "fonts": [
+    "fonts/FragileBombers.otf",
+    "fonts/Rubik-Regular.ttf",
+    "fonts/Rubik-Bold.ttf",
+    "../../lockscreens/arcade/fonts/Orbitron.ttf",
+    "../../modules/lock/dh/fonts/JetBrainsMono-Regular.ttf"
+  ],
+  "overrides": {
+    "corners": {
+      "appearance.radius.levels.panels": 0,
+      "appearance.radius.levels.popups": 0,
+      "appearance.radius.levels.widgets": 0,
+      "appearance.radius.levels.bar": 0,
+      "appearance.radius.levels.dock": 0
+    },
+    "fonts": {
+      "appearance.fonts.levels.bar": "Fragile Bombers",
+      "appearance.fonts.levels.panels": "Rubik",
+      "appearance.fonts.levels.popups": "Rubik"
+    },
+    "bar": { "bar.dressing": "neon" }
+  },
+  "bar": { "border": 1, "borderRole": "accent", "borderAlpha": 0.7 },
+  "window": { "rounding": 0, "glow": "accent", "glowAlpha": "80", "range": 26, "power": 2, "inactive": "000000aa", "dim": 0.12,
+              "border": { "active": ["accent", "accent2"], "angle": 135, "inactive": "background", "inactiveAlpha": "cc" } },
+  "screenEffect": {
+    "template": "screen.frag.in",
+    "subtle": "Neon split-toning (your second neon in the shadows), a noir vignette and a hint of chromatic aberration at the screen edges.",
+    "strong": "Deeper split-toning, stronger aberration and a fine neon film grain."
+  },
+  "dressing": {
+    "frame": "neon", "bar": "neon", "art": "neon",
+    "font": "Rubik", "display": "Orbitron", "mono": "JetBrains Mono", "ui": "Fragile Bombers",
+    "weight": "normal", "labelCase": "upper", "labelSpacing": 2.5, "labelRole": "accent2", "pad": 18,
+    "labels": { "music": "Now playing // 再生中", "musicIdle": "Dead air", "sysmon": "Cyberdeck // 電脳",
+                "cpu": "Neural core", "ram": "RAM", "temp": "Heat", "disk": "Shards" }
+  },
+  "credits": { "author": "dhrruvsharma", "source": "https://github.com/dhrruvsharma/shell", "licence": "GPL-3.0", "port": "AnoShell",
+               "fonts": "Fragile Bombers: Ray Larabie (Typodermic), CC0 1.0, https://typodermicfonts.com/public-domain/#fragile-bombers; Rubik: The Rubik Project Authors, OFL 1.1, https://github.com/google/fonts/tree/main/ofl/rubik; Noto Sans JP: Adobe / Google, OFL 1.1, https://github.com/google/fonts/tree/main/ofl/notosansjp" }
+}

@@ -408,7 +408,8 @@ Singleton {
         // The auto clock as drawn per screen: { cardW, cardH, w, h, scale } (the face fits its card).
         function autoClockDrawn(): string {
             const out = {}
-            for (const s in root._autoShown) out[s] = root._autoShown[s].drawn()
+            // Skips one going away (its window torn down before it unregistered).
+            for (const s in root._autoShown) if (typeof root._autoShown[s]?.drawn === "function") out[s] = root._autoShown[s].drawn()
             return JSON.stringify(out)
         }
         // "Keep this clock" on the focused screen.

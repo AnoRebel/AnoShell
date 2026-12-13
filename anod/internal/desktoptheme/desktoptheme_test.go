@@ -186,3 +186,19 @@ func TestWindowTheme(t *testing.T) {
 		t.Errorf("fixed shadow: %+v", got)
 	}
 }
+
+// The bundled Neon Noir package (desktop-themes/neon-noir): its window glow and duotone border are
+// the neon tone of the palette, the osaka-jade-dark vector of tone-vectors.json.
+func TestBundledNeonNoir(t *testing.T) {
+	p, err := Find("neon-noir", []string{"../../../desktop-themes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jade := map[string]string{"primary": "#2dd5b7", "tertiary": "#549e6a", "background": "#111c18", "on_surface": "#d8e6df"}
+	got := p.WindowTheme(cfg(t, `{"desktopTheme":{"id":"neon-noir"}}`), jade)
+	want := &display.WindowTheme{ID: "neon-noir", Shadow: "3dffdc80", Range: 26, Power: 2, Inactive: "000000aa", Dim: 0.12,
+		Active: []string{"3dffdcff", "ff3dbdff"}, Angle: 135, InactiveBorder: "111c18cc", TitleBg: "111c18", TitleFg: "d8e6df"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("neon-noir:\n got %+v\nwant %+v", got, want)
+	}
+}

@@ -22,5 +22,6 @@
   {"tone": "", "palette": {"primary": "#e0b6ff", "tertiary": "#ffb1c4", "background": "#151217"}, "accent": "#e0b6ff", "accent2": "#ffb1c4"},
   {"tone": "neon", "palette": {"primary": "#e0b6ff", "tertiary": "#ffb1c4", "background": "#151217"}, "accent": "#ad3dff", "accent2": "#edff3d"},
   {"tone": "", "palette": {"primary": "#00696d", "tertiary": "#4a6363", "background": "#fafdfc"}, "accent": "#00696d", "accent2": "#4a6363"},
-  {"tone": "neon", "palette": {"primary": "#00696d", "tertiary": "#4a6363", "background": "#fafdfc"}, "accent": "#00ced6", "accent2": "#d6005f"}
+  {"tone": "neon", "palette": {"primary": "#00696d", "tertiary": "#4a6363", "background": "#fafdfc"}, "accent": "#00ced6", "accent2": "#d6005f"},
+  {"tone": "neon", "palette": {"primary": "#2dd5b7", "tertiary": "#549e6a", "background": "#111c18"}, "accent": "#3dffdc", "accent2": "#ff3dbd"}
 ]
