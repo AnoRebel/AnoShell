@@ -53,17 +53,43 @@ type Window struct {
 	} `json:"border"`
 }
 
-// Find loads package id from the first of dirs that has it.
+var seqRe = regexp.MustCompile(`^\d{1,9}$`)
+
+// Find loads package id from the first of dirs that has it. As in the
+// shell's PackageRegistry, a folder is <id> or <id>~<n> (an Atelier install
+// or update); within a dir the highest <n> wins.
 func Find(id string, dirs []string) (*Package, error) {
 	if id == "" || strings.ContainsAny(id, `/\`) || id == "." || id == ".." {
 		return nil, fmt.Errorf("bad desktop theme id %q", id)
 	}
 	for _, d := range dirs {
-		dir := filepath.Join(d, id)
-		b, err := os.ReadFile(filepath.Join(dir, "theme.json"))
-		if errors.Is(err, os.ErrNotExist) {
+		ents, err := os.ReadDir(d)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		best, bestSeq := "", -1
+		for _, e := range ents {
+			seq := 0
+			if n := e.Name(); n != id {
+				s, ok := strings.CutPrefix(n, id+"~")
+				if !ok || !seqRe.MatchString(s) {
+					continue
+				}
+				seq, _ = strconv.Atoi(s)
+			}
+			if seq <= bestSeq {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(d, e.Name(), "theme.json")); err != nil {
+				continue
+			}
+			best, bestSeq = e.Name(), seq
+		}
+		if best == "" {
 			continue
 		}
+		dir := filepath.Join(d, best)
+		b, err := os.ReadFile(filepath.Join(dir, "theme.json"))
 		if err != nil {
 			return nil, err
 		}
@@ -76,6 +102,9 @@ func parse(id, dir string, b []byte) (*Package, error) {
 	m, err := config.Parse(b)
 	if err != nil {
 		return nil, fmt.Errorf("%s: theme.json: %v", id, err)
+	}
+	if v, ok := m["id"]; ok && v != id {
+		return nil, fmt.Errorf("%s: theme.json: id %v doesn't match its folder %q", id, v, id)
 	}
 	p := &Package{ID: id, Dir: dir}
 	p.Name, _ = m["name"].(string)

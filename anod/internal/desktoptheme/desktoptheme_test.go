@@ -135,6 +135,32 @@ func TestActiveAndOverrides(t *testing.T) {
 	}
 }
 
+// Atelier installs into <id>~<n>/ (install.go); like the shell's
+// PackageRegistry, the highest <n> in a dir wins and yours beats bundled.
+func TestFindAtelierFolders(t *testing.T) {
+	user, bundled := t.TempDir(), t.TempDir()
+	writeTheme(t, bundled, "x", `{"name": "Bundled"}`)
+	writeTheme(t, user, "x~1", `{"name": "One"}`)
+	writeTheme(t, user, "x~10", `{"name": "Ten"}`)
+	writeTheme(t, user, "x~2", `{"name": "Two"}`)
+	writeTheme(t, user, "x~3x", `{"name": "Not a version"}`)
+	writeTheme(t, user, "xy~99", `{"name": "Other id"}`)
+	if err := os.MkdirAll(filepath.Join(user, "x~11"), 0o755); err != nil { // no theme.json: skipped
+		t.Fatal(err)
+	}
+	p, err := Active(cfg(t, `{"desktopTheme":{"id":"x"}}`), []string{user, bundled})
+	if err != nil || p.Name != "Ten" || p.ID != "x" || filepath.Base(p.Dir) != "x~10" {
+		t.Fatalf("highest ~n: %+v %v", p, err)
+	}
+	if p, err := Find("x", []string{bundled}); err != nil || p.Name != "Bundled" {
+		t.Fatalf("bundled: %+v %v", p, err)
+	}
+	writeTheme(t, user, "y~4", `{"name": "Y", "id": "z"}`)
+	if p, err := Find("y", []string{user}); p != nil || err == nil {
+		t.Errorf("manifest id not matching its folder must be refused (as in the shell): %v %v", p, err)
+	}
+}
+
 func load(t *testing.T, body string) *Package {
 	t.Helper()
 	root := t.TempDir()
