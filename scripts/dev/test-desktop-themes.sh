@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Rig test for the desktop theme override layer (services/DesktopThemes.qml): a headless sway with
+# its own shell, XDG dirs, D-Bus session, HOME, TZ=UTC and no anod. The fixture packages
+# (scripts/dev/fixtures/desktop-themes/) are copied into the rig's ~/.config/anoshell/desktop-themes/.
+# Checks: test-theme's values win (panels square, its lock screen, power menu and bar font, the Look
+# paused); each part off brings your own value back; on -> off leaves config.json byte-identical; a
+# save with the theme on (bar.layout.height over IPC) writes that key and no theme value; test-theme ->
+# "" -> test-theme; a standalone Settings process shows the same override ("Set by Test Theme");
+# broken-theme is logged and counts as no theme; no QML warnings from the touched files.
+# Run: bash scripts/dev/test-desktop-themes.sh   (RIG=<dir> keeps the rig's files and logs there)
+set -euo pipefail
+[[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session -- bash "$0" "$@"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+RIG="${RIG:-$(mktemp -d)}"
+mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/desktop-themes,state,data,cache,run,home}
+chmod 700 "$RIG/run"
+ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
+for t in test-theme broken-theme; do
+    rm -rf "$RIG/cfg/anoshell/desktop-themes/$t"
+    cp -r "$ROOT/scripts/dev/fixtures/desktop-themes/$t" "$RIG/cfg/anoshell/desktop-themes/$t"
+done
+CFG="$RIG/cfg/anoshell/config.json"
+# Your own settings, which the theme must cover while on and never touch.
+printf '%s\n' '{"onboarding":{"seen":true},"appearance":{"radius":{"levels":{"panels":12}}},"lock":{"screen":"zen"},"session":{"powerMenu":"zen"},"desktopTheme":{"id":"test-theme"}}' > "$CFG"
+printf 'output HEADLESS-1 resolution 1280x800 position 0,0\ndefault_border none\n' > "$RIG/sway.conf"
+
+export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
+export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
+export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
+unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
+
+SWAY="" QS="" SET=""
+cleanup() { for p in $SET $QS $SWAY; do kill "$p" 2>/dev/null || true; done; }
+trap cleanup EXIT
+fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; tail -n 30 "$RIG/qs.log" 2>/dev/null; exit 1; }
+
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman setsid sway -c "$RIG/sway.conf" -d >"$RIG/sway.log" 2>&1 &
+SWAY=$!
+for _ in $(seq 100); do [[ -S "$RIG/run/wayland-1" ]] && break; sleep 0.1; done
+[[ -S "$RIG/run/wayland-1" ]] || fail "sway didn't start"
+ln -sf "$RIG/run/wayland-1" "$RIG/run/wayland-rig"
+
+: > "$RIG/qs.log"
+setsid qs -c ano >>"$RIG/qs.log" 2>&1 &
+QS=$!
+dt() { qs ipc --pid "$QS" call desktopTheme "$@"; }
+cfg() { local r; r=$(qs ipc --pid "$QS" call config "$@"); [[ "$r" == ok ]] || fail "config $*: $r"; }
+for _ in $(seq 200); do qs ipc --pid "$QS" call config get bar.layout.height >/dev/null 2>&1 && break; sleep 0.1; done
+qs ipc --pid "$QS" call config get bar.layout.height >/dev/null 2>&1 || fail "the shell didn't answer IPC"
+dt status 2>/dev/null | jq -e . >/dev/null 2>&1 || fail "no desktopTheme IPC target (status: $(dt status 2>&1 | head -1))"
+
+field() { dt status 2>/dev/null | jq -c ".$1" 2>/dev/null || echo "?"; }
+expect() { # expect <field> <json value> <what>: waits up to 3 s
+    local got
+    for _ in $(seq 60); do got=$(field "$1"); [[ "$got" == "$2" ]] && return 0; sleep 0.05; done
+    fail "$3: $1 is $got, expected $2"
+}
+settle() { sleep 0.6; } # past Config's write delay
+
+# On (from the saved choice): the theme's values win, the Look is paused.
+expect active '"test-theme"' "theme on at start"
+expect windowRounding 0 "corners part"
+expect lockScreen '"simple"' "lock part"
+expect powerMenu '"plain"' "power part"
+expect barFont '"monospace"' "fonts part"
+expect radiusScale 1 "Look paused"
+echo "ok: theme on: square panels, its lock screen, power menu and bar font, Look paused"
+
+# Off: your own values, the Look back (Liquid's radius scale).
+cfg set desktopTheme.id '""'
+expect active '""' "theme off"
+expect windowRounding 12 "off: your panels"
+expect lockScreen '"zen"' "off: your lock screen"
+expect powerMenu '"zen"' "off: your power menu"
+expect radiusScale 1.15 "off: Look back"
+settle
+H0=$(sha256sum < "$CFG")
+echo "ok: theme off: your values and Look back"
+
+# on -> off leaves config.json byte-identical.
+cfg set desktopTheme.id '"test-theme"'
+expect windowRounding 0 "on again"
+settle
+cfg set desktopTheme.id '""'
+expect windowRounding 12 "off again"
+settle
+[[ "$(sha256sum < "$CFG")" == "$H0" ]] || fail "config.json changed across on -> off: $(cat "$CFG")"
+echo "ok: on -> off leaves config.json byte-identical"
+
+# Parts off one at a time: that part's value is yours again, the others stay the theme's.
+cfg set desktopTheme.id '"test-theme"'
+expect windowRounding 0 "on for parts"
+cfg set desktopTheme.parts.corners false
+expect windowRounding 12 "corners off"
+expect lockScreen '"simple"' "corners off keeps the lock part"
+cfg set desktopTheme.parts.lock false
+expect lockScreen '"zen"' "lock off"
+cfg set desktopTheme.parts.power false
+expect powerMenu '"zen"' "power off"
+cfg set desktopTheme.parts.fonts false
+for _ in $(seq 60); do [[ "$(field barFont)" != '"monospace"' ]] && break; sleep 0.05; done
+[[ "$(field barFont)" != '"monospace"' ]] || fail "fonts off: the bar font is still the theme's"
+for p in corners lock power fonts; do cfg reset "desktopTheme.parts.$p"; done
+expect windowRounding 0 "parts back on"
+expect lockScreen '"simple"' "parts back on"
+expect powerMenu '"plain"' "parts back on"
+expect barFont '"monospace"' "parts back on"
+echo "ok: each part off restores your value, on again the theme's"
+
+# A save with the theme on writes your change and no theme value.
+cfg set bar.layout.height 37
+settle
+[[ "$(jq -c '.bar.layout.height' "$CFG")" == 37 ]] || fail "bar.layout.height not saved: $(cat "$CFG")"
+[[ "$(jq -c '[.appearance.radius.levels, .lock.screen, .session.powerMenu, .appearance.fonts.levels]' "$CFG")" == '[{"panels":12},"zen","zen",null]' ]] \
+    || fail "a save with the theme on wrote a theme value: $(cat "$CFG")"
+echo "ok: a save with the theme on persists only your change"
+
+# The standalone Settings process resolves the same overrides (the "Set by" note's source).
+setsid qs -n -p "$ROOT/settings.qml" >"$RIG/settings.log" 2>&1 &
+SET=$!
+for _ in $(seq 200); do qs ipc --pid "$SET" call desktopTheme status >/dev/null 2>&1 && break; sleep 0.1; done
+by=""
+for _ in $(seq 60); do by=$(qs ipc --pid "$SET" call desktopTheme overriddenBy appearance.radius.levels.panels 2>/dev/null || true); [[ "$by" == "Test Theme" ]] && break; sleep 0.05; done
+[[ "$by" == "Test Theme" ]] || fail "Settings: panels corner not \"Set by Test Theme\" (got \"$by\")"
+[[ "$(qs ipc --pid "$SET" call desktopTheme overriddenBy bar.layout.height)" == "" ]] || fail "Settings: bar.layout.height shows as set by the theme"
+kill "$SET"; SET=""
+echo "ok: Settings shows \"Set by Test Theme\" on the panels corner, not on bar.layout.height"
+
+# Switching away and back.
+cfg set desktopTheme.id '""'
+expect windowRounding 12 "switch: off"
+cfg set desktopTheme.id '"test-theme"'
+expect windowRounding 0 "switch: back on"
+expect lockScreen '"simple"' "switch: back on"
+echo "ok: test-theme -> \"\" -> test-theme"
+
+# A broken package is logged and counts as no theme.
+OFF=$(wc -l < "$RIG/qs.log")
+cfg set desktopTheme.id '"broken-theme"'
+expect active '""' "broken theme"
+expect windowRounding 12 "broken theme: your panels"
+expect lockScreen '"zen"' "broken theme: your lock screen"
+for _ in $(seq 40); do tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q '\[desktopTheme\] broken-theme: .*no theme' && break; sleep 0.05; done
+tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q '\[desktopTheme\] broken-theme: .*no theme' || fail "broken theme: no error logged"
+echo "ok: broken-theme logged, no theme"
+
+if grep -E "DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|desktop-themes/test-theme" "$RIG/qs.log" "$RIG/settings.log" \
+    | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
+    fail "QML warnings above"
+fi
+echo PASS

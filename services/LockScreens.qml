@@ -18,7 +18,8 @@ Singleton {
 
     readonly property PackageRegistry registry: PackageRegistry { kind: "lockscreens"; manifest: "lockscreen.json" }
     readonly property var list: root.registry.list
-    readonly property string selected: Config.options?.lock?.screen ?? "default"
+    // A desktop theme's pick wins over yours while its part is on (DesktopThemes).
+    readonly property string selected: DesktopThemes.override("lock.screen") ?? Config.options?.lock?.screen ?? "default"
     // The package to load, or null for the built-in one.
     readonly property var current: root.selected !== "default" && root.registry.usable(root.selected) ? root.registry.entries[root.selected] : null
 

@@ -30,6 +30,7 @@ Scope {
 
     required property string kind      // "plugins", "lockscreens": the folder name
     required property string manifest  // "plugin.json"
+    property string entryKey: "entry"  // the manifest field naming the QML entry file
     property string bundledDir: Quickshell.shellPath(root.kind)
     readonly property string userDir: `${Directories.userConfigDir}/${root.kind}`
 
@@ -67,10 +68,10 @@ Scope {
         if (m) {
             if (m.id !== undefined && m.id !== dirId) errors.push(`${root.manifest}: id "${m.id}" doesn't match its folder "${dirId}"`)
             if (!str(m.name)) errors.push(`${root.manifest}: no name`)
-            if (!/^[A-Za-z0-9_.-]+\.qml$/.test(str(m.entry) || "main.qml")) errors.push(`${root.manifest}: entry "${m.entry}" must be a .qml file in the folder`)
+            if (!/^[A-Za-z0-9_.-]+\.qml$/.test(str(m[root.entryKey]) || "main.qml")) errors.push(`${root.manifest}: ${root.entryKey} "${m[root.entryKey]}" must be a .qml file in the folder`)
         }
         root._rev++
-        const entryFile = str(m?.entry) || "main.qml"
+        const entryFile = str(m?.[root.entryKey]) || "main.qml"
         const e = {
             id: dirId, name: str(m?.name) || dirId, description: str(m?.description), author: str(m?.author),
             version: str(m?.version), entry: entryFile, source, dir, seq,

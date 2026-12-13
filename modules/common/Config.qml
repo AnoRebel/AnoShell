@@ -1455,6 +1455,27 @@ Singleton {
                 property string powerMenu: "default"
             }
 
+            // Desktop themes (services/DesktopThemes.qml, docs/desktop-themes.md): a theme is a
+            // layer over these settings, never written into them.
+            property JsonObject desktopTheme: JsonObject {
+                property string id: ""   // the package; "" = no theme
+                // Each part of the theme on its own; off keeps your own setting for it.
+                property JsonObject parts: JsonObject {
+                    property bool windows: true
+                    property bool bar: true
+                    property bool layer: true
+                    property bool clock: true
+                    property bool effect: true
+                    property bool colours: true
+                    property bool fonts: true
+                    property bool corners: true
+                    property bool lock: true
+                    property bool power: true
+                    property bool dressing: true
+                }
+                property string screenEffect: "subtle"   // subtle | strong | off
+            }
+
             // Removable drives (services/Drives.qml, bar module "drives").
             property JsonObject drives: JsonObject {
                 property bool notify: true   // a notification when a drive is plugged in

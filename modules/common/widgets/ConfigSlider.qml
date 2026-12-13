@@ -30,6 +30,7 @@ ColumnLayout {
             Layout.fillWidth: true
         }
         ConfigOriginChip { configKey: root.configKey }
+        ThemeOverrideChip { configKey: root.configKey }
         StyledText {
             text: root.valueText
             font.pixelSize: Appearance?.font.pixelSize.smaller ?? 13

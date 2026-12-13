@@ -1,0 +1,6 @@
+{
+  "name": "Broken Theme",
+  "layer": "Layer.qml",
+  "lockscreen": "terminal",
+  "overrides": { "corners": 0 }
+}

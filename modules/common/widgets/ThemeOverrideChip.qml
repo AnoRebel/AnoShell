@@ -1,0 +1,45 @@
+import qs.modules.common
+import qs.modules.common.widgets
+import qs.services
+import QtQuick
+import QtQuick.Layouts
+
+/**
+ * "Set by <theme>" next to a settings control whose value a desktop theme
+ * sets while it's on (DesktopThemes.override). A change still saves, and
+ * shows once the theme or that part of it is off.
+ */
+Rectangle {
+    id: root
+    property string configKey: ""
+
+    readonly property string theme: configKey.length > 0 ? DesktopThemes.overriddenBy(configKey) : ""
+    visible: theme !== ""
+
+    implicitWidth: chipRow.implicitWidth + 12
+    implicitHeight: 20
+    radius: height / 2
+    color: Appearance?.colors.colSecondaryContainer ?? "#4A4458"
+    Layout.alignment: Qt.AlignVCenter
+
+    RowLayout {
+        id: chipRow
+        anchors.centerIn: parent
+        spacing: 3
+        MaterialSymbol { text: "wallpaper"; iconSize: 12; opacity: 0.8 }
+        StyledText {
+            text: `Set by ${root.theme}`
+            font.pixelSize: Appearance?.font.pixelSize.smallest ?? 10
+            opacity: 0.8
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.NoButton
+        StyledToolTip {
+            text: `${root.theme} sets this while it's on. Your choice still saves and comes back when you turn the theme, or this part of it, off.`
+        }
+    }
+}
