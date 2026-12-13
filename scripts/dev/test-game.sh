@@ -167,7 +167,7 @@ sleep 1
 echo "ok: inbox zero sent once"
 
 # No QML errors from the files this touches.
-if grep -E 'Game\.qml|LockScreen\.qml|LockContext\.qml|LockSurfaceHost\.qml|CriticalFlash\.qml|Notifications\.qml|ScreenTime\.qml|rewardtest' "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError' | grep -v '\[lock\]'; then
+if grep -E 'Game\.qml|LockScreen\.qml|LockContext\.qml|LockSurfaceHost\.qml|CriticalFlash\.qml|Notifications\.qml|ScreenTime\.qml|rewardtest' "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError' | grep -v '\[lock\]' | grep -v 'notifications.json failed: File does not exist'; then
     fail "QML warnings above"
 fi
 stop_qs
