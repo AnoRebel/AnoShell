@@ -38,6 +38,8 @@ Singleton {
     // The mark along the cut: HUD's tick in the accent, Neon Noir's edge in the second.
     readonly property color mark: root.kind === "neon" ? root.accent2 : root.accent
     readonly property real cut: 7
+    // How much wider (and taller, vertical) a module's tag is than the module: the bar keeps its modules this much further apart (ModuleTag, BarContent).
+    readonly property real tagPad: 14
 
     function outline(w: real, h: real, inset: real): var { return Geo.outline(root.kind, w, h, root.cut, inset) }
     function markPath(w: real, h: real, inset: real): var { return Geo.mark(root.kind, w, h, root.cut, inset) }

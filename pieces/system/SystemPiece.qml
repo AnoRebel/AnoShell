@@ -5,6 +5,9 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 
+// Ported from dhrruvsharma's SysmonWidget (https://github.com/dhrruvsharma, GPL-3.0).
+
+
 // Bundled piece: tiles for CPU, memory and battery (ResourceUsage, Battery),
 // optional CPU temperature and disk use of / (also ResourceUsage).
 // Sampling runs only while ctx.live. With a desktop theme's widget dressing

@@ -14,8 +14,8 @@ DressedTag {
 
     z: -1
     anchors.centerIn: parent
-    width: root.vertical ? 28 : (host?.width ?? 0) + 14
-    height: root.vertical ? (host?.height ?? 0) + 14 : 28
+    width: root.vertical ? 28 : (host?.width ?? 0) + BarDressing.tagPad
+    height: root.vertical ? (host?.height ?? 0) + BarDressing.tagPad : 28
     visible: BarDressing.on && (host?.width ?? 0) > 0 && (host?.height ?? 0) > 0
     fill: Appearance?.colors.colLayer1 ?? "#2B2930"
 }

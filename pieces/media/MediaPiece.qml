@@ -5,6 +5,9 @@ import qs.modules.common.widgets
 import qs.modules.sidebarRight
 import qs.services
 
+// Ported from dhrruvsharma's MusicWidget (https://github.com/dhrruvsharma, GPL-3.0).
+
+
 // Bundled piece: the sidebar's media card (MprisController), filling the cell.
 // With a desktop theme's widget dressing (modules/pieces/PieceHost) it is the theme's own
 // player instead: art in its shape, a meter in its style, its wording and type (his

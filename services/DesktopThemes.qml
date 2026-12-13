@@ -170,6 +170,9 @@ Singleton {
         }
         const fam = k => typeof d[k] === "string" ? d[k] : ""
         const num = (k, lo, hi, def) => Number.isFinite(d[k]) ? Math.max(lo, Math.min(hi, d[k])) : def
+        const roles = ["accent", "accent2", "primary", "tertiary", "secondary", "on_surface", "on_surface_variant"]
+        if (d.labelRole !== undefined && !roles.includes(d.labelRole)) bad.push(`labelRole "${d.labelRole}" is not understood`)
+        if (d.weight !== undefined && !["light", "normal", "medium", "demibold", "bold"].includes(d.weight)) bad.push(`weight "${d.weight}" is not understood`)
         const weights = { light: Font.Light, normal: Font.Normal, medium: Font.Medium, demibold: Font.DemiBold, bold: Font.Bold }
         const labels = {}
         for (const k in (d.labels ?? {})) if (typeof d.labels[k] === "string") labels[k] = d.labels[k]
@@ -179,7 +182,7 @@ Singleton {
             art: pick("art", ["chamfer", "square", "neon"]),
             font, display: fam("display") || font, mono: fam("mono") || font, ui: fam("ui") || font,
             weight: weights[d.weight] ?? Font.Normal, labelCase: pick("labelCase", ["upper", "lower", "none"]) || "none",
-            labelSpacing: num("labelSpacing", 0, 8, 0), labelColor: root.roleColor(d.labelRole ?? "accent"),
+            labelSpacing: num("labelSpacing", 0, 8, 0), labelColor: root.roleColor(roles.includes(d.labelRole) ? d.labelRole : "accent"),
             pad: num("pad", 6, 32, 16), labels, accent: root.accent, accent2: root.accent2
         }
         return { value, bad: bad.join(", ") }

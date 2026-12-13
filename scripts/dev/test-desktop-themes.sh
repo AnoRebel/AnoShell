@@ -320,11 +320,12 @@ echo "ok: dressing off with its part and with the theme"
 OFF=$(wc -l < "$RIG/qs.log")
 cp "$RIG/cfg/anoshell/desktop-themes/test-theme-c/theme.json" "$RIG/theme-c.good"
 TC="$RIG/cfg/anoshell/desktop-themes/test-theme-c/theme.json"
-jq '.dressing.frame = "sparkly"' "$RIG/theme-c.good" > "$TC.new" && mv "$TC.new" "$TC" # whole, never half-written
+jq '.dressing.frame = "sparkly" | .dressing.weight = "heavy" | .dressing.labelRole = "puce"' "$RIG/theme-c.good" > "$TC.new" && mv "$TC.new" "$TC" # whole, never half-written
 cfg set desktopTheme.id '"test-theme-c"'
 expect_dr 'map(select(.id=="media"))[0] | [.frame, .dressing.bar]' '["","ascii"]' "unknown frame left out"
-for _ in $(seq 60); do tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q 'test-theme-c: dressing frame "sparkly" is not understood' && break; sleep 0.05; done
-[[ "$(tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -c 'test-theme-c: dressing frame "sparkly" is not understood')" == 1 ]] || fail "unknown frame not logged once"
+for _ in $(seq 60); do tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q 'test-theme-c: dressing .*frame "sparkly" is not understood' && break; sleep 0.05; done
+[[ "$(tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -c 'test-theme-c: dressing .*frame "sparkly" is not understood')" == 1 ]] || fail "unknown frame not logged once"
+for w in 'weight "heavy"' 'labelRole "puce"'; do grep -q "test-theme-c: dressing .*$w is not understood" <<<"$(tail -n +$((OFF + 1)) "$RIG/qs.log")" || fail "unknown $w not logged"; done
 cp "$RIG/theme-c.good" "$TC.new" && mv "$TC.new" "$TC"
 cfg set desktopTheme.id '""'
 echo "ok: an unknown dressing value is left out and logged once"

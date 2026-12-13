@@ -5,6 +5,9 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 
+// Ported from dhrruvsharma's WidgetFrame (https://github.com/dhrruvsharma, GPL-3.0).
+
+
 /**
  * One placed piece: its card (unless the manifest says frame: false) and
  * its QML, loaded from the registry. A piece that's missing, broken or
