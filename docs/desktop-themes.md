@@ -58,7 +58,16 @@ active theme's layer is created.
 
 Overrides currently read: `appearance.radius.enable`, `appearance.radius.scale`,
 `appearance.radius.levels.*`, `appearance.fonts.main` / `numbers` / `title`,
-`appearance.fonts.levels.*`.
+`appearance.fonts.levels.*`, `bar.dressing`.
+
+## Bar dressing (`bar.dressing`)
+
+`""` (the plain bar, unchanged) | `chamfer` (HUD: top-left and bottom-right cut, diamond workspace pips) |
+`boxed` (Mainframe: a square tag with a hairline, square pips) | `neon` (Neon Noir: top-right cut,
+glow, bar pips). A theme sets it under `overrides.bar` (the `bar` part); you can set it by hand
+(Settings, Bar, Tag shape). The bar draws it for every style: the group tags (classic, connected
+frame) and the workspaces' own tag in the pill bar. The hairline and the cut's mark take the
+theme's accents.
 
 A `theme.json` that isn't valid JSON, has no `name`, or whose `overrides` isn't
 an object of objects, or that sets a key that isn't a setting or with a value of the wrong

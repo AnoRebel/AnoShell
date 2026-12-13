@@ -1,5 +1,7 @@
 import qs.modules.common
 import qs.modules.common.functions
+import qs.modules.common.widgets
+import qs.services
 import QtQuick
 import QtQuick.Layouts
 import "."
@@ -31,9 +33,21 @@ Item {
             leftMargin: root.vertical ? 4 : 0
             rightMargin: root.vertical ? 4 : 0
         }
-        visible: root.showBackground
+        visible: root.showBackground && !BarDressing.on
         color: root.backgroundColor
         radius: root.backgroundRadius
+    }
+    // The bar's dressing (bar.dressing) shapes the tag instead of the rounded rectangle.
+    DressedTag {
+        anchors {
+            fill: parent
+            topMargin: root.vertical ? 0 : 4
+            bottomMargin: root.vertical ? 0 : 4
+            leftMargin: root.vertical ? 4 : 0
+            rightMargin: root.vertical ? 4 : 0
+        }
+        visible: root.showBackground && BarDressing.on
+        fill: root.backgroundColor
     }
 
     GridLayout {

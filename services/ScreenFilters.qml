@@ -14,7 +14,8 @@ import qs.modules.common
  * A desktop theme's screen effect (theme.json `screenEffect`, its Effect part,
  * desktopTheme.screenEffect != off) takes the filter's place while it is on:
  * the theme's template with the theme's accents and strength filled in is
- * written to desktopThemeShader and applied; off again, your filter is back.
+ * baked into a hashed file under desktopThemeShaderDir and applied; off again,
+ * your filter is back.
  *
  *   qs -c ano ipc call screenFilter set sepia   (none to clear)
  */

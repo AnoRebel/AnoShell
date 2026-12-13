@@ -1013,6 +1013,9 @@ Singleton {
                 // islands (every group its own pill) | notch (hugs its content).
                 // Per bar: bars[].form; groups and attach state: bars[].groups.
                 property string form: "full"
+                // Tag shape and workspace pips of a desktop theme, drawn for every bar style
+                // (services/BarDressing.qml): "" | chamfer | boxed | neon. A theme sets it too.
+                property string dressing: ""
 
                 // Default click/scroll actions per section.
                 property JsonObject actions: JsonObject {

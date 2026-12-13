@@ -1532,7 +1532,8 @@
   "sublabel": "Form, groups and modules. Detach a group to make it its own island; drag modules between groups.",
   "keys": [
    "bars",
-   "bar.form"
+   "bar.form",
+   "bar.dressing"
   ]
  },
  {
@@ -1578,6 +1579,51 @@
   "sublabel": "",
   "keys": [
    "bars.0.form"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Tag shape",
+  "sublabel": "Cut-corner or boxed tags and matching workspace pips, on every bar style",
+  "keys": [
+   "bar.dressing"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Plain",
+  "sublabel": "",
+  "keys": [
+   "bar.dressing"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Chamfer",
+  "sublabel": "",
+  "keys": [
+   "bar.dressing"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Boxed",
+  "sublabel": "",
+  "keys": [
+   "bar.dressing"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Neon",
+  "sublabel": "",
+  "keys": [
+   "bar.dressing"
   ]
  },
  {

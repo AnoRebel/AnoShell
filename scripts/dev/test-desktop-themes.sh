@@ -64,6 +64,7 @@ expect windowRounding 0 "corners part"
 expect lockScreen '"simple"' "lock part"
 expect powerMenu '"plain"' "power part"
 expect barFont '"monospace"' "fonts part"
+expect barDressing '"chamfer"' "bar part"
 expect radiusScale 1 "Look paused"
 echo "ok: theme on: square panels, its lock screen, power menu and bar font, Look paused"
 
@@ -107,6 +108,21 @@ expect lockScreen '"simple"' "parts back on"
 expect powerMenu '"plain"' "parts back on"
 expect barFont '"monospace"' "parts back on"
 echo "ok: each part off restores your value, on again the theme's"
+
+# Bar dressing: the theme's (bar part), yours by hand, the theme's wins while on and the part is.
+cfg set desktopTheme.parts.bar false
+expect barDressing '""' "bar part off: no dressing"
+cfg set bar.dressing '"neon"'
+expect barDressing '"neon"' "bar part off: your dressing"
+cfg reset desktopTheme.parts.bar
+expect barDressing '"chamfer"' "bar part on: the theme's wins over yours"
+cfg set bar.dressing '"nonsense"'
+cfg set desktopTheme.id '""'
+expect barDressing '""' "an unknown dressing is none"
+cfg reset bar.dressing
+cfg set desktopTheme.id '"test-theme"'
+expect barDressing '"chamfer"' "theme back on"
+echo "ok: bar dressing: the theme's, yours by hand, an unknown one is none"
 
 # A save with the theme on writes your change and no theme value.
 cfg set bar.layout.height 37

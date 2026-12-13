@@ -8,7 +8,8 @@
   "powermenu": "plain",
   "overrides": {
     "corners": { "appearance.radius.levels.panels": 0 },
-    "fonts": { "appearance.fonts.levels.bar": "monospace" }
+    "fonts": { "appearance.fonts.levels.bar": "monospace" },
+    "bar": { "bar.dressing": "chamfer" }
   },
   "screenEffect": { "template": "screen.frag.in", "subtle": "A faint accent lift", "strong": "A stronger accent lift and scanlines" }
 }

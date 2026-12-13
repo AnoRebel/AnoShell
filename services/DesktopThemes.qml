@@ -115,7 +115,7 @@ Singleton {
         function status(): string {
             return JSON.stringify({
                 selected: root.selected, active: root.active, errors: root._errors, overrides: root.overrides,
-                windowRounding: Appearance.rounding.windowRounding, barFont: Appearance.font.forLevel("bar"),
+                windowRounding: Appearance.rounding.windowRounding, barFont: Appearance.font.forLevel("bar"), barDressing: BarDressing.kind,
                 lockScreen: LockScreens.selected, powerMenu: PowerMenus.selected,
                 radiusScale: Looks.current.shape?.radiusScale ?? 1,
                 accent: root._toned.accent, accent2: root._toned.accent2, palette: {

@@ -181,6 +181,7 @@
   "bar.autoHide.enable": "bool",
   "bar.autoHide.revealDelay": "int",
   "bar.cornerStyle": "int",
+  "bar.dressing": "string",
   "bar.form": "string",
   "bar.hideOnFullscreen": "bool",
   "bar.layout.centerGroupPadding": "int",
