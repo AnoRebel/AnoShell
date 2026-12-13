@@ -7,6 +7,7 @@
   "entry": "LyricsPiece.qml",
   "preview": "preview.png",
   "size": { "w": 4, "h": 3 },
+  "dressing": { "frame": false },
   "minSize": { "w": 3, "h": 2 },
   "settings": [
     { "key": "track", "type": "bool", "label": "Title and artist above", "default": true }

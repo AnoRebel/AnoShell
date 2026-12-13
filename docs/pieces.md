@@ -182,11 +182,17 @@ of a bundled one replaces it.
 - `frame: true` (the default) draws the card behind your QML, in the active
   look's colours, with a 12 px inset; `false` gives your QML the whole cell
   area and no card.
+- `dressing` (optional): the piece takes the active [desktop theme](desktop-themes.md#widget-dressing-dressing)'s
+  widget dressing: the host sets a `dressing` property on it (declare
+  `property var dressing`, `null` while there's none) and, for a piece with a
+  card, draws the theme's frame (unless `"frame": false` in it) with the title
+  `labels[title]` (default wording `fallback`): `{ "title": "music", "fallback": "Now playing" }`.
+  The bundled clock, media, system and lyrics pieces take it.
 - `settings` describes the piece's options (`bool`, `int`, `real`, `string`,
   `choice` with `options`); each placed piece's values are in its `settings`.
 
-The entry file's root item fills the card. The host sets two properties on it
-if it declares them:
+The entry file's root item fills the card. The host sets these properties on it
+if it declares them (`ctx`, `settings` and, with `dressing` in the manifest, `dressing`):
 
 ```qml
 import QtQuick

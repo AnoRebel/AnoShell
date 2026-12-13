@@ -343,7 +343,7 @@ Item {
                 anchors.centerIn: parent
                 vertical: root.isVertical
                 padding: grp.zone === "center" ? root.centerGroupPadding : 0
-                spacing: root._zoneSpacing(grp.zone) + (BarDressing.on ? 10 : 0)
+                spacing: root._zoneSpacing(grp.zone) + (BarDressing.on ? 14 : 0)
                 showBackground: grp.zone === "center" && root.showCenterBackground
                 backgroundColor: Appearance?.colors.colLayer1 ?? "#E5E1EC"
                 backgroundRadius: root.centerGroupRadius

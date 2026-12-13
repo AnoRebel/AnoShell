@@ -7,11 +7,15 @@ import qs.services
 
 // Bundled piece: tiles for CPU, memory and battery (ResourceUsage, Battery),
 // optional CPU temperature and disk use of / (also ResourceUsage).
-// Sampling runs only while ctx.live.
+// Sampling runs only while ctx.live. With a desktop theme's widget dressing
+// (modules/pieces/PieceHost) the tiles are the theme's meter rows (his SysmonWidget):
+// its wording, case and type, a bar in its style.
 Item {
     id: root
     property var ctx
     property var settings: ({})
+    property var dressing: null
+    readonly property bool dressed: !!root.dressing && root.dressing.bar !== ""
     readonly property bool live: root.ctx?.live ?? false
     readonly property bool wantTemp: root.settings?.temperature ?? false
     readonly property bool wantDisk: root.settings?.disk ?? false
@@ -34,20 +38,60 @@ Item {
 
     readonly property var tiles: {
         const t = [
-            { icon: "memory", label: "CPU", value: ResourceUsage.cpuUsage, text: `${Math.round(ResourceUsage.cpuUsage * 100)}%` },
-            { icon: "memory_alt", label: "Memory", value: ResourceUsage.memoryUsedPercentage, text: `${Math.round(ResourceUsage.memoryUsedPercentage * 100)}%` }
+            { key: "cpu", icon: "memory", label: "CPU", value: ResourceUsage.cpuUsage, text: `${Math.round(ResourceUsage.cpuUsage * 100)}%` },
+            { key: "ram", icon: "memory_alt", label: "Memory", value: ResourceUsage.memoryUsedPercentage, text: `${Math.round(ResourceUsage.memoryUsedPercentage * 100)}%` }
         ]
         if (Battery.available)
             t.push({ icon: Battery.isCharging ? "battery_charging_full" : "battery_full", label: "Battery", value: Battery.percentage, text: `${Math.round(Battery.percentage * 100)}%` })
         if (root.wantTemp)
-            t.push({ icon: "device_thermostat", label: "CPU temp", value: isNaN(root.tempC) ? 0 : Math.min(1, root.tempC / 100), text: isNaN(root.tempC) ? "--" : `${Math.round(root.tempC)}°` })
+            t.push({ key: "temp", icon: "device_thermostat", label: "CPU temp", value: isNaN(root.tempC) ? 0 : Math.min(1, root.tempC / 100), text: isNaN(root.tempC) ? "--" : `${Math.round(root.tempC)}°` })
         if (root.wantDisk)
-            t.push({ icon: "hard_drive", label: "Disk", value: isNaN(root.diskSize) ? 0 : root.diskUsed / root.diskSize, text: isNaN(root.diskSize) ? "--" : `${Math.round(root.diskUsed / root.diskSize * 100)}%` })
+            t.push({ key: "disk", icon: "hard_drive", label: "Disk", value: isNaN(root.diskSize) ? 0 : root.diskUsed / root.diskSize, text: isNaN(root.diskSize) ? "--" : `${Math.round(root.diskUsed / root.diskSize * 100)}%` })
         return t
+    }
+
+    // The theme's rows: name and value over a meter.
+    ColumnLayout {
+        anchors.fill: parent
+        visible: root.dressed
+        spacing: 8
+        Repeater {
+            model: root.dressed ? root.tiles : []
+            ColumnLayout {
+                id: row
+                required property var modelData
+                readonly property var d: root.dressing
+                Layout.fillWidth: true
+                spacing: 4
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: {
+                            const w = row.d.labels[row.modelData.key ?? ""] ?? row.modelData.label
+                            return row.d.labelCase === "upper" ? w.toUpperCase() : row.d.labelCase === "lower" ? w.toLowerCase() : w
+                        }
+                        elide: Text.ElideRight
+                        font.family: row.d.ui; font.pixelSize: 12; font.weight: row.d.weight
+                        font.letterSpacing: Math.min(row.d.labelSpacing, 3)
+                        color: Qt.rgba(Appearance.colors.colOnLayer1.r, Appearance.colors.colOnLayer1.g, Appearance.colors.colOnLayer1.b, 0.78)
+                    }
+                    Text { text: row.modelData.text; font.family: row.d.mono; font.pixelSize: 12; font.weight: Font.Medium; color: Appearance.colors.colOnLayer1 }
+                }
+                DressedBar {
+                    Layout.fillWidth: true
+                    kind: row.d.bar
+                    value: row.modelData.value
+                    accent: row.d.accent; accent2: row.d.accent2; mono: row.d.mono
+                }
+            }
+        }
+        Item { Layout.fillHeight: true }
     }
 
     GridLayout {
         anchors.fill: parent
+        visible: !root.dressed
         // Never more columns than tiles, so the row spans the piece evenly.
         columns: Math.max(1, Math.min(root.tiles.length, Math.floor(root.width / 90)))
         rowSpacing: 8; columnSpacing: 8

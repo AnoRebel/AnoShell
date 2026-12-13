@@ -25,16 +25,7 @@ Singleton {
     // The theme's `bar` block in theme.json (his bar look: border, borderRole, borderAlpha), while
     // the bar part is on; absent, the dressing's own defaults.
     readonly property var _look: DesktopThemes.partOn("bar") ? (DesktopThemes.current?.bar ?? null) : null
-    function _role(name: string): color {
-        switch (name) {
-        case "accent2": return root.accent2
-        case "primary": return Appearance.m3colors.m3primary
-        case "tertiary": return Appearance.m3colors.m3tertiary
-        case "secondary": return Appearance.m3colors.m3secondary
-        case "on_surface": return Appearance.m3colors.m3onSurface
-        default: return root.accent
-        }
-    }
+    function _role(name: string): color { return DesktopThemes.roleColor(name) }
     function _alpha(c: color, a: real): color { return Qt.rgba(c.r, c.g, c.b, a) }
     // The tag's hairline: the theme's (border 1: its role at its alpha), else his per-look defaults
     // (HUD's faint on-surface, Mainframe's accent .45, Neon Noir's lit accent .8).
@@ -50,6 +41,9 @@ Singleton {
 
     function outline(w: real, h: real, inset: real): var { return Geo.outline(root.kind, w, h, root.cut, inset) }
     function markPath(w: real, h: real, inset: real): var { return Geo.mark(root.kind, w, h, root.cut, inset) }
+    // The same shapes for a `kind` of the caller's (widget frames and art: DressedTag with its own kind and cut).
+    function outlineOf(kind: string, w: real, h: real, cut: real, inset: real): var { return Geo.outline(kind, w, h, cut, inset) }
+    function markOf(kind: string, w: real, h: real, cut: real, inset: real): var { return Geo.mark(kind, w, h, cut, inset) }
     // { w, h, rotation } of a pip, or null with no dressing.
     function pip(occupied: bool, vertical: bool): var { return Geo.pip(root.kind, occupied, vertical) }
 }

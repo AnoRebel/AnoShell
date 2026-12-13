@@ -13,6 +13,9 @@ Item {
     id: root
     property var ctx
     property var settings: ({})
+    // The desktop theme's widget dressing (modules/pieces/PieceHost), null: none. It sets the lines' type and wording.
+    property var dressing: null
+    readonly property string face: root.dressing?.font ?? ""
 
     ServiceLease { service: LyricsService; name: "lyricsPiece"; active: root.ctx?.live ?? false }
 
@@ -62,7 +65,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     text: !root.lyricsOn ? "Lyrics are off (Settings → Services → Lyrics)"
-                        : !root.hasPlayer ? "Nothing playing"
+                        : !root.hasPlayer ? (root.dressing?.labels.musicIdle ?? "Nothing playing")
                         : LyricsService.pending ? "Looking for lyrics…"
                         : "No lyrics for this track"
                     color: Appearance.colors.colSubtext
@@ -96,6 +99,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     text: line.lyricLine || "♪"
+                    font.family: root.face || line.defaultFont
                     font.pixelSize: line.current ? root.lineSize : root.lineSize * 0.78
                     font.weight: line.current ? Font.DemiBold : Font.Normal
                     color: line.current ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1

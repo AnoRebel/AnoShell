@@ -18,6 +18,14 @@ import qs.services
  * it stops at the last size that fits), removed, or have its settings
  * opened. While it moves, a shape shows where it will land and the
  * neighbours it would push move there. Right-click enters edit mode.
+ *
+ * A piece whose manifest has `dressing` (clock, media, system, lyrics; `frame: false` in it keeps
+ * the card as the Look has it, for the clock and lyrics, which his themes set bare) is handed
+ * the active desktop theme's widget dressing (services/DesktopThemes.qml
+ * `dressing`: frame, bar, art, fonts, label style and wording) as its
+ * `dressing` property, null while no theme or its Dressing part is on, and then
+ * looks exactly as it always did. The host draws the frame (chamfer, console
+ * or neon) in the card's place, with the piece's title in it.
  */
 Item {
     id: host
@@ -38,6 +46,26 @@ Item {
         const s = {}
         for (const d of host.entry?.settings ?? []) if (d.key) s[d.key] = d.default
         return Object.assign(s, host.placed?.settings ?? {})
+    }
+
+    // The theme's widget dressing, for the pieces that take it (null: none, the piece as always).
+    readonly property var dressing: host.entry?.dressing ? DesktopThemes.dressing : null
+    // The frame it puts the card in (only for a piece that has a card, and takes it: dressing.frame isn't false).
+    readonly property string dressFrame: host.dressing && host.entry.frame && host.entry.dressing.frame !== false ? host.dressing.frame : ""
+    readonly property string dressTitle: {
+        const t = host.entry?.dressing?.title
+        return host.dressFrame && t ? (host.dressing.labels[t] ?? host.entry.dressing.fallback ?? "") : ""
+    }
+    // Room the frame takes above the piece: the console's tab straddles its top edge, the title sits in the others.
+    readonly property real dressTop: host.dressFrame === "console" ? 10 : host.dressFrame && host.dressTitle ? titleText.implicitHeight + 8 : 0
+
+    Component.onCompleted: Pieces.hosts[host.placed.uid] = host
+    Component.onDestruction: if (Pieces.hosts[host.placed.uid] === host) delete Pieces.hosts[host.placed.uid]
+    // Rig tests (pieces dressed): the dressing as the host and its piece have it.
+    function report(): var {
+        const d = loader.item?.dressing
+        return { id: host.placed.id, frame: host.dressFrame, title: host.dressTitle, dressing: host.dressing ? { bar: host.dressing.bar, art: host.dressing.art, font: host.dressing.font, labelCase: host.dressing.labelCase } : null,
+                 piece: d === undefined ? "none" : d ? d.font : null }
     }
 
     // While dragging or resizing: the offset from the placed cell geometry.
@@ -106,23 +134,83 @@ Item {
     // The card, in the active look's material (fill or glass, stroke, texture).
     SurfaceMaterial {
         anchors.fill: parent
-        visible: !host.entry || host.entry.frame || loader.status !== Loader.Ready
+        visible: (!host.entry || host.entry.frame || loader.status !== Loader.Ready) && !host.dressFrame
         surface: "piece"
         radius: Appearance.rounding.large
         color: Appearance.colors.colLayer1
         textColor: Appearance.colors.colOnLayer1
     }
 
+    // The theme's frame (HUD chamfer, Terminal console, Neon Noir neon), his WidgetFrame.
+    DressedTag {
+        anchors.fill: parent
+        anchors.topMargin: host.dressFrame === "console" ? 10 : 0
+        visible: host.dressFrame === "chamfer" || host.dressFrame === "neon"
+        kind: host.dressFrame === "chamfer" || host.dressFrame === "neon" ? host.dressFrame : ""
+        cut: host.dressFrame === "neon" ? 18 : 14
+        fill: host.dressFrame === "neon" ? Qt.rgba(Appearance.m3colors.m3background.r * 0.65, Appearance.m3colors.m3background.g * 0.65, Appearance.m3colors.m3background.b * 0.65, 0.8)
+            : Qt.rgba(Appearance.m3colors.m3background.r, Appearance.m3colors.m3background.g, Appearance.m3colors.m3background.b, 0.68)
+        line: host.dressFrame === "neon" ? (host.dressing?.accent ?? "transparent") : Qt.rgba(host.dressing?.accent.r ?? 0, host.dressing?.accent.g ?? 0, host.dressing?.accent.b ?? 0, 0.35)
+        mark: (host.dressFrame === "neon" ? host.dressing?.accent2 : host.dressing?.accent) ?? "transparent"
+        glow: host.dressing?.accent ?? "transparent"
+    }
+    Rectangle {
+        // Neon Noir's tab on the frame's left edge.
+        visible: host.dressFrame === "neon"
+        x: 1; y: (host.dressing?.pad ?? 0) - 2; width: 3; height: 24
+        color: host.dressing?.accent ?? "transparent"
+    }
+    Rectangle {
+        // Terminal's console box, its title on a tab over the top edge.
+        visible: host.dressFrame === "console"
+        anchors.fill: parent
+        anchors.topMargin: 10
+        color: Qt.rgba(Appearance.m3colors.m3background.r, Appearance.m3colors.m3background.g, Appearance.m3colors.m3background.b, 0.8)
+        border.width: 1
+        border.color: Qt.rgba(host.dressing?.accent.r ?? 0, host.dressing?.accent.g ?? 0, host.dressing?.accent.b ?? 0, 0.45)
+        Rectangle {
+            x: 16; y: -10
+            visible: host.dressTitle.length > 0
+            width: tabText.implicitWidth + 18; height: 20
+            color: Appearance.m3colors.m3background
+            border.width: 1
+            border.color: parent.border.color
+            Text {
+                id: tabText
+                anchors.centerIn: parent
+                text: host.dressTitle
+                font.family: host.dressing?.mono ?? ""
+                font.pixelSize: 12
+                font.weight: Font.Medium
+                color: host.dressing?.accent ?? "transparent"
+            }
+        }
+    }
+    Text {
+        id: titleText
+        x: (host.dressing?.pad ?? 0) + (host.dressFrame === "neon" ? 4 : 0)
+        y: host.dressing?.pad ?? 0
+        visible: host.dressTitle.length > 0 && host.dressFrame !== "console"
+        text: (host.dressFrame === "chamfer" ? "▸ " : "") + (host.dressing?.labelCase === "upper" ? host.dressTitle.toUpperCase() : host.dressing?.labelCase === "lower" ? host.dressTitle.toLowerCase() : host.dressTitle)
+        font.family: host.dressing?.ui ?? ""
+        font.pixelSize: host.dressFrame === "neon" ? 15 : 11
+        font.weight: host.dressFrame === "chamfer" ? Font.Bold : host.dressFrame === "neon" ? Font.Normal : Font.Medium
+        font.letterSpacing: host.dressing?.labelSpacing ?? 0
+        color: host.dressing?.labelColor ?? "transparent"
+    }
+
     Loader {
         id: loader
         anchors.fill: parent
-        anchors.margins: host.entry?.frame === false ? 0 : 12
+        anchors.margins: host.dressFrame ? host.dressing.pad : host.entry?.frame === false ? 0 : 12
+        anchors.topMargin: host.dressFrame ? host.dressing.pad + host.dressTop : (host.entry?.frame === false ? 0 : 12)
         asynchronous: true
         active: host.problems.length === 0
         source: host.problems.length === 0 ? host.entry.url : ""
         onLoaded: {
             if (item.hasOwnProperty("ctx")) item.ctx = Qt.binding(() => host.ctx)
             if (item.hasOwnProperty("settings")) item.settings = Qt.binding(() => host.settings)
+            if (item.hasOwnProperty("dressing")) item.dressing = Qt.binding(() => host.dressing)
         }
     }
 

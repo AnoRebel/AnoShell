@@ -11,7 +11,8 @@
 # (a Layer.qml that doesn't compile) drops only the layer; the theme clock: placed by the theme with no
 # clock piece (pieces off, nothing saved), "Keep this clock" adds clock-faces at its spot, which then
 # shows the theme face; a theme naming a clock-faces face (test-theme-b: Terminal);
-# broken-theme is logged and counts as no theme; no QML warnings from the touched files.
+# widget dressing (frame, meter, art, wording and type reach the clock, media, system and lyrics pieces; none
+# with the Dressing part or the theme off); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
 # Run: bash scripts/dev/test-desktop-themes.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -21,7 +22,7 @@ RIG="${RIG:-$(mktemp -d)}"
 mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/desktop-themes,state,data,cache,run,home}
 chmod 700 "$RIG/run"
 ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
-for t in test-theme test-theme-b broken-theme broken-layer; do
+for t in test-theme test-theme-b test-theme-c broken-theme broken-layer; do
     rm -rf "$RIG/cfg/anoshell/desktop-themes/$t"
     cp -r "$ROOT/scripts/dev/fixtures/desktop-themes/$t" "$RIG/cfg/anoshell/desktop-themes/$t"
 done
@@ -279,6 +280,54 @@ cfg set desktopTheme.id '""'
 expect clock null "theme off: no theme clock"
 [[ "$(pc autoClock | jq -c '[.[]] | unique')" == '[null]' ]] || fail "theme off: auto clock $(pc autoClock)"
 echo "ok: test-theme-b's clock is clock-faces Terminal; none with the part or the theme off"
+
+# Widget dressing: the clock, media, system and lyrics pieces get the theme's dressing (the card's frame, meter, art
+# shape, type, wording) while the theme and its Dressing part are on; none with either off.
+dressed() { pc dressed | jq -c "$1" 2>/dev/null || echo "?"; }
+expect_dr() { # expect_dr <jq over pieces dressed> <json value> <what>: waits up to 4 s
+    local got
+    for _ in $(seq 80); do got=$(dressed "$1"); [[ "$got" == "$2" ]] && return 0; sleep 0.05; done
+    fail "$3: $1 is $got, expected $2"
+}
+cfg set desktopTheme.id '""'
+pc remove clock-faces >/dev/null
+for id in clock media system lyrics; do pc place "$id" 1 1 | grep -qE '^[a-z0-9-]+$' || fail "place $id"; done
+expect_dr 'map(.id)' '["clock","lyrics","media","system"]' "four pieces placed"
+expect_dr 'map(.dressing)' '[null,null,null,null]' "no theme: no dressing"
+expect_dr 'map(.frame)' '["","","",""]' "no theme: the cards as always"
+cfg set desktopTheme.id '"test-theme"'
+expect_dr 'map(select(.id=="media"))[0] | [.frame, .title, .dressing.bar, .dressing.art, .dressing.labelCase, .piece]' '["chamfer","Now playing","segments","chamfer","upper","monospace"]' "test-theme: media dressing"
+expect_dr 'map(select(.id=="system"))[0] | [.frame, .title, .piece]' '["chamfer","System status","monospace"]' "test-theme: system dressing"
+expect_dr 'map(select(.id=="clock" or .id=="lyrics")) | map([.frame, .piece])' '[["","monospace"],["","monospace"]]' "test-theme: clock and lyrics take type, keep their card"
+echo "ok: dressing reaches the pieces: chamfer frame, segments, its wording and type; clock and lyrics keep the card"
+cfg set desktopTheme.id '"test-theme-b"'
+expect_dr 'map(select(.id=="media"))[0] | [.frame, .title, .dressing.bar, .dressing.art]' '["neon","Now playing // 再生中","neon","neon"]' "test-theme-b: neon"
+cfg set desktopTheme.id '"test-theme-c"'
+expect_dr 'map(select(.id=="media"))[0] | [.frame, .title, .dressing.bar, .dressing.art, .dressing.labelCase]' '["console","~/music $ playerctl status","ascii","square","lower"]' "test-theme-c: console"
+echo "ok: neon and console dressing"
+cfg set desktopTheme.id '"test-theme"'
+expect_dr 'map(select(.id=="media"))[0].frame' '"chamfer"' "back on"
+cfg set desktopTheme.parts.dressing false
+expect_dr 'map(.dressing)' '[null,null,null,null]' "dressing part off"
+expect_dr 'map(.frame)' '["","","",""]' "dressing part off: the cards as always"
+expect_dr 'map(.piece)' '[null,null,null,null]' "dressing part off: pieces get none"
+cfg reset desktopTheme.parts.dressing
+expect_dr 'map(select(.id=="media"))[0].frame' '"chamfer"' "dressing part back on"
+cfg set desktopTheme.id '""'
+expect_dr 'map(.dressing)' '[null,null,null,null]' "theme off: no dressing"
+echo "ok: dressing off with its part and with the theme"
+# A value it doesn't know costs that field, not the theme; logged once.
+OFF=$(wc -l < "$RIG/qs.log")
+cp "$RIG/cfg/anoshell/desktop-themes/test-theme-c/theme.json" "$RIG/theme-c.good"
+TC="$RIG/cfg/anoshell/desktop-themes/test-theme-c/theme.json"
+jq '.dressing.frame = "sparkly"' "$RIG/theme-c.good" > "$TC.new" && mv "$TC.new" "$TC" # whole, never half-written
+cfg set desktopTheme.id '"test-theme-c"'
+expect_dr 'map(select(.id=="media"))[0] | [.frame, .dressing.bar]' '["","ascii"]' "unknown frame left out"
+for _ in $(seq 60); do tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -q 'test-theme-c: dressing frame "sparkly" is not understood' && break; sleep 0.05; done
+[[ "$(tail -n +$((OFF + 1)) "$RIG/qs.log" | grep -c 'test-theme-c: dressing frame "sparkly" is not understood')" == 1 ]] || fail "unknown frame not logged once"
+cp "$RIG/theme-c.good" "$TC.new" && mv "$TC.new" "$TC"
+cfg set desktopTheme.id '""'
+echo "ok: an unknown dressing value is left out and logged once"
 
 # A broken package is logged (each problem) and counts as no theme.
 OFF=$(wc -l < "$RIG/qs.log")

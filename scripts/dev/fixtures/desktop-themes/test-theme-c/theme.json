@@ -1,0 +1,10 @@
+{
+  "name": "Test Theme C",
+  "description": "scripts/dev/test-desktop-themes.sh: widget dressing only, the console frame with ascii meters and a hairline cover.",
+  "layer": "Layer.qml",
+  "dressing": {
+    "frame": "console", "bar": "ascii", "art": "square",
+    "font": "monospace", "weight": "normal", "labelCase": "lower", "labelSpacing": 0.5, "labelRole": "primary", "pad": 16,
+    "labels": { "music": "~/music $ playerctl status", "musicIdle": "no players found", "sysmon": "~ $ top -b -n1", "cpu": "cpu", "ram": "mem", "temp": "tmp", "disk": "dsk" }
+  }
+}

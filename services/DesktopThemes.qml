@@ -99,6 +99,18 @@ Singleton {
     })
     readonly property color accent: root._toned.accent
     readonly property color accent2: root._toned.accent2
+    // A colour role by name (theme.json bar.borderRole, dressing.labelRole): the toned accents or the palette's.
+    function roleColor(name: string): color {
+        switch (name) {
+        case "accent2": return root.accent2
+        case "primary": return Appearance.m3colors.m3primary
+        case "tertiary": return Appearance.m3colors.m3tertiary
+        case "secondary": return Appearance.m3colors.m3secondary
+        case "on_surface": return Appearance.m3colors.m3onSurface
+        case "on_surface_variant": return Appearance.m3colors.m3onSurfaceVariant
+        default: return root.accent
+        }
+    }
 
     // The desktop layer's QML (modules/background/ShellBackground.qml draws it) while the theme
     // and its Layer part are on, once it compiled; "" otherwise. A layer that doesn't compile
@@ -136,6 +148,45 @@ Singleton {
     readonly property string _badClock: root._clock.bad
     on_BadClockChanged: if (root._badClock) console.warn(`[desktopTheme] ${root._badClock}: clock needs a clock-faces "face" or a .qml "file"; no theme clock`)
 
+    // Widget dressing while the theme and its Dressing part are on, else null: theme.json `dressing`
+    // (his WidgetStyle entry), read by the pieces that take it (PieceHost.dressing). Values it
+    // doesn't know are dropped (logged once), so a typo costs one field, not the theme.
+    //   frame chamfer | console | neon     bar segments | ascii | neon     art chamfer | square | neon
+    //   font, display, mono, ui (families), weight light | normal | medium | demibold | bold,
+    //   labelCase upper | lower | none, labelSpacing (px), labelRole (a colour role), pad (px),
+    //   labels { music, musicIdle, sysmon, cpu, ram, temp, disk } (wording)
+    readonly property var dressing: root._dressing.value
+    readonly property var _dressing: {
+        const e = root._entry
+        const d = root.partOn("dressing") && e ? e.manifest.dressing : undefined
+        if (d === undefined || d === null) return { value: null, bad: "" }
+        if (typeof d !== "object" || Array.isArray(d)) return { value: null, bad: "must be an object" }
+        const bad = []
+        const pick = (k, allowed) => {
+            const v = d[k]
+            if (v === undefined || v === "") return ""
+            if (allowed.includes(v)) return v
+            bad.push(`${k} "${v}" is not understood`); return ""
+        }
+        const fam = k => typeof d[k] === "string" ? d[k] : ""
+        const num = (k, lo, hi, def) => Number.isFinite(d[k]) ? Math.max(lo, Math.min(hi, d[k])) : def
+        const weights = { light: Font.Light, normal: Font.Normal, medium: Font.Medium, demibold: Font.DemiBold, bold: Font.Bold }
+        const labels = {}
+        for (const k in (d.labels ?? {})) if (typeof d.labels[k] === "string") labels[k] = d.labels[k]
+        const font = fam("font")
+        const value = {
+            frame: pick("frame", ["chamfer", "console", "neon"]), bar: pick("bar", ["segments", "ascii", "neon"]),
+            art: pick("art", ["chamfer", "square", "neon"]),
+            font, display: fam("display") || font, mono: fam("mono") || font, ui: fam("ui") || font,
+            weight: weights[d.weight] ?? Font.Normal, labelCase: pick("labelCase", ["upper", "lower", "none"]) || "none",
+            labelSpacing: num("labelSpacing", 0, 8, 0), labelColor: root.roleColor(d.labelRole ?? "accent"),
+            pad: num("pad", 6, 32, 16), labels, accent: root.accent, accent2: root.accent2
+        }
+        return { value, bad: bad.join(", ") }
+    }
+    readonly property string _badDressing: root._dressing.bad
+    on_BadDressingChanged: if (root._badDressing) console.warn(`[desktopTheme] ${root.selected}: dressing ${root._badDressing}; left out`)
+
     // undefined when the theme doesn't set `key`.
     function override(key: string): var { return root.overrides[key] }
     // The theme's name when it sets `key`, else "".
@@ -153,7 +204,7 @@ Singleton {
                 selected: root.selected, active: root.active, errors: root._errors, overrides: root.overrides,
                 windowRounding: Appearance.rounding.windowRounding, barFont: Appearance.font.forLevel("bar"), barDressing: BarDressing.kind,
                 lockScreen: LockScreens.selected, powerMenu: PowerMenus.selected,
-                layerUrl: root.layerUrl, clock: root.clock, gameHolds: Game._holds,
+                layerUrl: root.layerUrl, clock: root.clock, dressing: root.dressing, gameHolds: Game._holds,
                 radiusScale: Looks.current.shape?.radiusScale ?? 1,
                 accent: root._toned.accent, accent2: root._toned.accent2, palette: {
                     primary: root._hex(Appearance.m3colors.m3primary), tertiary: root._hex(Appearance.m3colors.m3tertiary),

@@ -54,7 +54,8 @@ active theme's layer is created.
 | `tone` | how the theme's accents come from the palette |
 | `screenEffect` | `{ "template": "screen.frag.in", "subtle": "<what it does>", "strong": "<what it does>" }`: a GLSL screen shader (compositors with a screen shader: Hyprland) in the theme's folder. While the theme and its `effect` part are on and `desktopTheme.screenEffect` isn't `off`, it takes the place of your screen filter, which comes back after. `@ACCENT@` and `@ACCENT2@` (the toned accents, as `r, g, b`), `@STRENGTH@` (1.0, strong 1.8), `@STRONG@` and `@SCANLINES@` (0.0, strong 1.0) are filled in and the result is written to `~/.cache/anoshell/desktop-theme-<hash>.frag` (a template that can't be read, or a bake that fails, is logged and your filter stays on) |
 | `bar` | the bar dressing's hairline, as his bar looks have it: `{ "border": 1, "borderRole": "primary" \| "tertiary" \| "accent" \| "accent2" \| "secondary" \| "on_surface", "borderAlpha": 0.45 }`; absent, each dressing's own default |
-| `window`, `dressing` | window styling and widget dressing |
+| `window` | window styling |
+| `dressing` | widget dressing: how the clock, media, system and lyrics pieces look (below) |
 | `launcherFace` | reserved |
 | `credits` | who made it, licence |
 
@@ -70,6 +71,37 @@ glow, bar pips). A theme sets it under `overrides.bar` (the `bar` part); you can
 (Settings, Bar, Tag shape). Every module on the bar is a tag of its own, as in his themes (classic, left and
 pill bars; in the connected frame, the modules inside it). The hairline and the cut's mark take the
 theme's accents.
+
+## Widget dressing (`dressing`)
+
+While the theme and its **Dressing** part are on, the pieces that take it (clock, media, system
+and lyrics) wear the theme's frame, meter, cover shape, type and wording, from dhrruvsharma's
+desktop widgets. With none on, they look exactly as they always did (the `dressing` part off, or no
+theme, is "none").
+
+```json
+"dressing": { "frame": "chamfer", "bar": "segments", "art": "chamfer",
+              "font": "JetBrainsMono Nerd Font", "display": "Orbitron", "mono": "JetBrainsMono Nerd Font",
+              "weight": "medium", "labelCase": "upper", "labelSpacing": 3.5, "labelRole": "primary", "pad": 18,
+              "labels": { "music": "Now playing", "musicIdle": "No signal", "sysmon": "System status",
+                          "cpu": "CPU", "ram": "MEM", "temp": "TEMP", "disk": "DISK" } }
+```
+
+| Field | Meaning |
+|---|---|
+| `frame` | the card of the media and system pieces: `chamfer` (HUD: top-left and bottom-right cut, an accent tick, its title with a `▸`), `console` (Terminal: a box with its title on a tab over the top edge) or `neon` (Neon Noir: top-right cut, lit line, a tab on the left edge); absent, your Look's card |
+| `bar` | the media piece's progress and the system piece's meters: `segments` (20 blocks), `ascii` (`[####····]`) or `neon` (a lit tube with a tip in the second accent); absent, the system piece keeps its rings |
+| `art` | the media piece's cover: `chamfer`, `square` (a hairline box) or `neon` (cut, with the frame twice more in each neon); the media piece then shows the cover and its own controls in the theme's style |
+| `font`, `display`, `mono`, `ui` | families: titles, meters and the lyrics' lines, the clock's digits (`display`), the numbers and `[prev]` buttons (`mono`), the labels (`ui`); each falls back to `font` |
+| `weight` | `light`, `normal`, `medium`, `demibold` or `bold` |
+| `labelCase`, `labelSpacing`, `labelRole` | the labels' case (`upper`, `lower`, `none`), letter spacing (px) and colour role (the palette's, plus `accent` and `accent2`) |
+| `pad` | the frame's inner margin (px; default 16) |
+| `labels` | wording: `music` / `musicIdle` (the media piece's title and its empty state, also the lyrics'), `sysmon`, `cpu`, `ram`, `temp`, `disk` |
+
+The clock and lyrics pieces keep their card and take only the type. A value the dressing doesn't
+know (a frame called `sparkly`) is logged once and that field is left out; the rest of the theme
+and of the dressing stay on. A piece you write takes the dressing with `dressing` in its
+manifest ([pieces](pieces.md)).
 
 A `theme.json` that isn't valid JSON, has no `name`, or whose `overrides` isn't
 an object of objects, or that sets a key that isn't a setting or with a value of the wrong

@@ -23,7 +23,8 @@ import "piecesArrange.js" as Arrange
  * so an edited piece is compiled afresh.
  *
  * Manifest: { id, name, description, author, version, entry ("main.qml"),
- * size: { w, h } in grid cells, minSize?: { w, h }, frame (true: the host
+ * size: { w, h } in grid cells, minSize?: { w, h }, dressing?: { title?, fallback? } (takes the
+ * desktop theme's widget dressing, the title being its `labels` key and its default wording), frame (true: the host
  * draws the card), settings: [{ key, type: bool|int|real|string|choice,
  * label, default, options? }] }.
  *
@@ -76,7 +77,8 @@ Singleton {
         const e = {
             id: dirId, name: str(m?.name) || dirId, description: str(m?.description), author: str(m?.author),
             version: str(m?.version), entry: str(m?.entry) || "main.qml", size, minSize: cells(m?.minSize, { w: 1, h: 1 }),
-            frame: m?.frame !== false, settings: Array.isArray(m?.settings) ? m.settings : [],
+            frame: m?.frame !== false, dressing: m?.dressing && typeof m.dressing === "object" ? m.dressing : null,
+            settings: Array.isArray(m?.settings) ? m.settings : [],
             source, dir, url: `file://${dir}/${str(m?.entry) || "main.qml"}?r=${root._rev}`, errors
         }
         const all = Object.assign({}, source === "user" ? root._user : root._bundled)
@@ -333,6 +335,9 @@ Singleton {
     // Page switching with the slide (the layers listen), for the IPC below.
     signal pageRequest(string screenName, int delta)
 
+    // The placed pieces' hosts on screen, by uid (PieceHost registers itself; plain, not bound to).
+    property var hosts: ({})
+
     IpcHandler {
         target: "pieces"
         function list(): string {
@@ -384,6 +389,8 @@ Singleton {
         }
         function grid(): string { return JSON.stringify({ focused: CompositorService.focusedMonitorName, grids: root.grids }) }
         // The theme clock's placement per screen (null: none there).
+        // What each placed piece got of the theme's widget dressing (rig tests).
+        function dressed(): string { return JSON.stringify(Object.values(root.hosts).map(h => h.report()).sort((a, b) => a.id.localeCompare(b.id))) }
         function autoClock(): string {
             const out = {}
             for (const s in root.grids) out[s] = root.autoClock(s, root.grids[s].cols, root.grids[s].rows)

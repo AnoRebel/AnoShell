@@ -11,6 +11,8 @@ Item {
     id: root
     property var ctx
     property var settings: ({})
+    // The desktop theme's widget dressing (modules/pieces/PieceHost), null: none. Your face's type becomes the theme's.
+    property var dressing: null
     readonly property bool seconds: !themed.shown && (root.settings?.seconds ?? false)
 
     property date now: new Date()
@@ -42,12 +44,14 @@ Item {
                     text: Qt.formatTime(root.now, root.seconds ? "hh:mm:ss" : (Config.options?.time?.format ?? "hh:mm"))
                     font.pixelSize: Math.min(root.height * 0.5, root.width / (root.seconds ? 5.2 : 3.4))
                     font.weight: Font.Light
+                    font.family: root.dressing?.display || defaultFont
                     color: Appearance.colors.colOnLayer1
                 }
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
                     text: Qt.formatDate(root.now, "dddd d MMMM")
                     font.pixelSize: Math.max(10, Math.min(root.height * 0.12, root.width / 11))
+                    font.family: root.dressing?.font || defaultFont
                     color: Appearance.colors.colSubtext
                 }
             }
