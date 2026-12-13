@@ -63,8 +63,8 @@ Singleton {
     // Cache directories for media
     property string favicons: FileUtils.trimFileProtocol(`${root.cache}/anoshell/media/favicons`)
     property string coverArt: FileUtils.trimFileProtocol(`${root.cache}/anoshell/media/coverart`)
-    // The active desktop theme's baked screen shader (services/ScreenFilters.qml)
-    property string desktopThemeShader: FileUtils.trimFileProtocol(`${root.genericCache}/anoshell/desktop-theme.frag`)
+    // Where the active desktop theme's baked screen shader goes (desktop-theme-<hash>.frag, services/ScreenFilters.qml)
+    property string desktopThemeShaderDir: FileUtils.trimFileProtocol(`${root.genericCache}/anoshell`)
     property string tempImages: "/tmp/quickshell-anoshell/media/images"
     property string screenshotTemp: "/tmp/quickshell-anoshell/media/screenshot"
 

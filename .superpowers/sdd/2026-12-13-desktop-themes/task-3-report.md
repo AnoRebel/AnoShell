@@ -16,3 +16,8 @@
 - Clearing on shell exit is anod's job; not testable in the rig (no anod), the script says so.
 - Enabling anti-flashbang while the theme effect is on replaces the shader; disabling it doesn't bring the theme effect back until the next change.
 - nested rig needs a short RIG path (unix socket length); default mktemp is fine, long scratch dirs are not.
+
+## Fix report (review T3)
+- RED first: added fixtures (test-theme-b own template, broken-effect theme with a missing template) and tests (broken template at start, A->B, B->broken, palette change). `RIG=/tmp/anofx bash scripts/dev/test-desktop-theme-effect.sh` failed with: `FAIL: B -> broken template: B's shader left behind: screen shader is ".../desktop-theme.frag", expected ".../grayscale.glsl"`.
+- Fix (services/ScreenFilters.qml): `_tplFailed` / `_bakeFailedFor` + `_useTheme` (baked ready and not failed); `_target` is the user's filter until the bake is ready (no startup flash) and after any failure, logged once per failure; template names with `..` or `/` rejected; non-zero bake exit falls back; `_apply()` re-run when anti-flashbang turns off. Bake path is now `desktop-theme-<md5 of text>.frag` (Directories.desktopThemeShaderDir); older bakes are swept after the new one is applied. Reason: grim does not show the screen shader, so same-path reload by Hyprland could not be verified; a changed path avoids relying on it.
+- GREEN: test-desktop-theme-effect.sh PASS (startup with broken template, subtle/strong, restores, filter-behind, A->B + B->broken, anti-flashbang round trip, palette re-bake to new path with old removed); test-desktop-themes.sh PASS. No Hyprland/sway/qs of mine left; nested socket dir removed.

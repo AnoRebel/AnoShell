@@ -1,5 +1,7 @@
 #version 320 es
-// Rig fixture for the screen effect: scripts/dev/test-desktop-theme-effect.sh.
+// Rig fixture for the screen effect: scripts/dev/test-desktop-theme-effect.sh. Paints the whole
+// screen in the accent, so a screenshot shows which bake is live.
+// theme A
 precision highp float;
 
 in vec2 v_texcoord;
@@ -14,7 +16,6 @@ const float scanlines = @SCANLINES@;
 
 void main() {
     vec4 c = texture(tex, v_texcoord);
-    c.rgb += (accent + accent2) * 0.02 * strength;
-    c.rgb *= 1.0 - scanlines * 0.07 * step(2.0, mod(gl_FragCoord.y, 3.0));
-    fragColor = vec4(clamp(c.rgb, 0.0, 1.0), c.a);
+    vec3 o = mix(c.rgb, accent, 1.0) + (accent2 + vec3(strength + strong + scanlines)) * 0.0;
+    fragColor = vec4(clamp(o, 0.0, 1.0), c.a);
 }

@@ -165,7 +165,7 @@ cfg set desktopTheme.id '"test-theme"'
 sf() { qs ipc --pid "$QS" call screenFilter status | jq -c ".$1"; }
 for _ in $(seq 60); do [[ "$(sf themeEffectUnavailable)" == true ]] && break; sleep 0.05; done
 [[ "$(sf themeEffectUnavailable)" == true && "$(sf themeEffectActive)" == false ]] || fail "screen effect on sway: $(qs ipc --pid "$QS" call screenFilter status)"
-[[ ! -e "$RIG/cache/anoshell/desktop-theme.frag" ]] || fail "screen effect on sway: a shader was baked"
+[[ -z "$(ls "$RIG"/cache/anoshell/desktop-theme-*.frag 2>/dev/null)" ]] || fail "screen effect on sway: a shader was baked"
 echo "ok: screen effect without a compositor screen shader: unavailable, nothing applied"
 
 # A broken package is logged (each problem) and counts as no theme.
