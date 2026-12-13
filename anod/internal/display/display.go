@@ -282,22 +282,21 @@ type Service struct {
 	// Scrolling returns scrolling.* (cleaned), nil when nothing is set.
 	Scrolling   func() *Scrolling
 	Effects     func() *Effects                         // cursor.warp, niri.xray, appearance.radius, the desktop theme
-	ThemeBase   string                                  // $XDG_STATE_HOME/anoshell/hypr-theme-base.lua (hyprThemeBase)
+	ThemeBase   string                                  // what the compositor had before a desktop theme (themeBase), $XDG_STATE_HOME/anoshell/theme-base.<compositor>
 	GtkSettings []string                                // gtk-3.0/4.0 settings.ini (only existing keys are updated)
 	Exec        func(name string, args ...string) error // runs hyprctl/gsettings (tests swap it)
 
-	mu         sync.Mutex
-	cursor     *Cursor    // set by SetCursor before the config catches up
-	keyboard   *Keyboard  // set by SetKeyboard, likewise
-	scrolled   *Scrolling // what RefreshScrolling last applied live (Hyprland)
-	liveMu     sync.Mutex // RefreshEffects' live part
-	swayThemed bool       // a desktop theme's border colours are live on sway (under liveMu)
-	gen        int        // bumped per pending change, so an old timer can't revert a newer one
-	lastFP     string     // monitor set last seen by OutputsChanged
-	previous   []Output
-	pending    []Output
-	timer      *time.Timer
-	until      time.Time
+	mu       sync.Mutex
+	cursor   *Cursor    // set by SetCursor before the config catches up
+	keyboard *Keyboard  // set by SetKeyboard, likewise
+	scrolled *Scrolling // what RefreshScrolling last applied live (Hyprland)
+	liveMu   sync.Mutex // RefreshEffects' live part
+	gen      int        // bumped per pending change, so an old timer can't revert a newer one
+	lastFP   string     // monitor set last seen by OutputsChanged
+	previous []Output
+	pending  []Output
+	timer    *time.Timer
+	until    time.Time
 }
 
 // Pending is the change waiting for confirmation, if any.

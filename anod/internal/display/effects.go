@@ -18,12 +18,12 @@ type Effects struct {
 	Rounding *int
 	// The desktop theme's window styling (desktopTheme.*, its Windows part); nil: none.
 	Theme *WindowTheme
+	// Themed: a desktop theme changes what the compositor shows (its Windows
+	// or Corners part is on), so what it had before is kept to put back.
+	Themed bool
 }
 
 func (e *Effects) rounding() int {
-	if e != nil && e.Theme != nil && e.Theme.Rounding != nil {
-		return *e.Theme.Rounding
-	}
 	if e == nil || e.Rounding == nil {
 		return -1
 	}
@@ -74,35 +74,53 @@ func niriEffects(e *Effects) string {
 
 // RefreshEffects rewrites the managed file (niri reloads it itself) and sets
 // it live: on Hyprland cursor:no_warps, rounding and the desktop theme's window
-// styling (what it had before the theme first, see hyprThemeBase); on sway the
-// theme's border colours.
-func (s *Service) RefreshEffects() error {
-	if err := s.Refresh(); err != nil {
-		return err
+// styling, on sway and Umbriel the theme's. What Hyprland and sway had before a
+// theme is kept (themeBase) and put back when it goes or another comes.
+func (s *Service) RefreshEffects() error { return s.refreshEffects(false) }
+
+// StartEffects is RefreshEffects at anod's start: the file from the settings,
+// and live only what a theme changes or left behind (cursor:no_warps and the
+// rounding are the compositor config's own until the user changes them).
+func (s *Service) StartEffects() error { return s.refreshEffects(true) }
+
+func (s *Service) refreshEffects(start bool) error {
+	// One at a time (IPC, a new palette, the start): the file and the live
+	// state from the same settings, and a snapshot never of a theme half applied.
+	s.liveMu.Lock()
+	defer s.liveMu.Unlock()
+	if s.Backend.Name() != "umbriel" { // no managed file there
+		if err := s.Refresh(); err != nil {
+			return err
+		}
 	}
 	if s.Effects == nil {
 		return nil
 	}
-	// One at a time (IPC, a new palette, the start): a theme's snapshot must
-	// not catch another refresh's theme half applied.
-	s.liveMu.Lock()
-	defer s.liveMu.Unlock()
 	e := s.Effects()
+	themed := e != nil && e.Themed
 	switch s.Backend.Name() {
 	case "hyprland":
-		var theme *WindowTheme
-		if e != nil {
-			theme = e.Theme
+		base := s.themeBase(themed, s.hyprSnapshot)
+		live := hyprWarpLive(e)
+		switch {
+		case themed && base == "": // couldn't keep what to put back: the theme waits for the next reload (the file has it)
+			s.logf("theme: not applied live (no snapshot to undo it); it applies on the next config reload")
+			if start || e == nil {
+				return nil
+			}
+			live = hyprWarpLive(&Effects{Warp: e.Warp, Xray: e.Xray})
+		case start && !themed && base == "":
+			return nil
+		case start:
+			live = hyprEffects(e)
 		}
-		base := s.hyprThemeBase(theme != nil)
-		lua := base + hyprWarpLive(e)
-		if lua == "" {
+		if base+live == "" {
 			return nil
 		}
-		if err := s.exec("hyprctl", "eval", lua); err != nil {
+		if err := s.exec("hyprctl", "eval", base+live); err != nil {
 			return err
 		}
-		if theme == nil && base != "" {
+		if !themed && base != "" {
 			os.Remove(s.ThemeBase)
 		}
 	case "sway":
@@ -110,15 +128,31 @@ func (s *Service) RefreshEffects() error {
 		if e != nil {
 			lines = swayTheme(e.Theme)
 		}
-		themed := lines != ""
-		if !themed { // no theme: put back the config's colours, once
-			if !s.swayThemed {
+		base := s.themeBase(lines != "", s.swayBase)
+		if lines == "" { // no theme: the config's colours back, once
+			if base == "" {
 				return nil
 			}
-			lines = s.swayBase()
+			lines = base
 		}
-		s.swayThemed = themed
-		return s.exec("swaymsg", strings.ReplaceAll(strings.TrimSpace(lines), "\n", "; "))
+		if err := s.exec("swaymsg", strings.ReplaceAll(strings.TrimSpace(lines), "\n", "; ")); err != nil {
+			return err
+		}
+		if lines == base {
+			os.Remove(s.ThemeBase)
+		}
+	case "umbriel":
+		// Runtime overrides: set what the theme sets, unset the rest (the
+		// config's own values again). They end with umbriel; anod sets them at its start.
+		for _, kv := range umbrielTheme(e) {
+			if kv[1] != "" {
+				if err := s.exec("umbriel", "config", "set", kv[0], kv[1]); err != nil {
+					return err
+				}
+			} else {
+				s.exec("umbriel", "config", "unset", kv[0]) // not overridden: nothing to drop
+			}
+		}
 	}
 	return nil
 }

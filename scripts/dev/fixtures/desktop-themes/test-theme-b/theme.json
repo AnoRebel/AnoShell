@@ -1,7 +1,8 @@
 {
   "name": "Test Theme B",
-  "description": "scripts/dev/test-desktop-themes.sh: the second theme for a direct switch: 4 px panels, the terminal lock screen and power menu, no fonts, the neon tone.",
+  "description": "scripts/dev/test-desktop-themes.sh: the second theme for a direct switch: 4 px panels, the terminal lock screen and power menu, no fonts, the neon tone, 3 px windows (window.rounding, the Corners part).",
   "tone": "neon",
+  "window": { "rounding": 3 },
   "layer": "Layer.qml",
   "lockscreen": "terminal",
   "powermenu": "terminal",

@@ -68,10 +68,11 @@ theme counts as off. So is a `desktopTheme.id` with no package of that id.
 
 anod writes the theme's window styling into its managed compositor file
 (`~/.config/hypr/ano-managed.lua`, `niri/ano-managed.kdl`,
-`sway/ano-managed.conf`, `mango/ano-managed.conf`) while the theme and its
-**Windows** part are on, rewrites it when `desktopTheme.*` or the palette
-changes, and writes it from your settings when it starts, so turning a theme
-off, a crash or a reboot leaves nothing of it behind.
+`sway/ano-managed.conf`, `mango/ano-managed.conf`; Umbriel takes runtime
+overrides) while the theme and its **Windows** part are on, rewrites it when
+`desktopTheme.*` or the palette changes, and writes it from your settings when
+it starts, so turning a theme off, a crash or a reboot leaves nothing of it
+behind. The window rounding belongs to the **Corners** part.
 
 ```json
 "window": { "rounding": 0, "glow": "accent", "glowAlpha": "80", "range": 26, "power": 2,
@@ -81,7 +82,7 @@ off, a crash or a reboot leaves nothing of it behind.
 
 | Field | Meaning |
 |---|---|
-| `rounding` | window corners in px (over `appearance.radius.levels.windows`) |
+| `rounding` | window corners in px, with the **Corners** part (as `appearance.radius.levels.windows`, unless `overrides.corners` sets that) |
 | `glow` + `glowAlpha` | the focused window's shadow: a colour role and a hex alpha; or `shadow`, a fixed `rrggbbaa` |
 | `range`, `power` | shadow size (px) and Hyprland's `render_power` |
 | `inactive` | the other windows' shadow, `rrggbbaa` |
@@ -93,7 +94,8 @@ Colour roles are the palette's (`primary`, `tertiary`, `background`,
 the theme's two accents after its `tone` (`""`: primary and tertiary as they
 are; `neon`: pushed to full-saturation neon, always two distinct hues). With
 the **Colours** part off the accents are the palette's own. An unknown role
-is left out. On Hyprland the values Hyprland had before the theme went on are
-kept (`~/.local/state/anoshell/hypr-theme-base.lua`) and put back when it goes
-or another theme comes, without a config reload. What each compositor takes
-is in [compositors](compositors.md); labwc and Umbriel take none yet.
+is left out. On Hyprland and sway the values the compositor had before the
+theme went on are kept (`~/.local/state/anoshell/theme-base.<compositor>`) and
+put back when it goes or another theme comes, without a config reload, also
+when the theme was turned off while anod wasn't running. What each compositor
+takes is in [compositors](compositors.md); labwc takes none.

@@ -331,7 +331,8 @@ func runChecks() []check {
 		add("warn", "desktop theme", "%v: no theme", err)
 	} else if p != nil {
 		windows := map[string]string{"hyprland": "glow, shadows, dimming and borders", "niri": "glow and borders (niri can't dim)",
-			"sway": "border colours", "mango": "shadow, dimming and border colours"}[comp]
+			"sway": "border colours", "mango": "shadow, dimming and border colours",
+			"umbriel": "border colours and shadow (runtime overrides)"}[comp]
 		if windows == "" {
 			windows = "none on this compositor"
 		}

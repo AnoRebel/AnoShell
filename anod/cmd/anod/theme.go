@@ -32,7 +32,8 @@ func effectsFrom(m map[string]any, dirs []string, pal map[string]string, logf fu
 	if !config.Bool(m, "appearance.radius.enable", true) {
 		r = 0
 	}
-	e := &display.Effects{Warp: config.Bool(m, "cursor.warp", true), Xray: config.Bool(m, "niri.xray", true), Theme: theme.WindowTheme(m, pal)}
+	e := &display.Effects{Warp: config.Bool(m, "cursor.warp", true), Xray: config.Bool(m, "niri.xray", true),
+		Theme: theme.WindowTheme(m, pal), Themed: theme.Reaches(m)}
 	if r >= 0 {
 		e.Rounding = &r
 	}
@@ -67,6 +68,16 @@ func onceLog(logf func(string, ...any)) func(string, ...any) {
 		if msg := fmt.Sprintf(f, a...); msg != last {
 			last = msg
 			logf("%s", msg)
+		}
+	}
+}
+
+// recolorWindows: new colours redo a desktop theme's window colours (refresh),
+// only while its window styling is on.
+func recolorWindows(effects func() *display.Effects, refresh func() error, logf func(string, ...any)) {
+	if e := effects(); refresh != nil && e != nil && e.Theme != nil {
+		if err := refresh(); err != nil {
+			logf("desktop theme: window colours: %v", err)
 		}
 	}
 }

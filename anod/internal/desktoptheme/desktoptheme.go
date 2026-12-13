@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"ano/anod/internal/config"
@@ -36,7 +37,7 @@ type Package struct {
 
 // Window is theme.json `window` (dhrruvsharma's `hypr` block).
 type Window struct {
-	Rounding  *int    `json:"rounding"`
+	Rounding  *int    `json:"rounding"`  // with the Corners part: appearance.radius.levels.windows
 	Glow      string  `json:"glow"`      // a colour role for the focused window's shadow
 	GlowAlpha string  `json:"glowAlpha"` // its alpha, 2 hex digits
 	Shadow    string  `json:"shadow"`    // or a fixed colour, rrggbbaa
@@ -135,7 +136,9 @@ func PartOn(m map[string]any, part string) bool {
 }
 
 // Apply puts the overrides of the parts that are on into the config m
-// (what the shell resolves: theme value over the saved one).
+// (what the shell resolves: theme value over the saved one). The window
+// block's rounding belongs to the Corners part: it is window rounding
+// (appearance.radius.levels.windows) unless overrides.corners sets that.
 func (p *Package) Apply(m map[string]any) {
 	for part, set := range p.Overrides {
 		if !PartOn(m, part) {
@@ -145,13 +148,24 @@ func (p *Package) Apply(m map[string]any) {
 			config.Set(m, k, v)
 		}
 	}
+	const key = "appearance.radius.levels.windows"
+	if _, set := p.Overrides["corners"][key]; !set && p.Window != nil && p.Window.Rounding != nil && PartOn(m, "corners") {
+		config.Set(m, key, json.Number(strconv.Itoa(*p.Window.Rounding)))
+	}
+}
+
+// Reaches says whether the theme changes anything the compositor shows
+// (its Windows or Corners part is on): what the compositor had before
+// must then be kept to put back.
+func (p *Package) Reaches(m map[string]any) bool {
+	return p != nil && (PartOn(m, "windows") || PartOn(m, "corners"))
 }
 
 var hex6 = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 var hex2 = regexp.MustCompile(`^[0-9a-fA-F]{2}$`)
 var hex8 = regexp.MustCompile(`^[0-9a-fA-F]{8}$`)
 
-// WindowTheme resolves the window block's colour roles from the palette
+// WindowTheme resolves the window block (all but its rounding, see Apply) and its colour roles from the palette
 // (colors.json; "accent" / "accent2" are the theme's toned accents, plain while
 // its Colours part is off). nil when the theme has no window block or its
 // Windows part is off. An unknown role or a malformed colour is left out.
@@ -187,7 +201,7 @@ func (p *Package) WindowTheme(m map[string]any, pal map[string]string) *display.
 		return strings.ToLower(c)
 	}
 	w := p.Window
-	t := &display.WindowTheme{ID: p.ID, Rounding: w.Rounding, Range: w.Range, Power: w.Power, Inactive: fixed(w.Inactive), Dim: w.Dim, Angle: 45}
+	t := &display.WindowTheme{ID: p.ID, Range: w.Range, Power: w.Power, Inactive: fixed(w.Inactive), Dim: w.Dim, Angle: 45}
 	if w.Glow != "" {
 		t.Shadow = role(w.Glow, w.GlowAlpha)
 	} else {

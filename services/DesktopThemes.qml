@@ -79,6 +79,10 @@ Singleton {
         if (!root.current) return out
         const ov = root.current.overrides ?? {}
         for (const part in ov) if (root.partOn(part)) Object.assign(out, ov[part])
+        // The window block's rounding is the Corners part's (as anod reads it).
+        const wr = root.current.window?.rounding
+        if (typeof wr === "number" && root.partOn("corners") && out["appearance.radius.levels.windows"] === undefined)
+            out["appearance.radius.levels.windows"] = wr
         if (root.current.lockscreen && root.partOn("lock")) out["lock.screen"] = root.current.lockscreen
         if (root.current.powermenu && root.partOn("power")) out["session.powerMenu"] = root.current.powermenu
         return out

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeBin installs an executable shell script named name on PATH that logs
@@ -314,5 +315,20 @@ func TestColorOutputAndCache(t *testing.T) {
 	}
 	if r, _ := p.Apply(context.Background(), Request{Image: a, ColorsOnly: true}, s); r.ColorImage != a || calls() != 1 {
 		t.Fatalf("cache missed: %d calls", calls())
+	}
+}
+
+// Every colors.json write tells OnColors (a desktop theme's window colours follow).
+func TestWriteColorsCallsOnColors(t *testing.T) {
+	_, _, p := setup(t)
+	called := make(chan struct{}, 1)
+	p.OnColors = func() { called <- struct{}{} }
+	if _, err := p.ApplyPalette(context.Background(), []byte(`{"primary":"#123456"}`), "dark", Settings{}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-called:
+	case <-time.After(2 * time.Second):
+		t.Fatal("OnColors not called after colors.json changed")
 	}
 }

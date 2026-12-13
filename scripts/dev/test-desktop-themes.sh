@@ -142,7 +142,7 @@ expect windowRounding 4 "A -> B: B's corners"
 expect lockScreen '"terminal"' "A -> B: B's lock screen"
 expect powerMenu '"terminal"' "A -> B: B's power menu"
 [[ "$(field barFont)" != '"monospace"' ]] || fail "A -> B: A's bar font left behind"
-[[ "$(field overrides)" == '{"appearance.radius.levels.panels":4,"lock.screen":"terminal","session.powerMenu":"terminal"}' ]] \
+[[ "$(field overrides)" == '{"appearance.radius.levels.panels":4,"appearance.radius.levels.windows":3,"lock.screen":"terminal","session.powerMenu":"terminal"}' ]] \
     || fail "A -> B: overrides are $(field overrides)"
 echo "ok: test-theme -> test-theme-b directly, nothing of A left"
 

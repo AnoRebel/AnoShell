@@ -108,6 +108,31 @@ func TestActiveAndOverrides(t *testing.T) {
 	if config.Int(m, "appearance.radius.levels.windows", -1) != 12 {
 		t.Errorf("corners part off: the saved value stays")
 	}
+	// The window block's rounding is the Corners part's (overrides.corners first).
+	h := load(t, hud)
+	for _, c := range []struct {
+		cfg  string
+		want int
+	}{
+		{`{"desktopTheme":{"id":"x"},"appearance":{"radius":{"levels":{"windows":12}}}}`, 0},
+		{`{"desktopTheme":{"id":"x","parts":{"windows":false}},"appearance":{"radius":{"levels":{"windows":12}}}}`, 0},
+		{`{"desktopTheme":{"id":"x","parts":{"corners":false}},"appearance":{"radius":{"levels":{"windows":12}}}}`, 12},
+	} {
+		m := cfg(t, c.cfg)
+		h.Apply(m)
+		if got := config.Int(m, "appearance.radius.levels.windows", -1); got != c.want {
+			t.Errorf("%s: window rounding %d, want %d", c.cfg, got, c.want)
+		}
+	}
+	both := load(t, `{"name":"b","overrides":{"corners":{"appearance.radius.levels.windows":3}},"window":{"rounding":0}}`)
+	m = cfg(t, `{}`)
+	both.Apply(m)
+	if config.Int(m, "appearance.radius.levels.windows", -1) != 3 {
+		t.Errorf("overrides.corners wins over window.rounding")
+	}
+	if !h.Reaches(cfg(t, `{"desktopTheme":{"parts":{"windows":false}}}`)) || h.Reaches(cfg(t, `{"desktopTheme":{"parts":{"windows":false,"corners":false}}}`)) || (*Package)(nil).Reaches(cfg(t, `{}`)) {
+		t.Errorf("Reaches")
+	}
 }
 
 func load(t *testing.T, body string) *Package {
@@ -122,12 +147,11 @@ func load(t *testing.T, body string) *Package {
 }
 
 func TestWindowTheme(t *testing.T) {
-	zero := 0
 	on := cfg(t, `{"desktopTheme":{"id":"x"}}`)
 	got := load(t, neonNoir).WindowTheme(on, pal)
 	// neon tone of #a8c8ff / #dcbce0 on a dark background (tone-vectors.json).
 	acc, acc2 := Tone("neon", pal)
-	want := &display.WindowTheme{ID: "x", Rounding: &zero, Shadow: acc[1:] + "80", Range: 26, Power: 2, Inactive: "000000aa", Dim: 0.12,
+	want := &display.WindowTheme{ID: "x", Shadow: acc[1:] + "80", Range: 26, Power: 2, Inactive: "000000aa", Dim: 0.12,
 		Active: []string{acc[1:] + "ff", acc2[1:] + "ff"}, Angle: 135, InactiveBorder: "111318cc", TitleBg: "111318", TitleFg: "e2e2e9"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("neon noir:\n got %+v\nwant %+v", got, want)
@@ -148,7 +172,7 @@ func TestWindowTheme(t *testing.T) {
 	}
 	// A new palette: new colours.
 	pal2 := map[string]string{"primary": "#ffb4ab", "tertiary": "#ffb4a8", "background": "#1a1110"}
-	if got := load(t, hud).WindowTheme(on, pal2); got.Shadow != "ffb4ab70" || got.Inactive != "00000066" || *got.Rounding != 0 {
+	if got := load(t, hud).WindowTheme(on, pal2); got.Shadow != "ffb4ab70" || got.Inactive != "00000066" {
 		t.Errorf("hud, new palette: %+v", got)
 	}
 	// Unknown roles and bad hex are skipped, not a crash.

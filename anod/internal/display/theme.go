@@ -8,6 +8,7 @@ package display
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -18,7 +19,6 @@ import (
 // (colours "rrggbbaa"; "" or empty: not set).
 type WindowTheme struct {
 	ID       string
-	Rounding *int    // window corners, over appearance.radius
 	Shadow   string  // the focused window's shadow (glow)
 	Range    int     // shadow size, px
 	Power    int     // Hyprland's render_power (1–4)
@@ -128,15 +128,20 @@ func swayTheme(t *WindowTheme) string {
 }
 
 // MangoTheme: mango's settings for the theme (its managed file, after the
-// scrolling lines). mango shadows every window alike, in the glow's colour.
-func MangoTheme(t *WindowTheme) string {
-	if t == nil {
+// scrolling lines): the Corners part's rounding and the window styling. mango
+// shadows every window alike, in the glow's colour.
+func MangoTheme(e *Effects) string {
+	if e == nil || !e.Themed {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("# " + t.tag() + "\n")
-	if t.Rounding != nil {
-		fmt.Fprintf(&b, "border_radius=%d\n", *t.Rounding)
+	b.WriteString("# desktop theme\n")
+	if r := e.rounding(); r >= 0 {
+		fmt.Fprintf(&b, "border_radius=%d\n", r)
+	}
+	t := e.Theme
+	if t == nil {
+		return b.String()
 	}
 	if t.Shadow != "" {
 		fmt.Fprintf(&b, "shadows=1\nshadow_only_floating=0\nshadows_size=0\nshadows_blur=%d\nshadows_color=0x%s\n", t.Range, t.Shadow)
@@ -153,6 +158,33 @@ func MangoTheme(t *WindowTheme) string {
 	return b.String()
 }
 
+// umbrielTheme: Umbriel's runtime overrides for the theme, key and TOML value
+// ("" = unset). Umbriel has a focused and an unfocused border colour, one
+// shadow colour for every window and no dimming (docs/compositors.md).
+func umbrielTheme(e *Effects) [][2]string {
+	out := [][2]string{{"colors.border.focused", ""}, {"colors.border.unfocused", ""}, {"colors.shadow", ""},
+		{"appearance.shadow.enabled", ""}, {"appearance.shadow.softness", ""}, {"appearance.corner_radius", ""}}
+	if e == nil || !e.Themed {
+		return out
+	}
+	if r := e.rounding(); r >= 0 {
+		out[5][1] = strconv.Itoa(r)
+	}
+	if t := e.Theme; t != nil {
+		if len(t.Active) > 0 {
+			out[0][1] = `"#` + t.Active[0] + `"`
+		}
+		if t.InactiveBorder != "" {
+			out[1][1] = `"#` + t.InactiveBorder + `"`
+		}
+		if t.Shadow != "" {
+			out[2][1], out[3][1] = `"#`+t.Shadow+`"`, "true"
+			out[4][1] = strconv.Itoa(min(max(t.Range, 0), 200))
+		}
+	}
+	return out
+}
+
 // Hyprland options a theme sets, put back when it goes.
 var hyprThemeOptions = []string{
 	"decoration:rounding", "decoration:shadow:enabled", "decoration:shadow:range", "decoration:shadow:render_power",
@@ -160,33 +192,54 @@ var hyprThemeOptions = []string{
 	"general:col:active_border", "general:col:inactive_border",
 }
 
-// hyprThemeBase is the Lua that puts back what Hyprland had before the theme
-// (s.ThemeBase). Hyprland can only be told values, not "back to the config", and
-// a reload would drop what the shell set live (gaps, layer rules, the screen
-// filter); so the values are read once, when a theme first goes on, and kept
-// (on disk, so anod restarting with a theme on doesn't read the theme's own).
-// ponytail: an edit to hyprland.lua's shadow/border while a theme is on comes
-// back only on the next reload; re-read on configreloaded if that matters.
-func (s *Service) hyprThemeBase(on bool) string {
+// themeBase is what puts back what the compositor had before the theme
+// (s.ThemeBase): Hyprland and sway can only be told values, not "back to the
+// config", and a reload would drop what the shell set live (gaps, layer rules,
+// the screen filter). So it is read once, when a theme first reaches the
+// compositor (snap), and kept on disk: anod restarting with a theme on doesn't
+// read the theme's own values, and a theme turned off while anod was down is
+// still undone at its start. "" when there is none and on is false, or the
+// snapshot failed.
+// ponytail: an edit to the compositor config's shadow/border while a theme is
+// on comes back only on its next reload; re-read on configreloaded if that matters.
+func (s *Service) themeBase(on bool, snap func() (string, error)) string {
+	if s.ThemeBase == "" {
+		return ""
+	}
 	if b, err := os.ReadFile(s.ThemeBase); err == nil {
 		return string(b)
 	}
-	h, ok := s.Backend.(Hyprland)
-	if !on || !ok || s.ThemeBase == "" {
+	if !on {
 		return ""
+	}
+	base, err := snap()
+	if err != nil {
+		s.logf("theme: %v", err)
+		return ""
+	}
+	if err := writeAtomic(s.ThemeBase, base); err != nil {
+		s.logf("theme: %v", err)
+		return ""
+	}
+	return base
+}
+
+// hyprSnapshot reads the options a theme sets (getoption) as Lua.
+func (s *Service) hyprSnapshot() (string, error) {
+	h, ok := s.Backend.(Hyprland)
+	if !ok {
+		return "", errors.New("no Hyprland to read options from")
 	}
 	var b strings.Builder
 	shadow := ""
 	for _, opt := range hyprThemeOptions {
 		out, err := h.run("-j", "getoption", opt)
 		if err != nil {
-			s.logf("theme: getoption %s: %v", opt, err)
-			return ""
+			return "", fmt.Errorf("getoption %s: %v", opt, err)
 		}
 		v, ok := hyprOptionLua(out)
 		if !ok {
-			s.logf("theme: getoption %s: %s", opt, out)
-			return ""
+			return "", fmt.Errorf("getoption %s: %s", opt, out)
 		}
 		switch {
 		case opt == "decoration:shadow:color":
@@ -202,10 +255,7 @@ func (s *Service) hyprThemeBase(on bool) string {
 		}
 		b.WriteString("hl.config({ " + lua + " })\n")
 	}
-	if err := writeAtomic(s.ThemeBase, b.String()); err != nil {
-		s.logf("theme: %v", err)
-	}
-	return b.String()
+	return b.String(), nil
 }
 
 // hyprOptionLua turns `hyprctl -j getoption` into a Lua value.
@@ -248,24 +298,26 @@ func hyprOptionLua(out []byte) (string, bool) {
 }
 
 // swayBase: the client colours sway's config sets (sway's own defaults if
-// none), to put back when a theme goes. Only the main config file is read
-// (sway's get_config); ponytail: an include's client.* lines come back on reload.
-func (s *Service) swayBase() string {
+// none). Only the main config file is read (sway's get_config); ponytail: an
+// include's client.* lines come back on sway's next reload.
+func (s *Service) swayBase() (string, error) {
 	lines := map[string]string{
 		"client.focused":   "client.focused #4c7899 #285577 #ffffff #2e9ef4 #285577",
 		"client.unfocused": "client.unfocused #333333 #222222 #888888 #292d2e #222222",
 	}
 	if sw, ok := s.Backend.(Sway); ok {
-		if out, err := sw.run("-t", "get_config"); err == nil {
-			var c struct{ Config string }
-			json.Unmarshal(out, &c)
-			for _, l := range strings.Split(c.Config, "\n") {
-				f := strings.Fields(l)
-				if len(f) > 0 && lines[f[0]] != "" {
-					lines[f[0]] = strings.Join(f, " ")
-				}
+		out, err := sw.run("-t", "get_config")
+		if err != nil {
+			return "", fmt.Errorf("sway get_config: %v", err)
+		}
+		var c struct{ Config string }
+		json.Unmarshal(out, &c)
+		for _, l := range strings.Split(c.Config, "\n") {
+			f := strings.Fields(l)
+			if len(f) > 0 && lines[f[0]] != "" {
+				lines[f[0]] = strings.Join(f, " ")
 			}
 		}
 	}
-	return lines["client.focused"] + "\n" + lines["client.unfocused"] + "\n"
+	return lines["client.focused"] + "\n" + lines["client.unfocused"] + "\n", nil
 }

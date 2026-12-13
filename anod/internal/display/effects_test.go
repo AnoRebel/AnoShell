@@ -36,20 +36,20 @@ func TestEffectsRounding(t *testing.T) {
 
 var (
 	zero     = 0
-	hudTheme = &WindowTheme{ID: "hud", Rounding: &zero, Shadow: "a8c8ff70", Range: 22, Power: 2, Inactive: "00000066"}
-	neonNoir = &WindowTheme{ID: "neon-noir", Rounding: &zero, Shadow: "3d8bff80", Range: 26, Power: 2, Inactive: "000000aa", Dim: 0.12,
+	hudTheme = &WindowTheme{ID: "hud", Shadow: "a8c8ff70", Range: 22, Power: 2, Inactive: "00000066"}
+	neonNoir = &WindowTheme{ID: "neon-noir", Shadow: "3d8bff80", Range: 26, Power: 2, Inactive: "000000aa", Dim: 0.12,
 		Active: []string{"3d8bffff", "ff3df5ff"}, Angle: 135, InactiveBorder: "111318cc", TitleBg: "111318", TitleFg: "e2e2e9"}
 )
 
 func TestWindowThemeHyprland(t *testing.T) {
 	six := 6
-	got := hyprEffects(&Effects{Warp: true, Xray: true, Rounding: &six, Theme: hudTheme})
+	got := hyprEffects(&Effects{Warp: true, Xray: true, Rounding: &zero, Theme: hudTheme, Themed: true})
 	want := "hl.config({ decoration = { rounding = 0 } }) -- appearance.radius windows\n" +
 		`hl.config({ decoration = { shadow = { enabled = true, range = 22, render_power = 2, color = "rgba(a8c8ff70)", color_inactive = "rgba(00000066)" } } }) -- desktop theme hud: windows` + "\n"
 	if got != want {
 		t.Errorf("hud:\n got %q\nwant %q", got, want)
 	}
-	got = hyprEffects(&Effects{Warp: true, Xray: true, Theme: neonNoir})
+	got = hyprEffects(&Effects{Warp: true, Xray: true, Rounding: &zero, Theme: neonNoir, Themed: true})
 	for _, s := range []string{
 		"rounding = 0",
 		"dim_inactive = true, dim_strength = 0.12",
@@ -71,7 +71,7 @@ func TestWindowThemeHyprland(t *testing.T) {
 }
 
 func TestWindowThemeNiri(t *testing.T) {
-	got := niriEffects(&Effects{Warp: true, Xray: true, Theme: neonNoir})
+	got := niriEffects(&Effects{Warp: true, Xray: true, Rounding: &zero, Theme: neonNoir, Themed: true})
 	for _, s := range []string{
 		"geometry-corner-radius 0",
 		"shadow {\n        on\n        softness 26\n        color \"#3d8bff80\"\n        inactive-color \"#000000aa\"\n    }",
@@ -109,23 +109,25 @@ func TestWindowThemeSway(t *testing.T) {
 }
 
 func TestWindowThemeMango(t *testing.T) {
-	got := MangoTheme(neonNoir)
+	got := MangoTheme(&Effects{Rounding: &zero, Theme: neonNoir, Themed: true})
 	for _, s := range []string{"border_radius=0\n", "shadows=1\n", "shadow_only_floating=0\n", "shadows_blur=26\n", "shadows_color=0x3d8bff80\n",
 		"focus_color=0x3d8bffff\n", "border_color=0x111318cc\n", "dim_enable=1\n", "dim_unfocused_color=0x0000001f\n", "dim_focused_color=0x00000000\n"} {
 		if !strings.Contains(got, s) {
 			t.Errorf("mango: missing %q in\n%s", s, got)
 		}
 	}
-	if MangoTheme(nil) != "" {
+	six := 6
+	if MangoTheme(nil) != "" || MangoTheme(&Effects{Rounding: &six}) != "" {
 		t.Errorf("mango: no theme, no lines")
+	}
+	// Corners part alone: the rounding only.
+	if got := MangoTheme(&Effects{Rounding: &zero, Themed: true}); !strings.Contains(got, "border_radius=0\n") || strings.Contains(got, "shadows") {
+		t.Errorf("mango corners only: %q", got)
 	}
 }
 
-// Turning a theme on snapshots what Hyprland had; switching or turning it
-// off puts that back first, so nothing of the old theme is left behind.
-func TestWindowThemeHyprlandLive(t *testing.T) {
-	dir := t.TempDir()
-	opts := map[string]string{
+func hyprOpts() map[string]string {
+	return map[string]string{
 		"decoration:rounding":              `{"int": 7}`,
 		"decoration:shadow:enabled":        `{"int": 1}`,
 		"decoration:shadow:range":          `{"int": 4}`,
@@ -137,23 +139,44 @@ func TestWindowThemeHyprlandLive(t *testing.T) {
 		"general:col:active_border":        `{"gradient": "ffff00ff ff00ffff 45deg"}`,
 		"general:col:inactive_border":      `{"gradient": "aa595959 0deg"}`,
 	}
-	var evals []string
-	theme := neonNoir
-	s := &Service{
+}
+
+// hyprRig: a Hyprland service whose getoption answers from opts (nil: fails)
+// and whose evals are recorded; effects() is what the settings say now.
+func hyprRig(t *testing.T, dir string, opts map[string]string, evals *[]string, effects func() *Effects) *Service {
+	return &Service{
 		Backend: Hyprland{Run: func(args ...string) ([]byte, error) {
 			if len(args) == 3 && args[0] == "-j" && args[1] == "getoption" {
+				if opts == nil {
+					return nil, os.ErrPermission
+				}
 				return []byte(opts[args[2]]), nil
 			}
 			return []byte(`[]`), nil
 		}},
 		HyprFile:  filepath.Join(dir, "ano-managed.lua"),
 		ThemeBase: filepath.Join(dir, "base.lua"),
-		Effects:   func() *Effects { return &Effects{Warp: true, Xray: true, Theme: theme} },
+		Effects:   effects,
 		Exec: func(name string, args ...string) error {
-			evals = append(evals, args[len(args)-1])
+			*evals = append(*evals, args[len(args)-1])
 			return nil
 		},
 	}
+}
+
+// Turning a theme on snapshots what Hyprland had; switching or turning it
+// off puts that back first, so nothing of the old theme is left behind.
+func TestWindowThemeHyprlandLive(t *testing.T) {
+	dir := t.TempDir()
+	opts := hyprOpts()
+	var evals []string
+	theme := neonNoir
+	s := hyprRig(t, dir, opts, &evals, func() *Effects {
+		if theme == nil {
+			return &Effects{Warp: true, Xray: true}
+		}
+		return &Effects{Warp: true, Xray: true, Rounding: &zero, Theme: theme, Themed: true}
+	})
 	if err := s.RefreshEffects(); err != nil {
 		t.Fatal(err)
 	}
@@ -195,35 +218,147 @@ func TestWindowThemeHyprlandLive(t *testing.T) {
 	}
 }
 
+// The Corners part alone (Windows off) reaches Hyprland too: its rounding
+// is undone when the theme goes.
+func TestWindowThemeHyprlandCornersOnly(t *testing.T) {
+	dir := t.TempDir()
+	var evals []string
+	on := true
+	s := hyprRig(t, dir, hyprOpts(), &evals, func() *Effects {
+		if on {
+			return &Effects{Warp: true, Xray: true, Rounding: &zero, Themed: true}
+		}
+		return &Effects{Warp: true, Xray: true} // the bundled config has no window rounding
+	})
+	s.RefreshEffects()
+	if !strings.Contains(evals[0], "rounding = 0") {
+		t.Fatalf("corners on: %q", evals[0])
+	}
+	on = false
+	s.RefreshEffects()
+	if !strings.Contains(evals[1], "rounding = 7") || strings.Contains(evals[1], "rounding = 0") {
+		t.Errorf("corners off: the config's rounding back: %q", evals[1])
+	}
+}
+
+// At anod's start: nothing live without a theme or a leftover (the user's own
+// cursor:no_warps stays); a leftover snapshot is put back; never no_warps = false.
+func TestWindowThemeHyprlandStart(t *testing.T) {
+	dir := t.TempDir()
+	var evals []string
+	s := hyprRig(t, dir, hyprOpts(), &evals, func() *Effects { return &Effects{Warp: true, Xray: true} })
+	if err := s.StartEffects(); err != nil || len(evals) != 0 {
+		t.Fatalf("start, no theme: %v %q", err, evals)
+	}
+	if _, err := os.Stat(s.HyprFile); err != nil {
+		t.Errorf("start must still write the managed file: %v", err)
+	}
+	os.WriteFile(s.ThemeBase, []byte("hl.config({ decoration = { rounding = 7 } })\n"), 0o644) // a theme turned off while anod was down
+	s.StartEffects()
+	if len(evals) != 1 || !strings.Contains(evals[0], "rounding = 7") || strings.Contains(evals[0], "no_warps") {
+		t.Errorf("start, leftover: %q", evals)
+	}
+	if _, err := os.Stat(s.ThemeBase); !os.IsNotExist(err) {
+		t.Errorf("leftover snapshot not removed")
+	}
+	// A theme at start: snapshot, then the theme, without no_warps = false.
+	evals = nil
+	s.Effects = func() *Effects {
+		return &Effects{Warp: true, Xray: true, Rounding: &zero, Theme: hudTheme, Themed: true}
+	}
+	s.StartEffects()
+	if len(evals) != 1 || !strings.Contains(evals[0], "range = 22") || strings.Contains(evals[0], "no_warps") {
+		t.Errorf("start, theme: %q", evals)
+	}
+}
+
+// No snapshot (getoption failed): the theme isn't applied live, since it
+// couldn't be undone; the managed file has it for the next reload.
+func TestWindowThemeHyprlandNoSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	var evals []string
+	s := hyprRig(t, dir, nil, &evals, func() *Effects {
+		return &Effects{Warp: true, Xray: true, Rounding: &zero, Theme: neonNoir, Themed: true}
+	})
+	s.RefreshEffects()
+	if len(evals) != 1 || strings.Contains(evals[0], "dim") || strings.Contains(evals[0], "rounding") {
+		t.Errorf("no snapshot: live %q", evals)
+	}
+	if m, _ := os.ReadFile(s.HyprFile); !strings.Contains(string(m), "dim_strength = 0.12") {
+		t.Errorf("the managed file keeps the theme:\n%s", m)
+	}
+	evals = nil
+	s.StartEffects()
+	if len(evals) != 0 {
+		t.Errorf("no snapshot at start: %q", evals)
+	}
+}
+
 // sway: the theme's border colours live; off puts back the config's (sway's
-// defaults for what it doesn't set), once.
+// defaults for what it doesn't set), once; also after an anod restart.
 func TestWindowThemeSwayLive(t *testing.T) {
 	dir := t.TempDir()
 	var cmds []string
 	theme := neonNoir
-	s := &Service{
-		Backend: Sway{Run: func(args ...string) ([]byte, error) {
-			if len(args) == 2 && args[1] == "get_config" {
-				return []byte(`{"config": "set $mod Mod4\nclient.focused   #111111 #222222 #ffffff #333333 #444444\n"}`), nil
-			}
-			return []byte(`[]`), nil
-		}},
-		SwayFile: filepath.Join(dir, "ano-managed.conf"),
-		Effects:  func() *Effects { return &Effects{Warp: true, Xray: true, Theme: theme} },
-		Exec: func(name string, args ...string) error {
-			cmds = append(cmds, name+" "+strings.Join(args, " "))
-			return nil
-		},
+	newService := func() *Service {
+		return &Service{
+			Backend: Sway{Run: func(args ...string) ([]byte, error) {
+				if len(args) == 2 && args[1] == "get_config" {
+					return []byte(`{"config": "set $mod Mod4\nclient.focused   #111111 #222222 #ffffff #333333 #444444\n"}`), nil
+				}
+				return []byte(`[]`), nil
+			}},
+			SwayFile:  filepath.Join(dir, "ano-managed.conf"),
+			ThemeBase: filepath.Join(dir, "base.sway"),
+			Effects:   func() *Effects { return &Effects{Warp: true, Xray: true, Theme: theme, Themed: theme != nil} },
+			Exec: func(name string, args ...string) error {
+				cmds = append(cmds, name+" "+strings.Join(args, " "))
+				return nil
+			},
+		}
 	}
+	s := newService()
 	s.RefreshEffects()
 	theme = nil
 	s.RefreshEffects()
 	s.RefreshEffects()
-	want := []string{
-		"swaymsg client.focused #3d8bffff #111318 #e2e2e9 #3d8bffff #3d8bffff; client.unfocused #111318cc #111318 #e2e2e9 #111318cc #111318cc",
-		"swaymsg client.focused #111111 #222222 #ffffff #333333 #444444; client.unfocused #333333 #222222 #888888 #292d2e #222222",
+	on := "swaymsg client.focused #3d8bffff #111318 #e2e2e9 #3d8bffff #3d8bffff; client.unfocused #111318cc #111318 #e2e2e9 #111318cc #111318cc"
+	base := "swaymsg client.focused #111111 #222222 #ffffff #333333 #444444; client.unfocused #333333 #222222 #888888 #292d2e #222222"
+	if strings.Join(cmds, "\n") != on+"\n"+base {
+		t.Errorf("sway live:\n got %q", cmds)
 	}
-	if strings.Join(cmds, "\n") != strings.Join(want, "\n") {
-		t.Errorf("sway live:\n got %q\nwant %q", cmds, want)
+	// Theme on, anod stops, the theme is turned off, anod starts: the base goes back.
+	cmds = nil
+	theme = neonNoir
+	s.RefreshEffects()
+	theme = nil
+	newService().StartEffects()
+	if strings.Join(cmds, "\n") != on+"\n"+base {
+		t.Errorf("sway after a restart:\n got %q", cmds)
+	}
+}
+
+// Umbriel: runtime overrides set while a theme is on, unset when it goes.
+func TestWindowThemeUmbriel(t *testing.T) {
+	var cmds []string
+	var e *Effects = &Effects{Rounding: &zero, Theme: neonNoir, Themed: true}
+	s := &Service{Backend: Umbriel{Run: func(...string) ([]byte, error) { return []byte(`{}`), nil }}, Effects: func() *Effects { return e },
+		Exec: func(name string, args ...string) error {
+			cmds = append(cmds, name+" "+strings.Join(args, " "))
+			return nil
+		}}
+	s.RefreshEffects()
+	for _, w := range []string{`umbriel config set colors.border.focused "#3d8bffff"`, `umbriel config set colors.border.unfocused "#111318cc"`,
+		`umbriel config set colors.shadow "#3d8bff80"`, "umbriel config set appearance.shadow.enabled true",
+		"umbriel config set appearance.shadow.softness 26", "umbriel config set appearance.corner_radius 0"} {
+		if !strings.Contains(strings.Join(cmds, "\n"), w) {
+			t.Errorf("umbriel on: missing %q in %q", w, cmds)
+		}
+	}
+	cmds = nil
+	e = &Effects{}
+	s.RefreshEffects()
+	if len(cmds) != 6 || strings.Count(strings.Join(cmds, "\n"), "umbriel config unset ") != 6 {
+		t.Errorf("umbriel off: %q", cmds)
 	}
 }

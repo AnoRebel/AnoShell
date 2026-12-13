@@ -160,6 +160,31 @@ func main() {
 			filepath.Join(filepath.Dir(filepath.Dir(config.UserPath())), "gtk-4.0")},
 		Logf: log.Printf,
 	}
+	// The managed files' Effects (cursor.warp, niri.xray, window rounding, the
+	// desktop theme's window styling), from the settings and the palette.
+	themeLog := onceLog(log.Printf)
+	effects := func() *display.Effects {
+		m, err := config.Effective()
+		if err != nil {
+			return nil
+		}
+		return effectsFrom(m, desktoptheme.Dirs(), colorsFile(wp.ColorsPath), themeLog)
+	}
+	// effectsRefresh rewrites the managed file and sets it live (stored below,
+	// per compositor; read by the wallpaper pipeline's goroutines too).
+	var effectsRefresh atomic.Pointer[func() error]
+	refreshEffects := func() error {
+		if f := effectsRefresh.Load(); f != nil {
+			return (*f)()
+		}
+		return nil
+	}
+	// New colours redo a desktop theme's window colours.
+	wp.OnColors = func() {
+		if effectsRefresh.Load() != nil {
+			recolorWindows(effects, refreshEffects, log.Printf)
+		}
+	}
 	// hook: run the user's wallpaper_changed hook (once per change/cycle).
 	announce := func(res wallpaper.Result, s wallpaper.Settings, hook bool) {
 		if hook {
@@ -755,41 +780,20 @@ func main() {
 		return res, nil
 	})
 
-	// The managed files' Effects (cursor.warp, niri.xray, window rounding, the
-	// desktop theme's window styling), from the settings and the palette.
-	themeLog := onceLog(log.Printf)
-	effects := func() *display.Effects {
-		m, err := config.Effective()
-		if err != nil {
-			return nil
-		}
-		return effectsFrom(m, desktoptheme.Dirs(), colorsFile(wp.ColorsPath), themeLog)
-	}
-	// effectsRefresh rewrites the managed file and sets it live (set below
-	// per compositor); new colours redo a desktop theme's window colours.
-	var effectsRefresh func() error
-	wp.OnColors = func() {
-		if e := effects(); effectsRefresh != nil && e != nil && e.Theme != nil {
-			if err := effectsRefresh(); err != nil {
-				log.Printf("desktop theme: window colours: %v", err)
-			}
-		}
-	}
-
 	// Scrolling workspaces (scrolling.*): the managed files. Hyprland and niri
 	// through the display service below; mango's own file here.
 	var scrollRefresh func() error
 	if os.Getenv("MANGO_INSTANCE_SIGNATURE") != "" {
 		mangoFile := filepath.Join(filepath.Dir(filepath.Dir(config.UserPath())), "mango", "ano-managed.conf")
+		var mangoMu sync.Mutex // IPC and new colours
 		scrollRefresh = func() error {
+			mangoMu.Lock()
+			defer mangoMu.Unlock()
 			m, err := config.Effective()
 			if err != nil {
 				return err
 			}
-			text := display.MangoScrolling(scrollingFrom(m))
-			if e := effects(); e != nil {
-				text += display.MangoTheme(e.Theme)
-			}
+			text := display.MangoScrolling(scrollingFrom(m)) + display.MangoTheme(effects())
 			if old, _ := os.ReadFile(mangoFile); string(old) == text {
 				return nil
 			}
@@ -808,7 +812,8 @@ func main() {
 		if err := scrollRefresh(); err != nil {
 			log.Printf("scrolling (mango): %v", err)
 		}
-		effectsRefresh = scrollRefresh
+		mangoRefresh := scrollRefresh
+		effectsRefresh.Store(&mangoRefresh)
 	}
 	srv.Handle("scrolling.refresh", func(json.RawMessage) (any, error) {
 		if scrollRefresh == nil {
@@ -853,7 +858,7 @@ func main() {
 				return &display.TerminalLook{Translucent: config.String(m, "terminal.background", "translucent") != "solid", Blur: config.Bool(m, "terminal.blur", true)}
 			},
 			Effects:   effects,
-			ThemeBase: filepath.Join(stateDir, "hypr-theme-base.lua"),
+			ThemeBase: filepath.Join(stateDir, "theme-base."+dispBackend.Name()),
 			Scrolling: func() *display.Scrolling {
 				m, err := config.Effective()
 				if err != nil {
@@ -955,16 +960,16 @@ func main() {
 		})
 		// The terminal look changed (scripts/terminal/apply-terminal.sh ran): its window rules.
 		srv.Handle("terminal.refresh", func(json.RawMessage) (any, error) { return true, disp.Refresh() })
-		effectsRefresh = disp.RefreshEffects
+		refresh := disp.RefreshEffects
+		effectsRefresh.Store(&refresh)
 		// The managed file from the settings now, so a crash or reboot can't
-		// leave a desktop theme's window styling behind (Umbriel has none).
-		if dispBackend.Name() != "umbriel" {
-			go func() {
-				if err := disp.RefreshEffects(); err != nil {
-					log.Printf("display: managed file at start: %v", err)
-				}
-			}()
-		}
+		// leave a desktop theme's window styling behind, and live what a
+		// theme changed or left while anod was down.
+		go func() {
+			if err := disp.StartEffects(); err != nil {
+				log.Printf("display: effects at start: %v", err)
+			}
+		}()
 		disp.SeedScrolling()
 		scrollRefresh = disp.RefreshScrolling
 		srv.Handle("display.confirm", func(json.RawMessage) (any, error) { return true, disp.Confirm() })
@@ -1003,10 +1008,10 @@ func main() {
 	}
 	// cursor.warp / niri.xray / window rounding / desktopTheme.* changed.
 	srv.Handle("effects.refresh", func(json.RawMessage) (any, error) {
-		if effectsRefresh == nil {
+		if effectsRefresh.Load() == nil {
 			return false, nil
 		}
-		return true, effectsRefresh()
+		return true, refreshEffects()
 	})
 	srv.Handle("keyboard.catalogue", func(json.RawMessage) (any, error) { return xkb.Catalogue(xkb.Path) })
 
