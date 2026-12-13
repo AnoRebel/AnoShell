@@ -15,7 +15,7 @@ import "../../lockscreens/cyberpunk"
 // AnoShell: the two neons are the layer contract's toned accents (tone "neon"); street cred
 // is the contract's player (a one-shot game profile, never the live lease; left out without
 // anod); the bar's room from the compositor's reserved area (0 where it can't tell); his
-// Fragile Bombers is the package's copy (CC0), the kana a cut of Noto Sans JP (OFL).
+// Fragile Bombers is the Black ICE lock screen's copy (CC0), the kana a cut of Noto Sans JP (OFL).
 Item {
     id: root
 
@@ -25,8 +25,7 @@ Item {
     property color accent2: DesktopThemes.accent2
     property var player: null
 
-    readonly property FontLoader _bombers: FontLoader { source: "fonts/FragileBombers.otf" }
-    readonly property string ui: LockTheme.font("Fragile Bombers", Appearance.font.family.main, root._bombers)
+    readonly property string ui: Neon.ui
     // The sign's and the clock's kana and kanji, cut from Noto Sans JP Black (the Black ICE
     // lock screen's cut lacks ネ, ン, 営 and 業).
     readonly property FontLoader _kana: FontLoader { source: "fonts/NotoSansJP-Black-subset.ttf" }
@@ -40,7 +39,7 @@ Item {
     readonly property real clearBottom: root._r[3] ?? 0
 
     // What it shows (rig tests).
-    function report() { return { sign: kana.text, ui: root.ui, cred: cred.text } }
+    function report() { return { sign: kana.text, ui: root.ui, cred: cred.text, lockFont: Neon._bombers.status === FontLoader.Ready ? Neon._bombers.name : "" } }
 
     // A neon tube doesn't fade in, it stutters on: `boot` through from..to
     // as a flicker ending lit.

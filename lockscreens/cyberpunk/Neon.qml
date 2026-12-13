@@ -17,11 +17,13 @@ Singleton {
     // JetBrains Mono is shared with the Pause Menu lock (modules/lock/dh/fonts/).
     readonly property JetBrainsMono _jetbrains: JetBrainsMono {}
     readonly property FontLoader _kana: FontLoader { source: "fonts/NotoSansJP-Bold-subset.otf" }
+    // Fragile Bombers (Ray Larabie, CC0; also the Neon power menu's and Neon Noir desktop theme's).
+    readonly property FontLoader _bombers: FontLoader { source: "fonts/FragileBombers.otf" }
 
     // Numbers and big type; `logo` (katakana-shaped Latin) only for words.
     readonly property string display: LockTheme.font("KogniGear", Appearance.font.family.title)
     readonly property string logo: LockTheme.font("Electroharmonix", Appearance.font.family.title)
-    readonly property string ui: LockTheme.font("Fragile Bombers", Appearance.font.family.main)
+    readonly property string ui: LockTheme.font("Fragile Bombers", Appearance.font.family.main, _bombers)
     readonly property string mono: LockTheme.font("JetBrains Mono", Appearance.font.family.monospace, _jetbrains.regular)
     readonly property string kana: LockTheme.font("Noto Sans CJK JP", Appearance.font.family.main, _kana)
 

@@ -177,7 +177,7 @@ Singleton {
     //   font, display, mono, ui (families), weight light | normal | medium | demibold | bold,
     //   labelCase upper | lower | none, labelSpacing (px), labelRole (a colour role), pad (px),
     //   fillAlpha (0..1, the frame's fill; -1/absent: the frame's own),
-    //   labels { music, musicIdle, sysmon, cpu, ram, temp, disk } (wording)
+    //   labels { music, musicIdle, sysmon, cpu, ram, temp, disk, uptime } (wording)
     readonly property var dressing: root._dressing.value
     readonly property var _dressing: {
         const e = root._entry

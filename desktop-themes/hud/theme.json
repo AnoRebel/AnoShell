@@ -47,7 +47,7 @@
     "font": "JetBrains Mono", "display": "Orbitron", "mono": "JetBrains Mono",
     "weight": "medium", "labelCase": "upper", "labelSpacing": 3.5, "labelRole": "primary", "pad": 18, "fillAlpha": 0.42,
     "labels": { "music": "Now playing", "musicIdle": "No signal", "sysmon": "System status",
-                "cpu": "CPU", "ram": "MEM", "temp": "TEMP", "disk": "DISK" }
+                "cpu": "CPU", "ram": "MEM", "temp": "TEMP", "disk": "DISK", "uptime": "UPTIME" }
   },
   "credits": { "author": "dhrruvsharma", "source": "https://github.com/dhrruvsharma/shell", "licence": "GPL-3.0", "port": "AnoShell" }
 }

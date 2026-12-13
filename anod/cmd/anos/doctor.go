@@ -604,7 +604,7 @@ var lockFontSets = []struct {
 	name     string
 	families []string
 }{
-	{"Black ICE (cyberpunk)", []string{"KogniGear", "Electroharmonix", "Fragile Bombers"}},
+	{"Black ICE (cyberpunk)", []string{"KogniGear", "Electroharmonix"}},
 }
 
 // fontSetCheck is fontCheck for a lock screen's set of fonts: ok when fontconfig has them all.

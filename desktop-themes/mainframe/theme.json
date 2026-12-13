@@ -44,7 +44,7 @@
     "font": "Iosevka", "display": "Iosevka", "mono": "Iosevka",
     "weight": "normal", "labelCase": "lower", "labelSpacing": 0.5, "labelRole": "primary", "pad": 16,
     "labels": { "music": "~/music $ playerctl status", "musicIdle": "no players found", "sysmon": "~ $ top -b -n1",
-                "cpu": "cpu", "ram": "mem", "temp": "tmp", "disk": "dsk" }
+                "cpu": "cpu", "ram": "mem", "temp": "tmp", "disk": "dsk", "uptime": "up" }
   },
   "credits": { "author": "dhrruvsharma", "source": "https://github.com/dhrruvsharma/shell", "licence": "GPL-3.0", "port": "AnoShell" }
 }

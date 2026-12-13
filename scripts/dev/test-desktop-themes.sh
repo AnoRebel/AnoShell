@@ -12,7 +12,7 @@
 # clock piece (pieces off, nothing saved), "Keep this clock" adds clock-faces at its spot, which then
 # shows the theme face; a theme naming a clock-faces face (test-theme-b: Terminal);
 # widget dressing (frame, meter, art, wording and type reach the clock, media, system and lyrics pieces; none
-# with the Dressing part or the theme off); the bundled packages (hud, mainframe and neon-noir: every part, its fonts, idle layer, preview, the auto clock fitting its card with pieces on and off, a palette change recolouring the layer and clock); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
+# with the Dressing part or the theme off); the bundled packages (hud, mainframe and neon-noir: every part, its fonts, idle layer, preview, the auto clock fitting its card with pieces on and off, the dressed system rows and uptime; hud: a palette change recolouring the layer and clock); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
 # Run: bash scripts/dev/test-desktop-themes.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -315,9 +315,18 @@ for id in clock media system lyrics; do pc place "$id" 1 1 | grep -qE '^[a-z0-9-
 expect_dr 'map(.id)' '["clock","lyrics","media","system"]' "four pieces placed"
 expect_dr 'map(.dressing)' '[null,null,null,null]' "no theme: no dressing"
 expect_dr 'map(.frame)' '["","","",""]' "no theme: the cards as always"
+expect_dr 'map(select(.id=="system"))[0].rows | map(.key) | map(select(. == "temp" or . == "disk" or . == "uptime"))' '[]' "no theme: the system piece's tiles as always (no temperature, disk or uptime unless set)"
 cfg set desktopTheme.id '"test-theme"'
 expect_dr 'map(select(.id=="media"))[0] | [.frame, .title, .dressing.bar, .dressing.art, .dressing.labelCase, .piece]' '["chamfer","Now playing","segments","chamfer","upper","monospace"]' "test-theme: media dressing"
 expect_dr 'map(select(.id=="system"))[0] | [.frame, .title, .piece]' '["chamfer","System status","monospace"]' "test-theme: system dressing"
+# Dressed, the system piece shows his four rows ("--" while unknown) and the uptime, from real data.
+expect_dr 'map(select(.id=="system"))[0].rows | map([.key, .label])' '[["cpu","CPU"],["ram","MEM"],["temp","TEMP"],["disk","DISK"],["uptime","UP"]]' "test-theme: system rows"
+SR=$(dressed 'map(select(.id=="system"))[0].rows')
+jq -e 'map(select(.key=="temp"))[0].text | test("^([0-9]+°|--)$")' <<<"$SR" >/dev/null || fail "test-theme: temperature row $SR"
+jq -e 'map(select(.key=="disk"))[0].text | test("^([0-9]+%|--)$")' <<<"$SR" >/dev/null || fail "test-theme: disk row $SR"
+U=$(awk '{print int($1/60)}' /proc/uptime)
+jq -e --argjson m "$U" 'map(select(.key=="uptime"))[0].text | capture("^((?<d>[0-9]+)d ?)?((?<h>[0-9]+)h ?)?((?<n>[0-9]+)m)?$") | (((.d // "0") | tonumber) * 1440 + ((.h // "0") | tonumber) * 60 + ((.n // "0") | tonumber)) as $got | ($m - $got) | (. >= 0 and . <= 2)' <<<"$SR" >/dev/null \
+    || fail "test-theme: uptime row isn't /proc/uptime ($U min): $SR"
 expect_dr 'map(select(.id=="clock" or .id=="lyrics")) | map([.frame, .piece])' '[["","monospace"],["","monospace"]]' "test-theme: clock and lyrics take type, keep their card"
 echo "ok: dressing reaches the pieces: chamfer frame, segments, its wording and type; clock and lyrics keep the card"
 cfg set desktopTheme.id '"test-theme-b"'
@@ -442,6 +451,7 @@ expect ' | [.accent, .accent2]' "$TONED" "neon-noir: accents are the neon tone o
 [[ "$TONED" != "$(field ' | [.palette.primary, .palette.tertiary]')" ]] || fail "neon-noir: the neon tone left the palette as it is ($TONED)"
 expect_ly '[.[].accent]' "[$(jq '.[0]' <<<"$TONED"),$(jq '.[0]' <<<"$TONED")]" "neon-noir: the layer's neon is the toned accent"
 expect_ly '[.[].info.ui]' '["Fragile Bombers","Fragile Bombers"]' "neon-noir: the layer's sign type is the bundled Fragile Bombers"
+expect_ly '[.[].info.lockFont]' '["Fragile Bombers","Fragile Bombers"]' "neon-noir: Fragile Bombers is the Black ICE lock's own copy (Neon.ui, shared with the Neon power menu)"
 expect_ly '[.[].info.cred]' '["STREET CRED 2  //  NOVICE","STREET CRED 2  //  NOVICE"]' "neon-noir: street cred from game.profile"
 expect gameHolds 0 "neon-noir: no game lease"
 cfg set bar.style '"classic"'
@@ -467,6 +477,7 @@ expect gameHolds 0 "hud: no game lease"
 pc remove clock >/dev/null || true
 cfg set pieces.enable true
 fits "hud, pieces on"
+expect_dr 'map(select(.id=="system"))[0].rows | map(.label)' '["CPU","MEM","TEMP","DISK","UPTIME"]' "hud: system rows and uptime"
 cfg set pieces.enable false
 fits "hud, pieces off"
 # A new palette with the theme on: the layer and the clock take the new accent, no theme switch.
@@ -490,6 +501,7 @@ expect active '"mainframe"' "mainframe: on again"
 pc remove clock >/dev/null || true
 cfg set pieces.enable true
 fits "mainframe, pieces on"
+expect_dr 'map(select(.id=="system"))[0].rows | map(.label)' '["cpu","mem","tmp","dsk","up"]' "mainframe: system rows and uptime"
 [[ "$(pc autoClockDrawn | jq -c '[.[].mono] | unique')" == '["Iosevka"]' ]] || fail "mainframe: the clock isn't in Iosevka: $(pc autoClockDrawn)"
 [[ "$(pc autoClockDrawn | jq -c '[.[].info.prompt] | unique')" == '["tester@rigbox:~$"]' ]] || fail "mainframe: the clock's prompt isn't user@/etc/hostname: $(pc autoClockDrawn)"
 cfg set pieces.enable false
@@ -501,6 +513,7 @@ expect active '"neon-noir"' "neon-noir: on again"
 pc remove clock >/dev/null || true
 cfg set pieces.enable true
 fits "neon-noir, pieces on"
+expect_dr 'map(select(.id=="system"))[0].rows | map(.label)' '["NEURAL CORE","RAM","HEAT","SHARDS","JACKED IN"]' "neon-noir: CYBERDECK rows and uptime"
 NM=$(pc autoClockDrawn | jq -c '[.[].mono] | unique')
 [[ "$NM" == '["Orbitron"]' || "$NM" == '["KogniGear"]' ]] || fail "neon-noir: the clock's digits aren't KogniGear or Orbitron: $(pc autoClockDrawn)"
 cfg set pieces.enable false

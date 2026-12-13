@@ -68,7 +68,8 @@ Item {
     function report(): var {
         const d = loader.item?.dressing
         return { id: host.placed.id, frame: host.dressFrame, title: host.dressTitle, dressing: host.dressing ? { bar: host.dressing.bar, art: host.dressing.art, font: host.dressing.font, labelCase: host.dressing.labelCase } : null,
-                 piece: d === undefined ? "none" : d ? d.font : null }
+                 piece: d === undefined ? "none" : d ? d.font : null,
+                 rows: typeof loader.item?.rows === "function" ? loader.item.rows() : null }
     }
 
     // While dragging or resizing: the offset from the placed cell geometry.

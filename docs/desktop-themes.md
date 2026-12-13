@@ -99,7 +99,7 @@ theme, is "none").
 | `labelCase`, `labelSpacing`, `labelRole` | the labels' case (`upper`, `lower`, `none`), letter spacing (px) and colour role (the palette's, plus `accent` and `accent2`) |
 | `pad` | the frame's inner margin (px; default 16) |
 | `fillAlpha` | how opaque the frame's fill is, 0–1 (absent: the frame's own, chamfer .68, neon and console .8) |
-| `labels` | wording: `music` / `musicIdle` (the media piece's title and its empty state, also the lyrics'), `sysmon`, `cpu`, `ram`, `temp`, `disk` |
+| `labels` | wording: `music` / `musicIdle` (the media piece's title and its empty state, also the lyrics'), `sysmon`, `cpu`, `ram`, `temp`, `disk`, `uptime` (the system piece, which shows CPU, memory, temperature and disk rows and the uptime while dressed) |
 
 The clock and lyrics pieces keep their card and take only the type. A value the dressing doesn't
 know (a frame called `sparkly`) is logged once and that field is left out; the rest of the theme

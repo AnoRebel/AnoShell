@@ -12,7 +12,7 @@ import "../../lockscreens/cyberpunk"
 // layer, drawn again only when the minute changes.
 // AnoShell: the theme's clock file (theme.json clock); the neons are the theme's toned
 // accents; his KogniGear (not redistributable) when installed, else Orbitron (the Pause
-// Menu lock screen's copy); Fragile Bombers is the package's copy.
+// Menu lock screen's copy); Fragile Bombers is the Black ICE lock screen's copy.
 Item {
     id: root
 
@@ -21,10 +21,9 @@ Item {
     readonly property color accent2: DesktopThemes.accent2
 
     readonly property FontLoader _orbitron: FontLoader { source: "../../lockscreens/arcade/fonts/Orbitron.ttf" }
-    readonly property FontLoader _bombers: FontLoader { source: "fonts/FragileBombers.otf" }
     readonly property FontLoader _kana: FontLoader { source: "fonts/NotoSansJP-Black-subset.ttf" }
     readonly property string display: LockTheme.font("KogniGear", LockTheme.font("Orbitron", Appearance.font.family.title, root._orbitron))
-    readonly property string ui: LockTheme.font("Fragile Bombers", Appearance.font.family.main, root._bombers)
+    readonly property string ui: Neon.ui
     // The face's numbers font (ThemeClockFace.drawn: rig tests).
     readonly property string mono: root.display
 
