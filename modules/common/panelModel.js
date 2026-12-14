@@ -32,12 +32,14 @@ function isMigrated(model) { return !!model && list(model.known).length > 0 }
 // Each panel once, known ids only, no empty tabs, new ids on the shelf, active in range.
 function tidy(model, allIds) {
     var ids = allIds || PANEL_IDS, seen = {}, out = emptyModel(), m = model || {}
+    // A migrated model (known non-empty) never silently places an id it hasn't seen: it goes to the shelf.
+    var known = list(m.known)
     SIDES.forEach(function (s) {
         var side = m[s] || {}
         list(side.tabs).forEach(function (t) {
             if (!t) return
             var ps = list(t.panels).filter(function (p) {
-                if (ids.indexOf(p) < 0 || seen[p]) return false
+                if (ids.indexOf(p) < 0 || seen[p] || (known.length && known.indexOf(p) < 0)) return false
                 return (seen[p] = true)
             })
             if (!ps.length) return

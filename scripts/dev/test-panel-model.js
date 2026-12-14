@@ -18,6 +18,9 @@ eq(t.right.tabs[0].name, 'Media', 'blank name falls back to the first panel')
 a(t.shelf[0] === 'todo' && t.shelf.length === 11, 'kept shelf order, unknown and unplaced ids land on the shelf')
 eq(P.tidy(null).shelf.length, 13, 'null model: everything on the shelf')
 a(P.tidy({ left: { tabs: [] }, right: { tabs: [] }, shelf: [], known: ['ai'] }, ['ai', 'newOne']).shelf.includes('newOne'), 'id not in known goes to the shelf')
+const nw = P.tidy({ left: { tabs: [{ name: 'x', panels: ['ai', 'newOne'] }], active: 0 }, right: { tabs: [], active: 0 }, shelf: [], known: ['ai'] }, ['ai', 'newOne'])
+eq([nw.left.tabs[0].panels, nw.shelf], [['ai'], ['newOne']], 'an unseen id found in a tab goes to the shelf')
+eq(P.tidy({ left: { tabs: [{ name: 'x', panels: ['ai'] }] } }).left.tabs[0].panels, ['ai'], 'unmigrated (known empty): ids stay where they are')
 eq(P.tidy({ left: { tabs: [{ name: 'x', panels: { length: 1, 0: 'ai' } }] } }).left.tabs[0].panels, ['ai'], 'array-like lists')
 
 // migration
@@ -77,6 +80,6 @@ eq(P.clampSizes(null, null), {}, 'clampSizes null')
 
 // Config.qml's default is the "never migrated" sentinel, so first run migrates once.
 const cfg = fs.readFileSync(path.join(__dirname, '../../modules/common/Config.qml'), 'utf8')
-const lit = cfg.match(/property var panels: (\{[^\n]*\})/)
+const lit = cfg.match(/property var panels: (\(\{[^\n]*\}\))/)
 a(lit, 'Config.qml has sidebar.panels'); a(!P.isMigrated(new Function('return ' + lit[1])()), 'Config default is unmigrated')
 console.log('panel model: ok')
