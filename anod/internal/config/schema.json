@@ -257,6 +257,7 @@
   "desktopTheme.parts.dressing": "bool",
   "desktopTheme.parts.effect": "bool",
   "desktopTheme.parts.fonts": "bool",
+  "desktopTheme.parts.launcher": "bool",
   "desktopTheme.parts.layer": "bool",
   "desktopTheme.parts.lock": "bool",
   "desktopTheme.parts.power": "bool",

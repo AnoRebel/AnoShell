@@ -1057,7 +1057,10 @@
   "label": "App Launcher",
   "sublabel": "Extra results above your apps · each off until you turn it on",
   "keys": [
-   "search"
+   "search.plugins",
+   "search.userPlugins",
+   "search.recentApps",
+   "search.launchCounts"
   ]
  },
  {
@@ -1076,6 +1079,26 @@
   "sublabel": "Empty: paru if installed, else yay",
   "keys": [
    "search.plugins.packages.helper"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "Launcher style",
+  "label": "Launcher style",
+  "sublabel": "How the app launcher looks: a list, a wheel, an app tree or a card catalogue · Ctrl+Tab in the launcher switches",
+  "keys": [
+   "search.style",
+   "search.face",
+   "search.branchStyle"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "Branch style",
+  "sublabel": "How the app tree's branches are drawn. Auto: the desktop theme's, else organic",
+  "keys": [
+   "search.branchStyle"
   ]
  },
  {

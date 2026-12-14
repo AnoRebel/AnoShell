@@ -642,7 +642,8 @@ ColumnLayout {
         icon: "search"
         title: "App Launcher"
         subtitle: "Extra results above your apps · each off until you turn it on"
-        configKeys: ["search"]
+        // Not all of "search": the style, face and branch style are the Launcher style card's.
+        configKeys: ["search.plugins", "search.userPlugins", "search.recentApps", "search.launchCounts"]
 
         Repeater {
             model: [
@@ -710,6 +711,78 @@ ColumnLayout {
             opacity: 0.6
             font.pixelSize: Appearance.font.pixelSize.smaller
             text: "Plugins run with the shell's rights. Add your own in ~/.config/anoshell/plugins/ or get them from Settings → Atelier → Plugins."
+        }
+    }
+
+    // ═══ Launcher style ═══
+    SettingsCard {
+        id: launcherStyleCard
+        icon: "view_carousel"
+        title: "Launcher style"
+        subtitle: "How the app launcher looks: a list, a wheel, an app tree or a card catalogue · Ctrl+Tab in the launcher switches"
+        configKeys: ["search.style", "search.face", "search.branchStyle"]
+
+        readonly property string style: Config.options?.search?.style ?? "list"
+
+        ConfigRow {
+            label: "Style"
+            configKey: "search.style"
+            sublabel: "List: the card of rows. Wheel: apps on a turning dial. App tree: branches by letter. Card catalogue: drawers of index cards"
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 10
+            Repeater {
+                model: [{ id: "list", name: "List" }, { id: "wheel", name: "Wheel" }, { id: "trie", name: "App tree" }, { id: "catalogue", name: "Card catalogue" }]
+                delegate: Column {
+                    id: styleTile
+                    required property var modelData
+                    readonly property bool chosen: launcherStyleCard.style === modelData.id
+                    spacing: 4
+                    LauncherStylePreview {
+                        kind: styleTile.modelData.id
+                        border.width: styleTile.chosen ? 2 : 0
+                        border.color: Appearance.colors.colPrimary
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Config.setNestedValue("search.style", styleTile.modelData.id)
+                        }
+                    }
+                    StyledText {
+                        width: 132
+                        horizontalAlignment: Text.AlignHCenter
+                        text: styleTile.modelData.name
+                        font.weight: styleTile.chosen ? Font.DemiBold : Font.Normal
+                    }
+                }
+            }
+        }
+        ConfigRow {
+            label: "Wheel face"
+            configKey: "search.face"
+            visible: launcherStyleCard.style === "wheel"
+            sublabel: LauncherFaces.problem
+                ? `"${LauncherFaces.selected}" doesn't load (${LauncherFaces.problem}): the plain face is used`
+                : "What the wheel is drawn as. More in Settings → Atelier → Launcher faces"
+            ChoiceRow {
+                model: [{ value: "", label: "Plain", icon: "radio_button_unchecked" }].concat(LauncherFaces.list.map(e => ({ value: e.id, label: e.name, icon: "style", enabled: LauncherFaces.registry.usable(e.id) })))
+                current: LauncherFaces.selected
+                onChose: value => LauncherFaces.select(value)
+            }
+        }
+        ConfigRow {
+            label: "Branch style"
+            configKey: "search.branchStyle"
+            visible: launcherStyleCard.style === "trie"
+            sublabel: "How the app tree's branches are drawn. Auto: the desktop theme's, else organic"
+            ChoiceRow {
+                model: [{ value: "auto", label: "Auto", icon: "auto_awesome" }, { value: "organic", label: "Organic", icon: "park" },
+                        { value: "circuit", label: "Circuit", icon: "memory" }, { value: "chart", label: "Chart", icon: "account_tree" },
+                        { value: "constellation", label: "Stars", icon: "star" }]
+                current: DesktopThemes.override("search.branchStyle") ?? Config.options?.search?.branchStyle ?? "auto"
+                onChose: value => Config.setNestedValue("search.branchStyle", value)
+            }
         }
     }
 

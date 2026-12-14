@@ -1480,6 +1480,7 @@ Singleton {
                     property bool corners: true
                     property bool lock: true
                     property bool power: true
+                    property bool launcher: true   // the launcher's wheel face and branch style
                     property bool dressing: true
                 }
                 property string screenEffect: "subtle"   // subtle | strong | off

@@ -85,6 +85,9 @@ func (h *Store) Prepare(typ, id, catalog string) (*Prepared, error) {
 	if typ == "powermenus" && id == "default" {
 		return nil, errors.New(`"default" is the built-in power menu's id`)
 	}
+	if typ == "launcher-faces" && id == "plain" {
+		return nil, errors.New(`"plain" is the built-in wheel face's id`)
+	}
 	cats, _ := h.cachedCatalogs()
 	if catalog == "" { // the first catalog that has it
 		for _, c := range cats {
@@ -353,7 +356,7 @@ func extract(data []byte, typ, id, dst string) (string, error) {
 		return "", errors.New("the archive is empty")
 	}
 	switch typ {
-	case "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes":
+	case "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes", "launcher-faces":
 		mf := codeManifest[typ]
 		if _, err := os.Stat(filepath.Join(dst, mf)); err != nil {
 			return "", fmt.Errorf("a %s archive needs %s at its root", strings.TrimSuffix(typ, "s"), mf)
@@ -413,7 +416,7 @@ func (h *Store) Commit(tok string) (string, error) {
 		dst = filepath.Join(dir, id+".json")
 	case "wallpapers":
 		dst = filepath.Join(dir, id+p.ext)
-	case "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes":
+	case "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes", "launcher-faces":
 		// A fresh folder per version: the shell never loads stale cached QML.
 		seq = 1
 		if old != nil {

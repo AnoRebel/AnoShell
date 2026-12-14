@@ -10,7 +10,7 @@ import qs.services
 import "."
 
 /**
- * Settings → Atelier (spec atelier): themes, looks, pieces, plugins, lock screens, power menus, desktop themes, wallpapers and
+ * Settings → Atelier (spec atelier): themes, looks, pieces, plugins, lock screens, power menus, desktop themes, launcher faces, wallpapers and
  * rices from the shell (built-in), your folders and online catalogs, in one
  * searchable grid per type. A card opens its detail: Apply for what you
  * have, Install / Update / Remove for catalog items (installing never
@@ -118,6 +118,7 @@ ColumnLayout {
         root.say(m || (it.type === "plugins" ? `${name} is ${LauncherPlugins.isEnabled(it.id) ? "on: try it in the launcher" : "off"}.`
             : it.type === "lockscreens" ? root.underTheme(`${name} is your lock screen`, "lock.screen", "Lock")
             : it.type === "powermenus" ? root.underTheme(`${name} is your power menu`, "session.powerMenu", "Power")
+            : it.type === "launcher-faces" ? root.underTheme(`${name} is your wheel face${(Config.options?.search?.style ?? "list") === "wheel" ? "" : " (the launcher shows it in the Wheel style)"}`, "search.face", "Launcher face")
             : it.type === "desktop-themes" ? (DesktopThemes.selected === it.id ? `${name} is on. Its parts switch off one by one in Settings, Appearance, Desktop theme.` : `${name} is off: your own settings are back.`) : it.type === "pieces" ? `${name} is on the desktop page you're on.` : `${name} applied.`), !!m)
     }
 
@@ -143,7 +144,7 @@ ColumnLayout {
 
     SettingsPageHeader {
         title: "Atelier"
-        subtitle: "Themes, looks, pieces, launcher plugins, lock screens, power menus, desktop themes, wallpapers and rices: built-in, yours and from catalogs"
+        subtitle: "Themes, looks, pieces, launcher plugins, lock screens, power menus, desktop themes, launcher faces, wallpapers and rices: built-in, yours and from catalogs"
         configRoots: ["atelier"]
     }
 
@@ -480,7 +481,7 @@ ColumnLayout {
                 RippleButton {
                     visible: isLocal && it.type !== "rices"
                     buttonText: ({ pieces: active ? "Add another" : "Add to desktop", plugins: active ? "Turn off" : "Turn on",
-                        lockscreens: active ? "In use" : "Use", powermenus: active ? "In use" : "Use",
+                        lockscreens: active ? "In use" : "Use", powermenus: active ? "In use" : "Use", "launcher-faces": active ? "In use" : "Use",
                         "desktop-themes": active ? "Turn off" : "Turn on" })[it.type] ?? (active ? "Applied" : "Apply")
                     enabled: (!active || it.type === "pieces" || it.type === "plugins" || it.type === "desktop-themes") && !it.revoked
                         && (it.type === "pieces" ? Pieces.usable(it.id) : active || Atelier.problems(it).length === 0)

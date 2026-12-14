@@ -1,6 +1,6 @@
 // Package atelier is the AnoShell Atelier's content store: built-in, user
 // and catalog-installed themes, looks, pieces (desktop widgets), launcher
-// plugins, lock screens, power menus, desktop themes,
+// plugins, lock screens, power menus, desktop themes, launcher faces,
 // wallpapers and rices, verified
 // installs with receipts, a static audit for code content, and rice
 // apply/undo/export. The shell's Settings → Atelier page drives it over anod.
@@ -14,6 +14,7 @@
 //	lockscreens <shell>/lockscreens/<id>/lockscreen.json  cfg/anoshell/lockscreens/<id>[~<n>]/lockscreen.json
 //	powermenus  <shell>/powermenus/<id>/powermenu.json    cfg/anoshell/powermenus/<id>[~<n>]/powermenu.json
 //	desktop-themes <shell>/desktop-themes/<id>/theme.json  cfg/anoshell/desktop-themes/<id>[~<n>]/theme.json
+//	launcher-faces <shell>/launcher-faces/<id>/face.json   cfg/anoshell/launcher-faces/<id>[~<n>]/face.json
 //	wallpapers  (none built in)                      <wallpaper folder>/*, installs in <wallpaper folder>/atelier/<id>.<ext>
 //	rices       (none built in)                      cfg/anoshell/rices/<id>/rice.json
 //
@@ -45,12 +46,12 @@ import (
 )
 
 // Types the Atelier handles; "pieces" are desktop widgets, "plugins" launcher plugins.
-var Types = []string{"themes", "looks", "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes", "wallpapers", "rices"}
+var Types = []string{"themes", "looks", "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes", "launcher-faces", "wallpapers", "rices"}
 
 // codeManifest: the code types (QML that runs with the shell's rights), each
 // a folder with this manifest at its root, installed into a fresh <id>~<n>
 // folder per version so the shell never loads stale cached QML.
-var codeManifest = map[string]string{"pieces": "piece.json", "plugins": "plugin.json", "lockscreens": "lockscreen.json", "powermenus": "powermenu.json", "desktop-themes": "theme.json"}
+var codeManifest = map[string]string{"pieces": "piece.json", "plugins": "plugin.json", "lockscreens": "lockscreen.json", "powermenus": "powermenu.json", "desktop-themes": "theme.json", "launcher-faces": "face.json"}
 
 var idRe = regexp.MustCompile(`^[a-z0-9-]+$`)
 
@@ -70,6 +71,8 @@ func checkType(t string) error {
 		return errors.New(`lock screens are "lockscreens"`)
 	case "power-menus":
 		return errors.New(`power menus are "powermenus"`)
+	case "faces", "launcherfaces", "launcher_faces":
+		return errors.New(`launcher faces are "launcher-faces"`)
 	case "desktopthemes", "desktop_themes":
 		return errors.New(`desktop themes are "desktop-themes"`)
 	}
@@ -559,7 +562,7 @@ func (h *Store) localItems(t string) []Item {
 			}
 			add(Item{ID: e.ID, Name: e.Name, Author: m.Author, Version: m.Version, Description: m.Description, Source: src, Path: e.Path})
 		}
-	case "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes":
+	case "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes", "launcher-faces":
 		for _, d := range []struct{ dir, src string }{{filepath.Join(h.ShellDir, t), "builtin"}, {h.userDir(t), "user"}} {
 			ents, _ := os.ReadDir(d.dir)
 			for _, e := range ents {
@@ -572,6 +575,9 @@ func (h *Store) localItems(t string) []Item {
 					continue
 				}
 				m := readMeta(mf, "")
+				if m.Preview == "" && t == "launcher-faces" { // a face's picture is always preview.webp
+					m.Preview = "preview.webp"
+				}
 				id, _ := StripSeq(e.Name())
 				add(Item{ID: id, Name: m.Name, Author: m.Author, Version: m.Version, Description: m.Description,
 					Preview: localPreview(dir, m.Preview), Source: d.src, Path: dir})
@@ -584,6 +590,10 @@ func (h *Store) localItems(t string) []Item {
 		if t == "powermenus" { // the shell's own ring, modules/session
 			add(Item{ID: "default", Name: "AnoShell", Description: "The built-in power menu", Source: "builtin",
 				Path: filepath.Join(h.ShellDir, "modules", "session")})
+		}
+		if t == "launcher-faces" { // the wheel's own face, modules/launcher/PlainFace.qml
+			add(Item{ID: "plain", Name: "Plain", Description: "The built-in wheel face", Source: "builtin",
+				Path: filepath.Join(h.ShellDir, "modules", "launcher")})
 		}
 	case "wallpapers":
 		// ponytail: top level of the wallpaper folder plus atelier/, capped at

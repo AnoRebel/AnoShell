@@ -445,6 +445,12 @@ package_checks mainframe
 expect windowRounding 0 "mainframe: square corners"
 expect lockScreen '"terminal"' "mainframe: the Mainframe lock screen"
 expect powerMenu '"terminal"' "mainframe: its power menu"
+expect launcherFace '"reel"' "mainframe: its launcher face"
+expect 'overrides["search.branchStyle"]' '"circuit"' "mainframe: circuit branches"
+cfg set desktopTheme.parts.launcher false
+expect launcherFace '""' "mainframe: Launcher face part off: yours"
+cfg reset desktopTheme.parts.launcher
+expect launcherFace '"reel"' "mainframe: Launcher face part back on"
 expect barFont '"Iosevka"' "mainframe: Iosevka on the bar"
 expect barDressing '"boxed"' "mainframe: boxed bar"
 expect fonts '["Iosevka"]' "mainframe: its font loaded"
@@ -468,6 +474,7 @@ package_checks neon-noir
 expect windowRounding 0 "neon-noir: square corners"
 expect lockScreen '"cyberpunk"' "neon-noir: the Black ICE lock screen"
 expect powerMenu '"neon"' "neon-noir: its power menu"
+expect launcherFace '"neon"' "neon-noir: its launcher face"
 expect barFont '"Fragile Bombers"' "neon-noir: Fragile Bombers on the bar"
 expect barDressing '"neon"' "neon-noir: neon bar tags"
 expect fonts '["Fragile Bombers","Rubik","Rubik","Orbitron","JetBrains Mono"]' "neon-noir: its fonts loaded"
@@ -500,6 +507,7 @@ package_checks hud
 expect windowRounding 0 "hud: square corners"
 expect lockScreen '"arcade"' "hud: the Pause Menu lock screen"
 expect powerMenu '"hud"' "hud: its power menu"
+expect launcherFace '"hud"' "hud: its launcher face"
 expect barFont '"JetBrains Mono"' "hud: JetBrains Mono on the bar"
 expect barDressing '"chamfer"' "hud: chamfered bar"
 expect fonts '["Orbitron","JetBrains Mono","JetBrains Mono"]' "hud: its fonts loaded"
@@ -573,7 +581,7 @@ expect gameHolds 0 "late anod: no lease"
 echo "ok: anod after the layer: player fetched when it connects ($(grep -cx 'game.profile' "$RIG/fake-anod.log") game.profile, no game.watch)"
 kill "$FAKE"; FAKE=""
 
-if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|ThemeAutoClock\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|ThemeOverrideChip\.qml|AppearanceConfig\.qml|SettingsCommandPalette\.qml|SettingsOverlay\.qml|desktop-themes/(test-theme|hud|mainframe|neon-noir)|powermenus/(hud|terminal|neon)|lockscreens/cyberpunk|TerminalFace\.qml|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
+if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|ThemeAutoClock\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|LauncherFaces\.qml|ThemeOverrideChip\.qml|AppearanceConfig\.qml|SettingsCommandPalette\.qml|SettingsOverlay\.qml|desktop-themes/(test-theme|hud|mainframe|neon-noir)|powermenus/(hud|terminal|neon)|lockscreens/cyberpunk|TerminalFace\.qml|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi

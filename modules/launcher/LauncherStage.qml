@@ -73,12 +73,12 @@ Scope {
 
     readonly property var window: loader.item
     // For `search status`: whether the window exists, which view is loaded,
-    // the kinds on the wheel's rim and the item at its pointer, and the
+    // the kinds on the wheel's rim, the item at its pointer and the face drawn, and the
     // trie's state (path walked, group branch, branch kinds, ruled out, chosen row), and the
     // catalogue's (the open drawer, the drawers, the front card's title).
     function status(): var {
         const v = root.window?.view ?? null
-        return { window: !!root.window && root.window.visible, view: v ? root.viewStyle : "", rim: v?.rimKinds ?? [], pointer: v?.pointerInfo ?? null, trie: v?.trieInfo ?? null, catalogue: v?.catalogueInfo ?? null }
+        return { window: !!root.window && root.window.visible, view: v ? root.viewStyle : "", rim: v?.rimKinds ?? [], pointer: v?.pointerInfo ?? null, face: v?.faceShown ?? null, trie: v?.trieInfo ?? null, catalogue: v?.catalogueInfo ?? null }
     }
 
     // The actions menu (right-click on an app; `search actions` for tests).

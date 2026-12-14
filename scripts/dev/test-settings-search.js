@@ -36,4 +36,17 @@ expect("mainframe", "card:Desktop theme", 3);
 expect("cyberpunk", "card:Desktop theme", 3);
 expect("terminal look", "card:Desktop theme", 5);
 expect("screen effect", "desktopTheme.screenEffect", 5);
+// The launcher's styles and faces. expectCard: a result within the top N opens the card (the card
+// itself, or one of its keys, which the palette opens on the card listing it in configKeys).
+const cardKeys = {};
+for (const it of idx) if (it.card) cardKeys[it.card] = new Set(["card:" + it.card].concat(it.keys || []));
+const expectCard = (q, card, within) => {
+    const r = S.rank(entries, q, 100).slice(0, within).map(e => e.key);
+    if (!r.some(k => cardKeys[card].has(k))) { fail++; console.log(`FAIL "${q}" → wanted the ${card} card in top ${within}, got ${JSON.stringify(r)}`); }
+};
+expect("launcher style", "card:Launcher style", 1);
+expectCard("wheel", "Launcher style", 3);
+expectCard("app tree", "Launcher style", 1);
+expectCard("card catalogue", "Launcher style", 1);
+expect("launcher face", "search.face", 3);
 process.exit(fail ? 1 : (console.log("settings search ok"), 0));

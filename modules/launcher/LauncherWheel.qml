@@ -30,8 +30,10 @@ Item {
 
     anchors.fill: parent
 
-    // A face package's Face.qml ("" = the built-in plain face).
-    property url faceSource: ""
+    // The chosen face package's Face.qml ("" = the built-in plain face; LauncherFaces).
+    property url faceSource: LauncherFaces.current?.url ?? ""
+    // The face drawn: its id, or "plain" (search status).
+    readonly property string faceShown: faceLoader.shown
 
     // ── What rides the rim ───────────────────────────────────────────────────
 
@@ -378,14 +380,30 @@ Item {
         }
     }
 
-    // The face, and its pointer: a face package's, or the plain one.
+    // The face, and its pointer: a face package's, or the plain one, also
+    // when the package fails to load here (said once in the log).
     Loader {
+        id: faceLoader
         anchors.fill: parent
-        Component.onCompleted: {
-            if (root.faceSource.toString() !== "")
-                setSource(root.faceSource, { dial: root });
-            else
+        property string shown: ""
+        readonly property url want: root.faceSource
+        onWantChanged: load()
+        Component.onCompleted: load()
+        function load() {
+            if (want.toString() !== "" && !LauncherFaces.failed[want.toString()]) {
+                shown = LauncherFaces.current?.id ?? "";
+                setSource(want, { dial: root });
+            } else {
+                shown = "plain";
+                source = "";
                 sourceComponent = plainFace;
+            }
+        }
+        onStatusChanged: {
+            if (status !== Loader.Error || source.toString() === "")
+                return;
+            LauncherFaces.fail(source.toString(), shown);
+            load();
         }
     }
     Component {

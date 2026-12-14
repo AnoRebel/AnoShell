@@ -30,6 +30,13 @@
 # Enter runs its card; "3+4" opens the calculator's card and Enter copies 7; "zq" opens the Z drawer
 # holding what's found, the no-prefix plugin a drawer too, Tab moves on keeping the query; "tk zz" opens
 # the keyword plugin's drawer; "zqx" + Enter launches; the stage's actions menu opens in it.
+# Faces (services/LauncherFaces.qml; fixtures scripts/dev/fixtures/launcher-faces/ copied into the rig's
+# ~/.config/anoshell/launcher-faces/): search.face "test-face" → the wheel draws it; "broken-face" (doesn't
+# compile), an id with no package and a selected face whose folder is deleted → the plain face, one log
+# line each however often the wheel opens; the HUD desktop theme on → face "hud" and branch style circuit
+# resolved (the wheel draws hud's package when there is one, else plain), the standalone Settings shows
+# "Set by HUD" on search.face and search.branchStyle; config.json as it was (but desktopTheme.id) after
+# the theme on → off; the Launcher face part off → your face.
 # Run: bash scripts/dev/test-launcher.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -43,14 +50,17 @@ fi
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RIG="${RIG:-$(mktemp -d)}"
 RIG="$(cd "$RIG" && pwd)"   # absolute: Qt and GLib ignore a relative XDG path
-mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/plugins,state,data/applications,cache,run,home}
+mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/plugins,cfg/anoshell/launcher-faces,state,data/applications,cache,run,home}
 chmod 700 "$RIG/run"
 ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
 for p in test-results test-results-any; do
     rm -rf "$RIG/cfg/anoshell/plugins/$p"
     cp -r "$ROOT/scripts/dev/fixtures/plugins/$p" "$RIG/cfg/anoshell/plugins/$p"
 done
-rm -f "$RIG/launched"
+for f in test-face broken-face; do
+    rm -rf "$RIG/cfg/anoshell/launcher-faces/$f"
+    cp -r "$ROOT/scripts/dev/fixtures/launcher-faces/$f" "$RIG/cfg/anoshell/launcher-faces/$f"
+done
 rm -f "$RIG"/launched*
 printf '[Desktop Entry]\nType=Application\nName=Zqx Fixture\nComment=Launcher test app\nExec=touch %s/launched\nActions=second;\n\n[Desktop Action second]\nName=Zqx Second Window\nExec=touch %s/launched-action\n' "$RIG" "$RIG" \
     > "$RIG/data/applications/zqx-fixture.desktop"
@@ -66,8 +76,8 @@ export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
 export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
-SWAY="" QS=""
-cleanup() { for p in $QS $SWAY; do kill "$p" 2>/dev/null || true; done
+SWAY="" QS="" SET=""
+cleanup() { for p in $SET $QS $SWAY; do kill "$p" 2>/dev/null || true; done
     [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -213,7 +223,7 @@ stexpect() { # stexpect <jq filter on .stage> <json value> <what>
     sexpect ".stage | $1" "$2" "$3"
 }
 [[ "$(lc style wheel)" == ok ]] || fail "style wheel"
-sexpect '.stage' '{"window":false,"view":"","rim":[],"pointer":null,"trie":null,"catalogue":null}' "the stage costs nothing while closed"
+sexpect '.stage' '{"window":false,"view":"","rim":[],"pointer":null,"face":null,"trie":null,"catalogue":null}' "the stage costs nothing while closed"
 sq open
 stexpect '[.window, .view]' '[true,"wheel"]' "search open in style wheel maps the stage with the wheel"
 sexpect '.window' 'false' "no list window in style wheel"
@@ -429,7 +439,67 @@ type -k Escape
 sexpect '.open' 'false' "then the stage"
 echo "ok: the catalogue opens the most-used drawer, flips and changes drawers, opens a group's drawer (by prefix or keyword), a sum's card, runs results, launches"
 
-if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|LauncherStage\.qml|LauncherWheel\.qml|WheelItem\.qml|PlainFace\.qml|LauncherTrie\.qml|TrieNode\.qml|appTrie\.js|LauncherCatalogue\.qml|CatalogueCard\.qml|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
+# ── Faces ──
+[[ "$(lc style wheel)" == ok ]] || fail "style wheel"
+faceopen() { # faceopen <face drawn> <what>: open the wheel, check its face, close
+    sq open
+    stexpect '[.view, .face]' "[\"wheel\",\"$1\"]" "$2"
+    type -k Escape
+    sexpect '[.open, .stage.window]' '[false,false]' "$2: closed"
+}
+faces_logged() { grep -c "\[launcher\] face \"$1\"" "$RIG/qs.log" || true; }
+cfg set search.face '"test-face"' >/dev/null
+expect '.face' '"test-face"' "search.face test-face"
+faceopen test-face "the wheel draws the chosen face package"
+cfg set search.face '"broken-face"' >/dev/null
+faceopen plain "a face that doesn't compile: the plain face"
+faceopen plain "broken-face again"
+cfg set search.face '"no-such-face"' >/dev/null
+faceopen plain "a face id with no package: the plain face"
+faceopen plain "no-such-face again"
+cfg set search.face '"test-face"' >/dev/null
+faceopen test-face "test-face again"
+rm -rf "$RIG/cfg/anoshell/launcher-faces/test-face"
+for _ in $(seq 60); do [[ "$(faces_logged test-face)" == 1 ]] && break; sleep 0.05; done
+faceopen plain "the chosen face's folder deleted: the plain face"
+faceopen plain "deleted test-face again"
+[[ "$(faces_logged broken-face)" == 1 && "$(faces_logged no-such-face)" == 1 && "$(faces_logged test-face)" == 1 ]] \
+    || fail "each missing or broken face is logged once: $(grep '\[launcher\] face' "$RIG/qs.log")"
+echo "ok: the wheel draws the chosen face; a broken, missing or deleted face falls back to plain, logged once"
+
+cfg set search.face '""' >/dev/null
+saved '.search.face == ""' || fail "search.face not saved"
+sleep 1   # nothing else pending
+# All but the theme's own id (which the test sets) must come back as it was.
+notheme() { jq -S 'del(.desktopTheme.id) | if .desktopTheme == {} then del(.desktopTheme) else . end' "$CFG"; }
+notheme > "$RIG/config-before-theme.json"
+cfg set desktopTheme.id '"hud"' >/dev/null
+expect '[.face, .branchStyle]' '["hud","circuit"]' "HUD on: its face and branch style"
+[[ -f "$ROOT/launcher-faces/hud/face.json" ]] && HUDFACE=hud || HUDFACE=plain
+faceopen "$HUDFACE" "HUD on: the wheel draws hud's face (plain until the package exists)"
+setsid qs -n -p "$ROOT/settings.qml" >"$RIG/settings.log" 2>&1 &
+SET=$!
+by=""
+for _ in $(seq 200); do by=$(qs ipc --pid "$SET" call desktopTheme overriddenBy search.face 2>/dev/null || true); [[ "$by" == HUD ]] && break; sleep 0.1; done
+[[ "$by" == HUD ]] || fail "Settings: search.face not \"Set by HUD\" (got \"$by\")"
+[[ "$(qs ipc --pid "$SET" call desktopTheme overriddenBy search.branchStyle)" == HUD ]] || fail "Settings: search.branchStyle not \"Set by HUD\""
+[[ "$(qs ipc --pid "$SET" call desktopTheme overriddenBy search.style)" == "" ]] || fail "Settings: search.style shows as set by the theme"
+kill "$SET" 2>/dev/null || true; SET=""
+cfg set desktopTheme.id '""' >/dev/null
+expect '[.face, .branchStyle]' '["","organic"]' "HUD off: your face and branch style"
+sleep 1.5   # past Config's write delay: a write the theme caused would have landed
+notheme | diff "$RIG/config-before-theme.json" - >/dev/null || fail "config.json changed after the theme on → off: $(notheme | diff "$RIG/config-before-theme.json" -)"
+cfg set desktopTheme.id '"hud"' >/dev/null
+expect '.face' '"hud"' "HUD on again"
+cfg set desktopTheme.parts.launcher false >/dev/null
+expect '[.face, .branchStyle]' '["","circuit"]' "Launcher face part off: your face; auto branch style is still the theme's"
+cfg reset desktopTheme.parts.launcher >/dev/null
+expect '.face' '"hud"' "part back on"
+cfg set desktopTheme.id '""' >/dev/null
+expect '.face' '""' "HUD off"
+echo "ok: HUD resolves face hud and circuit branches, Settings shows \"Set by HUD\", the part off gives yours back, config unchanged"
+
+if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|LauncherStage\.qml|LauncherWheel\.qml|WheelItem\.qml|PlainFace\.qml|LauncherTrie\.qml|TrieNode\.qml|appTrie\.js|LauncherCatalogue\.qml|CatalogueCard\.qml|LauncherFaces\.qml|launcher-faces/test-face/Face\.qml|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi

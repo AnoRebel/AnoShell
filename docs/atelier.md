@@ -22,7 +22,7 @@ Each tab merges three sources, and every card says which one it is:
 
 | Label | Where | Notes |
 |---|---|---|
-| Built-in | shipped with AnoShell (`assets/themes/`, `looks/`, `pieces/`, `plugins/`, `lockscreens/`, `powermenus/`, `desktop-themes/`) | can't be removed |
+| Built-in | shipped with AnoShell (`assets/themes/`, `looks/`, `pieces/`, `plugins/`, `lockscreens/`, `powermenus/`, `desktop-themes/`, `launcher-faces/`) | can't be removed |
 | Yours | `~/.config/anoshell/<type>/` (wallpapers: your wallpaper folder) | your files: the Atelier never deletes them |
 | Installed · *catalog* | installed from a catalog; a receipt in `~/.local/state/anoshell/atelier/receipts/` | can be updated and removed |
 | *catalog name* | in a catalog, not installed yet | Install |

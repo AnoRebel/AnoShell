@@ -14,6 +14,7 @@
   "clock": { "face": "terminal", "spot": { "x": 0, "y": 0, "w": 4, "h": 2 } },
   "lockscreen": "terminal",
   "powermenu": "terminal",
+  "launcher": { "face": "reel", "branchStyle": "circuit" },
   "tone": "",
   "fonts": [
     "../../lockscreens/terminal/fonts/Iosevka-Regular.ttf"

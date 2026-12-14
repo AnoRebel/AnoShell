@@ -20,7 +20,7 @@ type PackOptions struct {
 	Type, ID, Version, URLBase, OutDir string
 }
 
-// Pack archives an item (a folder for pieces, plugins, lock screens and rices, a file for the other
+// Pack archives an item (a folder for pieces, plugins, lock screens, power menus, desktop themes, launcher faces and rices, a file for the other
 // types) in the catalog archive format, checks the result installs, and
 // returns the archive path and its index entry.
 func Pack(src string, o PackOptions) (string, Entry, error) {
@@ -31,12 +31,12 @@ func Pack(src string, o PackOptions) (string, Entry, error) {
 	var m meta
 	var mid string
 	if fi.IsDir() {
-		for _, mf := range []string{"piece.json", "plugin.json", "lockscreen.json", "powermenu.json", "theme.json", "rice.json"} {
+		for _, mf := range []string{"piece.json", "plugin.json", "lockscreen.json", "powermenu.json", "theme.json", "face.json", "rice.json"} {
 			p := filepath.Join(src, mf)
 			if fileExists(p) {
 				m, mid = readMeta(p, ""), readManifestID(p)
 				if o.Type == "" {
-					o.Type = map[string]string{"piece.json": "pieces", "plugin.json": "plugins", "lockscreen.json": "lockscreens", "powermenu.json": "powermenus", "theme.json": "desktop-themes", "rice.json": "rices"}[mf]
+					o.Type = map[string]string{"piece.json": "pieces", "plugin.json": "plugins", "lockscreen.json": "lockscreens", "powermenu.json": "powermenus", "theme.json": "desktop-themes", "face.json": "launcher-faces", "rice.json": "rices"}[mf]
 				}
 				break
 			}

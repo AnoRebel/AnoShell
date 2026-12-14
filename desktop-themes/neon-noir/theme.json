@@ -14,6 +14,7 @@
   "clock": { "file": "NeonClock.qml", "spot": { "x": 0, "y": 0, "w": 4, "h": 2 } },
   "lockscreen": "cyberpunk",
   "powermenu": "neon",
+  "launcher": { "face": "neon", "branchStyle": "circuit" },
   "tone": "neon",
   "fonts": [
     "../../lockscreens/cyberpunk/fonts/FragileBombers.otf",

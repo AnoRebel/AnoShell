@@ -14,7 +14,7 @@ import "desktopThemes/tone.js" as Tone
  *
  * A theme is a layer over your settings, never written into them: its
  * theme.json `overrides` (config key -> value, grouped by part) plus its
- * lock screen and power menu become a flat map that the places resolving
+ * lock screen, power menu and launcher face become a flat map that the places resolving
  * those values read first (override(key) ?? saved). Each part can be switched
  * off on its own (desktopTheme.parts.<part>). A theme whose theme.json is
  * invalid is logged and counts as no theme.
@@ -107,6 +107,12 @@ Singleton {
             out["appearance.radius.levels.windows"] = wr
         if (root.current.lockscreen && root.partOn("lock")) out["lock.screen"] = root.current.lockscreen
         if (root.current.powermenu && root.partOn("power")) out["session.powerMenu"] = root.current.powermenu
+        // theme.json `launcher`: { face, branchStyle } over search.face and search.branchStyle.
+        const l = root.current.launcher
+        if (l && typeof l === "object" && root.partOn("launcher")) {
+            if (typeof l.face === "string") out["search.face"] = l.face
+            if (typeof l.branchStyle === "string") out["search.branchStyle"] = l.branchStyle
+        }
         return out
     }
     // The theme's two accents from the palette (theme.json `tone`, the same
@@ -228,6 +234,7 @@ Singleton {
         { id: "corners", name: "Corners", what: "Square corners on windows and every shell surface" },
         { id: "lock", name: "Lock screen", what: "The theme's lock screen" },
         { id: "power", name: "Power menu", what: "The theme's power menu" },
+        { id: "launcher", name: "Launcher face", what: "The theme's face on the launcher's wheel and its branch style on the app tree" },
         { id: "dressing", name: "Widget dressing", what: "Frames, meters and type on the clock, media, system and lyrics pieces" }
     ]
     readonly property string compositorName: ({ hyprland: "Hyprland", niri: "niri", sway: "sway", mango: "mango", labwc: "labwc", umbriel: "Umbriel" })[CompositorService.compositor] ?? "this compositor"
@@ -262,7 +269,7 @@ Singleton {
                 selected: root.selected, active: root.active, errors: root._errors, overrides: root.overrides,
                 parts: root.partList.reduce((o, p) => (o[p.id] = { on: root.partOn(p.id), note: root.availability(p.id) }, o), {}),
                 windowRounding: Appearance.rounding.windowRounding, barFont: Appearance.font.forLevel("bar"), barDressing: BarDressing.kind, barTags: BarDressing.tagReport(),
-                lockScreen: LockScreens.selected, powerMenu: PowerMenus.selected,
+                lockScreen: LockScreens.selected, powerMenu: PowerMenus.selected, launcherFace: LauncherFaces.selected,
                 layerUrl: root.layerUrl, clock: root.clock, dressing: root.dressing, gameHolds: Game._holds,
                 fonts: Array.from({ length: fontLoaders.count }, (_, i) => fontLoaders.objectAt(i)?.status === FontLoader.Ready ? fontLoaders.objectAt(i).name : "?"),
                 radiusScale: Looks.current.shape?.radiusScale ?? 1,

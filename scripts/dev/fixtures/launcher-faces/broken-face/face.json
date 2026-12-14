@@ -1,0 +1,5 @@
+{
+  "name": "Broken Face",
+  "description": "Rig fixture: Face.qml doesn't compile; the wheel draws the plain face.",
+  "credits": "AnoShell"
+}

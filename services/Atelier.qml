@@ -11,7 +11,7 @@ import qs.modules.common.functions
 /**
  * Atelier — the shell side of anod's content
  * store (spec atelier): themes, looks, pieces (desktop widgets), launcher
- * plugins, lock screens, power menus, desktop themes, wallpapers and rices from three sources (built-in,
+ * plugins, lock screens, power menus, desktop themes, launcher faces, wallpapers and rices from three sources (built-in,
  * yours in ~/.config/anoshell/<type>/, installed from a catalog). anod lists,
  * fetches, verifies and installs (atelier.*); installing never applies, apply
  * is the shell's own action per type (apply()). Exists only while the
@@ -30,6 +30,7 @@ Singleton {
         { id: "lockscreens", name: "Lock screens", icon: "lock", code: true },
         { id: "powermenus", name: "Power menus", icon: "power_settings_new", code: true },
         { id: "desktop-themes", name: "Desktop themes", icon: "dashboard_customize", code: true },
+        { id: "launcher-faces", name: "Launcher faces", icon: "donut_large", code: true },
         { id: "wallpapers", name: "Wallpapers", icon: "wallpaper", code: false },
         { id: "rices", name: "Rices", icon: "auto_awesome_mosaic", code: false }
     ]
@@ -100,6 +101,7 @@ Singleton {
         case "lockscreens": return LockScreens.selected === item.id
         case "powermenus": return PowerMenus.selected === item.id
         case "desktop-themes": return DesktopThemes.selected === item.id
+        case "launcher-faces": return (LauncherFaces.selected || "plain") === item.id
         }
         return false
     }
@@ -111,6 +113,7 @@ Singleton {
         case "lockscreens": return item.id === "default" ? [] : LockScreens.registry.errorsOf(item.id)
         case "powermenus": return item.id === "default" ? [] : PowerMenus.registry.errorsOf(item.id)
         case "desktop-themes": return DesktopThemes.registry.errorsOf(item.id)
+        case "launcher-faces": return item.id === "plain" ? [] : LauncherFaces.registry.errorsOf(item.id)
         }
         return []
     }
@@ -147,6 +150,9 @@ Singleton {
             return ""
         case "desktop-themes": // on, or off again when it's the one on
             DesktopThemes.pick(item.id)
+            return ""
+        case "launcher-faces":
+            LauncherFaces.select(item.id)
             return ""
         }
         return "Nothing to apply for this type."

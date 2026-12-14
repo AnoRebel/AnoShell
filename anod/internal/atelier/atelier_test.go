@@ -475,6 +475,59 @@ func TestDesktopThemesType(t *testing.T) {
 	}
 }
 
+// Launcher faces (the wheel style's face): the same audited, fresh-folder install with face.json, a
+// bundled face listed with its preview.webp (no manifest field needed), a built-in "plain" (the wheel's
+// own, modules/launcher) that no catalog can take, backups, and Pack recognising the manifest.
+func TestLauncherFacesType(t *testing.T) {
+	h, c, tmp := setup(t)
+	if err := checkType("launcher-faces"); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkType("faces"); err == nil || !strings.Contains(err.Error(), `"launcher-faces"`) {
+		t.Fatalf("faces: %v", err)
+	}
+	bd := filepath.Join(h.ShellDir, "launcher-faces", "hud")
+	os.MkdirAll(bd, 0o755)
+	os.WriteFile(bd+"/face.json", []byte(`{"name":"HUD","description":"d","credits":"c"}`), 0o644)
+	os.WriteFile(bd+"/preview.webp", []byte("x"), 0o644)
+	bad := targz(t, tarEnt{name: "powermenu.json", body: `{"name":"X"}`}, tarEnt{name: "Face.qml", body: "Item {}"})
+	c.put(Entry{ID: "x", Type: "launcher-faces", Version: "1"}, bad, bad)
+	h.Refresh("")
+	if _, err := h.Prepare("launcher-faces", "x", ""); err == nil || !strings.Contains(err.Error(), "face.json") {
+		t.Fatalf("without face.json: %v", err)
+	}
+	a := targz(t, tarEnt{name: "face.json", body: `{"id":"x","name":"X"}`}, tarEnt{name: "Face.qml", body: "Item {}"})
+	c.put(Entry{ID: "x", Type: "launcher-faces", Version: "1"}, a, a)
+	h.Refresh("")
+	p, err := h.Prepare("launcher-faces", "x", "")
+	if err != nil || !p.Code {
+		t.Fatalf("prepare: %+v %v", p, err)
+	}
+	path, err := h.Commit(p.Token)
+	if err != nil || path != filepath.Join(tmp, ".config/anoshell/launcher-faces/x~1") {
+		t.Fatalf("commit %s %v", path, err)
+	}
+	if _, err := h.Prepare("launcher-faces", "plain", ""); err == nil {
+		t.Fatal("a catalog face took the built-in id")
+	}
+	res, _ := h.List("launcher-faces")
+	if !slices.ContainsFunc(res.Items, func(it Item) bool { return it.ID == "x" && it.Source == "installed" && it.Code }) ||
+		!slices.ContainsFunc(res.Items, func(it Item) bool {
+			return it.ID == "hud" && it.Source == "builtin" && it.Preview == bd+"/preview.webp"
+		}) ||
+		!slices.ContainsFunc(res.Items, func(it Item) bool {
+			return it.ID == "plain" && it.Source == "builtin" && it.Path == filepath.Join(h.ShellDir, "modules", "launcher")
+		}) {
+		t.Fatalf("list %+v", res.Items)
+	}
+	src := t.TempDir()
+	os.WriteFile(src+"/face.json", []byte(`{"id":"fc","name":"FC","version":"1.0.0"}`), 0o644)
+	os.WriteFile(src+"/Face.qml", []byte("Item {}"), 0o644)
+	if _, e, err := Pack(src, PackOptions{OutDir: t.TempDir()}); err != nil || e.Type != "launcher-faces" || e.ID != "fc" {
+		t.Fatalf("pack %+v %v", e, err)
+	}
+}
+
 func readTree(t *testing.T, root string) map[string]string {
 	out := map[string]string{}
 	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
