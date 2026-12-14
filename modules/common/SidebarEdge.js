@@ -18,6 +18,3 @@ function leftX(side, screenW, inset, margin, w, slideX) {
 
 // 0 fully slid away, 1 fully open.
 function progress(slideX, away) { return 1 - Math.abs(slideX) / Math.max(1, away) }
-
-// Two sidebars on one edge would overlap: opening one closes the other.
-function clash(a, b) { return a === b }

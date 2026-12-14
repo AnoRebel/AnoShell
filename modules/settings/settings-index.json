@@ -2167,7 +2167,7 @@
  {
   "page": 6,
   "card": "",
-  "label": "Keep left sidebar loaded",
+  "label": "Keep AI & notifications sidebar loaded",
   "sublabel": "Off: built when you open it and freed 90 s after you close it (about 60 MB). On: always in memory",
   "keys": [
    "sidebar.keepLeftSidebarLoaded"
@@ -2176,7 +2176,7 @@
  {
   "page": 6,
   "card": "",
-  "label": "Keep right sidebar loaded",
+  "label": "Keep controls sidebar loaded",
   "sublabel": "Off: built when you open it and freed 90 s after you close it (about 90 MB). On: always in memory",
   "keys": [
    "sidebar.keepRightSidebarLoaded"
@@ -2186,7 +2186,7 @@
   "page": 6,
   "card": "Sidebar Side",
   "label": "Sidebar Side",
-  "sublabel": "AI & notifications sidebar and Controls sidebar: open each from the left or the right edge. A sidebar on the right or left; on the same edge, opening one closes the other",
+  "sublabel": "Open each sidebar from the left or the right edge of the screen. If both use the same edge, opening one closes the other",
   "keys": [
    "sidebar.leftSide",
    "sidebar.rightSide"
@@ -2194,16 +2194,16 @@
  },
  {
   "page": 6,
-  "card": "Left Sidebar",
-  "label": "Left Sidebar",
+  "card": "AI & Notifications Sidebar",
+  "label": "AI & Notifications Sidebar",
   "sublabel": "AI Chat and Notifications panel",
   "keys": []
  },
  {
   "page": 6,
-  "card": "Right Sidebar Widgets",
-  "label": "Right Sidebar Widgets",
-  "sublabel": "Choose which modules appear in the right sidebar",
+  "card": "Controls Sidebar Widgets",
+  "label": "Controls Sidebar Widgets",
+  "sublabel": "Choose which modules appear in the controls sidebar",
   "keys": [
    "sidebar.right"
   ]
@@ -2212,7 +2212,7 @@
   "page": 6,
   "card": "System Info Style",
   "label": "System Info Style",
-  "sublabel": "How the right sidebar's system section looks, and the full-screen Bubble Monitor",
+  "sublabel": "How the controls sidebar's system section looks, and the full-screen Bubble Monitor",
   "keys": [
    "sidebar.right.systemInfo",
    "bubbleMonitor"
@@ -2267,7 +2267,7 @@
   "page": 6,
   "card": "Productivity",
   "label": "Productivity",
-  "sublabel": "Notepad, to-do and pomodoro in the right sidebar; a sticky note on the desktop · all off by default",
+  "sublabel": "Notepad, to-do and pomodoro in the controls sidebar; a sticky note on the desktop · all off by default",
   "keys": [
    "notepad",
    "todo",

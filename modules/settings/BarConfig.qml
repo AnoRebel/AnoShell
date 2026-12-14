@@ -840,8 +840,8 @@ ColumnLayout {
         configKeys: ["bar.actions"]
 
         readonly property var actionChoices: [
-            { value: "sidebarLeft", label: "Left Sidebar", icon: "view_sidebar" },
-            { value: "sidebarRight", label: "Right Sidebar", icon: "view_sidebar" },
+            { value: "sidebarLeft", label: "AI & Notifications Sidebar", icon: "view_sidebar" },
+            { value: "sidebarRight", label: "Controls Sidebar", icon: "view_sidebar" },
             { value: "overview", label: "Overview", icon: "overview" },
             { value: "settings", label: "Settings", icon: "settings" },
             { value: "hud", label: "HUD", icon: "dashboard" },

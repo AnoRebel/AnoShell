@@ -19,24 +19,39 @@ Scope {
     readonly property bool instantOpen: Config.options?.sidebar?.instantOpen ?? false
     readonly property real globalMargin: Config.options?.appearance?.bezel ?? 0
 
-    // The edge this sidebar opens from (sidebar.rightSide). A change while open closes it,
-    // then reopens it once it has retracted into the old edge, on the new one.
+    // The edge this sidebar opens from (sidebar.rightSide). The edge only changes while every
+    // copy is parked (closed and retracted into the old edge), and the body snaps to the
+    // new edge's rest, so it always enters from its own edge. A change while open closes
+    // it and reopens it on the new edge; any open or close of yours meanwhile cancels that.
     readonly property string wantSide: SidebarEdge.norm(Config.options?.sidebar?.rightSide, "right")
     property string side: wantSide
+    property bool snapping: false   // while the edge flips: the slide jumps, it doesn't travel
+    property bool _reopen: false
+    property bool _ours: false      // an open/close we are making ourselves
+    function _setOpen(v) { _ours = true; GlobalStates.sidebarRightOpen = v; _ours = false }
+    function _allParked() {
+        for (const w of perScreen.instances) if (!w.parked) return false
+        return true
+    }
     onWantSideChanged: {
-        if (!GlobalStates.sidebarRightOpen) { side = wantSide; return }
-        GlobalStates.sidebarRightOpen = false
-        _reopen.restart()
+        if (GlobalStates.sidebarRightOpen) { _reopen = true; _setOpen(false) }
     }
     Timer {
-        id: _reopen; interval: 450
-        onTriggered: { root.side = root.wantSide; GlobalStates.sidebarRightOpen = true }
+        // Runs while the edge differs from the setting (or a reopen waits): flips once parked.
+        interval: 40; repeat: true
+        running: root.side !== root.wantSide || root._reopen
+        onTriggered: {
+            if (!root._allParked()) return
+            if (root.side !== root.wantSide) { root.snapping = true; root.side = root.wantSide; root.snapping = false }
+            if (root._reopen) { root._reopen = false; root._setOpen(true) }
+        }
     }
     // Two sidebars on one edge would overlap: the one opening closes the other.
     Connections {
         target: GlobalStates
         function onSidebarRightOpenChanged() {
-            if (GlobalStates.sidebarRightOpen && SidebarEdge.clash(root.wantSide, SidebarEdge.norm(Config.options?.sidebar?.leftSide, "left")))
+            if (!root._ours) root._reopen = false   // you opened or closed it: no reopen against that
+            if (GlobalStates.sidebarRightOpen && root.wantSide === SidebarEdge.norm(Config.options?.sidebar?.leftSide, "left"))
                 GlobalStates.sidebarLeftOpen = false
         }
     }
@@ -110,7 +125,7 @@ Scope {
                 return { "open": GlobalStates.sidebarRightOpen, "shown": shouldShow, "parked": parked, "side": root.side,
                          "x": Math.round(p.x), "w": Math.round(contentLoader.width), "ww": Math.round(width) }
             }
-            function hide() { GlobalStates.sidebarRightOpen = false }
+            function hide() { root._reopen = false; GlobalStates.sidebarRightOpen = false }
 
             // Fuse into the connected frame, following the slide.
             ConnectedSurfaceLease {
@@ -185,7 +200,7 @@ Scope {
                     x: sidebarRoot.shouldShow ? 0 : SidebarEdge.dir(root.side) * sidebarRoot._slideAway // per screen (see keyboardFocus)
                     Behavior on x {
                         id: slideMotion
-                        enabled: !root.instantOpen
+                        enabled: !root.instantOpen && !root.snapping
                         MotionSpring { token: Math.abs(slideMotion.targetValue) < 0.5 ? "liquid" : "settle" }
                     }
                 }
@@ -203,11 +218,12 @@ Scope {
     IpcHandler {
         target: "sidebarRight"
         function status(): string {
-            const w = perScreen.instances.find(i => i.shouldShow) ?? perScreen.instances[0]
+            let w = null
+            for (const i of perScreen.instances) if (!w || i.shouldShow) w = i
             return JSON.stringify(w ? w.status() : {})
         }
         function toggle(): void { GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen }
-        function close(): void { GlobalStates.sidebarRightOpen = false }
+        function close(): void { root._reopen = false; GlobalStates.sidebarRightOpen = false }
         function open(): void { GlobalStates.sidebarRightOpen = true }
     }
 }

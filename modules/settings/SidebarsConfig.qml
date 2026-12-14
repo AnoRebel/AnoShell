@@ -40,7 +40,7 @@ ColumnLayout {
             spacing: 6
             ConfigSwitch {
                 Layout.fillWidth: true
-                label: "Keep left sidebar loaded"
+                label: "Keep AI & notifications sidebar loaded"
                 configKey: "sidebar.keepLeftSidebarLoaded"
                 sublabel: "Off: built when you open it and freed 90 s after you close it (about 60 MB). On: always in memory"
                 checked: Config.options?.sidebar?.keepLeftSidebarLoaded ?? false
@@ -53,7 +53,7 @@ ColumnLayout {
             spacing: 6
             ConfigSwitch {
                 Layout.fillWidth: true
-                label: "Keep right sidebar loaded"
+                label: "Keep controls sidebar loaded"
                 configKey: "sidebar.keepRightSidebarLoaded"
                 sublabel: "Off: built when you open it and freed 90 s after you close it (about 90 MB). On: always in memory"
                 checked: Config.options?.sidebar?.keepRightSidebarLoaded ?? false
@@ -66,7 +66,7 @@ ColumnLayout {
     SettingsCard {
         icon: "swap_horiz"
         title: "Sidebar Side"
-        subtitle: "AI & notifications sidebar and Controls sidebar: open each from the left or the right edge. A sidebar on the right or left; on the same edge, opening one closes the other"
+        subtitle: "Open each sidebar from the left or the right edge of the screen. If both use the same edge, opening one closes the other"
         configKeys: ["sidebar.leftSide", "sidebar.rightSide"]
 
         StyledText {
@@ -97,24 +97,24 @@ ColumnLayout {
         }
     }
 
-    // ═══ Left Sidebar ═══
+    // ═══ AI & notifications sidebar ═══
     SettingsCard {
         icon: "view_sidebar"
-        title: "Left Sidebar"
+        title: "AI & Notifications Sidebar"
         subtitle: "AI Chat and Notifications panel"
 
         NoticeBox {
-            text: "The left sidebar contains two tabs: AI Chat and Notifications with a compact media player. AI model configuration is in the Services page."
+            text: "The AI & notifications sidebar contains two tabs: AI Chat and Notifications with a compact media player. AI model configuration is in the Services page."
             iconName: "info"
         }
     }
 
-    // ═══ Right Sidebar Widgets ═══
+    // ═══ Controls Sidebar Widgets ═══
     SettingsCard {
         id: rightWidgetsCard
         icon: "widgets"
-        title: "Right Sidebar Widgets"
-        subtitle: "Choose which modules appear in the right sidebar"
+        title: "Controls Sidebar Widgets"
+        subtitle: "Choose which modules appear in the controls sidebar"
         configKeys: ["sidebar.right"]
 
         readonly property var _enabled: Config.options?.sidebar?.right?.enabledWidgets ?? [
@@ -124,7 +124,7 @@ ColumnLayout {
         NoticeBox {
             visible: rightWidgetsCard._enabled.length === 0
             iconName: "warning"
-            text: "Right sidebar is empty — re-enable at least one widget below or it won't render anything."
+            text: "The controls sidebar is empty — re-enable at least one widget below or it won't render anything."
         }
 
         // Widget toggles
@@ -179,7 +179,7 @@ ColumnLayout {
     SettingsCard {
         icon: "bubble_chart"
         title: "System Info Style"
-        subtitle: "How the right sidebar's system section looks, and the full-screen Bubble Monitor"
+        subtitle: "How the controls sidebar's system section looks, and the full-screen Bubble Monitor"
         configKeys: ["sidebar.right.systemInfo", "bubbleMonitor"]
 
         ChoiceRow {
@@ -233,7 +233,7 @@ ColumnLayout {
         // doesn't reflow when the parent toggle flips.
         readonly property bool _parentEnabled: rightWidgetsCard._enabled.includes("quickSliders")
         subtitle: _parentEnabled
-            ? "Configure which sliders appear in the right sidebar"
+            ? "Configure which sliders appear in the controls sidebar"
             : "Enable the Quick Sliders widget above to use these"
         enabled: _parentEnabled
 
@@ -264,7 +264,7 @@ ColumnLayout {
     SettingsCard {
         icon: "task_alt"
         title: "Productivity"
-        subtitle: "Notepad, to-do and pomodoro in the right sidebar; a sticky note on the desktop · all off by default"
+        subtitle: "Notepad, to-do and pomodoro in the controls sidebar; a sticky note on the desktop · all off by default"
         configKeys: ["notepad", "todo", "pomodoro", "stickyNotes", "screenTime", "scratchpad"]
 
         ConfigSwitch {

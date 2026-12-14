@@ -5,7 +5,9 @@
 # and, when closed, rests past that same edge (it slides from its own edge); in connected mode the
 # frame's surface for it joins on that edge; two sidebars on one edge never stay open together;
 # changing the side while one is open closes it and reopens it on the new edge; toggle/open/close
-# (IPC) are unchanged. No pointer input is needed: nothing here depends on where a click lands.
+# (IPC) are unchanged. Then, with the animation on: the reopen enters from its own edge (sampled early,
+# not just at the end), toggling or changing the side again during the reopen is honoured, and a real
+# click away from a swapped sidebar closes it.
 # Run: bash scripts/dev/test-sidebars.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
@@ -30,8 +32,8 @@ export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
 export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
-SWAY="" QS=""
-cleanup() { for p in $QS $SWAY; do kill "$p" 2>/dev/null || true; done
+SWAY="" QS="" PTR=""
+cleanup() { for p in $QS $PTR $SWAY; do kill "$p" 2>/dev/null || true; done
     [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -42,6 +44,16 @@ SWAY=$!
 for _ in $(seq 100); do [[ -S "$RIG/run/wayland-1" ]] && break; sleep 0.1; done
 [[ -S "$RIG/run/wayland-1" ]] || fail "sway didn't start"
 ln -sf "$RIG/run/wayland-1" "$RIG/run/wayland-rig"
+
+for _ in $(seq 50); do RIG_SWAYSOCK=$(ls "$RIG"/run/sway-ipc.*.sock 2>/dev/null | head -1); [[ -n "$RIG_SWAYSOCK" ]] && break; sleep 0.1; done
+[[ -n "$RIG_SWAYSOCK" ]] || fail "no rig sway IPC socket"
+# A pointer for the rig's seat (it has no input devices): scripts/dev/fixtures/rig-pointer.c.
+cc -o "$RIG/rig-pointer" "$ROOT/scripts/dev/fixtures/rig-pointer.c" $(pkg-config --cflags --libs wayland-client) \
+    || fail "couldn't build the rig pointer (needs cc and wayland's client headers)"
+"$RIG/rig-pointer" > "$RIG/pointer.log" 2>&1 &
+PTR=$!
+for _ in $(seq 50); do grep -q ready "$RIG/pointer.log" && break; sleep 0.1; done
+grep -q ready "$RIG/pointer.log" || fail "the rig pointer didn't start: $(cat "$RIG/pointer.log")"
 
 : > "$RIG/qs.log"
 setsid qs -c ano >>"$RIG/qs.log" 2>&1 &
@@ -116,11 +128,75 @@ run_phase() { # run_phase <floating|connected>
     echo "ok: $mode: changing a side while open reopens on the new edge; toggle opens and closes"
 }
 
+
+run_extra() {
+    cfg set sidebar.instantOpen false >/dev/null
+    setside left right
+    until_ok "extra: settled" away left left
+    # The reopen enters from its own edge: sample the body from the change on; once it is open on
+    # the right (side right), its x never sits left of where the open body rests (at least 780).
+    q sidebarLeft open >/dev/null
+    until_ok "extra: left open (animated)" flush left left
+    cfg set sidebar.leftSide '"right"' >/dev/null
+    local bad="" seen=0 j x
+    for _ in $(seq 150); do
+        j=$(st left)
+        if jq -e '.open and .side == "right"' <<<"$j" >/dev/null; then
+            seen=$((seen + 1)); x=$(jq .x <<<"$j")
+            (( x >= 780 )) || bad="$bad $x"
+            (( seen > 25 )) && break
+        fi
+        sleep 0.02
+    done
+    (( seen > 0 )) || fail "extra: the left sidebar never reopened on the right"
+    [[ -z "$bad" ]] || fail "extra: the reopen didn't enter from the right edge; x seen:$bad"
+    until_ok "extra: reopened flush right" flush left right
+    echo "ok: the reopen enters from its own edge ($seen samples, none inside the old position)"
+    # A close during the reopen window is honoured: it stays closed.
+    cfg set sidebar.leftSide '"left"' >/dev/null
+    q sidebarLeft close >/dev/null
+    sleep 2
+    away left right || away left left || fail "extra: a close during the reopen was undone ($(st left))"
+    jq -e '.open | not' <<<"$(st left)" >/dev/null || fail "extra: reopened against a close ($(st left))"
+    until_ok "extra: flips to the new edge once parked" jq -e '.side == "left"' <<<"$(st left)"
+    # An open during the window opens on the old edge, and the edge doesn't flip under it.
+    q sidebarLeft open >/dev/null
+    until_ok "extra: open on left" flush left left
+    cfg set sidebar.leftSide '"right"' >/dev/null
+    q sidebarLeft open >/dev/null
+    sleep 2
+    jq -e '.side == "left" and .open' <<<"$(st left)" >/dev/null || flush left right || fail "extra: toggled during the reopen window ended inconsistent ($(st left))"
+    echo "ok: opening or closing during the reopen is honoured"
+    # Two side changes in a row end on the last one, opened.
+    q sidebarLeft close >/dev/null; q sidebarRight close >/dev/null
+    cfg set sidebar.leftSide '"left"' >/dev/null
+    until_ok "extra: back on the left" bash -c "[[ \$(qs ipc --pid $QS call sidebarLeft status | jq -r .side) == left ]]"
+    q sidebarLeft open >/dev/null
+    until_ok "extra: left open again" flush left left
+    cfg set sidebar.leftSide '"right"' >/dev/null
+    cfg set sidebar.leftSide '"left"' >/dev/null
+    until_ok "extra: two quick changes end open on the last edge" flush left left
+    cfg set sidebar.leftSide '"right"' >/dev/null
+    cfg set sidebar.leftSide '"left"' >/dev/null
+    cfg set sidebar.leftSide '"right"' >/dev/null
+    until_ok "extra: three quick changes end open on the last edge" flush left right
+    echo "ok: quick repeated side changes end open on the last edge"
+    # A real click: on the old edge's side, away from the body, closes it; the body stays put until then.
+    swaymsg -s "$RIG_SWAYSOCK" -q seat - cursor set 100 400
+    sleep 0.2
+    swaymsg -s "$RIG_SWAYSOCK" -q seat - cursor press button1
+    swaymsg -s "$RIG_SWAYSOCK" -q seat - cursor release button1
+    until_ok "extra: a click away from the swapped sidebar closes it" jq -e '.open | not' <<<"$(st left)"
+    echo "ok: a click on the far side of a swapped sidebar closes it"
+    cfg set sidebar.instantOpen true >/dev/null
+}
+
 until_ok "the sidebars answer status" bash -c "[[ \$(qs ipc --pid $QS call sidebarLeft status | jq .side) == '\"left\"' ]]"
 run_phase floating
 cfg set appearance.connectedCorners.enable true >/dev/null
 sleep 1
 run_phase connected
+run_extra
 
 if grep -E "SidebarLeft\.qml|SidebarRight\.qml|SidebarEdge\.js" "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"

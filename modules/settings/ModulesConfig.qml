@@ -360,8 +360,8 @@ ColumnLayout {
         // pills with ≥32px hit targets — replaces the previous 36-button
         // GroupButton wall (9 actions × 4 corners) that had 28×40 cells.
         readonly property var cornerActions: [
-            { value: "sidebarLeftOpen", label: "Left Sidebar", icon: "view_sidebar" },
-            { value: "sidebarRightOpen", label: "Right Sidebar", icon: "view_sidebar" },
+            { value: "sidebarLeftOpen", label: "AI & Notifications Sidebar", icon: "view_sidebar" },
+            { value: "sidebarRightOpen", label: "Controls Sidebar", icon: "view_sidebar" },
             { value: "overviewOpen", label: "Overview", icon: "overview" },
             { value: "settingsOpen", label: "Settings", icon: "settings" },
             { value: "hudVisible", label: "HUD", icon: "dashboard" },
