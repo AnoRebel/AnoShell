@@ -1,0 +1,5 @@
+{
+  "name": "Neon",
+  "description": "Neon Noir's wheel: a round neon sign on a black wall. Two tubes, one in each neon, with katakana lettered between them and ticks lit at the quarters, turning with the apps; a third tube runs from the rim to the chosen app's name and ends in a chevron. The lettering uses the system's Noto Sans CJK JP when installed (the Noto subsets the lock screens ship lack most of it) and otherwise the shell's font with Qt's glyph fallback.",
+  "credits": "dhrruvsharma (quickshell config, GPL-3.0), ported by AnoShell"
+}

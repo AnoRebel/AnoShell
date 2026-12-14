@@ -1,0 +1,8 @@
+{
+  "name": "HUD",
+  "description": "The HUD's wheel: a game's selection wheel. A dark disc under a segmented ring, a graduated bezel numbered in degrees, scan rings and cross hairs, all turning with the apps; target brackets lock onto the chosen app and a tracer runs from them to its name. Set in JetBrains Mono (OFL, bundled with the shell's lock screens); the disc is dark in light and dark schemes alike.",
+  "credits": "dhrruvsharma (quickshell config, GPL-3.0), ported by AnoShell",
+  "fonts": [
+    "../../modules/lock/dh/fonts/JetBrainsMono-Regular.ttf"
+  ]
+}

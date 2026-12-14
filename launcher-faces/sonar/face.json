@@ -1,0 +1,8 @@
+{
+  "name": "Sonar",
+  "description": "The Abyss's wheel: a sonar scope. Range rings and a graduated bearing ring on dark glass, contacts glowing where they lie, all turning with the apps; the sweep stands at three o'clock on the chosen app, its afterglow trailing, and its line runs on past the rim to the name. Set in B612 Mono (OFL), from the Bathysphere lock screen's fonts.",
+  "credits": "dhrruvsharma (quickshell config, GPL-3.0), ported by AnoShell",
+  "fonts": [
+    "../../lockscreens/abyss/fonts/B612Mono-Regular.ttf"
+  ]
+}

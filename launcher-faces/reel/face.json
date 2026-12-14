@@ -1,0 +1,5 @@
+{
+  "name": "Reel",
+  "description": "The Mainframe's wheel: a reel of nine-track tape. The wound tape shows through the three windows of its flange, stencilled with the reel's label, and the whole reel spins as the apps go by; the pointer is the drive's read head at the rim, the tape threading on from it to the chosen app's name. Set in the shell's monospace font.",
+  "credits": "dhrruvsharma (quickshell config, GPL-3.0), ported by AnoShell"
+}
