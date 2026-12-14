@@ -113,9 +113,11 @@ Singleton {
 
     // Session
     property bool sessionOpen: false
-    // The bar and the pill step aside (fade, no input) under the power menu and a lock preview:
-    // all of them are Overlay, where map order alone decided what drew on top.
-    readonly property bool shellVeiled: sessionOpen || LockScreens.previewId !== ""
+    // The launcher's stage (wheel, trie, catalogue; set by LauncherStage) is up. The list doesn't veil.
+    property bool launcherStageOpen: false
+    // The bar and the pill step aside (fade, no input) under the power menu, a lock preview and the
+    // launcher's stage: all of them are Overlay, where map order alone decided what drew on top.
+    readonly property bool shellVeiled: sessionOpen || LockScreens.previewId !== "" || launcherStageOpen
     property real shellVeil: shellVeiled ? 0 : 1   // their opacity; Behavior = the menu's intro timing
     Behavior on shellVeil { NumberAnimation { duration: AnimationConfig.scaledDuration(300); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
 

@@ -61,7 +61,7 @@ Item {
         // An app whose icon the theme lacks.
         MaterialSymbol {
             anchors.centerIn: parent
-            visible: item.isApp && icon.status !== Image.Ready
+            visible: item.isApp && (icon.status === Image.Error || icon.status === Image.Null)
             text: "apps"
             iconSize: Math.round(item.size * 0.6)
             color: item.dial.light

@@ -38,7 +38,9 @@ Scope {
     function toggleLauncher(): void { if (GlobalStates.searchOpen) GlobalStates.searchOpen = false; else root.openLauncher() }
 
     // Right-click on an app: its actions menu, at the pointer.
+    // (The stage has its own, for wheel, trie and catalogue.)
     function openActions(app, x: real, y: real): void {
+        if (stage.wanted) { stage.openActions(app, x, y); return }
         appMenu.app = app
         appMenu.open(x, y)
     }
@@ -130,7 +132,8 @@ Scope {
             return JSON.stringify({
                 open: GlobalStates.searchOpen, window: searchWindow.visible, query: Launcher.query,
                 selected: root.itemAt(root.selectedIndex), total: root.totalCount,
-                menu: appMenu.visible ? appMenu.entries.map(e => e.name) : [],
+                menu: stage.wanted ? stage.menuEntries() : appMenu.visible ? appMenu.entries.map(e => e.name) : [],
+                veiled: GlobalStates.shellVeiled,
                 stage: stage.status()
             })
         }
@@ -227,7 +230,9 @@ Scope {
                             Layout.fillWidth: true
                             verticalAlignment: TextInput.AlignVCenter
                             font.pixelSize: Appearance.font.pixelSize.normal
-                            focus: root.listOpen
+                            // While open at all, not only in list style: a key sent as the list
+                            // hands over to the stage (Ctrl+Tab, then Esc at once) still lands.
+                            focus: GlobalStates.searchOpen
                             onTextChanged: { Launcher.query = text; root.selectedIndex = 0 }
                             Keys.onPressed: event => searchWindow.handleKey(event)
 

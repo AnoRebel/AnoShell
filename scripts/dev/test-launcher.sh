@@ -205,6 +205,7 @@ sexpect '.stage' '{"window":false,"view":"","rim":[],"pointer":null}' "the stage
 sq open
 stexpect '[.window, .view]' '[true,"wheel"]' "search open in style wheel maps the stage with the wheel"
 sexpect '.window' 'false' "no list window in style wheel"
+sexpect '.veiled' 'true' "the bar and the pill step aside under the stage"
 expect '.style' '"wheel"' "status shows style wheel"
 rm -f "$RIG/launched"
 type zq
@@ -213,7 +214,17 @@ type x -k Return
 for _ in $(seq 60); do [[ -e "$RIG/launched" ]] && break; sleep 0.05; done
 [[ -e "$RIG/launched" ]] || fail "zqx + Enter in the wheel didn't launch the fixture app (pointer: $(sfield .stage.pointer))"
 stexpect '[.window, .view]' '[false,""]' "the stage is dropped after a launch"
-echo "ok: the wheel opens on the stage, plugin results ride the rim, Enter launches"
+echo "ok: the wheel opens on the stage (bar and pill veiled), plugin results ride the rim, Enter launches"
+
+sq open
+stexpect '.view' '"wheel"' "reopened"
+[[ "$(sq actions zqx-fixture)" == ok ]] || fail "actions menu in the wheel"
+sexpect '.menu' '["Launch","Zqx Second Window"]' "the wheel's actions menu (the stage's) lists the desktop action"
+type -k Escape
+sexpect '[.menu, .open]' '[[],true]' "Esc closes the stage's menu first"
+type -k Escape
+sexpect '.open' 'false' "then the stage"
+echo "ok: a right-click's actions menu opens on the stage in the wheel"
 
 sq open
 stexpect '.view' '"wheel"' "reopened"
@@ -247,9 +258,29 @@ stexpect '[.window, .view]' '[true,""]' "reopened in trie"
 stexpect '[.window, .view]' '[true,"wheel"]' "then the wheel"
 [[ "$(lc style list)" == ok ]] || fail "style list"
 sexpect '[.window, .stage.window]' '[true,false]' "then the list, the stage gone"
+sexpect '.veiled' 'false' "the list doesn't veil the bar and the pill"
 type -k Escape
 sexpect '.open' 'false' "closed"
 echo "ok: Ctrl+Tab saves trie; Ctrl+Tab then Esc leaves no stage behind; reopening in trie, wheel and list works"
+
+# Review Focus 4 across windows: stage → list (Ctrl+Tab from catalogue, the style before list) and
+# list → wheel, each with Esc 60 ms later: closed, no window of either kind left.
+[[ "$(lc style catalogue)" == ok ]] || fail "style catalogue"
+sq open
+stexpect '.window' 'true' "the stage up in catalogue"
+wtype -s 400 -k Shift_L -M ctrl -k Tab -m ctrl -s 60 -k Escape
+expect '.style' '"list"' "Ctrl+Tab from the stage to the list"
+sexpect '[.open, .window, .stage.window, .stage.view, .veiled]' '[false,false,false,"",false]' "stage → list then Esc: closed, no window"
+sq open
+sexpect '.window' 'true' "the list up"
+wtype -s 400 -k Shift_L -M ctrl -k Tab -m ctrl -s 60 -k Escape
+expect '.style' '"wheel"' "Ctrl+Tab from the list to the wheel"
+sexpect '[.open, .window, .stage.window, .stage.view, .veiled]' '[false,false,false,"",false]' "list → wheel then Esc: closed, no window"
+sq open
+stexpect '.view' '"wheel"' "reopens in the wheel after that"
+type -k Escape
+sexpect '.open' 'false' "closed"
+echo "ok: Ctrl+Tab then Esc across the list and the stage leaves the launcher closed with no window"
 
 if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|LauncherStage\.qml|LauncherWheel\.qml|WheelItem\.qml|PlainFace\.qml|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then

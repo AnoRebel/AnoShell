@@ -37,12 +37,21 @@ Item {
 
     readonly property string query: launcher.settledQuery
     readonly property var slipGroups: ["clipboard", "files", "windows"]
+    // The groups as they stood when the query settled (and their late results for it, a
+    // sum's answer, a plugin's), so the rim is rebuilt once per pause in typing, not per key.
+    property var groups: []
+    Component.onCompleted: groups = launcher.groups
+    Connections {
+        target: root.launcher
+        function onSettledQueryChanged() { root.groups = root.launcher.groups }
+        function onGroupsChanged() { if (root.launcher.query === root.launcher.settledQuery) root.groups = root.launcher.groups }
+    }
     readonly property var results: {
         const res = (g, r) => ({
             kind: "result", key: g.id + "\u0000" + r.title, name: r.title, icon: r.icon ?? "", glyph: r.text ?? "",
             slip: root.slipGroups.includes(g.id), mark: g.icon, group: g, result: r
         });
-        const groups = root.launcher.groups;
+        const groups = root.groups;
         const calc = groups.filter(g => g.id === "calculator");
         const rest = groups.filter(g => g.id !== "calculator");
         return [].concat(

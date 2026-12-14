@@ -32,6 +32,8 @@ Scope {
     readonly property var views: ({ wheel: "LauncherWheel.qml" })
 
     readonly property bool wanted: GlobalStates.searchOpen && root.styleId !== "list"
+    // The bar and the pill step aside while the stage is up (GlobalStates.shellVeiled).
+    Binding { target: GlobalStates; property: "launcherStageOpen"; value: root.wanted }
     // The window exists: open, or playing out.
     property bool live: false
     // The style the view is for; kept while closing, so the view plays out as it was.
@@ -62,6 +64,10 @@ Scope {
         return { window: !!root.window && root.window.visible, view: v ? root.viewStyle : "", rim: v?.rimKinds ?? [], pointer: v?.pointerInfo ?? null }
     }
 
+    // The actions menu (right-click on an app; `search actions` for tests).
+    function openActions(app, x: real, y: real): void { root.window?.openActions(app, x, y) }
+    function menuEntries(): var { return root.window?.menuEntries() ?? [] }
+
     property var _told: ({})
 
     LazyLoader {
@@ -87,6 +93,7 @@ Scope {
             function goOut(): void { comeInAnim.stop(); goOutAnim.restart(); menu.close(); win.view?.goOut?.() }
             function close(): void { GlobalStates.searchOpen = false }
             function openActions(app, x: real, y: real): void { menu.app = app; menu.open(x, y) }
+            function menuEntries(): var { return menu.visible ? menu.entries.map(e => e.name) : [] }
 
             // The scene comes in from the window's first frame: started at once, a
             // slow first frame (a new full-screen surface) would swallow the
