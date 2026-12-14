@@ -98,7 +98,7 @@ drag() { local i; pm move "$1" "$2"; sleep 0.15; pm down; sleep 0.1
 click() { pm move "$1" "$2"; sleep 0.15; pm down; pm up; sleep 0.3; }
 # Rects from `layout` are in the shell's screen coordinates; DX/DY (from a hover) make them the seat's.
 DX=0 DY=0
-ctr() { jq -r --argjson dx "$DX" --argjson dy "$DY" "$2 | \"\\((.[0] + .[2] / 2 + \$dx) | floor) \\((.[1] + .[3] / 2 + \$dy) | floor)\"" <<<"$(lay "$1")"; }
+ctr() { until_ok "$1 has $2" lj "$1" "$2 != null"; jq -r --argjson dx "$DX" --argjson dy "$DY" "$2 | \"\\((.[0] + .[2] / 2 + \$dx) | floor) \\((.[1] + .[3] / 2 + \$dy) | floor)\"" <<<"$(lay "$1")"; }
 
 # ── 1. Migration and the default render ──
 start_shell '{"onboarding":{"seen":true},"background":{"hooks":[]},"sidebar":{"instantOpen":true}}'
@@ -188,6 +188,7 @@ until_ok "left shows the Translator tab with quickSliders" lj left '.active == 1
 echo "ok: dragged to another tab of the other sidebar"
 # To the other sidebar's column: systemButtons into the left's column, at the top.
 read -r gx gy < <(ctr right '.loaded[] | select(.id == "systemButtons") | .grip')
+until_ok "left column laid out" lj left '.loaded[0].rect != null'
 read -r tx ty < <(jq -r --argjson dy "$DY" --argjson dx "$DX" '.loaded[0].rect | "\((.[0] + .[2] / 2 + $dx) | floor) \((.[1] + 10 + $dy) | floor)"' <<<"$(lay left)")
 expect_drop "to the other sidebar's column" '.left.tabs[1].panels == ["systemButtons","translator","quickSliders"]' "$gx" "$gy" "$tx" "$ty"
 echo "ok: dragged into the other sidebar's column"

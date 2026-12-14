@@ -194,8 +194,10 @@ Item {
                     font.pixelSize: Appearance?.font.pixelSize.small ?? 14
                     maximumLength: 24
                     selectByMouse: true
-                    text: host.tabs[host.active]?.name ?? ""
-                    onEditingFinished: Arrange.renameTab(host.side, host.active, text)
+                    // Re-bound after an edit: typing breaks the binding, and another tab must show its own name.
+                    function rebind() { text = Qt.binding(() => host.tabs[host.active]?.name ?? "") }
+                    Component.onCompleted: rebind()
+                    onEditingFinished: { Arrange.renameTab(host.side, host.active, text); rebind() }
                 }
             }
             ToolbarButton {
