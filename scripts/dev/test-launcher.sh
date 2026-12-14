@@ -14,6 +14,11 @@
 # typed with Enter at once launches Firefox (a rig stand-in) though emoji and the no-prefix plugin trail;
 # a right-click's actions menu (`search actions <id>`, as a right-click calls it) lists the fixture's
 # [Desktop Action]; Ctrl+Tab saves the next style.
+# The stage (modules/launcher/LauncherStage.qml) and the wheel: with style wheel, `search open` maps the
+# stage window with the wheel loaded and no list window; the fixture plugin's result rides the rim; "2+2"
+# puts the calculator at the pointer; "zqx" + Enter launches the fixture app; Ctrl+Tab saves trie (no
+# view yet, the stage stays); Ctrl+Tab then Esc within 100 ms leaves no stage window or view behind;
+# reopening in trie, then wheel, then list works; Esc clears the query first, then closes.
 # Run: bash scripts/dev/test-launcher.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -42,7 +47,7 @@ printf '[Desktop Entry]\nType=Application\nName=Zqx Fixture\nComment=Launcher te
 printf '[Desktop Entry]\nType=Application\nName=Firefox\nComment=Rig stand-in\nExec=touch %s/launched-firefox\n' "$RIG" \
     > "$RIG/data/applications/firefox.desktop"
 CFG="$RIG/cfg/anoshell/config.json"
-printf '%s\n' '{"onboarding":{"seen":true},"background":{"hooks":[]},"search":{"userPlugins":["test-results","test-results-any"],"plugins":{"emoji":{"enable":true}}}}' > "$CFG"
+printf '%s\n' '{"onboarding":{"seen":true},"background":{"hooks":[]},"search":{"userPlugins":["test-results","test-results-any"],"plugins":{"emoji":{"enable":true},"calculator":{"enable":true}}}}' > "$CFG"
 printf 'output HEADLESS-1 resolution 1280x800 position 0,0\ndefault_border none\n' > "$RIG/sway.conf"
 
 export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
@@ -191,7 +196,62 @@ jq -e '.search.style == "wheel"' "$CFG" >/dev/null || fail "search.style not sav
 expect '.style' '"wheel"' "an unknown style changes nothing"
 echo "ok: setStyle(\"wheel\") saves search.style; an unknown style is refused"
 
-if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
+# ── The stage and the wheel ──
+stexpect() { # stexpect <jq filter on .stage> <json value> <what>
+    sexpect ".stage | $1" "$2" "$3"
+}
+[[ "$(lc style wheel)" == ok ]] || fail "style wheel"
+sexpect '.stage' '{"window":false,"view":"","rim":[],"pointer":null}' "the stage costs nothing while closed"
+sq open
+stexpect '[.window, .view]' '[true,"wheel"]' "search open in style wheel maps the stage with the wheel"
+sexpect '.window' 'false' "no list window in style wheel"
+expect '.style' '"wheel"' "status shows style wheel"
+rm -f "$RIG/launched"
+type zq
+stexpect '.rim' '["app","test-results-any"]' "zq: the fixture app and the no-prefix plugin's result on the rim"
+type x -k Return
+for _ in $(seq 60); do [[ -e "$RIG/launched" ]] && break; sleep 0.05; done
+[[ -e "$RIG/launched" ]] || fail "zqx + Enter in the wheel didn't launch the fixture app (pointer: $(sfield .stage.pointer))"
+stexpect '[.window, .view]' '[false,""]' "the stage is dropped after a launch"
+echo "ok: the wheel opens on the stage, plugin results ride the rim, Enter launches"
+
+sq open
+stexpect '.view' '"wheel"' "reopened"
+expect '.query' '""' "the query is reset on reopen"
+type 2+2
+stexpect '.pointer' '{"kind":"calculator","title":"= 4"}' "2+2: the calculator's answer at the pointer"
+type -k Escape
+sexpect '[.open, .query, .stage.view]' '[true,"","wheel"]' "Esc clears the query first"
+type -k Escape
+sexpect '.open' 'false' "then closes"
+stexpect '[.window, .view]' '[false,""]' "no stage window after Esc"
+echo "ok: 2+2 puts the calculator at the pointer; Esc clears, then closes"
+
+sq open
+stexpect '.view' '"wheel"' "reopened"
+type -M ctrl -k Tab -m ctrl
+expect '.style' '"trie"' "Ctrl+Tab in the stage: the next style"
+sleep 0.6
+jq -e '.search.style == "trie"' "$CFG" >/dev/null || fail "Ctrl+Tab didn't save search.style: $(jq -c .search "$CFG")"
+stexpect '[.window, .view]' '[true,""]' "trie has no view yet: the stage stays, empty"
+[[ "$(lc style wheel)" == ok ]] || fail "style wheel"
+stexpect '.view' '"wheel"' "back to the wheel"
+# Review Focus 4: Ctrl+Tab then Esc within 100 ms.
+wtype -s 400 -k Shift_L -M ctrl -k Tab -m ctrl -s 60 -k Escape
+sexpect '.open' 'false' "Ctrl+Tab then Esc closes"
+expect '.style' '"trie"' "the Ctrl+Tab still took"
+stexpect '[.window, .view]' '[false,""]' "no stage window or view left after Ctrl+Tab then Esc"
+sq open
+stexpect '[.window, .view]' '[true,""]' "reopened in trie"
+[[ "$(lc style wheel)" == ok ]] || fail "style wheel"
+stexpect '[.window, .view]' '[true,"wheel"]' "then the wheel"
+[[ "$(lc style list)" == ok ]] || fail "style list"
+sexpect '[.window, .stage.window]' '[true,false]' "then the list, the stage gone"
+type -k Escape
+sexpect '.open' 'false' "closed"
+echo "ok: Ctrl+Tab saves trie; Ctrl+Tab then Esc leaves no stage behind; reopening in trie, wheel and list works"
+
+if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|LauncherStage\.qml|LauncherWheel\.qml|WheelItem\.qml|PlainFace\.qml|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi

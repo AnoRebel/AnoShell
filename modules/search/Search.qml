@@ -29,8 +29,11 @@ Scope {
     // keeps the home list cached while closed, so opening builds no rows.
     readonly property var apps: Launcher.liveApps
 
-    // Where `search open`/`toggle` will open the stage for the other styles
-    // (Task 3: when Launcher.style !== "list"); until then every style opens the list.
+    // Every way in (`search open`/`toggle`, the Super-tap, a hot corner) sets
+    // GlobalStates.searchOpen; the style picks the window: this list, or the
+    // stage (LauncherStage) for wheel, trie and catalogue. Switching style while
+    // open hands over between them, keeping what's typed.
+    readonly property bool listOpen: GlobalStates.searchOpen && Launcher.style === "list"
     function openLauncher(): void { GlobalStates.searchOpen = true }
     function toggleLauncher(): void { if (GlobalStates.searchOpen) GlobalStates.searchOpen = false; else root.openLauncher() }
 
@@ -100,13 +103,22 @@ Scope {
     Connections {
         target: GlobalStates
         function onSearchOpenChanged() {
-            if (GlobalStates.searchOpen) { closeReset.stop(); Launcher.query = ""; root.selectedIndex = 0 }
+            // The settled query too: the stage's views read it (Launcher.apps).
+            if (GlobalStates.searchOpen) { closeReset.stop(); Launcher.query = ""; Launcher.settle(); root.selectedIndex = 0 }
             else { appMenu.close(); closeReset.restart() }
         }
     }
+    // The field follows the core's query (the stage's field writes it too).
+    Connections {
+        target: Launcher
+        function onQueryChanged() { if (searchInput.text !== Launcher.query) searchInput.text = Launcher.query }
+    }
+    onListOpenChanged: if (!listOpen) appMenu.close()
+
+    LauncherStage { id: stage; styleId: Launcher.style }
     // Back to the home list once closed (not at the next open, where swapping
     // the list would build its rows in the opening frame).
-    Timer { id: closeReset; interval: 450; onTriggered: { searchInput.text = ""; Launcher.query = ""; root.selectedIndex = 0 } }
+    Timer { id: closeReset; interval: 450; onTriggered: { Launcher.query = ""; Launcher.settle(); root.selectedIndex = 0 } }
 
     IpcHandler {
         target: "search"
@@ -118,7 +130,8 @@ Scope {
             return JSON.stringify({
                 open: GlobalStates.searchOpen, window: searchWindow.visible, query: Launcher.query,
                 selected: root.itemAt(root.selectedIndex), total: root.totalCount,
-                menu: appMenu.visible ? appMenu.entries.map(e => e.name) : []
+                menu: appMenu.visible ? appMenu.entries.map(e => e.name) : [],
+                stage: stage.status()
             })
         }
         /// For tests: the actions menu of an app, as a right-click on it opens it.
@@ -134,14 +147,14 @@ Scope {
         id: searchWindow
         // One spring drives the open/close; the window stays mapped until the
         // card has retracted, and reversing mid-flight retargets smoothly.
-        property real shown: GlobalStates.searchOpen ? 1 : 0
+        property real shown: root.listOpen ? 1 : 0
         Behavior on shown { id: shownMotion; MotionSpring { token: shownMotion.targetValue > 0.5 ? "liquid" : "settle" } }
-        visible: GlobalStates.searchOpen || shown > 0.01
+        visible: root.listOpen || shown > 0.01
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "quickshell:search"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: GlobalStates.searchOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: root.listOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         anchors { top: true; bottom: true; left: true; right: true }
 
         // Keys can't attach to a window; the focused input forwards here.
@@ -214,7 +227,7 @@ Scope {
                             Layout.fillWidth: true
                             verticalAlignment: TextInput.AlignVCenter
                             font.pixelSize: Appearance.font.pixelSize.normal
-                            focus: GlobalStates.searchOpen
+                            focus: root.listOpen
                             onTextChanged: { Launcher.query = text; root.selectedIndex = 0 }
                             Keys.onPressed: event => searchWindow.handleKey(event)
 
