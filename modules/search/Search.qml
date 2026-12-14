@@ -9,61 +9,35 @@ import qs
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.modules.launcher
 import qs.services
 
 /**
- * App launcher & search overlay. Searches .desktop applications
- * via DesktopEntries, supports keyboard navigation, fuzzy matching and
- * recent apps; optional result providers (calculator, emoji, packages,
- * actions, schemes, looks) come first (Providers.qml).
+ * The launcher's list style: a centred card on the desktop (never darkened)
+ * with a field, the provider results (calculator, actions, …, plugins), the
+ * apps and the trailing results in one keyboard list. The query, the ranked
+ * apps and home list (recents, most-used, A–Z), the results and launching are
+ * the launcher core's (services/Launcher.qml); this file only draws them.
  *
  * Opens centered, focuses search input immediately. Escape to close.
  */
 Scope {
     id: root
-    property string query: ""
     property int selectedIndex: 0
+    readonly property Providers providers: Launcher.providers
+    // The core keeps the home list cached while closed, so opening builds no rows.
+    readonly property var apps: Launcher.apps
 
-    readonly property var allApps: DesktopEntries.applications.values
-    // The home list (recent apps, then A–Z) is kept while closed, rebuilt only
-    // once DesktopEntries / recents settle, so opening doesn't build ~50 rows
-    // (with icons) in its first frame. Searching builds as before.
-    property var _home: []
-    function _computeHome() {
-        const recentIds = Config.options?.search?.recentApps ?? []
-        const recents = recentIds.map(id => allApps.find(a => a.id === id)).filter(a => !!a)
-        const rest = allApps.filter(a => !recentIds.includes(a.id)).sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
-        return [...recents, ...rest].slice(0, 50)
-    }
-    Timer { id: homeDebounce; interval: 300; onTriggered: root._home = root._computeHome() }
-    onAllAppsChanged: homeDebounce.restart()
-    Connections { target: Config.options?.search ?? null; ignoreUnknownSignals: true; function onRecentAppsChanged() { homeDebounce.restart() } }
-    Component.onCompleted: {
-        homeDebounce.restart()
-        void Launcher // the launcher core and its `launcher` IPC
-    }
+    // Where `search open`/`toggle` will open the stage for the other styles
+    // (Task 3: when Launcher.style !== "list"); until then every style opens the list.
+    function openLauncher(): void { GlobalStates.searchOpen = true }
+    function toggleLauncher(): void { if (GlobalStates.searchOpen) GlobalStates.searchOpen = false; else root.openLauncher() }
 
-    readonly property var filteredApps: {
-        if (query.length === 0) return root._home.filter(a => !!a && !!a.id) // an entry gone before the rebuild
-        const q = query.toLowerCase()
-        return allApps.filter(app => {
-            const name = (app.name ?? "").toLowerCase()
-            const desc = (app.comment ?? "").toLowerCase()
-            const exec = (app.exec ?? "").toLowerCase()
-            const id = (app.id ?? "").toLowerCase()
-            return name.includes(q) || desc.includes(q) || exec.includes(q) || id.includes(q)
-        }).sort((a, b) => {
-            // Exact prefix match first
-            const aName = (a.name ?? "").toLowerCase()
-            const bName = (b.name ?? "").toLowerCase()
-            const aStarts = aName.startsWith(q) ? 0 : 1
-            const bStarts = bName.startsWith(q) ? 0 : 1
-            if (aStarts !== bStarts) return aStarts - bStarts
-            return aName.localeCompare(bName)
-        }).slice(0, 30)
+    // Right-click on an app: its actions menu, at the pointer.
+    function openActions(app, x: real, y: real): void {
+        appMenu.app = app
+        appMenu.open(x, y)
     }
-
-    Providers { id: providers; query: root.query }
 
     // A provider row (leading or trailing); `offset` is its place in the flat list.
     component ProviderRow: Rectangle {
@@ -101,52 +75,58 @@ Scope {
         }
     }
     // One list for keyboard navigation: leading provider results, the apps,
-    // then trailing ones (emoji typed without ":"), so "fire" + Enter still
-    // launches Firefox.
+    // then trailing ones (emoji typed without ":", bottom plugins), so "fire"
+    // + Enter still launches Firefox.
     readonly property int providerCount: providers.results.length
-    readonly property int appEnd: providerCount + filteredApps.length
+    readonly property int appEnd: providerCount + root.apps.length
     readonly property int totalCount: appEnd + providers.trailing.length
+    // Results close the launcher through the core; the query is reset once
+    // closed (closeReset): cleared now, the list would swap to the home rows
+    // and change height mid-close.
     function activate(i) {
         const r = i < root.providerCount ? providers.results[i] : i >= root.appEnd ? providers.trailing[i - root.appEnd] : null
-        if (r) {
-            if (r.run() === false) return // e.g. a guarded action: stay and say why
-            // The query is reset once closed (closeReset): cleared now, the
-            // list would swap to the home rows and change height mid-close.
-            GlobalStates.searchOpen = false
-            return
-        }
-        root.launch(root.filteredApps[i - root.providerCount])
+        if (r) Launcher.run(r) // false: e.g. a guarded action, stay and say why
+        else Launcher.launch(root.apps[i - root.providerCount])
     }
-
-    function launch(app) {
-        if (app) {
-            DefaultApps.launchEntry(app)
-            // Track in recents
-            const recents = [...(Config.options?.search?.recentApps ?? [])]
-            const idx = recents.indexOf(app.id)
-            if (idx >= 0) recents.splice(idx, 1)
-            recents.unshift(app.id)
-            Config.setNestedValue("search.recentApps", recents.slice(0, 10))
-        }
-        GlobalStates.searchOpen = false // query reset once closed (closeReset)
+    // The list as numbered for the keys, for `search status`.
+    function itemAt(i) {
+        if (i < 0 || i >= root.totalCount) return null
+        if (i >= root.providerCount && i < root.appEnd) return { kind: "app", id: root.apps[i - root.providerCount].id }
+        const r = i < root.providerCount ? providers.results[i] : providers.trailing[i - root.appEnd]
+        return { kind: "result", title: r.title ?? "" }
     }
 
     Connections {
         target: GlobalStates
         function onSearchOpenChanged() {
-            if (GlobalStates.searchOpen) { closeReset.stop(); root.query = ""; root.selectedIndex = 0 }
-            else closeReset.restart()
+            if (GlobalStates.searchOpen) { closeReset.stop(); Launcher.query = ""; Launcher.settle(); root.selectedIndex = 0 }
+            else { appMenu.close(); closeReset.restart() }
         }
     }
     // Back to the home list once closed (not at the next open, where swapping
     // the list would build its rows in the opening frame).
-    Timer { id: closeReset; interval: 450; onTriggered: { searchInput.text = ""; root.query = ""; root.selectedIndex = 0 } }
+    Timer { id: closeReset; interval: 450; onTriggered: { searchInput.text = ""; Launcher.query = ""; Launcher.settle(); root.selectedIndex = 0 } }
 
     IpcHandler {
         target: "search"
-        function toggle(): void { GlobalStates.searchOpen = !GlobalStates.searchOpen }
-        function open(): void { GlobalStates.searchOpen = true }
+        function toggle(): void { root.toggleLauncher() }
+        function open(): void { root.openLauncher() }
         function close(): void { GlobalStates.searchOpen = false }
+        /// JSON: open, window (mapped), query, the selected item, the actions menu's entries.
+        function status(): string {
+            return JSON.stringify({
+                open: GlobalStates.searchOpen, window: searchWindow.visible, query: Launcher.query,
+                selected: root.itemAt(root.selectedIndex), total: root.totalCount,
+                menu: appMenu.visible ? appMenu.entries.map(e => e.name) : []
+            })
+        }
+        /// For tests: the actions menu of an app, as a right-click on it opens it.
+        function actions(id: string): string {
+            const app = Launcher.allApps.find(a => a.id === id)
+            if (!app) return `error: no app "${id}"`
+            root.openActions(app, searchCard.x + 40, searchCard.y + 120)
+            return "ok"
+        }
     }
 
     PanelWindow {
@@ -165,9 +145,18 @@ Scope {
 
         // Keys can't attach to a window; the focused input forwards here.
         function handleKey(event) {
-            if (event.key === Qt.Key_Escape) { GlobalStates.searchOpen = false; event.accepted = true; return }
+            if (event.key === Qt.Key_Escape) {
+                if (appMenu.visible) appMenu.close(); else GlobalStates.searchOpen = false
+                event.accepted = true; return
+            }
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                // Typed and Enter at once: rank for what's typed now, not 150 ms ago.
+                Launcher.settle()
                 if (root.selectedIndex < root.totalCount) root.activate(root.selectedIndex)
+                event.accepted = true; return
+            }
+            if (event.key === Qt.Key_Tab && (event.modifiers & Qt.ControlModifier)) {
+                Launcher.cycleStyle()
                 event.accepted = true; return
             }
             if (event.key === Qt.Key_Down || (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier))) {
@@ -206,6 +195,12 @@ Scope {
                 anchors { fill: parent; margins: 16 }
                 spacing: 12
 
+                StyleSwitch {
+                    Layout.alignment: Qt.AlignRight
+                    current: Launcher.style
+                    onPicked: id => Launcher.setStyle(id)
+                }
+
                 // Search input
                 Rectangle {
                     Layout.fillWidth: true; implicitHeight: 48; radius: 24
@@ -221,7 +216,7 @@ Scope {
                             verticalAlignment: TextInput.AlignVCenter
                             font.pixelSize: Appearance.font.pixelSize.normal
                             focus: GlobalStates.searchOpen
-                            onTextChanged: { root.query = text; root.selectedIndex = 0 }
+                            onTextChanged: { Launcher.query = text; root.selectedIndex = 0 }
                             Keys.onPressed: event => searchWindow.handleKey(event)
 
                             StyledText {
@@ -232,7 +227,7 @@ Scope {
                         }
                         ToolbarButton {
                             iconName: "close"; iconSize: 18
-                            visible: root.query.length > 0
+                            visible: Launcher.query.length > 0
                             onClicked: { searchInput.text = "" }
                         }
                     }
@@ -261,7 +256,7 @@ Scope {
 
                         // Section header for recents
                         StyledText {
-                            visible: root.query.length === 0 && (Config.options?.search?.recentApps ?? []).length > 0
+                            visible: Launcher.query.length === 0 && (Config.options?.search?.recentApps ?? []).length > 0
                             text: "Recent"
                             font.pixelSize: Appearance.font.pixelSize.smaller; opacity: 0.4; font.weight: Font.DemiBold
                             Layout.fillWidth: true; Layout.topMargin: 4
@@ -274,7 +269,7 @@ Scope {
                         }
 
                         Repeater {
-                            model: root.filteredApps
+                            model: root.apps
 
                             Rectangle {
                                 required property var modelData
@@ -317,8 +312,13 @@ Scope {
                                 MouseArea {
                                     id: appItemMA
                                     anchors.fill: parent; hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.launch(modelData)
+                                    onClicked: mouse => {
+                                        if (mouse.button !== Qt.RightButton) { Launcher.launch(modelData); return }
+                                        const p = mapToItem(searchWindow.contentItem, mouse.x, mouse.y)
+                                        root.openActions(modelData, p.x, p.y)
+                                    }
                                     onEntered: root.selectedIndex = index + root.providerCount
                                 }
                             }
@@ -334,7 +334,7 @@ Scope {
                             visible: root.totalCount === 0
                             text: providers.searchingPackages ? "Searching packages…"
                                 : providers.pkgQuery.length > 0 ? "No packages found"
-                                : root.query.length > 0 ? "No apps found" : "No applications"
+                                : Launcher.query.length > 0 ? "No apps found" : "No applications"
                             font.pixelSize: Appearance.font.pixelSize.small; opacity: 0.4
                             Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 20
                         }
@@ -343,12 +343,14 @@ Scope {
 
                 // Footer
                 StyledText {
-                    text: "↑↓ Navigate • Enter to launch • Esc to close"
+                    text: "↑↓ Navigate • Enter to launch • Right-click for actions • Esc to close"
                     font.pixelSize: Appearance.font.pixelSize.smallest; opacity: 0.3
                     Layout.alignment: Qt.AlignHCenter
                 }
             }
         }
+
+        AppActionsMenu { id: appMenu }
     }
 
     // Super tap toggles search. The bundled binds now use a native release
@@ -376,7 +378,7 @@ Scope {
                         && CompositorService.activeWorkspaceIndex === root._superWs
                         && ToplevelManager.activeToplevel === root._superFocus
                     root._superArmed = false
-                    if (tap) GlobalStates.searchOpen = !GlobalStates.searchOpen
+                    if (tap) root.toggleLauncher()
                 }
             }
             GlobalShortcut {

@@ -32,9 +32,10 @@ function matchApps(apps, query, counts, limit) {
 }
 
 // The list before anything is typed: recent apps (newest first), then the
-// most launched, then the rest A–Z. Ids no longer installed are skipped.
+// most launched, then the rest A–Z. Ids no longer installed are skipped, and
+// an id listed twice shows once.
 function homeList(apps, recentIds, counts, limit) {
-    const recent = recentIds ? Array.from(recentIds) : []
+    const recent = recentIds ? [...new Set(Array.from(recentIds))] : []
     const live = apps.filter(a => !!a && !!a.id)
     const recents = recent.map(id => live.find(a => a.id === id)).filter(a => !!a)
     const rest = live.filter(a => !recent.includes(a.id))

@@ -29,6 +29,7 @@ a(home.every(x => !!x), 'no blank rows')
 a(ids(R.homeList(apps, [], {}, 50)) === 'n,c,a,b,z', `A–Z (a nameless entry first, as today) with no recents or counts: ${ids(R.homeList(apps, [], {}, 50))}`)
 a(R.homeList(apps, ['z'], {}, 2).length === 2, 'home limit')
 a(R.homeList(apps, undefined, undefined, 50).length === 5, 'no recents/counts setting yet')
+a(ids(R.homeList(apps, ['z', 'a', 'z'], {}, 50)) === 'z,a,n,c,b', `a recent id listed twice shows once: ${ids(R.homeList(apps, ['z', 'a', 'z'], {}, 50))}`)
 
 // bumpCount returns a new object; the input is left alone.
 const before = { a: 2 }

@@ -66,8 +66,8 @@ Singleton {
     readonly property var groups: root.providers.groups
 
     function launch(app): void {
-        if (app) {
-            DefaultApps.launchEntry(app)
+        // Recents and counts only for an app that started.
+        if (app && DefaultApps.launchEntry(app)) {
             const recents = [...(Config.options?.search?.recentApps ?? [])]
             const idx = recents.indexOf(app.id)
             if (idx >= 0) recents.splice(idx, 1)

@@ -1,8 +1,9 @@
 {
   "id": "test-results-any",
   "name": "Test results (no prefix)",
-  "description": "Test fixture (scripts/dev/test-launcher.sh): one fixed result for any query of two letters or more.",
+  "description": "Test fixture (scripts/dev/test-launcher.sh): one fixed result for any query of two letters or more, below the apps.",
   "author": "AnoShell",
   "version": "1.0.0",
-  "entry": "main.qml"
+  "entry": "main.qml",
+  "position": "bottom"
 }

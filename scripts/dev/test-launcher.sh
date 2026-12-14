@@ -8,6 +8,11 @@
 # list; launching the fixture app runs it and writes search.launchCounts (and recents); a second launch
 # counts 2; `launcher style wheel` saves search.style, an unknown style is refused; the resolved
 # branch style is organic with no theme; no QML warnings from the touched files.
+# The list style (modules/search/Search.qml on the core), typed into with wtype: `search open` shows the
+# list window; "zqx" + Enter launches the fixture app; Esc closes it and the query is empty after; "fire"
+# typed with Enter at once launches Firefox (a rig stand-in) though emoji and the no-prefix plugin trail;
+# a right-click's actions menu (`search actions <id>`, as a right-click calls it) lists the fixture's
+# [Desktop Action]; Ctrl+Tab saves the next style.
 # Run: bash scripts/dev/test-launcher.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -29,10 +34,14 @@ for p in test-results test-results-any; do
     cp -r "$ROOT/scripts/dev/fixtures/plugins/$p" "$RIG/cfg/anoshell/plugins/$p"
 done
 rm -f "$RIG/launched"
-printf '[Desktop Entry]\nType=Application\nName=Zqx Fixture\nComment=Launcher test app\nExec=touch %s/launched\n' "$RIG" \
+rm -f "$RIG"/launched*
+printf '[Desktop Entry]\nType=Application\nName=Zqx Fixture\nComment=Launcher test app\nExec=touch %s/launched\nActions=second;\n\n[Desktop Action second]\nName=Zqx Second Window\nExec=touch %s/launched-action\n' "$RIG" "$RIG" \
     > "$RIG/data/applications/zqx-fixture.desktop"
+# Stands in for the system's Firefox (same id, so it wins): "fire" + Enter must open it.
+printf '[Desktop Entry]\nType=Application\nName=Firefox\nComment=Rig stand-in\nExec=touch %s/launched-firefox\n' "$RIG" \
+    > "$RIG/data/applications/firefox.desktop"
 CFG="$RIG/cfg/anoshell/config.json"
-printf '%s\n' '{"onboarding":{"seen":true},"background":{"hooks":[]},"search":{"userPlugins":["test-results","test-results-any"]}}' > "$CFG"
+printf '%s\n' '{"onboarding":{"seen":true},"background":{"hooks":[]},"search":{"userPlugins":["test-results","test-results-any"],"plugins":{"emoji":{"enable":true}}}}' > "$CFG"
 printf 'output HEADLESS-1 resolution 1280x800 position 0,0\ndefault_border none\n' > "$RIG/sway.conf"
 
 export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
@@ -104,6 +113,69 @@ jq -e '.search.launchCounts["zqx-fixture"] == 2' "$CFG" >/dev/null || fail "seco
 [[ "$(lc launch no-such-app)" != ok ]] || fail "launching a missing app said ok"
 echo "ok: launching the fixture app runs it and saves search.launchCounts (1, then 2) and recents"
 
+# ── The list style (Search.qml) on the core ──
+sq() { qs ipc --pid "$QS" call search "$@"; }
+sfield() { sq status 2>/dev/null | jq -c "$1" 2>/dev/null || echo "?"; }
+sexpect() { # sexpect <jq filter> <json value> <what>: waits up to 5 s
+    local got
+    for _ in $(seq 100); do got=$(sfield "$1"); [[ "$got" == "$2" ]] && return 0; sleep 0.05; done
+    fail "$3: $1 is $got, expected $2 (search status: $(sq status 2>&1))"
+}
+type() { wtype -s 400 -k Shift_L "$@"; }   # the first key of a call can be dropped
+sq status 2>/dev/null | jq -e . >/dev/null 2>&1 || fail "no search status (got: $(sq status 2>&1 | head -1))"
+lc query "" >/dev/null
+sq open
+sexpect '[.open, .window]' '[true,true]' "search open shows the list window"
+rm -f "$RIG/launched"
+type zqx
+sexpect '.query' '"zqx"' "typed into the list"
+sexpect '.selected' '{"kind":"app","id":"zqx-fixture"}' "zqx: the fixture app is first"
+type -k Return
+for _ in $(seq 60); do [[ -e "$RIG/launched" ]] && break; sleep 0.05; done
+[[ -e "$RIG/launched" ]] || fail "zqx + Enter didn't launch the fixture app"
+sexpect '.open' 'false' "closed after a launch"
+sexpect '[.window, .query]' '[false,""]' "window gone and query empty after closing"
+echo "ok: search open shows the list; zqx + Enter launches the fixture app and closes it"
+
+sq open
+sexpect '[.open, .window]' '[true,true]' "reopened"
+type fire
+sexpect '.selected' '{"kind":"app","id":"firefox"}' "fire: Firefox is first"
+expect '[.groupList[] | select(.trailing) | .id]' '["emoji","test-results-any"]' "fire: emoji and the no-prefix plugin trail"
+type -k Escape
+sexpect '[.open, .window, .query]' '[false,false,""]' "Esc closes the list and the query is empty after"
+[[ ! -e "$RIG/launched-firefox" ]] || fail "Esc launched something"
+echo "ok: Esc closes the list; the query is empty after"
+
+sq open
+sexpect '.open' 'true' "reopened"
+type fire -k Return   # Enter in the same breath as the typing, before the query settles
+for _ in $(seq 60); do [[ -e "$RIG/launched-firefox" ]] && break; sleep 0.05; done
+[[ -e "$RIG/launched-firefox" ]] || fail "fire + Enter didn't launch Firefox (selected: $(sfield .selected))"
+sexpect '.open' 'false' "closed after fire + Enter"
+echo "ok: fire + Enter launches Firefox with emoji and plugin results trailing"
+
+sq open
+sexpect '.open' 'true' "reopened"
+[[ "$(sq actions zqx-fixture)" == ok ]] || fail "actions menu for zqx-fixture"
+sexpect '.menu' '["Launch","Zqx Second Window"]' "the actions menu lists the desktop action"
+type -k Escape
+sexpect '[.menu, .open]' '[[],true]' "Esc closes the menu first"
+type -k Escape
+sexpect '.open' 'false' "then the list"
+echo "ok: the actions menu lists the fixture's [Desktop Action]"
+
+sq open
+sexpect '.open' 'true' "reopened"
+type -M ctrl -k Tab -m ctrl
+expect '.style' '"wheel"' "Ctrl+Tab: the next style"
+sleep 0.6
+jq -e '.search.style == "wheel"' "$CFG" >/dev/null || fail "Ctrl+Tab didn't save search.style: $(jq -c .search "$CFG")"
+[[ "$(lc style list)" == ok ]] || fail "style list"
+type -k Escape
+sexpect '.open' 'false' "closed"
+echo "ok: Ctrl+Tab saves the next style"
+
 [[ "$(lc style wheel)" == ok ]] || fail "style wheel"
 expect '.style' '"wheel"' "style after setStyle"
 sleep 0.6
@@ -112,7 +184,7 @@ jq -e '.search.style == "wheel"' "$CFG" >/dev/null || fail "search.style not sav
 expect '.style' '"wheel"' "an unknown style changes nothing"
 echo "ok: setStyle(\"wheel\") saves search.style; an unknown style is refused"
 
-if grep -E "Launcher\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
+if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi
