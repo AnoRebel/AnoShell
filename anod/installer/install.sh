@@ -31,6 +31,8 @@
 #   --no-compositor        don't ask about compositor configs
 #   --no-includes          don't add AnoShell's include line to the end of your
 #                          own compositor configs (added by default, with a backup)
+#   --no-agent-skill       don't link the AnoShell agent skill for Claude Code,
+#                          Codex, Pi and ~/.agents
 #   --no-wizard            plain prompts even on a terminal (no `anos setup` wizard)
 #   --dry-run              print what would be done, change nothing
 set -euo pipefail
@@ -40,7 +42,7 @@ ANO_SITE_CHANNEL=stable
 
 REPO="${ANO_REPO:-https://github.com/AnoRebel/AnoShell.git}"
 RELEASES="https://github.com/AnoRebel/AnoShell/releases"
-channel="" version="" dir="" yes=0 deps=1 compositors=() ask_compositors=1 includes=1 wizard=1 dry=0 flagged=0
+channel="" version="" dir="" yes=0 deps=1 compositors=() ask_compositors=1 includes=1 agentskill=1 wizard=1 dry=0 flagged=0
 
 usage() { sed -n '2,/^set -euo/{/^#/s/^# \{0,1\}//p}' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null || true; }
 while (( $# )); do
@@ -54,6 +56,7 @@ while (( $# )); do
         --compositor) compositors+=("${2:-}"); shift ;;
         --no-compositor) ask_compositors=0 ;;
         --no-includes) includes=0 ;;
+        --no-agent-skill) agentskill=0 ;;
         --no-wizard) wizard=0 ;;
         --dry-run) dry=1 ;;
         -h|--help) usage; exit 0 ;;
@@ -338,6 +341,22 @@ if (( includes )); then
     for c in hyprland niri sway mango; do
         have "${comp_cmd[$c]}" || continue
         add_includes "$c"
+    done
+fi
+
+# ── Agent skill ───────────────────────────────────────────────────────────
+# Teaches coding agents (Claude Code, Codex, Pi, others reading ~/.agents) how
+# to manage this AnoShell: one SKILL.md in the checkout, linked where each
+# agent looks. Links only for agents that are set up; never over a real folder.
+if (( agentskill )) && [[ -f "$dir/agent-skill/anoshell/SKILL.md" ]]; then
+    step "Agent skill"
+    for home in "$HOME/.claude" "$HOME/.codex" "$HOME/.pi/agent" "$HOME/.agents"; do
+        [[ -d "$home" || "$home" == "$HOME/.agents" ]] || continue
+        link="$home/skills/anoshell"
+        if [[ -e "$link" && ! -L "$link" ]]; then note "kept your own ${link/#$HOME/\~}"; continue; fi
+        run mkdir -p "$home/skills"
+        run ln -sfn "$dir/agent-skill/anoshell" "$link"
+        note "linked ${link/#$HOME/\~}"
     done
 fi
 

@@ -1,0 +1,126 @@
+---
+name: anoshell
+description: Manage the user's AnoShell desktop shell (Quickshell + the anod daemon, on Hyprland, niri, sway, mango, labwc or Umbriel). Use when the user asks about their bar, launcher, settings, themes, wallpaper, keybinds, lock screen, power menu, widgets (pieces), plugins, or anything "AnoShell", "anos" or "anod"; to find where something is configured, fix a problem with the shell, change its look or behaviour, or add a piece, plugin, look or theme.
+---
+
+# AnoShell
+
+AnoShell is a Wayland desktop shell: a Quickshell (QML) config plus a Go daemon,
+`anod`, and a CLI, `anos`. It runs on Hyprland, niri, sway, mango, labwc and
+Umbriel.
+
+## Where things live
+
+| Path | What | Edit? |
+|---|---|---|
+| `~/.config/anoshell/config.json` | the user's settings: a sparse delta over the defaults, only the keys they changed | **yes**: this is where changes go |
+| `~/.config/anoshell/{looks,themes,pieces,plugins,lockscreens,powermenus,desktop-themes}/` | the user's own packages (same format as the bundled ones) | yes |
+| `~/.config/quickshell/ano/` | the shell's checkout: QML, `config.json` defaults, bundled packages, `docs/` | **no**: read it, don't edit it (updates overwrite it) |
+| `~/.config/quickshell/ano/docs/` | the documentation; start with `configuration.md`, `cli.md`, `keybinds.md`, `compositors.md` | read |
+| `~/.local/bin/anos`, `~/.local/bin/anod` | the CLI and daemon | no |
+
+The shell watches `config.json` and applies saves live; no restart is needed for
+settings. Keys are dotted paths into it (`bar.height`, `search.style`). Valid
+keys and types are in `~/.config/quickshell/ano/config.json` (defaults) and
+checked by `anos config validate`.
+
+## Each compositor
+
+Find the running one with `anos status` (it names the backend). The keybinds and
+the interface are the same on all of them; what differs is below. Full details:
+`docs/compositors.md`, `docs/keybinds.md`, `docs/displays.md`.
+
+anod writes **managed files** (`ano-managed*`) next to each compositor's config:
+displays, cursor, keyboard layout, desktop-theme window styling, and the shared
+keybinds (`ano-managed-binds.*`). Never edit them by hand (anod rewrites them);
+change the setting instead, then `anos keybinds apply` for binds. They only take
+effect once the user's config loads them, at its end.
+
+- **Hyprland:** the config is Lua (`~/.config/hypr/hyprland.lua`), loading
+  `ano-managed.lua` and `ano-managed-binds.lua` with `pcall(dofile, …)`. Check
+  with `Hyprland --verify-config`. Runtime commands use Lua forms
+  (`hyprctl dispatch 'hl.dsp.…'`). `hyprctl eval`/`keyword` apply settings
+  **live** to the user's session: never use them to "test" a value. Only
+  Hyprland has the screen shader (desktop-theme screen effects), cursor zoom
+  and window previews.
+- **niri:** `~/.config/niri/config.kdl` must `include optional=true
+  "ano-managed.kdl"` (and the binds file) **at the end**: niri applies rules
+  in file order, so later rules win. niri reloads its config on save; check
+  with `niri validate -c <file>`; query with `niri msg`. Shaped blur and a
+  screen-sharing indicator work here; no dimming of inactive windows. niri
+  starts xwayland-satellite itself.
+- **sway:** include `~/.config/sway/ano-managed.conf` and
+  `ano-managed-binds.conf` at the end of the sway config; check with
+  `sway -C -c <file>`; `swaymsg` for runtime. Border colours only (no
+  shadows, rounding or blur). "Reload config" is Super+Ctrl+Shift+R
+  (Super+Shift+R is the screen recorder).
+- **mango:** `~/.config/mango/config.conf`, binds in `ano-managed-binds.conf`;
+  check with `mango -p -c <file>`. Has pointer position (the pet can chase it),
+  outer gaps, dimming and one global blur switch (no per-app blur rules). No
+  window-move events, so the infinite desktop's edge push is off.
+- **labwc:** no IPC. Its binds live in its bundled `rc.xml` (a generated block)
+  and are **not** edited by Settings → Keybinds; no window styling from themes.
+  Focus and close still work.
+- **Umbriel:** `~/.config/umbriel/config.toml`, binds in
+  `ano-managed-binds.toml`; check with `umbriel config validate`. Display
+  and theme changes are runtime overrides (`umbriel config set …`) that end
+  with Umbriel; anod sets them again at start, so there's no managed file for
+  them. Shaped blur works; floated windows keep their size.
+- **Others:** the experimental generic backend: only what shared Wayland
+  protocols give.
+
+The bundled configs in the checkout (`external/<compositor>/`) are the
+reference for what AnoShell expects; the user's own additions go in
+`local.conf` / `local.toml` (sway, mango, Umbriel), which the bundled
+files load last.
+
+## Commands
+
+- `anos doctor`: checks dependencies, config, sockets, recent QML errors (and the
+  log file they're in) and the last crash. Run it first for any "something's
+  broken" question.
+- `anos status [--json]`: is the shell and anod running, which compositor.
+- `anos config validate`: check `config.json` after editing it.
+- `anos restart` / `anos reload`: restart everything / reload only the shell.
+- `anos ipc call <target> <fn> [args]`: drive the running shell, e.g.
+  `anos ipc call settings open`, `anos ipc call search toggle`.
+- `anos keybinds list` / `anos keybinds apply`: the shared keybind set (the same on
+  every compositor) and regenerating the compositor bind files.
+- `anos wallpaper set IMAGE` / `anos wallpaper next`.
+- `anos atelier list|install|remove`: themes, looks, pieces, plugins, lock
+  screens, power menus and desktop themes.
+- `anos backup create|list|restore`.
+- `anos --help` lists the rest.
+
+## How to work
+
+1. **Find before changing.** Grep the docs and the defaults
+   (`~/.config/quickshell/ano/config.json`) for the setting; Settings' search uses
+   the same plain words people use, so `docs/configuration.md` usually names it.
+2. **Change the user's delta, not the checkout.** Edit
+   `~/.config/anoshell/config.json` (keep it valid JSON; add only the keys being
+   changed), then `anos config validate`. Prefer the Settings app
+   (`anos ipc call settings open`) when the user would rather click.
+3. **Back up first** for anything bigger than one key: `anos backup create`, or
+   copy the file to `config.json.bak-<date>`.
+4. **New things go in the user's folders.** A new piece, plugin, look or theme is
+   a package folder under `~/.config/anoshell/<type>/<id>/`, copied from a bundled
+   one in the checkout as a starting point. See `docs/pieces.md`, `docs/plugins.md`,
+   `docs/looks.md`, `docs/desktop-themes.md`.
+5. **Check it worked:** `anos doctor`, and for QML packages the errors it reports.
+6. **A real bug in the shell itself** (not the user's config): say so, show the
+   `anos doctor` output and the relevant log lines, and suggest reporting it at
+   https://github.com/AnoRebel/AnoShell/issues instead of patching the checkout.
+
+## Ask the user before
+
+- restarting the shell or anod, or reloading the compositor;
+- editing compositor configs (`~/.config/hypr`, `~/.config/niri`, …) beyond the
+  AnoShell include line;
+- `anos atelier remove`, `anos backup restore`, `anos keybinds migrate`, or
+  deleting any file;
+- anything that locks the session, logs out, suspends or shuts down;
+- installing packages.
+
+Never put the user's secrets (API keys in `~/.local/share/anoshell/secrets/`)
+into config files, commands or messages.
