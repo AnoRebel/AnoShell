@@ -255,8 +255,7 @@ Plain-word search phrases: "ai model", "api key", "chat provider", "pi",
   extensions but `--no-tools`.
 - **Reads (my call):** reads inside `$HOME` *or inside the chat's folder* go
   ahead; anything else asks.
-- **Folder (my call):** `/cd` works only before the first message; later it
-  starts a new chat in that folder (pi sessions are per folder).
+- **Folder:** superseded by the user's addition below (explicit move card).
 - **Reload and restart (my call):** a shell reload keeps chats and pending
   approvals; the sidebar reattaches and replays them. An agent waiting on an
   approval simply waits. If no shell is attached for 10 minutes, pending
@@ -317,6 +316,44 @@ want it or aren't sure.
   sandbox).
 - Per chat: the chat header shows "Sandbox" or "Safety net"; a chat can be
   started with the other choice from the new-chat menu.
+
+## Additions from the user's approval (2026-12-14)
+
+The user approved the design with these additions:
+
+- **Your own pi extensions:** Settings → AI → pi lists the extensions pi
+  has installed (`pi list`) with a switch each, all off by default for work
+  mode. Work mode loads `--no-extensions -e <ours> -e <each enabled one>`;
+  chat mode loads pi's normal set. Our approval gate still sees every tool
+  call, including tools an enabled extension adds ("any other tool asks").
+  Settings warns that an extension can change how pi behaves and should only
+  be enabled if trusted. The sandbox, when chosen, still applies.
+- **Tabs:** the sidebar holds several chats as tabs: new, close, rename,
+  drag to reorder, each with its own engine, mode, model and folder. Tabs
+  are restored after a reload or restart. Closing a tab with a turn running
+  asks first.
+- **Session list:** a "Conversations" list (anod's chat index plus pi
+  sessions and ACP `session/list` when an agent offers it), searchable,
+  newest first, grouped by engine and folder; picking one opens it in a tab
+  and continues it.
+- **Changing folder mid-conversation:** `/cd` (or the folder button) after
+  the first message shows an explicit card: "Move this chat to <folder>?"
+  with what will happen. pi: the session is forked into the new folder
+  (`--fork`), so the conversation continues with its history; ACP: a new
+  session in that folder, and the card says the agent won't remember the
+  earlier messages unless it offers session forking. Nothing changes until
+  the user confirms.
+- **Stop and fork:** Stop cancels the current turn mid-stream and keeps
+  what arrived so far (marked "stopped"). Any message has "Fork from here":
+  it opens a new tab with the conversation up to that message (HTTP: copied
+  history; pi: pi's fork; ACP: only when the agent supports forking,
+  otherwise the action is hidden).
+- **Stats toggle:** a header toggle shows, per turn and per chat: model,
+  thinking level, input/output/cached tokens, tokens per second, time to
+  first token, context used vs the model's limit, and cost when the provider
+  reports it. Sources: the providers' usage fields (HTTP), pi's stats/usage
+  events, ACP usage updates when offered; anything not reported shows "—".
+  Off by default; the choice is remembered.
 
 ## Left to the builder
 
