@@ -36,7 +36,8 @@
 # line each however often the wheel opens; the HUD desktop theme on → face "hud" and branch style circuit
 # resolved (the wheel draws hud's package when there is one, else plain), the standalone Settings shows
 # "Set by HUD" on search.face and search.branchStyle; config.json as it was (but desktopTheme.id) after
-# the theme on → off; the Launcher face part off → your face.
+# the theme on → off; the Launcher face part off → your face and auto branch style organic; a face
+# folder named "plain" is ignored (logged) and search.face "plain" is the plain face.
 # Run: bash scripts/dev/test-launcher.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -492,11 +493,19 @@ notheme | diff "$RIG/config-before-theme.json" - >/dev/null || fail "config.json
 cfg set desktopTheme.id '"hud"' >/dev/null
 expect '.face' '"hud"' "HUD on again"
 cfg set desktopTheme.parts.launcher false >/dev/null
-expect '[.face, .branchStyle]' '["","circuit"]' "Launcher face part off: your face; auto branch style is still the theme's"
+expect '[.face, .branchStyle]' '["","organic"]' "Launcher face part off: your face, and auto branch style is organic"
 cfg reset desktopTheme.parts.launcher >/dev/null
 expect '.face' '"hud"' "part back on"
 cfg set desktopTheme.id '""' >/dev/null
 expect '.face' '""' "HUD off"
+mkdir -p "$RIG/cfg/anoshell/launcher-faces/plain" && cp "$ROOT/scripts/dev/fixtures/launcher-faces/test-face/"* "$RIG/cfg/anoshell/launcher-faces/plain/"
+for _ in $(seq 100); do grep -q '"plain" is the built-in face' "$RIG/qs.log" && break; sleep 0.05; done
+grep -q '"plain" is the built-in face' "$RIG/qs.log" || fail "a face folder named plain wasn't flagged"
+cfg set search.face '"plain"' >/dev/null
+expect '.face' '""' "search.face plain is the built-in face"
+faceopen plain "a folder named plain is not loaded for search.face plain"
+cfg set search.face '""' >/dev/null
+rm -rf "$RIG/cfg/anoshell/launcher-faces/plain"
 echo "ok: HUD resolves face hud and circuit branches, Settings shows \"Set by HUD\", the part off gives yours back, config unchanged"
 
 if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|LauncherStage\.qml|LauncherWheel\.qml|WheelItem\.qml|PlainFace\.qml|LauncherTrie\.qml|TrieNode\.qml|appTrie\.js|LauncherCatalogue\.qml|CatalogueCard\.qml|LauncherFaces\.qml|launcher-faces/test-face/Face\.qml|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \

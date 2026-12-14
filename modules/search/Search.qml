@@ -167,6 +167,8 @@ Scope {
         // Keys can't attach to a window; the focused input forwards here.
         function handleKey(event) {
             if (event.key === Qt.Key_Escape) {
+                // One press is one step (a repeated Esc would close past the menu).
+                if (event.isAutoRepeat) { event.accepted = true; return }
                 if (appMenu.visible) appMenu.close(); else GlobalStates.searchOpen = false
                 event.accepted = true; return
             }

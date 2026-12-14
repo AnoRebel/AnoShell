@@ -17,9 +17,13 @@ Singleton {
     id: root
 
     readonly property PackageRegistry registry: PackageRegistry { kind: "launcher-faces"; manifest: "face.json"; defaultEntry: "Face.qml" }
-    readonly property var list: root.registry.list
+    // "plain" is the built-in face's id: a package folder of that name is left out (said once).
+    readonly property var list: root.registry.list.filter(e => e.id !== "plain")
+    readonly property bool _plainFolder: !!root.registry.entries["plain"]
+    on_PlainFolderChanged: if (root._plainFolder) console.warn(`[launcher] ${root.registry.entries["plain"].dir}: "plain" is the built-in face's id; this folder is ignored`)
     // A desktop theme's pick wins over yours while its Launcher face part is on (DesktopThemes).
-    readonly property string selected: DesktopThemes.override("search.face") ?? Config.options?.search?.face ?? ""
+    readonly property string _picked: DesktopThemes.override("search.face") ?? Config.options?.search?.face ?? ""
+    readonly property string selected: root._picked === "plain" ? "" : root._picked
     // The package to load, or null for the plain face.
     readonly property var current: root.selected !== "" && root.registry.usable(root.selected) ? root.registry.entries[root.selected] : null
 

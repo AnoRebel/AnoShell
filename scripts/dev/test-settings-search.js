@@ -49,4 +49,5 @@ expectCard("wheel", "Launcher style", 3);
 expectCard("app tree", "Launcher style", 1);
 expectCard("card catalogue", "Launcher style", 1);
 expect("launcher face", "search.face", 3);
+expect("wheel face", "search.face", 3);
 process.exit(fail ? 1 : (console.log("settings search ok"), 0));

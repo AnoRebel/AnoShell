@@ -132,6 +132,9 @@ Scope {
                 if (event.key === Qt.Key_Tab && (event.modifiers & Qt.ControlModifier)) {
                     Launcher.cycleStyle()
                 } else if (event.key === Qt.Key_Escape) {
+                    // One press is one step: a held (or, on a stalled frame, client-repeated) Esc
+                    // must not clear and then close.
+                    if (event.isAutoRepeat) { event.accepted = true; return }
                     if (menu.visible) menu.close()
                     else if (Launcher.query.length > 0) Launcher.query = ""
                     else win.close()

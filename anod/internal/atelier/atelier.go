@@ -574,11 +574,14 @@ func (h *Store) localItems(t string) []Item {
 				if _, err := os.Stat(mf); err != nil {
 					continue
 				}
+				id, _ := StripSeq(e.Name())
+				if t == "launcher-faces" && id == "plain" { // the built-in face's id; the shell ignores such a folder
+					continue
+				}
 				m := readMeta(mf, "")
 				if m.Preview == "" && t == "launcher-faces" { // a face's picture is always preview.webp
 					m.Preview = "preview.webp"
 				}
-				id, _ := StripSeq(e.Name())
 				add(Item{ID: id, Name: m.Name, Author: m.Author, Version: m.Version, Description: m.Description,
 					Preview: localPreview(dir, m.Preview), Source: d.src, Path: dir})
 			}

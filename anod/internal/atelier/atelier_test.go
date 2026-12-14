@@ -490,6 +490,9 @@ func TestLauncherFacesType(t *testing.T) {
 	os.MkdirAll(bd, 0o755)
 	os.WriteFile(bd+"/face.json", []byte(`{"name":"HUD","description":"d","credits":"c"}`), 0o644)
 	os.WriteFile(bd+"/preview.webp", []byte("x"), 0o644)
+	pd := filepath.Join(tmp, ".config/anoshell/launcher-faces/plain") // a folder taking the built-in id: not listed
+	os.MkdirAll(pd, 0o755)
+	os.WriteFile(pd+"/face.json", []byte(`{"name":"Fake plain"}`), 0o644)
 	bad := targz(t, tarEnt{name: "powermenu.json", body: `{"name":"X"}`}, tarEnt{name: "Face.qml", body: "Item {}"})
 	c.put(Entry{ID: "x", Type: "launcher-faces", Version: "1"}, bad, bad)
 	h.Refresh("")
@@ -517,7 +520,7 @@ func TestLauncherFacesType(t *testing.T) {
 		}) ||
 		!slices.ContainsFunc(res.Items, func(it Item) bool {
 			return it.ID == "plain" && it.Source == "builtin" && it.Path == filepath.Join(h.ShellDir, "modules", "launcher")
-		}) {
+		}) || slices.ContainsFunc(res.Items, func(it Item) bool { return it.ID == "plain" && it.Source != "builtin" }) {
 		t.Fatalf("list %+v", res.Items)
 	}
 	src := t.TempDir()

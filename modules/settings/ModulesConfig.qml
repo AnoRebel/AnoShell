@@ -768,14 +768,14 @@ ColumnLayout {
             ChoiceRow {
                 model: [{ value: "", label: "Plain", icon: "radio_button_unchecked" }].concat(LauncherFaces.list.map(e => ({ value: e.id, label: e.name, icon: "style", enabled: LauncherFaces.registry.usable(e.id) })))
                 current: LauncherFaces.selected
-                onChose: value => LauncherFaces.select(value)
+                onChose: value => Config.setNestedValue("search.face", value)
             }
         }
         ConfigRow {
             label: "Branch style"
             configKey: "search.branchStyle"
             visible: launcherStyleCard.style === "trie"
-            sublabel: "How the app tree's branches are drawn. Auto: the desktop theme's, else organic"
+            sublabel: "How the app tree's branches are drawn. Auto: organic, or the desktop theme's while its Launcher face part is on"
             ChoiceRow {
                 model: [{ value: "auto", label: "Auto", icon: "auto_awesome" }, { value: "organic", label: "Organic", icon: "park" },
                         { value: "circuit", label: "Circuit", icon: "memory" }, { value: "chart", label: "Chart", icon: "account_tree" },

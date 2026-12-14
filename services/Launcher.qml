@@ -34,12 +34,10 @@ Singleton {
     // The desktop theme's choice wins (part "launcher"), then yours.
     readonly property string face: LauncherFaces.selected
     readonly property var branchStyles: ["organic", "circuit", "chart", "constellation"]
-    // "auto": the desktop theme's (theme.json launcher.branchStyle, also with its part off), else organic.
+    // The theme's (its Launcher face part on) or yours; "auto" or anything unknown is organic.
     readonly property string branchStyle: {
         const b = DesktopThemes.override("search.branchStyle") ?? Config.options?.search?.branchStyle ?? "auto"
-        if (root.branchStyles.includes(b)) return b
-        const t = DesktopThemes.current?.launcher?.branchStyle
-        return root.branchStyles.includes(t) ? t : "organic"
+        return root.branchStyles.includes(b) ? b : "organic"
     }
 
     property string query: ""

@@ -1095,8 +1095,17 @@
  {
   "page": 3,
   "card": "",
+  "label": "Wheel face",
+  "sublabel": "",
+  "keys": [
+   "search.face"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
   "label": "Branch style",
-  "sublabel": "How the app tree's branches are drawn. Auto: the desktop theme's, else organic",
+  "sublabel": "How the app tree's branches are drawn. Auto: organic, or the desktop theme's while its Launcher face part is on",
   "keys": [
    "search.branchStyle"
   ]
