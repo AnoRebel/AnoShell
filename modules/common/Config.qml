@@ -1655,6 +1655,13 @@ Singleton {
                 // one closes the other.
                 property string leftSide: "left"
                 property string rightSide: "right"
+                // Sidebar widths (px, 320-640) and panel heights ({id: px}; clamped on load by the panel registry).
+                property int leftWidth: 460
+                property int rightWidth: 460
+                property var panelSizes: ({})
+                // Movable panels (modules/common/panelModel.js). Empty = never migrated: the first run builds it
+                // from right.enabledWidgets once. { side: { tabs: [{name, icon, panels: [ids]}], active }, shelf, known }
+                property var panels: {"left":{"tabs":[],"active":0},"right":{"tabs":[],"active":0},"shelf":[],"known":[]}
                 property JsonObject translator: JsonObject {
                     property int delay: 600 // ms of typing pause before translating
                 }
