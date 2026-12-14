@@ -57,12 +57,22 @@ Singleton {
 
     // Sidebar widths (320-640); `liveWidth` holds one being dragged.
     property var liveWidth: ({})
+    // On opposite edges two sidebars share the narrowest screen: each gets at most half of it.
+    readonly property real maxWidth: {
+        const l = Config.options?.sidebar?.leftSide === "right" ? "right" : "left"
+        const r = Config.options?.sidebar?.rightSide === "left" ? "left" : "right"
+        if (l === r) return 640
+        let w = Infinity
+        for (const s of Quickshell.screens) w = Math.min(w, s.width)
+        return isFinite(w) ? Math.floor(w / 2) - 16 : 640
+    }
+    function clampWidth(px) { return Math.min(Reg.clampWidth(px), Math.max(320, root.maxWidth)) }
     function widthOf(side) {
-        return Reg.clampWidth(root.liveWidth[side] ?? (side === "left" ? Config.options?.sidebar?.leftWidth : Config.options?.sidebar?.rightWidth))
+        return clampWidth(root.liveWidth[side] ?? (side === "left" ? Config.options?.sidebar?.leftWidth : Config.options?.sidebar?.rightWidth))
     }
     function setWidth(side, px) {
         root.liveWidth = ({})
-        Config.setNestedValue(side === "left" ? "sidebar.leftWidth" : "sidebar.rightWidth", Math.round(Reg.clampWidth(px)))
+        Config.setNestedValue(side === "left" ? "sidebar.leftWidth" : "sidebar.rightWidth", Math.round(clampWidth(px)))
     }
 
     // One write per change; refused or unchanged models write nothing.
@@ -92,7 +102,8 @@ Singleton {
     function setActive(side, i) {
         if (root.model[side].active === i || !root.model[side].tabs[i]) return
         const m = JSON.parse(JSON.stringify(root.model)); m[side].active = i
-        Qt.callLater(() => Config.setNestedValue("sidebar.panels", m))
+        // A view change, not an edit: no undo entry (Ctrl+Z in Settings mustn't undo a tab switch).
+        Qt.callLater(() => { const r = Config.recordUndo; Config.recordUndo = false; Config.setNestedValue("sidebar.panels", m); Config.recordUndo = r })
     }
     // Where a panel is: { side, tab } or { side: "shelf" }.
     function whereIs(id) {
@@ -104,7 +115,9 @@ Singleton {
 
     // ── Edit mode ──
     property bool editing: false
-    onEditingChanged: { if (!editing) cancel(); console.log("[sidebar] arrange " + (editing ? "on" : "off")) }
+    // Bar popouts close when arranging starts and when a drag starts: a drop never lands under one
+    // (they open on hover, which the drag's pointer grab keeps from the bar).
+    onEditingChanged: { if (editing) GlobalStates.dismissPopouts(); else cancel(); console.log("[sidebar] arrange " + (editing ? "on" : "off")) }
     Connections {
         target: GlobalStates
         function onSidebarLeftOpenChanged() { root._closed() }
@@ -132,6 +145,7 @@ Singleton {
         root.hosts = h
     }
     function begin(id, from, screen, x, y) {
+        GlobalStates.dismissPopouts()
         root.dragId = id; root.dragFrom = from; root.dragScreen = screen
         move(x, y)
     }
@@ -149,7 +163,8 @@ Singleton {
         return null
     }
     function drop() {
-        const id = root.dragId, t = root.target
+        // Hit-tested again at the release: the target sidebar may have closed since the last move.
+        const id = root.dragId, t = id ? _hit(root.px, root.py) : null
         cancel()
         if (!id || !t) { console.log("[sidebar] drop: nowhere, nothing moved"); return false }
         switch (t.kind) {

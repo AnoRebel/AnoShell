@@ -66,6 +66,7 @@ Item {
     /// next request opens it again.
     function dismiss() { root._dismissed = true }
     property bool _dismissed: false
+    Connections { target: GlobalStates; function onDismissPopouts() { root.dismiss() } }
 
     onShownChanged: {
         if (root.shown) {

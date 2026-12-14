@@ -90,7 +90,7 @@ Item {
             shelf: Arrange.model.shelf, loaded: loaded, tabRects: tabRects, newTab: _r(newTabBtn), pencil: _r(pencilBtn),
             shelfRect: _r(overlay.shelf), shelfChips: overlay.chipRects(), widthHandle: _r(overlay.widthHandle),
             menu: overlay.menuDump(), hover: hover.hovered ? [Math.round(hw.x + originX), Math.round(hw.y + originY)] : null,
-            dragging: Arrange.dragId, target: Arrange.target
+            dragging: Arrange.dragId, target: Arrange.target, popouts: GlobalStates.popoutWindows.length
         }
     }
     HoverHandler { id: hover }

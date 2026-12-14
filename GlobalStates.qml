@@ -39,6 +39,8 @@ Singleton {
         else { const i = list.indexOf(win); if (i < 0) return; list.splice(i, 1) }
         root.popoutWindows = list
     }
+    // Bar popouts close on this (arranging the sidebars: a drop must never land under one).
+    signal dismissPopouts()
     property bool mediaControlsOpen: false
     property bool osdBrightnessOpen: false
     property bool osdVolumeOpen: false
