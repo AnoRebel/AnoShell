@@ -9,7 +9,8 @@
 # counts 2; `launcher style wheel` saves search.style, an unknown style is refused; the resolved
 # branch style is organic with no theme; no QML warnings from the touched files.
 # The list style (modules/search/Search.qml on the core), typed into with wtype: `search open` shows the
-# list window; "zqx" + Enter launches the fixture app; Esc closes it and the query is empty after; "fire"
+# list window and filters on every key (typing then Down highlights a row of the list shown then);
+# "zqx" + Enter launches the fixture app; Esc closes it and the query is empty after; "fire"
 # typed with Enter at once launches Firefox (a rig stand-in) though emoji and the no-prefix plugin trail;
 # a right-click's actions menu (`search actions <id>`, as a right-click calls it) lists the fixture's
 # [Desktop Action]; Ctrl+Tab saves the next style.
@@ -139,7 +140,13 @@ echo "ok: search open shows the list; zqx + Enter launches the fixture app and c
 
 sq open
 sexpect '[.open, .window]' '[true,true]' "reopened"
-type fire
+# Typing then Down at once: the highlight is on the row the list shows then, not on a row of a list
+# that changes under it (the list filters on every key; read at once, inside the core's 150 ms debounce).
+type fire -k Down
+now=$(sfield .selected)
+sleep 0.5
+[[ "$now" == "$(sfield .selected)" ]] || fail "fire + Down: the highlight moved from $now to $(sfield .selected) once the query settled"
+type -k Up
 sexpect '.selected' '{"kind":"app","id":"firefox"}' "fire: Firefox is first"
 expect '[.groupList[] | select(.trailing) | .id]' '["emoji","test-results-any"]' "fire: emoji and the no-prefix plugin trail"
 type -k Escape

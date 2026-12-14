@@ -19,6 +19,7 @@ import "../modules/launcher/rank.js" as Rank
  *                         (views search with it; settle() catches up at once)
  *   apps                  ranked for settledQuery (modules/launcher/rank.js),
  *                         or the home list (recents, most-used, A–Z) when empty
+ *   liveApps              the same for query, on every key (the list style)
  *   groups                { id, label, icon, prefix, results, trailing }
  *
  * IPC `launcher`: style <id>, status (JSON), and for tests query <text>,
@@ -58,9 +59,15 @@ Singleton {
     Connections { target: Config.options?.search ?? null; ignoreUnknownSignals: true; function onRecentAppsChanged() { homeDebounce.restart() } }
     Component.onCompleted: homeDebounce.restart()
 
-    readonly property var apps: root.settledQuery.length === 0
-        ? root.home.filter(a => !!a && !!a.id) // an entry gone before the rebuild
-        : Rank.matchApps(root.allApps, root.settledQuery, root.counts, 30)
+    // The apps for a query: the home list when it's empty, else ranked (rank.js).
+    function rank(q: string): var {
+        return q.length === 0
+            ? root.home.filter(a => !!a && !!a.id) // an entry gone before the rebuild
+            : Rank.matchApps(root.allApps, q, root.counts, 30)
+    }
+    readonly property var apps: root.rank(root.settledQuery)
+    // Ranked on every key, for the list (as cheap as it always was there).
+    readonly property var liveApps: root.rank(root.query)
 
     readonly property Providers providers: Providers { query: root.query }
     readonly property var groups: root.providers.groups

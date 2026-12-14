@@ -25,8 +25,9 @@ Scope {
     id: root
     property int selectedIndex: 0
     readonly property Providers providers: Launcher.providers
-    // The core keeps the home list cached while closed, so opening builds no rows.
-    readonly property var apps: Launcher.apps
+    // Filtered on every key (the live query, like the provider rows); the core
+    // keeps the home list cached while closed, so opening builds no rows.
+    readonly property var apps: Launcher.liveApps
 
     // Where `search open`/`toggle` will open the stage for the other styles
     // (Task 3: when Launcher.style !== "list"); until then every style opens the list.
@@ -91,21 +92,21 @@ Scope {
     // The list as numbered for the keys, for `search status`.
     function itemAt(i) {
         if (i < 0 || i >= root.totalCount) return null
-        if (i >= root.providerCount && i < root.appEnd) return { kind: "app", id: root.apps[i - root.providerCount].id }
+        if (i >= root.providerCount && i < root.appEnd) return { kind: "app", id: root.apps[i - root.providerCount]?.id ?? "" }
         const r = i < root.providerCount ? providers.results[i] : providers.trailing[i - root.appEnd]
-        return { kind: "result", title: r.title ?? "" }
+        return { kind: "result", title: r?.title ?? "" }
     }
 
     Connections {
         target: GlobalStates
         function onSearchOpenChanged() {
-            if (GlobalStates.searchOpen) { closeReset.stop(); Launcher.query = ""; Launcher.settle(); root.selectedIndex = 0 }
+            if (GlobalStates.searchOpen) { closeReset.stop(); Launcher.query = ""; root.selectedIndex = 0 }
             else { appMenu.close(); closeReset.restart() }
         }
     }
     // Back to the home list once closed (not at the next open, where swapping
     // the list would build its rows in the opening frame).
-    Timer { id: closeReset; interval: 450; onTriggered: { searchInput.text = ""; Launcher.query = ""; Launcher.settle(); root.selectedIndex = 0 } }
+    Timer { id: closeReset; interval: 450; onTriggered: { searchInput.text = ""; Launcher.query = ""; root.selectedIndex = 0 } }
 
     IpcHandler {
         target: "search"
@@ -150,8 +151,6 @@ Scope {
                 event.accepted = true; return
             }
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                // Typed and Enter at once: rank for what's typed now, not 150 ms ago.
-                Launcher.settle()
                 if (root.selectedIndex < root.totalCount) root.activate(root.selectedIndex)
                 event.accepted = true; return
             }
