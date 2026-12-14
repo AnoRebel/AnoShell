@@ -100,6 +100,16 @@ click() { pm move "$1" "$2"; sleep 0.15; pm down; pm up; sleep 0.3; }
 DX=0 DY=0
 ctr() { until_ok "$1 has $2" lj "$1" "$2 != null"; jq -r --argjson dx "$DX" --argjson dy "$DY" "$2 | \"\\((.[0] + .[2] / 2 + \$dx) | floor) \\((.[1] + .[3] / 2 + \$dy) | floor)\"" <<<"$(lay "$1")"; }
 
+# calibrate: where the seat's pointer lands in the shell's screen coordinates (the right sidebar open).
+calibrate() { local cx cy hx hy; DX=0 DY=0
+    read -r cx cy < <(ctr right '.loaded[0].rect')
+    pm move "$cx" "$cy"; sleep 0.3; pm move $((cx + 1)) "$cy"; sleep 0.3
+    until_ok "hover seen" lj right '.hover != null'
+    read -r hx hy < <(jq -r '.hover | "\(.[0]) \(.[1])"' <<<"$(lay right)")
+    DX=$(( cx + 1 - hx )); DY=$(( cy - hy ))
+    echo "  (pointer offset $DX,$DY)"
+}
+
 # ── 1. Migration and the default render ──
 start_shell '{"onboarding":{"seen":true},"background":{"hooks":[]},"sidebar":{"instantOpen":true}}'
 until_ok "migrated once" bash -c "grep -q 'panels: built once' '$RIG/qs.log'"
@@ -137,13 +147,7 @@ start_shell '{"onboarding":{"seen":true},"background":{"hooks":[]},"sidebar":{"i
 until_ok "migrated" bash -c "jq -e '.sidebar.panels.known | length > 0' '$CFG'"
 q sidebarRight open >/dev/null
 until_ok "right open" lj right '.loaded | length > 3'
-# Calibrate: where the seat's pointer lands in the shell's screen coordinates.
-read -r cx cy < <(ctr right '.loaded[0].rect')
-pm move "$cx" "$cy"; sleep 0.3; pm move $((cx + 1)) "$cy"; sleep 0.3
-until_ok "hover seen" lj right '.hover != null'
-read -r hx hy < <(jq -r '.hover | "\(.[0]) \(.[1])"' <<<"$(lay right)")
-DX=$(( cx + 1 - hx )); DY=$(( cy - hy ))
-echo "  (pointer offset $DX,$DY)"
+calibrate
 # The pencil: edit mode, and the other sidebar opens.
 click $(ctr right '.pencil')
 until_ok "pencil turns edit mode on in both" bash -c "qs ipc --pid $QS call sidebarRight layout | jq -e .editing && qs ipc --pid $QS call sidebarLeft status | jq -e .open"
@@ -316,6 +320,63 @@ until_ok "Settings opens on Sidebars" bash -c "qs ipc --pid $QS call settings st
 sleep 2.5
 shot settings-panels
 q settings close >/dev/null 2>&1 || true
+stop_shell
+
+# ── 5. Review round 1: a drop whose target closed, popouts, clicks, a destroyed source, widths ──
+start_shell '{"onboarding":{"seen":true},"background":{"hooks":[]},"sidebar":{"instantOpen":true},"bar":{"style":"classic"}}'
+until_ok "migrated" bash -c "jq -e '.sidebar.panels.known | length > 0' '$CFG'"
+sleep 5   # the classic bar loads after the shell answers; its zone moves the sidebars' windows
+q sidebarRight open >/dev/null; until_ok "right built" lj right '.loaded | length > 3'
+sleep 1
+calibrate
+q sidebarRight close >/dev/null; sleep 0.5
+# A bar popout open when arranging starts closes.
+pm move 1065 20; until_ok "the battery popout opens on hover" lj right '.popouts == 1'
+q sidebarRight arrange >/dev/null
+until_ok "arranging closes the popout" lj right '.editing and .popouts == 0'
+until_ok "left shown" lj left '.loaded | length > 0'
+sleep 0.5
+# ... and one opened while arranging closes when a drag starts.
+pm move 600 300; sleep 0.4; pm move 1065 20
+until_ok "the popout opens over the controls sidebar" lj right '.popouts == 1'
+read -r gx gy < <(ctr left '.loaded[0].grip')
+pm move "$gx" "$gy"; sleep 0.1; pm down; pm move $((gx + 20)) "$gy"; pm move $((gx + 60)) "$gy"; sleep 0.3
+lj right '.dragging == "ai" and .popouts == 0' >/dev/null || fail "a drag didn't close the popout ($(jl right '[.dragging, .popouts]'))"
+pm move 640 500; pm up; sleep 0.5
+echo "ok: bar popouts close when arranging starts and when a drag starts"
+# The target sidebar closes while the pointer rests over it: releasing writes nothing.
+before=$(jq -c .sidebar.panels "$CFG"); n0=$(saves)
+read -r gx gy < <(ctr right '.loaded[0].grip')
+read -r tx ty < <(ctr left '.loaded[0].rect')
+pm move "$gx" "$gy"; sleep 0.1; pm down
+for i in 1 2 3 4 5 6 7 8; do pm move $(( gx + (tx - gx) * i / 8 )) $(( gy + (ty - gy) * i / 8 )); sleep 0.04; done
+sleep 0.2
+lj right '.target.side == "left"' >/dev/null || fail "no target over the left sidebar ($(jl right .target))"
+q sidebarLeft close >/dev/null; sleep 0.4
+pm up; sleep 0.8
+[[ "$(saves)" == "$n0" && "$(jq -c .sidebar.panels "$CFG")" == "$before" ]] || fail "a drop into a sidebar that had closed moved the panel"
+lj right '.dragging == ""' >/dev/null || fail "drag left behind after the target closed"
+echo "ok: the target sidebar closing before the release: nothing moves, nothing is written"
+# A click on a size handle (no drag) sets no height.
+s0=$(jq -c '.sidebar.panelSizes // {}' "$CFG")
+read -r hx hy < <(ctr right '.loaded[] | select(.id == "quickToggles") | .size')
+click "$hx" "$hy"; sleep 0.6
+[[ "$(jq -c '.sidebar.panelSizes // {}' "$CFG")" == "$s0" ]] || fail "a click on a size handle wrote a height"
+# The source panel destroyed mid-drag (its place changed under it): no drag left behind.
+read -r gx gy < <(ctr right '.loaded[1].grip')
+pm move "$gx" "$gy"; sleep 0.1; pm down; pm move "$gx" $((gy + 20)); pm move "$gx" $((gy + 50)); sleep 0.2
+lj right '.dragging != ""' >/dev/null || fail "the drag didn't start"
+id=$(jl right '.dragging' | tr -d '"')
+cfg set sidebar.panels "$(jq -c --arg id "$id" '.sidebar.panels | .right.tabs |= map(.panels -= [$id]) | .shelf += [$id]' "$CFG")" >/dev/null
+until_ok "a destroyed source ends the drag" lj right '.dragging == ""'
+pm up; sleep 0.3
+echo "ok: a click on a size handle sets nothing; a panel destroyed mid-drag leaves no drag"
+# Opposite edges: widths capped at half the screen, the two never overlap.
+cfg set sidebar.leftWidth 640 >/dev/null; cfg set sidebar.rightWidth 640 >/dev/null
+q sidebarLeft open >/dev/null; q sidebarRight open >/dev/null
+until_ok "capped widths" bash -c "l=\$(qs ipc --pid $QS call sidebarLeft status); r=\$(qs ipc --pid $QS call sidebarRight status); jq -en --argjson l \"\$l\" --argjson r \"\$r\" '\$l.open and \$r.open and \$l.x >= 0 and \$l.w < 640 and (\$l.x + \$l.w) <= \$r.x'"
+echo "ok: on opposite edges both at 640 are capped and don't overlap ($(q sidebarLeft status | jq -c '[.x,.w]') / $(q sidebarRight status | jq -c '[.x,.w]'))"
+q sidebarRight close >/dev/null; q sidebarLeft close >/dev/null
 stop_shell
 
 echo PASS
