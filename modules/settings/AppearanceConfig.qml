@@ -18,7 +18,7 @@ ColumnLayout {
     SettingsPageHeader {
         title: "Appearance"
         subtitle: "Look, theme and colours, bezel, animations, wallpaper rotation"
-        configRoots: ["appearance", "background", "animations", "settings.softenWallpaper", "terminal", "niri"]
+        configRoots: ["appearance", "background", "animations", "settings.softenWallpaper", "terminal", "niri", "desktopTheme"]
     }
 
     // Track the originally-selected theme so hover-preview can revert
@@ -130,6 +130,82 @@ ColumnLayout {
             sublabel: "While Settings is open the wallpaper blurs a little (Shell engine) or dims (awww); windows, bar and pieces stay sharp"
             checked: Config.options?.settings?.softenWallpaper ?? true
             onCheckedChanged: Config.setNestedValue("settings.softenWallpaper", checked)
+        }
+    }
+
+    // ═══ Desktop theme ═══
+    SettingsCard {
+        id: desktopThemeCard
+        icon: "dashboard_customize"
+        title: "Desktop theme"
+        subtitle: "A whole-desktop look over your settings: HUD, Mainframe (terminal look), Neon Noir (cyberpunk neon)"
+        configKeys: ["desktopTheme"]
+
+        readonly property var theme: DesktopThemes.current
+        readonly property string effectLevel: Config.options?.desktopTheme?.screenEffect ?? "subtle"
+
+        ConfigRow {
+            label: "Theme"
+            configKey: "desktopTheme.id"
+            sublabel: "Windows, bar, desktop, clock, screen, lock screen and power menu change together. Your own settings are never overwritten: off brings back exactly what you had"
+            ChoiceRow {
+                model: [{ value: "", label: "None", icon: "block" }].concat(DesktopThemes.registry.list.map(e => ({ value: e.id, label: e.name, icon: e.manifest.icon || "wallpaper" })))
+                current: DesktopThemes.selected
+                onChose: value => Config.setNestedValue("desktopTheme.id", value)
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: !!desktopThemeCard.theme
+            spacing: 12
+            Image {
+                Layout.preferredWidth: 160
+                Layout.preferredHeight: 100
+                source: DesktopThemes.packageDir && /^[A-Za-z0-9_.-]+$/.test(desktopThemeCard.theme?.preview ?? "") ? `file://${DesktopThemes.packageDir}/${desktopThemeCard.theme.preview}` : ""
+                fillMode: Image.PreserveAspectCrop
+                sourceSize.width: 320
+                asynchronous: true
+            }
+            StyledText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                opacity: 0.75
+                text: `${desktopThemeCard.theme?.tagline ?? ""}. Your Look is paused while it's on and comes back unchanged. A setting it covers shows "Set by ${desktopThemeCard.theme?.name ?? ""}": a change still saves, and shows once the theme or that part is off.`
+            }
+        }
+        StyledText {
+            Layout.fillWidth: true
+            visible: DesktopThemes.selected !== "" && DesktopThemes.active === ""
+            wrapMode: Text.Wrap
+            color: Appearance.m3colors.m3error
+            text: `"${DesktopThemes.selected}" can't be used (${(DesktopThemes.registry.entries[DesktopThemes.selected] ? DesktopThemes.registry.errorsOf(DesktopThemes.selected) : ["no package of that id"]).join("; ")}), so no theme is on.`
+        }
+
+        Repeater {
+            model: DesktopThemes.partList
+            ConfigSwitch {
+                required property var modelData
+                readonly property string note: DesktopThemes.availability(modelData.id)
+                visible: !!desktopThemeCard.theme
+                label: modelData.name
+                configKey: `desktopTheme.parts.${modelData.id}`
+                sublabel: note || modelData.what
+                enabled: !note.startsWith("not available")
+                checked: Config.options?.desktopTheme?.parts?.[modelData.id] ?? true
+                onCheckedChanged: Config.setNestedValue(`desktopTheme.parts.${modelData.id}`, checked)
+            }
+        }
+        ConfigRow {
+            visible: !!desktopThemeCard.theme?.screenEffect && DesktopThemes.availability("effect") === ""
+            label: "Screen effect strength"
+            configKey: "desktopTheme.screenEffect"
+            sublabel: "The theme's grade over the whole screen. " + (desktopThemeCard.effectLevel === "off" ? "Off: your screen filter stays." : (desktopThemeCard.theme?.screenEffect?.[desktopThemeCard.effectLevel] ?? ""))
+            ChoiceRow {
+                model: [{ value: "subtle", label: "Subtle", icon: "blur_on" }, { value: "strong", label: "Strong", icon: "blur_circular" }, { value: "off", label: "Off", icon: "block" }]
+                current: desktopThemeCard.effectLevel
+                onChose: value => Config.setNestedValue("desktopTheme.screenEffect", value)
+            }
         }
     }
 
@@ -1061,6 +1137,7 @@ ColumnLayout {
 
         FontPickerRow {
             label: "Main font"
+            configKey: "appearance.fonts.main"
             sublabel: "Primary UI text"
             value: Config.options?.appearance?.fonts?.main ?? ""
             onChosen: v => Config.setNestedValue("appearance.fonts.main", v)

@@ -18,7 +18,8 @@ Singleton {
 
     readonly property PackageRegistry registry: PackageRegistry { kind: "powermenus"; manifest: "powermenu.json" }
     readonly property var list: root.registry.list
-    readonly property string selected: Config.options?.session?.powerMenu ?? "default"
+    // A desktop theme's pick wins over yours while its part is on (DesktopThemes).
+    readonly property string selected: DesktopThemes.override("session.powerMenu") ?? Config.options?.session?.powerMenu ?? "default"
     // The package to load, or null for the built-in ring.
     readonly property var current: root.selected !== "default" && root.registry.usable(root.selected) ? root.registry.entries[root.selected] : null
 

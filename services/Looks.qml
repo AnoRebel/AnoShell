@@ -49,7 +49,9 @@ Singleton {
             if (id && root.usable(id)) return id
         return "liquid"
     }
-    readonly property var current: root._merge(root.entries["liquid"]?.look ?? root._fallback, root.entries[root.activeId]?.look ?? {})
+    // Paused while a desktop theme is on: the theme alone decides how panels
+    // look, over the neutral base (no radius scale, typography or texture).
+    readonly property var current: DesktopThemes.active ? root._fallback : root._merge(root.entries["liquid"]?.look ?? root._fallback, root.entries[root.activeId]?.look ?? {})
 
     // Used until liquid.json has loaded (and if it ever fails to).
     readonly property var _fallback: ({

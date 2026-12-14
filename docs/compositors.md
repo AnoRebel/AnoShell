@@ -44,6 +44,26 @@ Hyprland, niri, sway, mango and Umbriel (labwc keeps its bundled binds). What ea
 | Move to workspace (dock menu) | yes | yes | `tagsilent` | focus, then move |
 | Infinite desktop | yes | yes | yes (no edge push: mango reports no moves) | yes; floated windows keep their size (umbriel sizes only the focused one, by fraction) |
 
+Desktop theme window styling ([desktop themes](desktop-themes.md)), what
+anod writes for a theme's `window` block and Corners part (checked in nested
+and headless rigs, 2026-12-13):
+
+| Compositor | Takes | How |
+|---|---|---|
+| Hyprland | glow (focused window's shadow), inactive shadow, dimming, border gradient, rounding | managed file, and live through `hyprctl eval`; what Hyprland had before a theme is kept and put back without a reload |
+| niri | glow (window-rule shadow with `inactive-color`), border and focus-ring colours or gradient (whichever you have on), rounding; no dimming (niri has none) | managed file; niri reloads it |
+| sway | border colours (`client.focused` / `client.unfocused`, a gradient's first colour); no shadows, dimming or rounding | managed file, and live through `swaymsg`; your config's colours are put back |
+| mango | shadow (every window alike, in the glow's colour), dimming, focus and border colours, the Corners part's rounding | managed file; anod reloads mango |
+| Umbriel | focused and unfocused border colours, shadow (one colour for every window, softness), the Corners part's corner radius; no dimming or gradients | runtime overrides (`umbriel config set`); anod unsets only the ones it set, so your own stay; they end with umbriel, and anod sets them again when it starts |
+| labwc | none (no IPC; theme files only) | — |
+
+The rest of a desktop theme works on every compositor: the bar, the desktop layer, the clock,
+colours, fonts, corners (the shell's own surfaces), widget dressing, the lock screen and the
+power menu are drawn by the shell. The **screen effect** needs a compositor screen shader,
+which only Hyprland has; elsewhere its switch in Settings → Appearance → Desktop theme is
+greyed out with "not available on <compositor>", and the **Windows** switch says what this
+compositor takes (or "not available" on labwc and the generic backend).
+
 Not wired, and why: mango blur is one global switch (no per-app rule for
 terminal blur) and its layout list isn't readable for "previous layout";
 Umbriel's scrolling is per active workspace only and its screen effects need

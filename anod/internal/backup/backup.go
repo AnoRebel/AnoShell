@@ -36,8 +36,8 @@ type Category struct {
 var Categories = []Category{
 	{"config", "settings (config.json, including anod hooks)", []string{".config/anoshell/config.json"}, nil, true},
 	{"themes", "your themes", []string{".config/anoshell/themes"}, nil, true},
-	{"atelier", "your pieces, launcher plugins, lock screens, power menus, looks and rices", []string{
-		".config/anoshell/pieces", ".config/anoshell/plugins", ".config/anoshell/lockscreens", ".config/anoshell/powermenus",
+	{"atelier", "your pieces, launcher plugins, lock screens, power menus, desktop themes, looks and rices", []string{
+		".config/anoshell/pieces", ".config/anoshell/plugins", ".config/anoshell/lockscreens", ".config/anoshell/powermenus", ".config/anoshell/desktop-themes",
 		".config/anoshell/looks", ".config/anoshell/rices",
 	}, nil, true},
 	{"data", "calendar, chats, notes and other shell data", []string{

@@ -200,7 +200,14 @@ Item {
                 visible: (Config.options?.anoSpot?.showNotification ?? true) && AnoSpotState.latestNotification !== null
                 AnoSpotNotification { }
             }
-            AnoSpotClockWeather { visible: Config.options?.anoSpot?.showClockWeather ?? true }
+            // Wrapped, so a dressed bar (bar.dressing) can tag it: a layout child can't hold a tag.
+            Item {
+                visible: Config.options?.anoSpot?.showClockWeather ?? true
+                implicitWidth: clockWeather.implicitWidth
+                implicitHeight: clockWeather.implicitHeight
+                ModuleTag { }
+                AnoSpotClockWeather { id: clockWeather; anchors.centerIn: parent }
+            }
             AnoSpotAccordion {
                 id: accBattery
                 enabled: root.accordion
@@ -209,7 +216,7 @@ Item {
                 AnoSpotBattery { }
             }
             Repeater { model: root.extraModules; delegate: barModule }
-            TrayModule        { visible: root.barMode }
+            TrayModule        { visible: root.barMode; ModuleTag { } }
         }
     }
     Component {
@@ -282,6 +289,7 @@ Item {
             Layout.preferredHeight: root.vertical ? -1 : root.thickness
             Layout.preferredWidth: root.vertical ? root.thickness : -1
             sourceComponent: BarModuleLoader.getModule(modelData)
+            ModuleTag { vertical: root.vertical }
             onLoaded: if (item.hasOwnProperty("vertical")) item.vertical = Qt.binding(() => root.vertical)
         }
     }

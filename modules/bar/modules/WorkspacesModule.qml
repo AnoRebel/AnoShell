@@ -106,6 +106,18 @@ Item {
         }
     }
 
+    // The pill bar has no group tag behind its workspaces: with a dressing
+    // (bar.dressing) the module brings its own. In the other styles the
+    // group's tag (BarGroup) is the dressed one.
+    DressedTag {
+        z: 1
+        anchors.centerIn: parent
+        width: root.vertical ? root.buttonSize : root.implicitWidth + 8
+        height: root.vertical ? root.implicitHeight + 8 : root.buttonSize
+        visible: BarDressing.on && BarStyle.pillBar
+        fill: Appearance?.colors.colLayer1 ?? "#E5E1EC"
+    }
+
     // Dynamic pills laid out in order. Each is its own clickable cell with the
     // dot indicator; the active one gets a filled pill behind it.
     GridLayout {
@@ -123,6 +135,9 @@ Item {
                 required property var modelData // the workspace number
                 readonly property bool isActive: root.currentWorkspaceNumber === modelData
                 readonly property bool isOccupied: root.workspaceOccupied[modelData - 1] ?? false
+                // The dressing's pip (bar.dressing), or null for the plain dot. The pips and their
+                // colours are ported from dhrruvsharma's Workspaces.qml (GPL-3.0).
+                readonly property var dressedPip: BarDressing.pip(isOccupied, root.vertical)
                 implicitWidth: buttonSize
                 implicitHeight: vertical ? buttonSize : Appearance.sizes.barHeight
                 acceptedButtons: Qt.LeftButton
@@ -166,11 +181,11 @@ Item {
                     anchors.centerIn: parent
                     width: buttonSize - activeMargin * 2
                     height: width
-                    radius: width / 2
+                    radius: BarDressing.on ? 0 : width / 2
                     color: cell.isActive
-                        ? (Appearance?.colors.colPrimary ?? "#65558F")
+                        ? (BarDressing.on ? BarDressing.accent : (Appearance?.colors.colPrimary ?? "#65558F"))
                         : (Appearance?.m3colors.m3secondaryContainer ?? "#E8DEF8")
-                    opacity: cell.isActive ? 1 : (cell.isOccupied ? 0.5 : 0)
+                    opacity: cell.isActive ? 1 : (cell.isOccupied && !BarDressing.on ? 0.5 : 0)
                     Behavior on opacity { NumberAnimation { duration: AnimationConfig.scaledDuration(200); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
                     Behavior on color { ColorAnimation { duration: AnimationConfig.scaledDuration(200) } }
                 }
@@ -178,10 +193,15 @@ Item {
                 // Dot / number
                 Rectangle {
                     anchors.centerIn: parent
-                    width: buttonSize * 0.18; height: width; radius: width / 2
+                    width: cell.dressedPip ? cell.dressedPip.w : buttonSize * 0.18
+                    height: cell.dressedPip ? cell.dressedPip.h : buttonSize * 0.18
+                    radius: cell.dressedPip ? 0 : width / 2
+                    rotation: cell.dressedPip?.rotation ?? 0
                     visible: !cell.isActive
-                    color: cell.isOccupied
+                    color: BarDressing.on && cell.isOccupied ? BarDressing.accent
+                        : cell.isOccupied
                         ? (Appearance?.m3colors.m3onSecondaryContainer ?? "#1D1B20")
+                        : BarDressing.on ? BarDressing.pipEmpty
                         : (Appearance?.colors.colOnLayer1Inactive ?? "#A0A0A0")
                 }
                 StyledText {
@@ -190,7 +210,7 @@ Item {
                     text: `${cell.modelData}`
                     font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
                     font.weight: Font.DemiBold
-                    color: Appearance?.m3colors.m3onPrimary ?? "white"
+                    color: BarDressing.on ? (Appearance?.m3colors.m3background ?? "black") : (Appearance?.m3colors.m3onPrimary ?? "white")
                 }
             }
         }

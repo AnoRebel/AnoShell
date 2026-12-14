@@ -63,7 +63,9 @@ Scope {
             // Keyed by index: editing a bar's config (a new bars array) updates
             // that window in place instead of recreating it, so form and group
             // changes animate.
+            readonly property var windows: barWindows.instances
             Variants {
+                id: barWindows
                 model: root.barDefinitions.map((_, i) => i)
 
                 delegate: BarWindow {
@@ -92,6 +94,8 @@ Scope {
         function toggle(): void { GlobalStates.barOpen = !GlobalStates.barOpen }
         function close(): void { GlobalStates.barOpen = false }
         function open(): void { GlobalStates.barOpen = true }
+        // Tests: every bar window's opacity and whether its input is off (the power-menu veil).
+        function status(): string { return JSON.stringify([].concat(...screenVariants.instances.map(s => s.windows.map(w => w.veilStatus())))) }
     }
 
     // GlobalShortcuts (Hyprland only)

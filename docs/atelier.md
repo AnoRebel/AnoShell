@@ -1,8 +1,8 @@
 # Atelier
 
 One place for shareable content: **themes**, **looks**, **pieces** (desktop widgets),
-**launcher plugins**, **lock screens**, **power menus**, **wallpapers** and **rices** (a whole
-setup). Open it at **Settings → Atelier**,
+**launcher plugins**, **lock screens**, **power menus**, **desktop themes**, **wallpapers** and
+**rices** (a whole setup). Open it at **Settings → Atelier**,
 or from a terminal:
 
 ```sh
@@ -22,7 +22,7 @@ Each tab merges three sources, and every card says which one it is:
 
 | Label | Where | Notes |
 |---|---|---|
-| Built-in | shipped with AnoShell (`assets/themes/`, `looks/`, `pieces/`, `plugins/`, `lockscreens/`, `powermenus/`) | can't be removed |
+| Built-in | shipped with AnoShell (`assets/themes/`, `looks/`, `pieces/`, `plugins/`, `lockscreens/`, `powermenus/`, `desktop-themes/`) | can't be removed |
 | Yours | `~/.config/anoshell/<type>/` (wallpapers: your wallpaper folder) | your files: the Atelier never deletes them |
 | Installed · *catalog* | installed from a catalog; a receipt in `~/.local/state/anoshell/atelier/receipts/` | can be updated and removed |
 | *catalog name* | in a catalog, not installed yet | Install |
@@ -47,6 +47,13 @@ Installing never changes your setup; **Apply** is a separate button:
   [Lock screens](lockscreens.md).
 - **Power menus**: **Use** sets `session.powerMenu`. See
   [Power menus](powermenus.md).
+- **Desktop themes**: **Turn on** sets `desktopTheme.id`; on the theme that's on, the
+  button is **Turn off**. The theme is a layer over your settings, never written into them.
+  Its parts switch off one by one in Settings → Appearance → Desktop theme. See
+  [Desktop themes](desktop-themes.md). A catalog theme is code (QML), so installing one
+  shows the audit first, as for pieces.
+
+  ![Settings → Atelier → Desktop themes: HUD, Mainframe and Neon Noir](images/settings-atelier-desktop-themes.webp)
 - **Rices**: see below.
 
 ## Wallhaven
@@ -106,7 +113,7 @@ item and on the update confirmation, and `anos atelier install` prints it.
 2. Unpacks it into a staging folder next to its destination, refusing
    symlinks, device files, absolute paths, `..`, too many or too large files,
    and ids other than `a-z`, `0-9` and `-`.
-3. For **pieces, plugins and lock screens** (code that runs with your
+3. For **pieces, plugins, lock screens, power menus and desktop themes** (code that runs with your
    rights, no sandbox), checks the
    files for risky patterns: downloading and running scripts, `sudo` or
    undeclared `pkexec`, writing to `~/.ssh`, `/etc` or your shell config,
@@ -116,12 +123,12 @@ item and on the update confirmation, and `anos atelier install` prints it.
    what the check found, and choose **Install** (or **Install anyway**) or
    **Cancel**. The check is not a security audit, and neither is a catalog's
    review. An update that declares different hosts or commands asks again.
-4. Moves it into place in one step and writes the receipt. Pieces, plugins
-   and lock screens get a fresh folder per installed version (`<id>~<n>`), so an update never runs
+4. Moves it into place in one step and writes the receipt. Code items (pieces,
+   plugins, lock screens, power menus, desktop themes) get a fresh folder per installed version (`<id>~<n>`), so an update never runs
    old cached code.
 
 **If an update doesn't load, the previous version comes back.** An update of
-a piece, plugin or lock screen keeps the version it replaces (in
+a piece, plugin, lock screen, power menu or desktop theme keeps the version it replaces (in
 `.atelier-prev-<id>` next to it, hidden from the shell) until the new one has
 loaded once. When it loads, the kept copy is deleted; when its manifest or QML
 fails, the shell asks anod to roll back, the previous version returns with its

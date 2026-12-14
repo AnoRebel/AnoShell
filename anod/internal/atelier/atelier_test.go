@@ -436,6 +436,45 @@ func TestPowerMenusType(t *testing.T) {
 	}
 }
 
+// Desktop themes: the shell's desktop-themes/ and yours listed with their previews, the same
+// audited, fresh-folder install with theme.json, and Pack recognising the manifest.
+func TestDesktopThemesType(t *testing.T) {
+	h, c, tmp := setup(t)
+	if err := checkType("desktop-themes"); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkType("desktopthemes"); err == nil || !strings.Contains(err.Error(), `"desktop-themes"`) {
+		t.Fatalf("desktopthemes: %v", err)
+	}
+	bd := filepath.Join(h.ShellDir, "desktop-themes", "hud")
+	os.MkdirAll(bd, 0o755)
+	os.WriteFile(bd+"/theme.json", []byte(`{"name":"HUD","description":"d","preview":"preview.webp"}`), 0o644)
+	os.WriteFile(bd+"/preview.webp", []byte("x"), 0o644)
+	a := targz(t, tarEnt{name: "theme.json", body: `{"id":"x","name":"X"}`}, tarEnt{name: "Layer.qml", body: "Item {}"})
+	c.put(Entry{ID: "x", Type: "desktop-themes", Version: "1"}, a, a)
+	h.Refresh("")
+	p, err := h.Prepare("desktop-themes", "x", "")
+	if err != nil || !p.Code {
+		t.Fatalf("prepare: %+v %v", p, err)
+	}
+	path, err := h.Commit(p.Token)
+	if err != nil || path != filepath.Join(tmp, ".config/anoshell/desktop-themes/x~1") {
+		t.Fatalf("commit %s %v", path, err)
+	}
+	res, _ := h.List("desktop-themes")
+	if !slices.ContainsFunc(res.Items, func(it Item) bool { return it.ID == "x" && it.Source == "installed" && it.Code }) ||
+		!slices.ContainsFunc(res.Items, func(it Item) bool {
+			return it.ID == "hud" && it.Name == "HUD" && it.Source == "builtin" && it.Preview == bd+"/preview.webp"
+		}) {
+		t.Fatalf("list %+v", res.Items)
+	}
+	src := t.TempDir()
+	os.WriteFile(src+"/theme.json", []byte(`{"id":"dt","name":"DT","version":"1.0.0"}`), 0o644)
+	if _, e, err := Pack(src, PackOptions{OutDir: t.TempDir()}); err != nil || e.Type != "desktop-themes" || e.ID != "dt" {
+		t.Fatalf("pack %+v %v", e, err)
+	}
+}
+
 func readTree(t *testing.T, root string) map[string]string {
 	out := map[string]string{}
 	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {

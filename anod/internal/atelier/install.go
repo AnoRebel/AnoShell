@@ -353,7 +353,7 @@ func extract(data []byte, typ, id, dst string) (string, error) {
 		return "", errors.New("the archive is empty")
 	}
 	switch typ {
-	case "pieces", "plugins", "lockscreens", "powermenus":
+	case "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes":
 		mf := codeManifest[typ]
 		if _, err := os.Stat(filepath.Join(dst, mf)); err != nil {
 			return "", fmt.Errorf("a %s archive needs %s at its root", strings.TrimSuffix(typ, "s"), mf)
@@ -413,7 +413,7 @@ func (h *Store) Commit(tok string) (string, error) {
 		dst = filepath.Join(dir, id+".json")
 	case "wallpapers":
 		dst = filepath.Join(dir, id+p.ext)
-	case "pieces", "plugins", "lockscreens", "powermenus":
+	case "pieces", "plugins", "lockscreens", "powermenus", "desktop-themes":
 		// A fresh folder per version: the shell never loads stale cached QML.
 		seq = 1
 		if old != nil {

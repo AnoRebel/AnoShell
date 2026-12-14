@@ -34,7 +34,8 @@ PanelWindow {
         && !(onDesktop ? CompositorService.isCovered(screen?.name ?? "") : CompositorService.hasFullscreenOnScreen(screen?.name ?? ""))
 
     screen: modelData.screen
-    visible: shownAll
+    // re-mapped above a desktop theme layer when one maps (DesktopThemes.restack)
+    visible: shownAll && !(onDesktop && DesktopThemes.restack)
     anchors { top: true; left: true }
     margins { left: Math.round(px); top: Math.round(py) }
     implicitWidth: Math.round(pw)

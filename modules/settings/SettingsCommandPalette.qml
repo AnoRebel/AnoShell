@@ -286,6 +286,27 @@ Loader {
         return null;
     }
 
+    // GlobalStates.settingsReveal (the "Set by <theme>" chip): the key's page, then its card,
+    // as picking it here would.
+    Connections {
+        target: GlobalStates
+        function onSettingsRevealChanged() { root._reveal() }
+    }
+    // Asked before this Settings window existed (the overlay opening on reveal).
+    Component.onCompleted: root._reveal()
+    function _reveal() {
+        const key = GlobalStates.settingsReveal;
+        if (!key) return;
+        GlobalStates.settingsReveal = "";
+        const page = SettingsRegistry._resolvePage(key);
+        if (!page) return;
+        root.pageRequested(page.index);
+        scrollPendingTimer.targetKey = key;
+        scrollPendingTimer.tries = 0;
+        scrollPendingTimer.lastY = -1;
+        scrollPendingTimer.restart();
+    }
+
     // After page-switch, find the SettingsCard whose configKeys covers
     // the target key and scroll the host flickable to it.
     Timer {

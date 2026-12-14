@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.background
 import qs.services
 
 /**
@@ -29,6 +30,11 @@ import qs.services
  * window covers it: pieces run their timers and animations only while it's
  * true. (A tiled window covering the desktop isn't detected; niri doesn't
  * report where tiled windows are.)
+ *
+ * With a desktop theme's clock and no clock piece (Pieces.autoClock), the
+ * theme's clock sits at its spot in a window of its own: not draggable, not
+ * saved, with "Keep this clock" on hover (ThemeAutoClock; with pieces off the
+ * background windows show it).
  */
 Scope {
     id: root
@@ -43,6 +49,8 @@ Scope {
             screen: modelData
             readonly property string screenName: modelData.name
 
+            // Re-mapped above a desktop theme's layer each time one maps (DesktopThemes.restack).
+            visible: !(DesktopThemes.restack && !win.editing)
             // Edit mode: above windows, with the keyboard (Escape leaves).
             readonly property bool editing: Pieces.editing
             WlrLayershell.layer: win.editing ? WlrLayer.Top : WlrLayer.Bottom
@@ -206,7 +214,7 @@ Scope {
                     required property string modelData
                     readonly property var placed: win.shownList.find(o => o.uid === card.modelData) ?? null
                     screen: win.modelData
-                    visible: !!card.placed
+                    visible: !!card.placed && !DesktopThemes.restack
                     WlrLayershell.layer: WlrLayer.Bottom
                     WlrLayershell.namespace: "quickshell:piece"
                     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -254,6 +262,32 @@ Scope {
                             if (Math.abs(acc) > 240) { win.go(win.shownPage + (acc < 0 ? 1 : -1)); acc = 0 }
                         }
                     }
+                }
+            }
+
+            // ── The theme clock, placed by the theme (Pieces.autoClock) ──
+            readonly property var autoClock: Pieces.autoClock(win.screenName, win.cols, win.rows)
+            // A new window for each spot and grid: one resized after it mapped (the grid settling
+            // after a restack) kept showing its first buffer stretched, the face zoomed and clipped.
+            Instantiator {
+                model: win.autoClock ? [JSON.stringify([win.autoClock, win.grid])] : []
+                delegate: PanelWindow {
+                    id: autoCard
+                    required property string modelData
+                    readonly property var spot: JSON.parse(autoCard.modelData)[0]
+                    screen: win.modelData
+                    visible: !DesktopThemes.restack
+                    WlrLayershell.layer: WlrLayer.Bottom
+                    WlrLayershell.namespace: "quickshell:piece"
+                    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                    exclusionMode: ExclusionMode.Normal
+                    exclusiveZone: 0
+                    anchors { top: true; left: true }
+                    margins { left: win.originX + autoCard.spot.x * win.grid.step; top: win.originY + autoCard.spot.y * win.grid.step }
+                    implicitWidth: Math.max(1, autoCard.spot.w * win.grid.step - win.gap)
+                    implicitHeight: Math.max(1, autoCard.spot.h * win.grid.step - win.gap)
+                    color: "transparent"
+                    ThemeAutoClock { anchors.fill: parent; screenName: win.screenName; cols: win.cols; rows: win.rows; live: win.live }
                 }
             }
 

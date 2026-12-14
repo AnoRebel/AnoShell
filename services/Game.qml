@@ -59,6 +59,7 @@ Singleton {
         function onAvailableChanged() {
             if (!Anod.available) { if (!root._stubPath) root._set(null); return }
             if (root._holds > 0) { root.refresh(); root._watch(true) }
+            else if (root._wants > 0) root.refresh()
         }
         // Only `live` changes on a push: `profile` (state, trophies, catalog) keeps its identity,
         // so trophy lists bound to it don't rebuild every 2 s.
@@ -72,7 +73,19 @@ Singleton {
     // "uptime_week" are anod's own: refused over IPC.)
     function event(kind: string): void {
         if (root._stubPath) { console.log(`[game] event ${kind} (stub)`); return }
-        Anod.call("game.event", { kind })
+        Anod.call("game.event", { kind }, () => root._changed())
+    }
+    // After an event or an unlock: a fetched profile is fetched again (the
+    // desktop layers' player readout reads it, never the live lease).
+    function _changed() { if (root.profile || root._wants > 0) root.refresh() }
+
+    // The profile without the live lease (the desktop layers' player readout): fetched
+    // when the first one wants it, again when anod connects and after game events.
+    property int _wants: 0
+    function wantProfile(on: bool): void {
+        const was = root._wants
+        root._wants = Math.max(0, root._wants + (on ? 1 : -1))
+        if (was === 0 && root._wants > 0) root.refresh()
     }
 
     // The unlock's reward (game.unlock with the attempt: lockedAt, unlockedAt, failures,
@@ -93,7 +106,7 @@ Singleton {
         } else if (preview) {
             Qt.callLater(() => { if (root._unlockCb === cb) root._finish(root.sampleReward) })
         } else {
-            Anod.call("game.unlock", attempt, (r, err) => { if (root._unlockCb === cb) root._finish(r) }, 5000)
+            Anod.call("game.unlock", attempt, (r, err) => { if (root._unlockCb === cb) root._finish(r); if (r) root._changed() }, 5000)
         }
     }
     // Forget the pending unlock's callback without calling it (its asker went away).

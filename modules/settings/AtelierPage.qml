@@ -10,7 +10,7 @@ import qs.services
 import "."
 
 /**
- * Settings → Atelier (spec atelier): themes, looks, pieces, plugins, lock screens, wallpapers and
+ * Settings → Atelier (spec atelier): themes, looks, pieces, plugins, lock screens, power menus, desktop themes, wallpapers and
  * rices from the shell (built-in), your folders and online catalogs, in one
  * searchable grid per type. A card opens its detail: Apply for what you
  * have, Install / Update / Remove for catalog items (installing never
@@ -33,6 +33,11 @@ ColumnLayout {
     property var layers: ({ keybinds: false })
 
     function say(text, error) { root.message = text; root.messageIsError = !!error }
+    // The choice is saved, but a desktop theme's part may be showing its own.
+    function underTheme(text, key, part) {
+        const t = DesktopThemes.overriddenBy(key)
+        return t ? `${text} once ${t} or its ${part} part is off; ${t} is overriding it now.` : `${text}.`
+    }
 
     readonly property string tab: Atelier.tab
     readonly property var shown: {
@@ -111,7 +116,9 @@ ColumnLayout {
         const m = Atelier.apply(it)
         const name = it.name || it.id
         root.say(m || (it.type === "plugins" ? `${name} is ${LauncherPlugins.isEnabled(it.id) ? "on: try it in the launcher" : "off"}.`
-            : it.type === "lockscreens" ? `${name} is your lock screen.` : it.type === "powermenus" ? `${name} is your power menu.` : it.type === "pieces" ? `${name} is on the desktop page you're on.` : `${name} applied.`), !!m)
+            : it.type === "lockscreens" ? root.underTheme(`${name} is your lock screen`, "lock.screen", "Lock")
+            : it.type === "powermenus" ? root.underTheme(`${name} is your power menu`, "session.powerMenu", "Power")
+            : it.type === "desktop-themes" ? (DesktopThemes.selected === it.id ? `${name} is on. Its parts switch off one by one in Settings, Appearance, Desktop theme.` : `${name} is off: your own settings are back.`) : it.type === "pieces" ? `${name} is on the desktop page you're on.` : `${name} applied.`), !!m)
     }
 
     // On the Pieces tab the registry compile-checks pieces, so a broken one
@@ -136,7 +143,7 @@ ColumnLayout {
 
     SettingsPageHeader {
         title: "Atelier"
-        subtitle: "Themes, looks, pieces, launcher plugins, lock screens, wallpapers and rices: built-in, yours and from catalogs"
+        subtitle: "Themes, looks, pieces, launcher plugins, lock screens, power menus, desktop themes, wallpapers and rices: built-in, yours and from catalogs"
         configRoots: ["atelier"]
     }
 
@@ -473,8 +480,9 @@ ColumnLayout {
                 RippleButton {
                     visible: isLocal && it.type !== "rices"
                     buttonText: ({ pieces: active ? "Add another" : "Add to desktop", plugins: active ? "Turn off" : "Turn on",
-                        lockscreens: active ? "In use" : "Use", powermenus: active ? "In use" : "Use" })[it.type] ?? (active ? "Applied" : "Apply")
-                    enabled: (!active || it.type === "pieces" || it.type === "plugins") && !it.revoked
+                        lockscreens: active ? "In use" : "Use", powermenus: active ? "In use" : "Use",
+                        "desktop-themes": active ? "Turn off" : "Turn on" })[it.type] ?? (active ? "Applied" : "Apply")
+                    enabled: (!active || it.type === "pieces" || it.type === "plugins" || it.type === "desktop-themes") && !it.revoked
                         && (it.type === "pieces" ? Pieces.usable(it.id) : active || Atelier.problems(it).length === 0)
                     toggled: true // the primary fill
                     onClicked: root.apply(it)

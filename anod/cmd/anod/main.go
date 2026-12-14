@@ -27,6 +27,7 @@ import (
 	"ano/anod/internal/autostart"
 	"ano/anod/internal/camera"
 	"ano/anod/internal/config"
+	"ano/anod/internal/desktoptheme"
 	"ano/anod/internal/display"
 	"ano/anod/internal/downloads"
 	"ano/anod/internal/events"
@@ -158,6 +159,31 @@ func main() {
 		GtkDirs: []string{filepath.Join(filepath.Dir(filepath.Dir(config.UserPath())), "gtk-3.0"),
 			filepath.Join(filepath.Dir(filepath.Dir(config.UserPath())), "gtk-4.0")},
 		Logf: log.Printf,
+	}
+	// The managed files' Effects (cursor.warp, niri.xray, window rounding, the
+	// desktop theme's window styling), from the settings and the palette.
+	themeLog := onceLog(log.Printf)
+	effects := func() *display.Effects {
+		m, err := config.Effective()
+		if err != nil {
+			return nil
+		}
+		return effectsFrom(m, desktoptheme.Dirs(), colorsFile(wp.ColorsPath), themeLog)
+	}
+	// effectsRefresh rewrites the managed file and sets it live (stored below,
+	// per compositor; read by the wallpaper pipeline's goroutines too).
+	var effectsRefresh atomic.Pointer[func() error]
+	refreshEffects := func() error {
+		if f := effectsRefresh.Load(); f != nil {
+			return (*f)()
+		}
+		return nil
+	}
+	// New colours redo a desktop theme's window colours.
+	wp.OnColors = func() {
+		if effectsRefresh.Load() != nil {
+			recolorWindows(effects, refreshEffects, log.Printf)
+		}
 	}
 	// hook: run the user's wallpaper_changed hook (once per change/cycle).
 	announce := func(res wallpaper.Result, s wallpaper.Settings, hook bool) {
@@ -759,12 +785,15 @@ func main() {
 	var scrollRefresh func() error
 	if os.Getenv("MANGO_INSTANCE_SIGNATURE") != "" {
 		mangoFile := filepath.Join(filepath.Dir(filepath.Dir(config.UserPath())), "mango", "ano-managed.conf")
+		var mangoMu sync.Mutex // IPC and new colours
 		scrollRefresh = func() error {
+			mangoMu.Lock()
+			defer mangoMu.Unlock()
 			m, err := config.Effective()
 			if err != nil {
 				return err
 			}
-			text := display.MangoScrolling(scrollingFrom(m))
+			text := display.MangoScrolling(scrollingFrom(m)) + display.MangoTheme(effects())
 			if old, _ := os.ReadFile(mangoFile); string(old) == text {
 				return nil
 			}
@@ -783,6 +812,8 @@ func main() {
 		if err := scrollRefresh(); err != nil {
 			log.Printf("scrolling (mango): %v", err)
 		}
+		mangoRefresh := scrollRefresh
+		effectsRefresh.Store(&mangoRefresh)
 	}
 	srv.Handle("scrolling.refresh", func(json.RawMessage) (any, error) {
 		if scrollRefresh == nil {
@@ -826,21 +857,8 @@ func main() {
 				}
 				return &display.TerminalLook{Translucent: config.String(m, "terminal.background", "translucent") != "solid", Blur: config.Bool(m, "terminal.blur", true)}
 			},
-			Effects: func() *display.Effects {
-				m, err := config.Effective()
-				if err != nil {
-					return nil
-				}
-				r := config.Int(m, "appearance.radius.levels.windows", -1)
-				if !config.Bool(m, "appearance.radius.enable", true) {
-					r = 0
-				}
-				e := &display.Effects{Warp: config.Bool(m, "cursor.warp", true), Xray: config.Bool(m, "niri.xray", true)}
-				if r >= 0 {
-					e.Rounding = &r
-				}
-				return e
-			},
+			Effects:   effects,
+			ThemeBase: filepath.Join(stateDir, "theme-base."+dispBackend.Name()),
 			Scrolling: func() *display.Scrolling {
 				m, err := config.Effective()
 				if err != nil {
@@ -942,8 +960,16 @@ func main() {
 		})
 		// The terminal look changed (scripts/terminal/apply-terminal.sh ran): its window rules.
 		srv.Handle("terminal.refresh", func(json.RawMessage) (any, error) { return true, disp.Refresh() })
-		// cursor.warp / niri.xray changed.
-		srv.Handle("effects.refresh", func(json.RawMessage) (any, error) { return true, disp.RefreshEffects() })
+		refresh := disp.RefreshEffects
+		effectsRefresh.Store(&refresh)
+		// The managed file from the settings now, so a crash or reboot can't
+		// leave a desktop theme's window styling behind, and live what a
+		// theme changed or left while anod was down.
+		go func() {
+			if err := disp.StartEffects(); err != nil {
+				log.Printf("display: effects at start: %v", err)
+			}
+		}()
 		disp.SeedScrolling()
 		scrollRefresh = disp.RefreshScrolling
 		srv.Handle("display.confirm", func(json.RawMessage) (any, error) { return true, disp.Confirm() })
@@ -980,6 +1006,13 @@ func main() {
 			return nil, ipc.Errorf(ipc.CodeFailed, "applying keyboard layouts isn't supported on this compositor yet; set them in its own config")
 		})
 	}
+	// cursor.warp / niri.xray / window rounding / desktopTheme.* changed.
+	srv.Handle("effects.refresh", func(json.RawMessage) (any, error) {
+		if effectsRefresh.Load() == nil {
+			return false, nil
+		}
+		return true, refreshEffects()
+	})
 	srv.Handle("keyboard.catalogue", func(json.RawMessage) (any, error) { return xkb.Catalogue(xkb.Path) })
 
 	// Screen time: the shell reports focused time; stored per day, pruned

@@ -1,0 +1,18 @@
+{
+  "name": "Test Theme",
+  "tagline": "Rig fixture",
+  "description": "scripts/dev/test-desktop-themes.sh: square panels, a mono bar, the simple lock screen and the plain power menu.",
+  "icon": "science",
+  "layer": "Layer.qml",
+  "lockscreen": "simple",
+  "powermenu": "plain",
+  "overrides": {
+    "corners": { "appearance.radius.levels.panels": 0 },
+    "fonts": { "appearance.fonts.levels.bar": "monospace" },
+    "bar": { "bar.dressing": "chamfer" }
+  },
+  "bar": { "border": 1, "borderRole": "accent2", "borderAlpha": 0.5 },
+  "screenEffect": { "template": "screen.frag.in", "subtle": "A faint accent lift", "strong": "A stronger accent lift and scanlines" },
+  "clock": { "file": "Clock.qml", "spot": { "x": 1, "y": 1, "w": 4, "h": 2 } },
+  "dressing": {"frame": "chamfer", "bar": "segments", "art": "chamfer", "font": "monospace", "weight": "medium", "labelCase": "upper", "labelSpacing": 3.5, "labelRole": "primary", "pad": 18, "labels": {"music": "Now playing", "musicIdle": "No signal", "sysmon": "System status", "cpu": "CPU", "ram": "MEM", "temp": "TEMP", "disk": "DISK"}}
+}

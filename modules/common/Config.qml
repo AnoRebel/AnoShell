@@ -1013,6 +1013,9 @@ Singleton {
                 // islands (every group its own pill) | notch (hugs its content).
                 // Per bar: bars[].form; groups and attach state: bars[].groups.
                 property string form: "full"
+                // Tag shape and workspace pips of a desktop theme, drawn for every bar style
+                // (services/BarDressing.qml): "" | chamfer | boxed | neon. A theme sets it too.
+                property string dressing: ""
 
                 // Default click/scroll actions per section.
                 property JsonObject actions: JsonObject {
@@ -1453,6 +1456,27 @@ Singleton {
                 property bool confirmShutdown: true
                 // The power menu package (PowerMenus); "default" is the built-in ring.
                 property string powerMenu: "default"
+            }
+
+            // Desktop themes (services/DesktopThemes.qml, docs/desktop-themes.md): a theme is a
+            // layer over these settings, never written into them.
+            property JsonObject desktopTheme: JsonObject {
+                property string id: ""   // the package; "" = no theme
+                // Each part of the theme on its own; off keeps your own setting for it.
+                property JsonObject parts: JsonObject {
+                    property bool windows: true
+                    property bool bar: true
+                    property bool layer: true
+                    property bool clock: true
+                    property bool effect: true
+                    property bool colours: true
+                    property bool fonts: true
+                    property bool corners: true
+                    property bool lock: true
+                    property bool power: true
+                    property bool dressing: true
+                }
+                property string screenEffect: "subtle"   // subtle | strong | off
             }
 
             // Removable drives (services/Drives.qml, bar module "drives").

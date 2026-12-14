@@ -23,7 +23,8 @@ import "piecesArrange.js" as Arrange
  * so an edited piece is compiled afresh.
  *
  * Manifest: { id, name, description, author, version, entry ("main.qml"),
- * size: { w, h } in grid cells, minSize?: { w, h }, frame (true: the host
+ * size: { w, h } in grid cells, minSize?: { w, h }, dressing?: { title?, fallback? } (takes the
+ * desktop theme's widget dressing, the title being its `labels` key and its default wording), frame (true: the host
  * draws the card), settings: [{ key, type: bool|int|real|string|choice,
  * label, default, options? }] }.
  *
@@ -76,7 +77,8 @@ Singleton {
         const e = {
             id: dirId, name: str(m?.name) || dirId, description: str(m?.description), author: str(m?.author),
             version: str(m?.version), entry: str(m?.entry) || "main.qml", size, minSize: cells(m?.minSize, { w: 1, h: 1 }),
-            frame: m?.frame !== false, settings: Array.isArray(m?.settings) ? m.settings : [],
+            frame: m?.frame !== false, dressing: m?.dressing && typeof m.dressing === "object" ? m.dressing : null,
+            settings: Array.isArray(m?.settings) ? m.settings : [],
             source, dir, url: `file://${dir}/${str(m?.entry) || "main.qml"}?r=${root._rev}`, errors
         }
         const all = Object.assign({}, source === "user" ? root._user : root._bundled)
@@ -274,6 +276,64 @@ Singleton {
         })) })
     }
 
+    // ── The theme clock where no clock piece is placed ──
+    // An override-layer placement, never saved: with a desktop theme's clock
+    // on (DesktopThemes.clock) and no `clock` or `clock-faces` piece on any
+    // of the screen's pages (or pieces off), its spot on a cols × rows grid,
+    // { x, y, w, h }, moved to the nearest free cell of the shown page; else
+    // null (also when your pieces leave no room for it: it never covers one).
+    function autoClock(screenName: string, cols: int, rows: int): var {
+        const c = DesktopThemes.clock
+        if (!c) return null
+        const l = root.layoutOf(screenName)
+        const on = Config.options?.pieces?.enable ?? false
+        if (on && root._hasClock(l)) return null
+        const w = Math.min(c.spot.w, cols), h = Math.min(c.spot.h, rows)
+        const at = (v, n, size) => Math.max(0, Math.min(n - size, v < 0 ? n - size + 1 + v : v))
+        const x = at(c.spot.x, cols, w), y = at(c.spot.y, rows, h)
+        if (!on) return { x, y, w, h }
+        const free = Arrange.nearestFree(Array.from(l.pages[l.page]), w, h, cols, rows, x, y)
+        return free ? { x: free.x, y: free.y, w, h } : null
+    }
+    // The auto clocks on screen, by screen name (ThemeAutoClock registers itself while shown).
+    property var _autoShown: ({})
+    function showAutoClock(screenName: string, item: Item, on: bool): void {
+        const m = Object.assign({}, root._autoShown)
+        if (on) m[screenName] = item
+        else if (m[screenName] === item) delete m[screenName]
+        else return
+        root._autoShown = m
+    }
+    function _hasClock(l): bool {
+        return l.pages.some(p => Array.from(p).some(o => o.id === "clock" || o.id === "clock-faces"))
+    }
+    // "Keep this clock": the theme clock becomes a clock-faces piece at its
+    // spot in your own layout (with the theme's face, if it names one),
+    // switching pieces on. A normal saved change: it stays after the theme.
+    function keepClock(screenName: string, cols: int, rows: int): bool {
+        const s = root.autoClock(screenName, cols, rows)
+        if (!s) return false
+        // Later, not in the click: switching pieces on can destroy the
+        // window whose button called this (ShellBackground clockWins).
+        Qt.callLater(root._keepClock, screenName, Object.assign({}, s), cols, rows)
+        return true
+    }
+    function _keepClock(screenName: string, s: var, cols: int, rows: int): void {
+        const l = root.layoutOf(screenName)
+        if (!(Config.options?.pieces?.enable ?? false)) {
+            Config.setNestedValue("pieces.enable", true)
+            if (root._hasClock(l)) return // yours, back with pieces
+            // shown page may hold pieces that were hidden: land beside them
+            const free = Arrange.nearestFree(Array.from(l.pages[l.page]), s.w, s.h, cols, rows, s.x, s.y)
+            if (free) { s.x = free.x; s.y = free.y }
+        }
+        const face = DesktopThemes.clock?.face ?? ""
+        const pages = l.pages.slice()
+        pages[l.page] = Array.from(l.pages[l.page]).concat([{ uid: `clock-faces-${Date.now().toString(36)}`, id: "clock-faces",
+            x: s.x, y: s.y, w: s.w, h: s.h, settings: face ? { face } : {} }])
+        root._save(screenName, { page: l.page, pages })
+    }
+
     // Edit mode (the layers go above windows and show handles): from IPC,
     // Settings, or a piece's right-click menu.
     property bool editing: false
@@ -288,6 +348,9 @@ Singleton {
 
     // Page switching with the slide (the layers listen), for the IPC below.
     signal pageRequest(string screenName, int delta)
+
+    // The placed pieces' hosts on screen, by uid (PieceHost registers itself; plain, not bound to).
+    property var hosts: ({})
 
     IpcHandler {
         target: "pieces"
@@ -339,5 +402,26 @@ Singleton {
             return "ok"
         }
         function grid(): string { return JSON.stringify({ focused: CompositorService.focusedMonitorName, grids: root.grids }) }
+        // The theme clock's placement per screen (null: none there).
+        // What each placed piece got of the theme's widget dressing (rig tests).
+        function dressed(): string { return JSON.stringify(Object.values(root.hosts).map(h => h.report()).sort((a, b) => a.id.localeCompare(b.id))) }
+        function autoClock(): string {
+            const out = {}
+            for (const s in root.grids) out[s] = root.autoClock(s, root.grids[s].cols, root.grids[s].rows)
+            return JSON.stringify(out)
+        }
+        // The auto clock as drawn per screen: { cardW, cardH, w, h, scale } (the face fits its card).
+        function autoClockDrawn(): string {
+            const out = {}
+            // Skips one going away (its window torn down before it unregistered).
+            for (const s in root._autoShown) if (typeof root._autoShown[s]?.drawn === "function") out[s] = root._autoShown[s].drawn()
+            return JSON.stringify(out)
+        }
+        // "Keep this clock" on the focused screen.
+        function keepClock(): string {
+            const scr = CompositorService.focusedMonitorName, g = root.grids[scr]
+            if (!g) return `no desktop layer on ${scr}`
+            return root.keepClock(scr, g.cols, g.rows) ? "ok" : "no theme clock placed on this screen"
+        }
     }
 }

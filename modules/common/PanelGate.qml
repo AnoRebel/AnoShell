@@ -68,7 +68,7 @@ Singleton {
         { id: "anoLockScreen", name: "Lock Screen", icon: "lock", desc: "Locks the session with your chosen lock screen (lock.locker), its intros and the layout editor", category: "Utilities", source: "modules/lock/LockScreen.qml" },
         // Features with their own Settings pages (not listed on the Modules page)
         { id: "anoScreen", source: "modules/anoScreen/AnoScreen.qml", key: "appearance.connectedCorners.enable", listed: false },
-        { id: "anoBackground", source: "modules/background/ShellBackground.qml", effective: "shellBackground", listed: false },
+        { id: "anoBackground", source: "modules/background/ShellBackground.qml", effective: "backgroundWindows", listed: false },
         { id: "anoSpot", source: "modules/anoSpot/AnoSpot.qml", key: "anoSpot.enable", orPillBar: true, listed: false },
         { id: "anoSpotStash", source: "modules/anoSpot/AnoSpotStashPopout.qml", key: "anoSpot.enable", orPillBar: true, listed: false },
         { id: "anoCustomize", source: "modules/settings/CustomizeSheet.qml", listed: false },
@@ -101,7 +101,10 @@ Singleton {
 
     // Family-dependent effective values (computed, never written to config).
     // Hefty is the morphing family; Clean/Minimal never morph; Ano follows the setting.
-    readonly property bool shellBackground: (Config.options?.background?.engine ?? "awww") === "shell"
+    // The background windows: the shell-drawn wallpaper, a desktop theme's layer, or its clock
+    // while pieces are off (with pieces on, the pieces layer shows it).
+    readonly property bool backgroundWindows: (Config.options?.background?.engine ?? "awww") === "shell" || DesktopThemes.layerUrl !== ""
+        || (DesktopThemes.clock !== null && !(Config.options?.pieces?.enable ?? false) && !GameMode.hidePieces)
     readonly property bool morphingPanels: family === "hefty" ? true
         : family === "ano" ? (Config.options?.bar?.morphingPanels ?? false) : false
 

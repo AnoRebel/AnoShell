@@ -85,7 +85,8 @@ Pirata One, Metamorphous, Germania One, Marcellus SC, Orbitron) ship unmodified,
 licence asks.
 
 A few of his fonts don't allow redistribution, so they aren't bundled: ESPACION (Astral) and
-KogniGear, Electroharmonix and Fragile Bombers (Black ICE). If you have them installed they're
+KogniGear and Electroharmonix (Black ICE). Black ICE's Fragile Bombers is public domain (CC0)
+and comes with it. If you have them installed they're
 used; otherwise the shell's title or main font stands in. `anos doctor` reports whether they're
 installed.
 

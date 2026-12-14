@@ -127,8 +127,11 @@ func TestDoctorReportsLockFonts(t *testing.T) {
 	if c := row("font: ESPACION"); c.Level != "ok" {
 		t.Fatalf("installed: %+v", c)
 	}
-	if c := row("fonts: lock screen Black ICE (cyberpunk)"); c.Level != "info" || !strings.Contains(c.Msg, "KogniGear, Fragile Bombers") || strings.Contains(c.Msg, "Electroharmonix") {
+	if c := row("fonts: lock screen Black ICE (cyberpunk)"); c.Level != "info" || !strings.Contains(c.Msg, "KogniGear") || strings.Contains(c.Msg, "Electroharmonix") {
 		t.Fatalf("set missing: %+v", c)
+	}
+	if c := row("fonts: desktop theme Neon Noir (neon-noir)"); c.Level != "info" || !strings.Contains(c.Msg, "KogniGear") || strings.Contains(c.Msg, "Electroharmonix") {
+		t.Fatalf("theme set missing: %+v", c)
 	}
 	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Electroharmonix*) echo x;; esac\n"), 0o755)
 	if c := row("font: ESPACION"); c.Level != "info" || !strings.Contains(c.Msg, "Astral") {

@@ -1,0 +1,51 @@
+{
+  "name": "Mainframe",
+  "tagline": "Phosphor terminal desktop",
+  "icon": "terminal",
+  "preview": "preview.webp",
+  "description": "A mainframe console in your accent colour: square windows with a faint phosphor halo, a boxed monospace bar, scanlines and a console frame over the wallpaper, and a shell-prompt clock (clock-faces' Terminal face). The console frame's tabs and the clock show your user and host name. Iosevka is the bar's and the panels' font while the Fonts part is on. It comes with the shell: the Mainframe lock screen's Iosevka (OFL, cut to Latin, box drawing and blocks) in place of his Iosevka Nerd Font, whose icons are Material Symbols here; characters it lacks come from the fallback font. Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "changes": [
+    { "icon": "crop_square", "text": "Square windows with a faint phosphor halo on the focused one" },
+    { "icon": "check_box_outline_blank", "text": "Boxed monospace bar tags, square workspace pips" },
+    { "icon": "tv", "text": "Scanlines and a console frame over the wallpaper" },
+    { "icon": "schedule", "text": "Shell-prompt clock" }
+  ],
+  "layer": "TerminalLayer.qml",
+  "clock": { "face": "terminal", "spot": { "x": 0, "y": 0, "w": 4, "h": 2 } },
+  "lockscreen": "terminal",
+  "powermenu": "terminal",
+  "tone": "",
+  "fonts": [
+    "../../lockscreens/terminal/fonts/Iosevka-Regular.ttf"
+  ],
+  "overrides": {
+    "corners": {
+      "appearance.radius.levels.panels": 0,
+      "appearance.radius.levels.popups": 0,
+      "appearance.radius.levels.widgets": 0,
+      "appearance.radius.levels.bar": 0,
+      "appearance.radius.levels.dock": 0
+    },
+    "fonts": {
+      "appearance.fonts.levels.bar": "Iosevka",
+      "appearance.fonts.levels.panels": "Iosevka",
+      "appearance.fonts.levels.popups": "Iosevka"
+    },
+    "bar": { "bar.dressing": "boxed" }
+  },
+  "bar": { "border": 1, "borderRole": "primary", "borderAlpha": 0.45 },
+  "window": { "rounding": 0, "glow": "primary", "glowAlpha": "48", "range": 12, "power": 3, "inactive": "00000000" },
+  "screenEffect": {
+    "template": "screen.frag.in",
+    "subtle": "Fine scanlines and a phosphor tint in the shadows.",
+    "strong": "Heavier scanlines, phosphor tint across the picture and a darker tube vignette."
+  },
+  "dressing": {
+    "frame": "console", "bar": "ascii", "art": "square",
+    "font": "Iosevka", "display": "Iosevka", "mono": "Iosevka",
+    "weight": "normal", "labelCase": "lower", "labelSpacing": 0.5, "labelRole": "primary", "pad": 16,
+    "labels": { "music": "~/music $ playerctl status", "musicIdle": "no players found", "sysmon": "~ $ top -b -n1",
+                "cpu": "cpu", "ram": "mem", "temp": "tmp", "disk": "dsk", "uptime": "up" }
+  },
+  "credits": { "author": "dhrruvsharma", "source": "https://github.com/dhrruvsharma/shell", "licence": "GPL-3.0", "port": "AnoShell" }
+}

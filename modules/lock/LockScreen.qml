@@ -383,7 +383,7 @@ Scope {
     Process {
         id: sleepWatch
         running: root.held && fp.available
-        command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1"]
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1"]
         stdout: SplitParser {
             onRead: line => {
                 if (!line.includes("Manager.PrepareForSleep (false")) return
@@ -548,7 +548,8 @@ Scope {
     Process {
         id: logindWatch
         running: root._watchWanted
-        command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", root.sessionPath]
+        // pdeathsig: it goes with the shell (it outlived a stopped shell, e.g. in rig tests).
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", root.sessionPath]
         stdout: SplitParser {
             onRead: line => {
                 root._watchFails = 0

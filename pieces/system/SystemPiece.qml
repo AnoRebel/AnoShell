@@ -5,13 +5,21 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 
+// Ported from dhrruvsharma's SysmonWidget (https://github.com/dhrruvsharma, GPL-3.0).
+
+
 // Bundled piece: tiles for CPU, memory and battery (ResourceUsage, Battery),
 // optional CPU temperature and disk use of / (also ResourceUsage).
-// Sampling runs only while ctx.live.
+// Sampling runs only while ctx.live. With a desktop theme's widget dressing
+// (modules/pieces/PieceHost) the tiles are the theme's meter rows (his SysmonWidget):
+// its wording, case and type, a bar in its style: his four (CPU, memory, temperature, disk;
+// "--" while one is unknown) and the uptime under them.
 Item {
     id: root
     property var ctx
     property var settings: ({})
+    property var dressing: null
+    readonly property bool dressed: !!root.dressing && root.dressing.bar !== ""
     readonly property bool live: root.ctx?.live ?? false
     readonly property bool wantTemp: root.settings?.temperature ?? false
     readonly property bool wantDisk: root.settings?.disk ?? false
@@ -34,20 +42,88 @@ Item {
 
     readonly property var tiles: {
         const t = [
-            { icon: "memory", label: "CPU", value: ResourceUsage.cpuUsage, text: `${Math.round(ResourceUsage.cpuUsage * 100)}%` },
-            { icon: "memory_alt", label: "Memory", value: ResourceUsage.memoryUsedPercentage, text: `${Math.round(ResourceUsage.memoryUsedPercentage * 100)}%` }
+            { key: "cpu", icon: "memory", label: "CPU", value: ResourceUsage.cpuUsage, text: `${Math.round(ResourceUsage.cpuUsage * 100)}%` },
+            { key: "ram", icon: "memory_alt", label: "Memory", value: ResourceUsage.memoryUsedPercentage, text: `${Math.round(ResourceUsage.memoryUsedPercentage * 100)}%` }
         ]
-        if (Battery.available)
+        if (Battery.available && !root.dressed)
             t.push({ icon: Battery.isCharging ? "battery_charging_full" : "battery_full", label: "Battery", value: Battery.percentage, text: `${Math.round(Battery.percentage * 100)}%` })
-        if (root.wantTemp)
-            t.push({ icon: "device_thermostat", label: "CPU temp", value: isNaN(root.tempC) ? 0 : Math.min(1, root.tempC / 100), text: isNaN(root.tempC) ? "--" : `${Math.round(root.tempC)}°` })
-        if (root.wantDisk)
-            t.push({ icon: "hard_drive", label: "Disk", value: isNaN(root.diskSize) ? 0 : root.diskUsed / root.diskSize, text: isNaN(root.diskSize) ? "--" : `${Math.round(root.diskUsed / root.diskSize * 100)}%` })
+        if (root.wantTemp || root.dressed)
+            t.push({ key: "temp", icon: "device_thermostat", label: "CPU temp", value: isNaN(root.tempC) ? 0 : Math.min(1, root.tempC / 100), text: isNaN(root.tempC) ? "--" : `${Math.round(root.tempC)}°` })
+        if (root.wantDisk || root.dressed)
+            t.push({ key: "disk", icon: "hard_drive", label: "Disk", value: isNaN(root.diskSize) ? 0 : root.diskUsed / root.diskSize, text: isNaN(root.diskSize) ? "--" : `${Math.round(root.diskUsed / root.diskSize * 100)}%` })
         return t
+    }
+    function _word(key, fallback) {
+        const w = root.dressing?.labels?.[key] ?? fallback
+        const c = root.dressing?.labelCase
+        return c === "upper" ? w.toUpperCase() : c === "lower" ? w.toLowerCase() : w
+    }
+    readonly property string uptimeText: DateTime.uptime.replace(/, /g, " ")
+    // What it shows (rig tests): [{ key, label, text }] per row, the uptime line last while dressed.
+    function rows(): var {
+        const r = root.tiles.map(x => ({ key: x.key ?? "", label: root.dressed ? root._word(x.key ?? "", x.label) : x.label, text: x.text }))
+        if (root.dressed) r.push({ key: "uptime", label: root._word("uptime", "Up"), text: root.uptimeText })
+        return r
+    }
+
+    // The theme's rows: name and value over a meter.
+    ColumnLayout {
+        anchors.fill: parent
+        visible: root.dressed
+        // Up to 8 px between rows, less when five rows (four meters and the uptime) must fit a
+        // short piece: a row is its 12 px label line, 2 px, and the meter.
+        readonly property real meterH: root.dressing?.bar === "ascii" ? 16 : root.dressing?.bar === "neon" ? 8 : 6
+        spacing: Math.max(1, Math.min(8, (root.height - root.tiles.length * (18 + meterH) - 16) / Math.max(1, root.tiles.length)))
+        Repeater {
+            model: root.dressed ? root.tiles : []
+            ColumnLayout {
+                id: row
+                required property var modelData
+                readonly property var d: root.dressing
+                Layout.fillWidth: true
+                spacing: 2
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: root._word(row.modelData.key ?? "", row.modelData.label)
+                        elide: Text.ElideRight
+                        font.family: row.d.ui; font.pixelSize: 12; font.weight: row.d.weight
+                        font.letterSpacing: Math.min(row.d.labelSpacing, 3)
+                        color: Qt.rgba(Appearance.colors.colOnLayer1.r, Appearance.colors.colOnLayer1.g, Appearance.colors.colOnLayer1.b, 0.78)
+                    }
+                    Text { text: row.modelData.text; font.family: row.d.mono; font.pixelSize: 12; font.weight: Font.Medium; color: Appearance.colors.colOnLayer1 }
+                }
+                DressedBar {
+                    Layout.fillWidth: true
+                    kind: row.d.bar
+                    value: row.modelData.value
+                    accent: row.d.accent; accent2: row.d.accent2; mono: row.d.mono
+                }
+            }
+        }
+        Item { Layout.fillHeight: true }
+        // His uptime line ("JACKED IN  0h 46m").
+        Row {
+            visible: root.dressed
+            spacing: 10
+            Text {
+                text: root._word("uptime", "Up")
+                font.family: root.dressing?.ui ?? ""; font.pixelSize: 11; font.weight: root.dressing?.weight ?? Font.Normal
+                font.letterSpacing: Math.min(root.dressing?.labelSpacing ?? 0, 3)
+                color: Qt.rgba(Appearance.colors.colOnLayer1.r, Appearance.colors.colOnLayer1.g, Appearance.colors.colOnLayer1.b, 0.6)
+            }
+            Text {
+                text: root.uptimeText
+                font.family: root.dressing?.mono ?? ""; font.pixelSize: 11
+                color: Qt.rgba(Appearance.colors.colOnLayer1.r, Appearance.colors.colOnLayer1.g, Appearance.colors.colOnLayer1.b, 0.6)
+            }
+        }
     }
 
     GridLayout {
         anchors.fill: parent
+        visible: !root.dressed
         // Never more columns than tiles, so the row spans the piece evenly.
         columns: Math.max(1, Math.min(root.tiles.length, Math.floor(root.width / 90)))
         rowSpacing: 8; columnSpacing: 8

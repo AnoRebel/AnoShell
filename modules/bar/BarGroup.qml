@@ -1,5 +1,6 @@
 import qs.modules.common
 import qs.modules.common.functions
+import qs.services
 import QtQuick
 import QtQuick.Layouts
 import "."
@@ -31,11 +32,11 @@ Item {
             leftMargin: root.vertical ? 4 : 0
             rightMargin: root.vertical ? 4 : 0
         }
-        visible: root.showBackground
+        // With a dressing (bar.dressing) every module has its own tag instead (ModuleTag).
+        visible: root.showBackground && !BarDressing.on
         color: root.backgroundColor
         radius: root.backgroundRadius
     }
-
     GridLayout {
         id: gridLayout
         columns: root.vertical ? 1 : -1

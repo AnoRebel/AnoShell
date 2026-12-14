@@ -235,7 +235,7 @@ ColumnLayout {
         icon: "view_module"
         title: "Bar layout"
         subtitle: "Form, groups and modules. Detach a group to make it its own island; drag modules between groups."
-        configKeys: ["bars", "bar.form"]
+        configKeys: ["bars", "bar.form", "bar.dressing"]
 
         ConfigRow {
             label: "Form"
@@ -247,6 +247,20 @@ ColumnLayout {
                     GroupButton { label: "Fit"; toggled: root.currentForm === "fit"; onClicked: Config.setNestedValue("bars.0.form", "fit") },
                     GroupButton { label: "Islands"; toggled: root.currentForm === "islands"; onClicked: Config.setNestedValue("bars.0.form", "islands") },
                     GroupButton { label: "Notch"; toggled: root.currentForm === "notch"; onClicked: Config.setNestedValue("bars.0.form", "notch") }
+                ]
+            }
+        }
+
+        ConfigRow {
+            label: "Tag shape"
+            configKey: "bar.dressing"
+            sublabel: "Cut-corner or boxed tags and matching workspace pips, on every bar style"
+            ButtonGroup {
+                buttons: [
+                    GroupButton { label: "Plain"; toggled: BarDressing.kind === ""; onClicked: Config.setNestedValue("bar.dressing", "") },
+                    GroupButton { label: "Chamfer"; toggled: BarDressing.kind === "chamfer"; onClicked: Config.setNestedValue("bar.dressing", "chamfer") },
+                    GroupButton { label: "Boxed"; toggled: BarDressing.kind === "boxed"; onClicked: Config.setNestedValue("bar.dressing", "boxed") },
+                    GroupButton { label: "Neon"; toggled: BarDressing.kind === "neon"; onClicked: Config.setNestedValue("bar.dressing", "neon") }
                 ]
             }
         }

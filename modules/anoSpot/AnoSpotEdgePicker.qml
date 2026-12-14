@@ -36,6 +36,10 @@ PanelWindow {
     WlrLayershell.namespace: "quickshell:anospot:edgePicker"
     WlrLayershell.layer: WlrLayer.Overlay
     anchors { top: true; bottom: true; left: true; right: true }
+    // Under the power menu / a lock preview: faded, no input.
+    mask: GlobalStates.shellVeiled ? noInput : null
+    Region { id: noInput; item: null }
+    Binding { target: root.contentItem; property: "opacity"; value: GlobalStates.shellVeil }
 
     property string hovered: ""
     Timer {

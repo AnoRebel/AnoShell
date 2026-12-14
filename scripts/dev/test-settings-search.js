@@ -27,4 +27,13 @@ expect("xp", "card:Profile", 3);
 expect("avatar", "card:Profile", 3);
 expect("profile picture", "card:Profile", 3);
 expect("trophies", "card:Trophies", 3);
+// Desktop themes, in plain words.
+expect("desktop theme", "card:Desktop theme", 1);
+expect("neon theme", "card:Desktop theme", 3);
+expect("hud", "card:Desktop theme", 3);
+expect("neon", "card:Desktop theme", 3);
+expect("mainframe", "card:Desktop theme", 3);
+expect("cyberpunk", "card:Desktop theme", 3);
+expect("terminal look", "card:Desktop theme", 5);
+expect("screen effect", "desktopTheme.screenEffect", 5);
 process.exit(fail ? 1 : (console.log("settings search ok"), 0));

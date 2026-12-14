@@ -240,18 +240,21 @@ Singleton {
     }
 
     // Scaled by the active look's shape.radiusScale (Looks.qml); `full` stays a pill.
+    // A desktop theme's corners win over appearance.radius (DesktopThemes).
     rounding: QtObject {
         id: rnd
         // appearance.radius: the switch, the global scale, and per-level outer corners.
         readonly property var _cfg: Config.options?.appearance?.radius
-        readonly property bool enabled: rnd._cfg?.enable ?? true
+        // A desktop theme's value wins over yours (DesktopThemes.override); `sub` is under appearance.radius.
+        function _get(sub, saved) { const o = DesktopThemes.override(`appearance.radius.${sub}`); return o !== undefined ? o : saved }
+        readonly property bool enabled: rnd._get("enable", rnd._cfg?.enable ?? true)
         // Eased, so switching looks (or the scale) morphs every corner instead of snapping.
-        property real _s: rnd.enabled ? (Looks.current.shape?.radiusScale ?? 1) * Math.max(0, rnd._cfg?.scale ?? 1) : 0
+        property real _s: rnd.enabled ? (Looks.current.shape?.radiusScale ?? 1) * Math.max(0, rnd._get("scale", rnd._cfg?.scale ?? 1)) : 0
         Behavior on _s { NumberAnimation { duration: AnimationConfig.scaledDuration(420); easing.type: Easing.OutCubic } }
         // A level's own px when set (>= 0), else `fallback`; 0 with the switch off.
         function level(name, fallback) {
             if (!rnd.enabled) return 0
-            const v = rnd._cfg?.levels?.[name] ?? -1
+            const v = rnd._get(`levels.${name}`, rnd._cfg?.levels?.[name] ?? -1)
             return v >= 0 ? v : fallback
         }
         // Outer corner of a SurfaceMaterial by its surface kind: popups,
@@ -265,7 +268,8 @@ Singleton {
         function forSurface(surface, r, w, h) {
             if (w > 0 && h > 0 && r >= Math.min(w, h) / 2 - 0.5) return r
             if (!rnd.enabled) return 0
-            const v = rnd._cfg?.levels?.[rnd._kinds[surface] ?? "panels"] ?? -1
+            const lv = rnd._kinds[surface] ?? "panels"
+            const v = rnd._get(`levels.${lv}`, rnd._cfg?.levels?.[lv] ?? -1)
             return v >= 0 ? v : r
         }
         // A corner inside a container: never rounder than the container allows.
@@ -291,7 +295,15 @@ Singleton {
         // appearance.fonts.levels: a family for one surface kind (bar, panels,
         // popups, widgets, dock); "" follows the main font. A window says its
         // kind with `property string fontLevel` (none: panels).
-        readonly property var _levels: Config.options?.appearance?.fonts?.levels ?? ({})
+        // A desktop theme's font wins over yours (DesktopThemes.override).
+        readonly property var _levels: {
+            const mine = Config.options?.appearance?.fonts?.levels, out = {}
+            for (const k of ["bar", "panels", "popups", "widgets", "dock"]) {
+                const o = DesktopThemes.override(`appearance.fonts.levels.${k}`)
+                out[k] = o !== undefined ? o : (mine?.[k] ?? "")
+            }
+            return out
+        }
         readonly property bool levelsActive: ["bar", "panels", "popups", "widgets", "dock"].some(k => (fnt._levels?.[k] ?? "") !== "")
         function forLevel(level) {
             const f = fnt._levels?.[level || "panels"] ?? ""
@@ -302,6 +314,8 @@ Singleton {
         property QtObject family: QtObject {
             // The look's typography applies where you haven't chosen a font yourself.
             function _pick(role, key) {
+                const theme = DesktopThemes.override(`appearance.fonts.${key}`)
+                if (theme !== undefined) return theme
                 void Config.deltaRevision
                 const mine = Config.options.appearance.fonts[key]
                 if (Config.originOf(`appearance.fonts.${key}`) === "user") return mine

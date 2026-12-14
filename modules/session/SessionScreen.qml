@@ -98,7 +98,8 @@ Scope {
     property var entry: null
     // Bound from the start so the registry has compile-checked the packages before the first open;
     // with the built-in ring selected, the registry isn't created at all.
-    readonly property var _selectedMenu: (Config.options?.session?.powerMenu ?? "default") !== "default" ? PowerMenus.current : null
+    // Same resolution as PowerMenus.selected (keep them in step), without creating PowerMenus.
+    readonly property var _selectedMenu: (DesktopThemes.override("session.powerMenu") ?? Config.options?.session?.powerMenu ?? "default") !== "default" ? PowerMenus.current : null
     on_SelectedMenuChanged: if (root._selectedMenu && root.canHibernate === "" && !hibernateQuery.running) {
         // Tests (dry run only): ANOSHELL_POWER_HIBERNATE=yes|no stands in for logind's answer, so a
         // package's five- and six-slot layouts can both be checked on any machine.
@@ -491,7 +492,8 @@ Scope {
             return JSON.stringify({ open: GlobalStates.sessionOpen, menu: root.entry?.id ?? "default", fallback: root.fallback,
                 ring: GlobalStates.sessionOpen && !root.usePackage, ready: root.packageReady, chosen: root.chosen,
                 current: root.current, actions: root.pkgActions.map(a => a.key),
-                rite: Math.round(root.rite * 100) / 100, dryRun: root.dryRun })
+                rite: Math.round(root.rite * 100) / 100, dryRun: root.dryRun,
+                veil: Math.round(GlobalStates.shellVeil * 100) / 100 })
         }
     }
 }

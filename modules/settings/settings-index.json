@@ -541,7 +541,7 @@
   "page": 2,
   "card": "",
   "label": "Locker",
-  "sublabel": "Who locks the session. ",
+  "sublabel": "Who locks the session.",
   "keys": [
    "lock.locker"
   ]
@@ -1532,7 +1532,8 @@
   "sublabel": "Form, groups and modules. Detach a group to make it its own island; drag modules between groups.",
   "keys": [
    "bars",
-   "bar.form"
+   "bar.form",
+   "bar.dressing"
   ]
  },
  {
@@ -1578,6 +1579,51 @@
   "sublabel": "",
   "keys": [
    "bars.0.form"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Tag shape",
+  "sublabel": "Cut-corner or boxed tags and matching workspace pips, on every bar style",
+  "keys": [
+   "bar.dressing"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Plain",
+  "sublabel": "",
+  "keys": [
+   "bar.dressing"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Chamfer",
+  "sublabel": "",
+  "keys": [
+   "bar.dressing"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Boxed",
+  "sublabel": "",
+  "keys": [
+   "bar.dressing"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Neon",
+  "sublabel": "",
+  "keys": [
+   "bar.dressing"
   ]
  },
  {
@@ -2843,6 +2889,33 @@
  },
  {
   "page": 8,
+  "card": "Desktop theme",
+  "label": "Desktop theme",
+  "sublabel": "A whole-desktop look over your settings: HUD, Mainframe (terminal look), Neon Noir (cyberpunk neon)",
+  "keys": [
+   "desktopTheme"
+  ]
+ },
+ {
+  "page": 8,
+  "card": "",
+  "label": "Theme",
+  "sublabel": "Windows, bar, desktop, clock, screen, lock screen and power menu change together. Your own settings are never overwritten: off brings back exactly what you had",
+  "keys": [
+   "desktopTheme.id"
+  ]
+ },
+ {
+  "page": 8,
+  "card": "",
+  "label": "Screen effect strength",
+  "sublabel": "The theme's grade over the whole screen.",
+  "keys": [
+   "desktopTheme.screenEffect"
+  ]
+ },
+ {
+  "page": 8,
   "card": "Look",
   "label": "Look",
   "sublabel": "The shell's visual identity: shape, material, texture, type and motion",
@@ -3156,7 +3229,7 @@
   "page": 8,
   "card": "",
   "label": "Prompt",
-  "sublabel": "Prompt style in the palette's colours: ",
+  "sublabel": "Prompt style in the palette's colours:",
   "keys": [
    "terminal.prompt"
   ]
@@ -3899,7 +3972,7 @@
   "page": 10,
   "card": "",
   "label": "Default model ID",
-  "sublabel": "One of: ",
+  "sublabel": "One of:",
   "keys": [
    "ai.defaultModel"
   ]
@@ -4201,7 +4274,7 @@
   "page": 10,
   "card": "",
   "label": "Find it",
-  "sublabel": " · ",
+  "sublabel": "·",
   "keys": [
    "location.mode"
   ]

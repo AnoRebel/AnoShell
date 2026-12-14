@@ -112,7 +112,9 @@ type Pipeline struct {
 	// coming back to a wallpaper (the focused-monitor mode) skips matugen.
 	ColorCache string
 	GtkDirs    []string // ~/.config/gtk-3.0, gtk-4.0
-	mu         sync.Mutex
+	// OnColors runs (in its own goroutine) after colors.json changes.
+	OnColors func()
+	mu       sync.Mutex
 }
 
 // State is what was applied last (read by the shell for glass alignment).
@@ -297,7 +299,7 @@ func (p *Pipeline) ApplyPalette(ctx context.Context, colors []byte, mode string,
 	s.FixedColor, s.StaticTheme, s.Mode = false, false, mode
 	res := Result{Colors: p.ColorsPath, Scheme: Choice{Mode: mode}}
 	st := StepResult{Name: "colors"}
-	if err := writeAtomic(p.ColorsPath, colors); err != nil {
+	if err := p.writeColors(colors); err != nil {
 		st.Error = err.Error()
 		res.Steps = append(res.Steps, st)
 		return res, err
@@ -360,7 +362,7 @@ func (p *Pipeline) matugen(ctx context.Context, img string, s Settings) StepResu
 	}
 	cached := p.cacheFile(img, scheme, prefer, mode)
 	if b, err := os.ReadFile(cached); cached != "" && err == nil {
-		if err := writeAtomic(p.ColorsPath, b); err == nil {
+		if err := p.writeColors(b); err == nil {
 			st.OK = true
 			st.Duration = int(time.Since(start).Milliseconds())
 			return st
@@ -384,7 +386,7 @@ func (p *Pipeline) matugen(ctx context.Context, img string, s Settings) StepResu
 		st.Error = err.Error()
 		return st
 	}
-	if err := writeAtomic(p.ColorsPath, colors); err != nil {
+	if err := p.writeColors(colors); err != nil {
 		st.Error = err.Error()
 		return st
 	}
@@ -497,6 +499,17 @@ func (p *Pipeline) ColorImage(s Settings) string {
 		return st.Colors
 	}
 	return st.Image
+}
+
+// writeColors writes colors.json and tells OnColors.
+func (p *Pipeline) writeColors(b []byte) error {
+	if err := writeAtomic(p.ColorsPath, b); err != nil {
+		return err
+	}
+	if p.OnColors != nil {
+		go p.OnColors()
+	}
+	return nil
 }
 
 func (p *Pipeline) saveColors(img string) {

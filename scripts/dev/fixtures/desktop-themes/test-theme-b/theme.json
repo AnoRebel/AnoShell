@@ -1,0 +1,15 @@
+{
+  "name": "Test Theme B",
+  "description": "scripts/dev/test-desktop-themes.sh: the second theme for a direct switch: 4 px panels, the terminal lock screen and power menu, no fonts, the neon tone, 3 px windows (window.rounding, the Corners part).",
+  "tone": "neon",
+  "window": { "rounding": 3 },
+  "layer": "Layer.qml",
+  "clock": { "face": "terminal" },
+  "screenEffect": { "template": "screen.frag.in", "subtle": "Flat accent", "strong": "Flat accent" },
+  "lockscreen": "terminal",
+  "powermenu": "terminal",
+  "overrides": {
+    "corners": { "appearance.radius.levels.panels": 4 }
+  },
+  "dressing": {"frame": "neon", "bar": "neon", "art": "neon", "font": "sans-serif", "mono": "monospace", "weight": "normal", "labelCase": "upper", "labelSpacing": 2.5, "labelRole": "accent2", "pad": 18, "labels": {"music": "Now playing // 再生中", "musicIdle": "Dead air", "sysmon": "Cyberdeck // 電脳", "cpu": "Neural core", "ram": "RAM", "temp": "Heat", "disk": "Shards"}}
+}

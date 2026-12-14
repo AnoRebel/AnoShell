@@ -1,2 +1,4 @@
 module qs.modules.background
 ShellBackground 1.0 ShellBackground.qml
+ThemeClockFace 1.0 ThemeClockFace.qml
+ThemeAutoClock 1.0 ThemeAutoClock.qml

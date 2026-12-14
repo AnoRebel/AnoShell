@@ -163,7 +163,11 @@ PanelWindow {
 
     // Input only where the bar is drawn: gaps between islands click through.
     // While hidden, the slid-out content keeps the old hover strip behaviour.
-    mask: barRoot.effectiveHidden || barRoot.plainBody ? hoverRegion : bodyRegion
+    mask: GlobalStates.shellVeiled ? noInput : barRoot.effectiveHidden || barRoot.plainBody ? hoverRegion : bodyRegion
+    Region { id: noInput; item: null }
+    // For tests (bar status): what is actually drawn and clickable.
+    function veilStatus() { return { opacity: Math.round(barRoot.contentItem.opacity * 100) / 100, noInput: barRoot.mask === noInput } }
+    Binding { target: barRoot.contentItem; property: "opacity"; value: GlobalStates.shellVeil }
     // Hidden, the content has slid out of the window: a strip on the edge
     // takes the hover that brings it back.
     Region {

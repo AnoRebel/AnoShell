@@ -31,6 +31,7 @@ RowLayout {
                 Layout.fillWidth: true
             }
             ConfigOriginChip { configKey: root.configKey }
+            ThemeOverrideChip { configKey: root.configKey }
         }
         StyledText {
             text: root.sublabel

@@ -1,0 +1,10 @@
+{
+  "name": "Broken Effect",
+  "description": "scripts/dev/test-desktop-theme-effect.sh: its screen effect template doesn't exist.",
+  "layer": "Layer.qml",
+  "screenEffect": {
+    "template": "missing.frag.in",
+    "subtle": "-",
+    "strong": "-"
+  }
+}

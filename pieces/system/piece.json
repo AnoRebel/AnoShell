@@ -7,6 +7,7 @@
   "entry": "SystemPiece.qml",
   "preview": "preview.png",
   "size": { "w": 4, "h": 2 },
+  "dressing": {"title": "sysmon", "fallback": "System"},
   "minSize": { "w": 2, "h": 2 },
   "settings": [
     { "key": "temperature", "type": "bool", "label": "CPU temperature", "default": false },

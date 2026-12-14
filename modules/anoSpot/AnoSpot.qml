@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import qs
 import qs.modules.common
@@ -134,18 +135,29 @@ Scope {
         function onActiveWorkspaceIndexChanged() { root.triggerBorder("workspace") }
     }
 
+    // Tests: every pill window's opacity and whether its input is off (the power-menu veil).
+    IpcHandler {
+        target: "anospot"
+        function status(): string {
+            return JSON.stringify(Array.from(spotVariants.instances).map(s => ({ opacity: Math.round(s.pill.contentItem.opacity * 100) / 100,
+                noInput: s.pill.mask === s.pill.noInput })))
+        }
+    }
+
     Variants {
+        id: spotVariants
         model: root.enabled ? Quickshell.screens : []
 
       Scope {
         id: spotScope
         required property var modelData
+        readonly property var pill: spotWindow
 
         // Edge strip that brings a tucked pill back on hover (fullscreen, or
         // auto-hide: then past whatever reserves the edge, where the pill sits).
         PanelWindow {
             screen: spotScope.modelData
-            visible: spotWindow.screenFullscreen || spotWindow.autoHide
+            visible: (spotWindow.screenFullscreen || spotWindow.autoHide) && !GlobalStates.shellVeiled
             color: "transparent"
             exclusionMode: spotWindow.screenFullscreen || spotWindow._hostBar ? ExclusionMode.Ignore : ExclusionMode.Normal
             WlrLayershell.namespace: "quickshell:anospot:peek"
@@ -247,7 +259,7 @@ Scope {
             readonly property real _envH: !root.isVertical ? _maxH : Math.max(_maxH, _maxAlong)
             // Exclusive while grown, so Escape works right after the click that
             // grew it (OnDemand only focuses on a later click).
-            WlrLayershell.keyboardFocus: grown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: grown && !GlobalStates.shellVeiled ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             Shortcut { sequence: "Escape"; autoRepeat: false; enabled: spotWindow.grown; onActivated: spotWindow.grownTarget = "" }
 
             // The pill fits its content (a fixed length clipped it), springing
@@ -263,7 +275,7 @@ Scope {
             property bool _revealed: false
             property real _fade: _revealed ? 1 : 0
             Behavior on _fade { NumberAnimation { duration: AnimationConfig.scaledDuration(180) } }
-            Binding { target: spotWindow.contentItem; property: "opacity"; value: spotWindow._fade }
+            Binding { target: spotWindow.contentItem; property: "opacity"; value: spotWindow._fade * GlobalStates.shellVeil }
             property bool _animated: false
             Timer { id: revealTimer; interval: 600; running: GlobalStates.shellSettled && !spotWindow._revealed; onTriggered: spotWindow._revealed = true }
             Timer { running: spotWindow._revealed && !spotWindow._animated; interval: 2000; onTriggered: spotWindow._animated = true }
@@ -351,7 +363,11 @@ Scope {
             // Fully tucked: click-through (only the peek strip takes input).
             // Explicit geometry (an item region doesn't reliably follow the
             // body's moves), in window coordinates incl. the tuck slide.
-            mask: Region {
+            mask: GlobalStates.shellVeiled ? noInputRegion : pillMask
+            property alias noInput: noInputRegion
+            Region { id: noInputRegion; item: null }
+            Region {
+                id: pillMask
                 x: spotWindow.tuck > 0.99 ? 0 : pillBody.x + spotWindow.contentItem.x
                 y: spotWindow.tuck > 0.99 ? 0 : pillBody.y + spotWindow.contentItem.y
                 width: spotWindow.tuck > 0.99 ? 0 : pillBody.width

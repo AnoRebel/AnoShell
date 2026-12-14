@@ -1,0 +1,54 @@
+{
+  "name": "HUD",
+  "tagline": "Arcade HUD desktop",
+  "icon": "sports_esports",
+  "preview": "preview.webp",
+  "description": "Your desktop as a game HUD: sharp windows with an accent glow on the focused one, a chamfered HUD bar, a dot grid and corner brackets over the wallpaper, a stage clock and your player level. The player readout needs anod (left out without it). JetBrains Mono is the bar's and the whole shell's text font while the Fonts part is on (his font for text that doesn't choose its own). Its fonts come with the shell: Orbitron (OFL, the Pause Menu lock screen's copy) and JetBrains Mono (OFL, the lock screens' copy, cut to Latin) in place of his JetBrainsMono Nerd Font, whose icons are Material Symbols here; with a full JetBrains Mono installed, the shell's Latin cut may be the one used, and characters it lacks come from the fallback font. Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "changes": [
+    { "icon": "crop_square", "text": "Sharp window corners; the focused window glows in your accent" },
+    { "icon": "view_agenda", "text": "HUD bar: chamfered tags, mono type, diamond workspace pips" },
+    { "icon": "grid_4x4", "text": "Dot grid, corner brackets and a player readout over the wallpaper" },
+    { "icon": "timer", "text": "Stage clock with a day-progress meter" }
+  ],
+  "layer": "HudLayer.qml",
+  "clock": { "file": "Clock.qml", "spot": { "x": 0, "y": 0, "w": 4, "h": 2 } },
+  "lockscreen": "arcade",
+  "powermenu": "hud",
+  "tone": "",
+  "fonts": [
+    "../../lockscreens/arcade/fonts/Orbitron.ttf",
+    "../../modules/lock/dh/fonts/JetBrainsMono-Regular.ttf",
+    "../../modules/lock/dh/fonts/JetBrainsMono-Bold.ttf"
+  ],
+  "overrides": {
+    "corners": {
+      "appearance.radius.levels.panels": 0,
+      "appearance.radius.levels.popups": 0,
+      "appearance.radius.levels.widgets": 0,
+      "appearance.radius.levels.bar": 0,
+      "appearance.radius.levels.dock": 0
+    },
+    "fonts": {
+      "appearance.fonts.main": "JetBrains Mono",
+      "appearance.fonts.levels.bar": "JetBrains Mono",
+      "appearance.fonts.levels.panels": "JetBrains Mono",
+      "appearance.fonts.levels.popups": "JetBrains Mono"
+    },
+    "bar": { "bar.dressing": "chamfer" }
+  },
+  "bar": { "border": 0 },
+  "window": { "rounding": 0, "glow": "primary", "glowAlpha": "70", "range": 22, "power": 2, "inactive": "00000066" },
+  "screenEffect": {
+    "template": "screen.frag.in",
+    "subtle": "A soft vignette, accent light at the screen edges and a hint of accent in the shadows.",
+    "strong": "A stronger grade plus faint CRT scanlines over everything."
+  },
+  "dressing": {
+    "frame": "chamfer", "bar": "segments", "art": "chamfer",
+    "font": "JetBrains Mono", "display": "Orbitron", "mono": "JetBrains Mono",
+    "weight": "medium", "labelCase": "upper", "labelSpacing": 3.5, "labelRole": "primary", "pad": 18, "fillAlpha": 0.42,
+    "labels": { "music": "Now playing", "musicIdle": "No signal", "sysmon": "System status",
+                "cpu": "CPU", "ram": "MEM", "temp": "TEMP", "disk": "DISK", "uptime": "UPTIME" }
+  },
+  "credits": { "author": "dhrruvsharma", "source": "https://github.com/dhrruvsharma/shell", "licence": "GPL-3.0", "port": "AnoShell" }
+}
