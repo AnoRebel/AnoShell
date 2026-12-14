@@ -179,6 +179,9 @@ name = "main"
 [[scratchpad]]
 name = "anodrop"
 hide_when_empty = true
+# Apps launched while the dropdown is shown open normally, not in the pad
+# (umbriel >= 1.1; 1.0 rejects the key).
+capture_launches = false
 
 [[window_rule]]
 match.app_id = "^ano\\.dropterm$"
