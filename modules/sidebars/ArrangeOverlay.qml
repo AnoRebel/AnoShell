@@ -152,6 +152,7 @@ Item {
                         }
                         onReleased: { if (going) { going = false; Arrange.drop() } else { const id = chip.modelData, side = overlay.ph.side; Qt.callLater(() => Arrange.toSide(id, side)) } }
                         onCanceled: if (going) { going = false; Arrange.cancel() }
+                        Component.onDestruction: if (going) Arrange.cancel()
                     }
                 }
             }
@@ -172,7 +173,7 @@ Item {
         property real w0: 0
         function _w(m) {
             const dx = mapToItem(null, m.x, m.y).x - x0
-            return Reg.clampWidth(w0 + (overlay.ph.edge === "left" ? dx : -dx))
+            return Arrange.clampWidth(w0 + (overlay.ph.edge === "left" ? dx : -dx))
         }
         onPressed: m => { x0 = mapToItem(null, m.x, m.y).x; w0 = Arrange.widthOf(overlay.ph.side) }
         onPositionChanged: m => { if (pressed) { const l = {}; l[overlay.ph.side] = _w(m); Arrange.liveWidth = l } }

@@ -114,6 +114,8 @@ Item {
                 }
                 onReleased: if (going) { going = false; Arrange.drop() }
                 onCanceled: if (going) { going = false; Arrange.cancel() }
+                // Destroyed mid-drag (its tab switched, the sidebar released): no drag left behind.
+                Component.onDestruction: if (going) Arrange.cancel()
 
                 Row {
                     anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
@@ -148,9 +150,15 @@ Item {
             property real y0: 0
             property real h0: 0
             function _h(m) { return Math.max(slot.def.minH, Math.min(slot.def.maxH, h0 + sizeArea.mapToItem(null, m.x, m.y).y - y0)) }
-            onPressed: m => { y0 = sizeArea.mapToItem(null, m.x, m.y).y; h0 = slot.height }
-            onPositionChanged: m => { if (pressed) { const l = {}; l[slot.pid] = _h(m); Arrange.liveSize = l } }
-            onReleased: m => Arrange.setSize(slot.pid, _h(m))
+            property bool moved: false
+            onPressed: m => { y0 = sizeArea.mapToItem(null, m.x, m.y).y; h0 = slot.height; moved = false }
+            onPositionChanged: m => {
+                if (!pressed) return
+                if (Math.abs(sizeArea.mapToItem(null, m.x, m.y).y - y0) > 2) moved = true
+                if (moved) { const l = {}; l[slot.pid] = _h(m); Arrange.liveSize = l }
+            }
+            // A click without a drag sets nothing (it would pin the height, and end a fill).
+            onReleased: m => { if (moved) Arrange.setSize(slot.pid, _h(m)); else Arrange.liveSize = ({}) }
             onCanceled: Arrange.liveSize = ({})
             Rectangle {
                 anchors.centerIn: parent
