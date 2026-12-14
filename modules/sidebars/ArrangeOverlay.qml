@@ -14,7 +14,7 @@ import "../common/panelModel.js" as PM
  */
 Item {
     id: overlay
-    required property var host
+    required property var ph
     readonly property bool editing: Arrange.editing
     readonly property alias shelf: shelfBox
     readonly property alias widthHandle: widthArea
@@ -31,7 +31,7 @@ Item {
         menuOpen = true
     }
     function openMenu(pid, anchorItem) {
-        const side = host.side, m = Arrange.model, items = []
+        const side = ph.side, m = Arrange.model, items = []
         m[side].tabs.forEach((t, i) => {
             if (t.panels.indexOf(pid) < 0) items.push({ label: "Move to " + t.name, icon: t.icon, run: () => Arrange.toTab(pid, side, i) })
         })
@@ -42,24 +42,24 @@ Item {
         _show(items, anchorItem)
     }
     function openNewTabMenu(anchorItem) {
-        const items = Arrange.model.shelf.map(id => ({ label: PM.NAMES[id], icon: PM.ICONS[id], run: () => Arrange.toNewTab(id, host.side) }))
+        const items = Arrange.model.shelf.map(id => ({ label: Reg.title(id), icon: PM.ICONS[id], run: () => Arrange.toNewTab(id, ph.side) }))
         if (!items.length) items.push({ label: "The shelf is empty: drag a panel here", icon: "info", run: () => {} })
         _show(items, anchorItem)
     }
     function openIconMenu(anchorItem) {
-        const i = host.active
+        const i = ph.active
         _show(["tune", "smart_toy", "notifications", "music_note", "translate", "calendar_month", "monitor_heart", "checklist", "timer", "star", "widgets"]
-            .map(ic => ({ label: ic.replace(/_/g, " "), icon: ic, run: () => Arrange.setTabIcon(host.side, i, ic) })), anchorItem)
+            .map(ic => ({ label: ic.replace(/_/g, " "), icon: ic, run: () => Arrange.setTabIcon(ph.side, i, ic) })), anchorItem)
     }
     function menuDump() {
         if (!menuOpen) return null
         const out = []
-        for (let i = 0; i < menuRep.count; i++) out.push({ label: menuItems[i].label, rect: host._r(menuRep.itemAt(i)) })
+        for (let i = 0; i < menuRep.count; i++) out.push({ label: menuItems[i].label, rect: ph._r(menuRep.itemAt(i)) })
         return out
     }
     function chipRects() {
         const out = {}
-        for (let i = 0; i < chipRep.count; i++) { const c = chipRep.itemAt(i); if (c) out[c.modelData] = host._r(c) }
+        for (let i = 0; i < chipRep.count; i++) { const c = chipRep.itemAt(i); if (c) out[c.modelData] = ph._r(c) }
         return out
     }
 
@@ -135,7 +135,7 @@ Item {
                         anchors.centerIn: parent
                         spacing: 4
                         MaterialSymbol { text: PM.ICONS[chip.modelData] ?? "widgets"; iconSize: 16; anchors.verticalCenter: parent.verticalCenter }
-                        StyledText { text: PM.NAMES[chip.modelData] ?? chip.modelData; anchors.verticalCenter: parent.verticalCenter }
+                        StyledText { text: Reg.title(chip.modelData); anchors.verticalCenter: parent.verticalCenter }
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -143,14 +143,14 @@ Item {
                         cursorShape: Qt.OpenHandCursor
                         property point p0
                         property bool going: false
-                        function sp(m) { const g = mapToItem(null, m.x, m.y); return Qt.point(g.x + overlay.host.originX, g.y + overlay.host.originY) }
+                        function sp(m) { const g = mapToItem(null, m.x, m.y); return Qt.point(g.x + overlay.ph.originX, g.y + overlay.ph.originY) }
                         onPressed: m => { p0 = Qt.point(m.x, m.y); going = false }
                         onPositionChanged: m => {
                             const s = sp(m)
-                            if (!going && Math.hypot(m.x - p0.x, m.y - p0.y) > 6) { going = true; Arrange.begin(chip.modelData, overlay.host.side, overlay.host.screenName, s.x, s.y) }
+                            if (!going && Math.hypot(m.x - p0.x, m.y - p0.y) > 6) { going = true; Arrange.begin(chip.modelData, overlay.ph.side, overlay.ph.screenName, s.x, s.y) }
                             else if (going) Arrange.move(s.x, s.y)
                         }
-                        onReleased: { if (going) { going = false; Arrange.drop() } else { const id = chip.modelData, side = overlay.host.side; Qt.callLater(() => Arrange.toSide(id, side)) } }
+                        onReleased: { if (going) { going = false; Arrange.drop() } else { const id = chip.modelData, side = overlay.ph.side; Qt.callLater(() => Arrange.toSide(id, side)) } }
                         onCanceled: if (going) { going = false; Arrange.cancel() }
                     }
                 }
@@ -164,7 +164,7 @@ Item {
         visible: overlay.editing
         width: 10
         anchors { top: parent.top; bottom: parent.bottom; topMargin: 60; bottomMargin: 60 }
-        x: overlay.host.edge === "left" ? parent.width - width : 0
+        x: overlay.ph.edge === "left" ? parent.width - width : 0
         preventStealing: true
         hoverEnabled: true
         cursorShape: Qt.SizeHorCursor
@@ -172,11 +172,11 @@ Item {
         property real w0: 0
         function _w(m) {
             const dx = mapToItem(null, m.x, m.y).x - x0
-            return Reg.clampWidth(w0 + (overlay.host.edge === "left" ? dx : -dx))
+            return Reg.clampWidth(w0 + (overlay.ph.edge === "left" ? dx : -dx))
         }
-        onPressed: m => { x0 = mapToItem(null, m.x, m.y).x; w0 = Arrange.widthOf(overlay.host.side) }
-        onPositionChanged: m => { if (pressed) { const l = {}; l[overlay.host.side] = _w(m); Arrange.liveWidth = l } }
-        onReleased: m => Arrange.setWidth(overlay.host.side, _w(m))
+        onPressed: m => { x0 = mapToItem(null, m.x, m.y).x; w0 = Arrange.widthOf(overlay.ph.side) }
+        onPositionChanged: m => { if (pressed) { const l = {}; l[overlay.ph.side] = _w(m); Arrange.liveWidth = l } }
+        onReleased: m => Arrange.setWidth(overlay.ph.side, _w(m))
         onCanceled: Arrange.liveWidth = ({})
         Rectangle {
             anchors.centerIn: parent

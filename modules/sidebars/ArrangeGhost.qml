@@ -2,6 +2,7 @@ import QtQuick
 import qs.modules.common
 import qs.modules.common.widgets
 import "../common/panelModel.js" as PM
+import "PanelRegistry.js" as Reg
 
 // The panel being dragged, following the pointer, drawn by a sidebar window (the one the drag
 // started in, and any other whose body the pointer is over, as that one may lie above it).
@@ -25,7 +26,7 @@ Rectangle {
         spacing: 6
         MaterialSymbol { text: PM.ICONS[Arrange.dragId] ?? "widgets"; iconSize: 18; anchors.verticalCenter: parent.verticalCenter
             color: Arrange.target ? (Appearance?.m3colors.m3onPrimary ?? "white") : (Appearance?.colors.colOnLayer3 ?? "#E6E1E5") }
-        StyledText { text: PM.NAMES[Arrange.dragId] ?? ""; anchors.verticalCenter: parent.verticalCenter
+        StyledText { text: Reg.title(Arrange.dragId) ?? ""; anchors.verticalCenter: parent.verticalCenter
             color: Arrange.target ? (Appearance?.m3colors.m3onPrimary ?? "white") : (Appearance?.colors.colOnLayer3 ?? "#E6E1E5") }
     }
 }

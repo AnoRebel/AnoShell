@@ -225,7 +225,7 @@ Item {
                 Repeater {
                     id: slotRep
                     model: host.panels
-                    PanelSlot { host: host }
+                    PanelSlot { ph: host }
                 }
                 StyledText {
                     visible: !host.tabs.length
@@ -258,6 +258,6 @@ Item {
     ArrangeOverlay {
         id: overlay
         anchors.fill: parent
-        host: host
+        ph: host
     }
 }

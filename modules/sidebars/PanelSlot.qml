@@ -17,7 +17,7 @@ Item {
     id: slot
     required property string modelData
     required property int index
-    required property var host
+    required property var ph
     readonly property string pid: modelData
     readonly property var def: Reg.def(pid) ?? ({ url: "", minH: 40, maxH: 400 })
     readonly property bool editing: Arrange.editing
@@ -40,8 +40,10 @@ Item {
     visible: gateOn || editing
     Layout.fillWidth: true
     Layout.fillHeight: visible && fills
-    Layout.minimumHeight: !visible ? 0 : !gateOn ? 44 : fills ? def.minH : -1
-    Layout.preferredHeight: !visible ? 0 : !gateOn ? 44 : sized ? size : fills ? def.minH : natural
+    // Arranging, every panel is at least tall enough for its grip bar.
+    readonly property real _least: editing ? 40 : 0
+    Layout.minimumHeight: !visible ? 0 : !gateOn ? 44 : fills ? def.minH : _least
+    Layout.preferredHeight: !visible ? 0 : !gateOn ? 44 : Math.max(_least, sized ? size : fills ? def.minH : natural)
 
     Flickable {
         id: fl
@@ -60,8 +62,8 @@ Item {
             source: slot.def.url ? Qt.resolvedUrl(slot.def.url) : ""
             onLoaded: {
                 serial = Arrange.nextSerial()
-                if ("brightnessMonitor" in item) item.brightnessMonitor = Qt.binding(() => slot.host.brightnessMonitor)
-                if ("widthClass" in item) item.widthClass = Qt.binding(() => slot.host.widthClass)
+                if ("brightnessMonitor" in item) item.brightnessMonitor = Qt.binding(() => slot.ph.brightnessMonitor)
+                if ("widthClass" in item) item.widthClass = Qt.binding(() => slot.ph.widthClass)
             }
         }
     }
@@ -70,7 +72,7 @@ Item {
     StyledText {
         visible: !slot.gateOn
         anchors { left: parent.left; leftMargin: 40; verticalCenter: parent.verticalCenter }
-        text: PM.NAMES[slot.pid] + (slot.def.gate === "player" ? " (nothing playing)" : " (off: turn it on in Settings)")
+        text: Reg.title(slot.pid) + (slot.def.gate === "player" ? " (nothing playing)" : " (off: turn it on in Settings)")
         opacity: 0.6
     }
 
@@ -100,11 +102,11 @@ Item {
                 cursorShape: going ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 property point p0
                 property bool going: false
-                function screenPoint(m) { const g = gripArea.mapToItem(null, m.x, m.y); return Qt.point(g.x + slot.host.originX, g.y + slot.host.originY) }
+                function screenPoint(m) { const g = gripArea.mapToItem(null, m.x, m.y); return Qt.point(g.x + slot.ph.originX, g.y + slot.ph.originY) }
                 onPressed: m => { p0 = Qt.point(m.x, m.y); going = false }
                 onPositionChanged: m => {
                     const s = screenPoint(m)
-                    if (!going && Math.hypot(m.x - p0.x, m.y - p0.y) > 6) { going = true; Arrange.begin(slot.pid, slot.host.side, slot.host.screenName, s.x, s.y) }
+                    if (!going && Math.hypot(m.x - p0.x, m.y - p0.y) > 6) { going = true; Arrange.begin(slot.pid, slot.ph.side, slot.ph.screenName, s.x, s.y) }
                     else if (going) Arrange.move(s.x, s.y)
                 }
                 onReleased: if (going) { going = false; Arrange.drop() }
@@ -115,14 +117,14 @@ Item {
                     spacing: 6
                     MaterialSymbol { text: "drag_indicator"; iconSize: 18; color: Appearance?.colors.colOnLayer2 ?? "#E6E1E5"; anchors.verticalCenter: parent.verticalCenter }
                     MaterialSymbol { text: PM.ICONS[slot.pid] ?? "widgets"; iconSize: 16; color: Appearance?.colors.colOnLayer2 ?? "#E6E1E5"; anchors.verticalCenter: parent.verticalCenter }
-                    StyledText { text: PM.NAMES[slot.pid] ?? slot.pid; anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold }
+                    StyledText { text: Reg.title(slot.pid); anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold }
                 }
             }
             ToolbarButton {
                 id: menuBtn
                 anchors { right: closeBtn.left; verticalCenter: parent.verticalCenter }
                 iconName: "more_vert"; iconSize: 18; toolTipText: "Move to…"
-                onClicked: slot.host.openMenu(slot.pid, menuBtn)
+                onClicked: slot.ph.openMenu(slot.pid, menuBtn)
             }
             ToolbarButton {
                 id: closeBtn

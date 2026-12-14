@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rig test for movable sidebar panels (sidebar.panels) and resizing: a headless sway with its own
 # shell, XDG dirs, D-Bus session and HOME, no anod; a real pointer on the rig's seat
-# (scripts/dev/fixtures/rig-pointer.c driven by `swaymsg seat - cursor`, never ydotool).
+# (scripts/dev/fixtures/rig-pointer.c given moves and presses on a FIFO, never ydotool).
 # Checks: the first start builds sidebar.panels once from sidebar.right.enabledWidgets (logged once,
 # not again on the next start; a custom list without notifications moves them to the left); the
 # default model renders like before (the controls column in its old order, the AI & Translator tabs)
@@ -51,8 +51,11 @@ for _ in $(seq 50); do RIG_SWAYSOCK=$(ls "$RIG"/run/sway-ipc.*.sock 2>/dev/null 
 [[ -n "$RIG_SWAYSOCK" ]] || fail "no rig sway IPC socket"
 cc -o "$RIG/rig-pointer" "$ROOT/scripts/dev/fixtures/rig-pointer.c" $(pkg-config --cflags --libs wayland-client) \
     || fail "couldn't build the rig pointer (needs cc and wayland's client headers)"
-"$RIG/rig-pointer" > "$RIG/pointer.log" 2>&1 &
+# It takes commands on a FIFO (move/down/up): sway's `seat - cursor` sends no motion under a held button.
+rm -f "$RIG/pointer.fifo"; mkfifo "$RIG/pointer.fifo"
+"$RIG/rig-pointer" < "$RIG/pointer.fifo" > "$RIG/pointer.log" 2>&1 &
 PTR=$!
+exec 7>"$RIG/pointer.fifo"
 for _ in $(seq 50); do grep -q ready "$RIG/pointer.log" && break; sleep 0.1; done
 grep -q ready "$RIG/pointer.log" || fail "the rig pointer didn't start: $(cat "$RIG/pointer.log")"
 
@@ -80,12 +83,16 @@ since() { awk -v t="$1" -v p="$2" '$1 > t && index($0, p) { n++ } END { print n 
 frames_since() { awk -v t="$1" '$1 > t && /frame rendered/ { n++ } END { print n + 0 }' "$RIG/qs.log"; }
 shot() { [[ -z "${SHOTS:-}" ]] || { sleep 0.6; grim "$RIG/$1.png"; }; }   # SHOTS=1: pictures in $RIG
 filecfg() { jq -c "$1" "$CFG"; }
-sw() { swaymsg -s "$RIG_SWAYSOCK" -q seat - cursor "$@"; }
+# pm <move X Y|down|up>: one pointer event through the rig pointer, waited for.
+pm() { local n; n=$(grep -c '^ok' "$RIG/pointer.log" || true)
+    case $1 in move) echo "move $2 $3 1280 800" >&7 ;; *) echo "$1" >&7 ;; esac
+    for _ in $(seq 100); do (( $(grep -c '^ok' "$RIG/pointer.log" || true) > n )) && return 0; sleep 0.01; done
+    fail "the rig pointer didn't take '$*'"; }
 # drag <x0> <y0> <x1> <y1>: press at the first point, move there in steps, release.
-drag() { local i; sw set "$1" "$2"; sleep 0.15; sw press button1; sleep 0.1
-    for i in 1 2 3 4 5 6 7 8; do sw set $(( $1 + ($3 - $1) * i / 8 )) $(( $2 + ($4 - $2) * i / 8 )); sleep 0.05; done
-    sleep 0.15; sw release button1; sleep 0.3; }
-click() { sw set "$1" "$2"; sleep 0.15; sw press button1; sw release button1; sleep 0.3; }
+drag() { local i; pm move "$1" "$2"; sleep 0.15; pm down; sleep 0.1
+    for i in 1 2 3 4 5 6 7 8; do pm move $(( $1 + ($3 - $1) * i / 8 )) $(( $2 + ($4 - $2) * i / 8 )); sleep 0.04; done
+    sleep 0.15; echo "drag $*: $(lay right | jq -c '[.dragging, .target]')" >> "$RIG/drag.log"; pm up; sleep 0.3; }
+click() { pm move "$1" "$2"; sleep 0.15; pm down; pm up; sleep 0.3; }
 # Rects from `layout` are in the shell's screen coordinates; DX/DY (from a hover) make them the seat's.
 DX=0 DY=0
 ctr() { jq -r --argjson dx "$DX" --argjson dy "$DY" "$2 | \"\\((.[0] + .[2] / 2 + \$dx) | floor) \\((.[1] + .[3] / 2 + \$dy) | floor)\"" <<<"$(lay "$1")"; }
@@ -120,6 +127,129 @@ until_ok "custom migrated" bash -c "jq -e '.sidebar.panels.known | length > 0' '
 [[ "$(filecfg '.sidebar.panels.right.tabs[0].panels')" == '["quickToggles","calendar","todo"]' ]] || fail "custom: right $(filecfg .sidebar.panels.right)"
 [[ "$(grep -c 'panels: built once' "$RIG/qs.log")" == 1 ]] || fail "custom: logged $(grep -c 'panels: built once' "$RIG/qs.log") times"
 echo "ok: a custom enabledWidgets (notifications off on the right) migrates with nothing lost, logged once"
+stop_shell
+
+# ── 2. Edit mode and dragging (the rig seat's pointer) ──
+start_shell '{"onboarding":{"seen":true},"background":{"hooks":[]},"sidebar":{"instantOpen":true}}'
+until_ok "migrated" bash -c "jq -e '.sidebar.panels.known | length > 0' '$CFG'"
+q sidebarRight open >/dev/null
+until_ok "right open" lj right '.loaded | length > 3'
+# Calibrate: where the seat's pointer lands in the shell's screen coordinates.
+read -r cx cy < <(ctr right '.loaded[0].rect')
+pm move "$cx" "$cy"; sleep 0.3; pm move $((cx + 1)) "$cy"; sleep 0.3
+until_ok "hover seen" lj right '.hover != null'
+read -r hx hy < <(jq -r '.hover | "\(.[0]) \(.[1])"' <<<"$(lay right)")
+DX=$(( cx + 1 - hx )); DY=$(( cy - hy ))
+echo "  (pointer offset $DX,$DY)"
+# The pencil: edit mode, and the other sidebar opens.
+click $(ctr right '.pencil')
+until_ok "pencil turns edit mode on in both" bash -c "qs ipc --pid $QS call sidebarRight layout | jq -e .editing && qs ipc --pid $QS call sidebarLeft status | jq -e .open"
+until_ok "left in edit mode" lj left '.editing and .shelfRect != null'
+shot arrange-both
+click $(ctr right '.pencil')
+until_ok "Done ends edit mode" lj right '.editing | not'
+q sidebarLeft close >/dev/null
+q sidebarRight arrange >/dev/null
+until_ok "arrange (IPC) opens both in edit mode" bash -c "qs ipc --pid $QS call sidebarLeft layout | jq -e .editing && qs ipc --pid $QS call sidebarLeft status | jq -e .open"
+until_ok "both shown" lj left '.loaded | length > 0'
+echo "ok: edit mode from the pencil and from IPC opens both sidebars; Done ends it"
+
+# expect_drop <what> <jq test on the file's sidebar.panels> <from x y> <to x y>: one write, the change
+expect_drop() { local what=$1 test=$2; shift 2; local n0; n0=$(saves)
+    drag "$@"
+    until_ok "$what: saved" bash -c "[[ \$(grep -c '\[sidebar\] panels saved' '$RIG/qs.log') -gt $n0 ]]"
+    sleep 0.6
+    [[ "$(saves)" == $((n0 + 1)) ]] || fail "$what: $(( $(saves) - n0 )) writes for one drop"
+    until_ok "$what: $test" bash -c "jq -e '.sidebar.panels | $test' '$CFG'"
+    until_ok "$what: no drag left behind" lj right '.dragging == ""'
+    synced "$what"
+}
+# synced <what>: both sidebars show what the file says (and have laid it out)
+synced() { local s
+    for s in left right; do
+        until_ok "$1: $s shows the saved layout" bash -c "[[ \"\$(jq -c '.sidebar.panels.$s.tabs | map(.panels)' '$CFG')\" == \"\$(qs ipc --pid $QS call sidebar${s^} layout | jq -c .tabs)\" ]]"
+    done
+    sleep 0.5
+}
+R0() { jq -c '.sidebar.panels.right.tabs[0].panels' "$CFG"; }
+# Within a tab: quickToggles above systemButtons.
+read -r gx gy < <(ctr right '.loaded[] | select(.id == "quickToggles") | .grip')
+read -r tx ty < <(jq -r --argjson dy "$DY" --argjson dx "$DX" '.loaded[] | select(.id == "systemButtons") | .rect | "\((.[0] + .[2] / 2 + $dx) | floor) \((.[1] + 4 + $dy) | floor)"' <<<"$(lay right)")
+expect_drop "within a tab" '.right.tabs[0].panels[0:3] == ["quickToggles","systemButtons","quickSliders"]' "$gx" "$gy" "$tx" "$ty"
+echo "ok: dragged within a tab: $(R0)"
+# To another tab of the other sidebar: quickSliders onto the left's Translator tab.
+read -r gx gy < <(ctr right '.loaded[] | select(.id == "quickSliders") | .grip')
+read -r tx ty < <(ctr left '.tabRects[1]')
+expect_drop "to the other sidebar's tab" '.left.tabs[1].panels == ["translator","quickSliders"] and (.right.tabs[0].panels | index("quickSliders") == null)' "$gx" "$gy" "$tx" "$ty"
+until_ok "left shows the Translator tab with quickSliders" lj left '.active == 1 and ([.loaded[].id] == ["translator","quickSliders"])'
+echo "ok: dragged to another tab of the other sidebar"
+# To the other sidebar's column: systemButtons into the left's column, at the top.
+read -r gx gy < <(ctr right '.loaded[] | select(.id == "systemButtons") | .grip')
+read -r tx ty < <(jq -r --argjson dy "$DY" --argjson dx "$DX" '.loaded[0].rect | "\((.[0] + .[2] / 2 + $dx) | floor) \((.[1] + 10 + $dy) | floor)"' <<<"$(lay left)")
+expect_drop "to the other sidebar's column" '.left.tabs[1].panels == ["systemButtons","translator","quickSliders"]' "$gx" "$gy" "$tx" "$ty"
+echo "ok: dragged into the other sidebar's column"
+# To "+ New tab": networkDetail gets a tab of its own on the right.
+read -r gx gy < <(ctr right '.loaded[] | select(.id == "networkDetail") | .grip')
+read -r tx ty < <(ctr right '.newTab')
+expect_drop "to a new tab" '(.right.tabs | length) == 2 and .right.tabs[1].panels == ["networkDetail"] and .right.active == 1' "$gx" "$gy" "$tx" "$ty"
+echo "ok: dragged onto + New tab"
+# To the shelf and back.
+read -r gx gy < <(ctr right '.loaded[] | select(.id == "networkDetail") | .grip')
+read -r tx ty < <(ctr right '.shelfRect')
+expect_drop "to the shelf" '(.shelf | index("networkDetail")) != null and (.right.tabs | length) == 1' "$gx" "$gy" "$tx" "$ty"
+until_ok "chip on the shelf" lj right '.shelfChips.networkDetail != null'
+read -r gx gy < <(ctr right '.shelfChips.networkDetail')
+read -r tx ty < <(jq -r --argjson dy "$DY" --argjson dx "$DX" '.loaded[0].rect | "\((.[0] + .[2] / 2 + $dx) | floor) \((.[1] + .[3] - 4 + $dy) | floor)"' <<<"$(lay right)")
+expect_drop "back from the shelf" '(.shelf | index("networkDetail")) == null and .right.tabs[0].panels[1] == "networkDetail"' "$gx" "$gy" "$tx" "$ty"
+echo "ok: dragged to the shelf and back"
+shot arrange-after-drops
+# A drop outside any target: nothing moves, nothing is written, no ghost.
+before=$(jq -c .sidebar.panels "$CFG"); n0=$(saves)
+read -r gx gy < <(ctr right '.loaded[] | select(.id == "calendar") | .grip // .loaded[2].grip')
+drag "$gx" "$gy" 640 420
+sleep 0.8
+[[ "$(saves)" == "$n0" && "$(jq -c .sidebar.panels "$CFG")" == "$before" ]] || fail "a drop outside changed the layout"
+lj right '.dragging == "" and .target == null' >/dev/null || fail "a drag outlived its drop outside"
+# The sidebar closing mid-drag: nothing moves.
+read -r gx gy < <(ctr right '.loaded[1].grip')
+pm move "$gx" "$gy"; sleep 0.15; pm down; sleep 0.1; pm move "$gx" $((gy + 40)); sleep 0.1; pm move "$gx" $((gy + 80)); sleep 0.2
+lj right '.dragging != ""' >/dev/null || fail "the drag didn't start"
+q sidebarRight close >/dev/null; sleep 0.3
+pm move 600 400; sleep 0.1; pm up; sleep 0.8
+[[ "$(saves)" == "$n0" && "$(jq -c .sidebar.panels "$CFG")" == "$before" ]] || fail "a drag cut short by closing changed the layout"
+q sidebarRight open >/dev/null
+until_ok "no drag after the close" lj right '.dragging == ""'
+echo "ok: a drop outside any target, or a sidebar closing mid-drag, changes nothing and leaves no drag"
+# Esc ends edit mode, then nothing redraws.
+until_ok "still editing" lj right '.editing'
+WAYLAND_DISPLAY=wayland-rig wtype -s 400 -k Shift_L -k Escape
+until_ok "Esc ends edit mode" lj right '.editing | not'
+# (The controls sidebar redraws while open even before this work, so idle is measured closed.)
+q sidebarLeft close >/dev/null; q sidebarRight close >/dev/null
+sleep 2
+idle=-1; for _ in 1 2; do t0=$EPOCHREALTIME; sleep 3; idle=$(frames_since "$t0"); [[ "$idle" == 0 ]] && break; done
+[[ "$idle" == 0 ]] || fail "$idle frames in 3 s idle after edit mode"
+echo "ok: Esc ends edit mode; 0 frames idle after (sidebars closed)"
+
+# ── 3. Both sidebars on one edge: the menu moves a panel across ──
+q sidebarLeft close >/dev/null; q sidebarRight close >/dev/null
+cfg set sidebar.leftSide '"right"' >/dev/null
+sleep 0.5
+q sidebarRight arrange >/dev/null
+until_ok "same edge: only the controls sidebar opens" bash -c "qs ipc --pid $QS call sidebarRight layout | jq -e .editing && qs ipc --pid $QS call sidebarLeft status | jq -e '.open | not'"
+until_ok "right shown" lj right '.loaded | length > 0'
+moved=$(jl right '.loaded[0].id')
+read -r mx my < <(ctr right '.loaded[0].menu')
+click "$mx" "$my"
+until_ok "the panel menu opens" lj right '.menu != null'
+read -r ix iy < <(jq -r --argjson dy "$DY" --argjson dx "$DX" '.menu[] | select(.label == "Move to the other sidebar") | .rect | "\((.[0] + .[2] / 2 + $dx) | floor) \((.[1] + .[3] / 2 + $dy) | floor)"' <<<"$(lay right)")
+n0=$(saves)
+click "$ix" "$iy"
+until_ok "Move to the other sidebar" bash -c "jq -e '[.sidebar.panels.left.tabs[].panels[]] | index($moved) != null' '$CFG'"
+sleep 0.6; [[ "$(saves)" == $((n0 + 1)) ]] || fail "menu move: $(( $(saves) - n0 )) writes"
+echo "ok: both on one edge, \"Move to the other sidebar\" moves $moved without dragging"
+q sidebarRight close >/dev/null
+cfg set sidebar.leftSide '"left"' >/dev/null
 stop_shell
 
 echo PASS

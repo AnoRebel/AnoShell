@@ -3,10 +3,18 @@
 // and its clients then get no pointer events from `swaymsg seat - cursor ...`. It moves nothing itself
 // and only ever talks to the rig's display (never uinput, unlike ydotool).
 // Built by the test: cc rig-pointer.c $(pkg-config --cflags --libs wayland-client)
+// Optionally it also reads commands on stdin, for drags (sway's `seat - cursor set/move` sends no
+// motion to the surface under a held button): "move X Y W H" (absolute, in a W x H layout), "down",
+// "up" (left button). Each is answered "ok" once the compositor has it. EOF on stdin is ignored.
+#include <poll.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <wayland-client.h>
-static const struct wl_interface vp_iface = { "zwlr_virtual_pointer_v1", 1, 0, NULL, 0, NULL };
+static const struct wl_message vp_requests[] = {
+    { "motion", "uff", NULL }, { "motion_absolute", "uuuuu", NULL }, { "button", "uuu", NULL },
+    { "axis", "uuf", NULL }, { "frame", "", NULL } };
+static const struct wl_interface vp_iface = { "zwlr_virtual_pointer_v1", 1, 5, vp_requests, 0, NULL };
 static const struct wl_interface *create_types[] = { &wl_seat_interface, &vp_iface };
 static const struct wl_message mgr_requests[] = { { "create_virtual_pointer", "?on", create_types }, { "destroy", "", NULL } };
 static const struct wl_interface mgr_iface = { "zwlr_virtual_pointer_manager_v1", 1, 2, mgr_requests, 0, NULL };
@@ -23,9 +31,26 @@ int main(void) {
     wl_registry_add_listener(wl_display_get_registry(dpy), &rl, NULL);
     wl_display_roundtrip(dpy);
     if (!mgr) { fprintf(stderr, "rig-pointer: no virtual pointer manager\n"); return 1; }
-    wl_proxy_marshal_constructor(mgr, 0, &vp_iface, seat, NULL);
+    struct wl_proxy *vp = wl_proxy_marshal_constructor(mgr, 0, &vp_iface, seat, NULL);
     wl_display_roundtrip(dpy);
     puts("ready"); fflush(stdout);
-    while (wl_display_dispatch(dpy) != -1) {}
-    return 0;
+    struct pollfd fds[2] = { { wl_display_get_fd(dpy), POLLIN, 0 }, { 0, POLLIN, 0 } };
+    char line[128];
+    for (;;) {
+        wl_display_flush(dpy);
+        if (poll(fds, fds[1].fd < 0 ? 1 : 2, -1) < 0) return 1;
+        if (fds[0].revents & POLLIN && wl_display_dispatch(dpy) == -1) return 0;
+        if (fds[1].fd >= 0 && fds[1].revents & (POLLIN | POLLHUP)) {
+            if (!fgets(line, sizeof line, stdin)) { fds[1].fd = -1; continue; }
+            struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+            uint32_t t = ts.tv_sec * 1000 + ts.tv_nsec / 1000000, x, y, w, h;
+            if (sscanf(line, "move %u %u %u %u", &x, &y, &w, &h) == 4) wl_proxy_marshal(vp, 1, t, x, y, w, h);
+            else if (!strncmp(line, "down", 4)) wl_proxy_marshal(vp, 2, t, 0x110, 1);
+            else if (!strncmp(line, "up", 2)) wl_proxy_marshal(vp, 2, t, 0x110, 0);
+            else continue;
+            wl_proxy_marshal(vp, 4);
+            wl_display_roundtrip(dpy);
+            puts("ok"); fflush(stdout);
+        }
+    }
 }

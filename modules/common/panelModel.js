@@ -12,7 +12,7 @@ var DEFAULT_RIGHT = ["systemButtons", "quickSliders", "quickToggles", "networkDe
     "notifications", "calendar", "systemInfo"]
 var FEATURE_PANELS = ["screenTime", "pomodoro", "todo", "notepad"]
 var NAMES = { ai: "AI", notifications: "Notifications", media: "Media", translator: "Translator",
-    systemButtons: "Controls", quickSliders: "Controls", quickToggles: "Controls", networkDetail: "Controls",
+    systemButtons: "System", quickSliders: "Sliders", quickToggles: "Toggles", networkDetail: "Network",
     calendar: "Calendar", systemInfo: "System", screenTime: "Screen time", pomodoro: "Pomodoro", todo: "To-do", notepad: "Notepad" }
 var ICONS = { ai: "smart_toy", notifications: "notifications", media: "music_note", translator: "translate",
     systemButtons: "tune", quickSliders: "tune", quickToggles: "tune", networkDetail: "tune",
