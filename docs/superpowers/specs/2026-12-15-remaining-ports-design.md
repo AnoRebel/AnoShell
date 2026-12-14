@@ -1,6 +1,6 @@
 # Remaining dhrruvsharma ports — design
 
-Date: 2026-12-15. Source: dhrruvsharma's shell (GPL-3.0), `~/.config/quickshell/dhrruvsharma/quickshell`. The user asked (2026-12-15) to "implement the rest of the stuff we missed", plus movable sidebar panels ("move them freely") and each sidebar opening from either edge, and to see the progress when done. Earlier decisions: port and enhance the workspace disc, screenshot editor, some widgets as pieces, the Style Book as an alternative way into Settings, and drag-rearranging of the bar and pill content. Broadsheet is still undecided and is **not** in this design.
+Date: 2026-12-15. Source: dhrruvsharma's shell (GPL-3.0), `~/.config/quickshell/dhrruvsharma/quickshell`. The user asked (2026-12-15) to "implement the rest of the stuff we missed", plus movable sidebar panels ("move them freely") and each sidebar opening from either edge, and to see the progress when done. Earlier decisions: port and enhance the workspace disc, screenshot editor, some widgets as pieces, the Style Book as an alternative way into Settings, and drag-rearranging of the bar and pill content. Broadsheet: the user decided (2026-12-15) to port it too — §8.
 
 Calls below are mine unless marked as the user's. Every part follows AnoShell rules: low memory (nothing loaded until used), no continuous animation when idle, Appearance motion, connected-frame aware, README dependency row and `anos doctor` entry where a binary is needed, plain-language docs, GPL credit headers on ported files.
 
@@ -44,6 +44,19 @@ His editor (pen, highlighter, line, arrow, box, ellipse, text, numbered counters
 ## 7. Style Book (an alternative Settings style)
 
 `settings.style` = `pages` (today, default) | `book`. The book: his mechanics (cover, spreads, page turn, riffle, thumb-index tabs, ribbon to contents; ←/→/PgUp/PgDn turn, Home contents, 1–9/0 chapters, Esc closes) with AnoShell's content. Chapters map to AnoShell's settings areas: How things open (animations, connected mode), The bar (and pill), The workspace disc, Windows & corners, Theme & colour, The desktop (pieces, wallpaper, desktop theme), Notices (notifications, OSD), The sidebars (incl. panels), The launcher, The player (game layer). Each spread: left plate = an existing live preview (Bar/AnoSpot preview, theme previews, lock preview) or a simple figure; right page = the same controls as the Settings page, bound through `Config.setNestedValue`. The book's look follows the desktop theme when one is on (HUD → instruction manual, Mainframe → man page, Neon Noir → neon zine), otherwise a neutral paper. Built lazily (two spreads at most). Search (Ctrl+K) works in book mode and turns to the matching page.
+
+## Resizing (user, 2026-12-15: "rearrangeable components should be resizable too, within limits, and remain responsive")
+
+- **Sidebars:** each sidebar's width is draggable at its inner edge in edit mode, 320–640 px (`sidebar.leftWidth`, `sidebar.rightWidth`; default today's width). Panels lay out by width classes (compact < 380, regular, wide > 520): e.g. quick toggles go 3/4/5 per row, media switches to a horizontal layout when wide.
+- **Panels:** in edit mode each panel has a bottom-edge handle to set its height within its own min/max (from the panel registry: e.g. notifications 120–800, calendar fixed rows 1–6, systemInfo compact/full, AI ≥ 240); `fill` panels share leftover space. Stored as `panelSizes: {id: px}`; a stored size outside the limits is clamped on load.
+- **Bar groups:** groups size to their modules (no free resize); modules with a width option (e.g. active window title, media) get a drag handle in edit mode within their existing min/max settings.
+- **Workspace disc:** `discRadius` 36–96 by dragging the disc's rim in edit (arrange) mode; chamber size follows.
+- **Pieces** already resize on the grid; unchanged.
+- Responsiveness: every resizable thing re-lays-out live while dragging without dropping frames (no re-creation of panel content on resize; layouts bind to width/height classes).
+
+## 8. Broadsheet desktop theme (user, 2026-12-15)
+
+A fourth desktop theme package `desktop-themes/broadsheet/` alongside HUD/Mainframe/Neon Noir, linking the already-ported `newspaper` lock screen and `broadsheet` power menu: tone `print` (added to tone.js), bar dressing kind `print` (ruled above/below, heavy+thin; added to barDressing.js), Old Standard TT (already bundled with the newspaper lock screen), window rules (rounding 0, hard offset shadow, inactive-border colours), the front-page clock (BroadsheetClock: edition, dateline, year progress), and the desktop layer (halftone print of the wallpaper, fold across the middle, bottom-right clipping with name, level and circulation from `player`). Layer-contract addition: layers get a read-only `wallpaper` property (path of the current wallpaper for that screen) so the halftone shader can sample it; documented in docs/desktop-themes.md; existing themes ignore it. Optional `newspaper` screen effect. Piece dressing "clipping" frame for the clock/media/system/lyrics pieces.
 
 ## Order
 

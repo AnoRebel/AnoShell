@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Finish the dhrruvsharma port: sidebars from either edge, movable sidebar panels, in-place bar/pill rearranging, workspace disc, screenshot editor, 11 clock faces + Quote piece, Style Book.
+**Goal:** Finish the dhrruvsharma port: sidebars from either edge, movable sidebar panels, in-place bar/pill rearranging, workspace disc, screenshot editor, 11 clock faces + Quote piece, Style Book, Broadsheet theme; resizable sidebars, panels, bar module widths and disc.
 
 **Architecture:** QML features on existing AnoShell services (Config, CompositorService, PanelRegistry/ConnectedSurfaceLease, Revolver corner plumbing, BarEdit.js, Screenshot service, pieces/clock-faces, Settings registry). A shared pure-JS panel model (`modules/common/panelModel.js`) with node tests. anod only for the Quote fetch.
 
@@ -13,6 +13,8 @@
 ## Global Constraints
 
 - Config keys: `sidebar.leftSide` = "left", `sidebar.rightSide` = "right" (left|right); `sidebar.panels` = `{left:{tabs:[{name,icon,panels:[]}],active:0}, right:{…}, shelf:[], known:[]}`; panel ids `ai notifications media translator systemButtons quickSliders quickToggles networkDetail calendar systemInfo screenTime pomodoro todo`; `workspaceDisc.*` (`enable` false, `corner` topLeft|topRight|bottomLeft|bottomRight, `skin` cog|waterwheel|gris, `expressive`, `workSpaceAmount` 3–10, `minWorkSpaceAmount`, `discRadius` 36–96, `peekOffset`, `visibility` always|auto, `hideAfter`, `revealOnSwitch`, `revealOnHover`, `openOnSwitch`); `screenshot.editor` = "builtin" (builtin|satty|swappy); `settings.style` = "pages" (pages|book). Every key in `Config.qml`, `anod/internal/config/schema.json`, settings index, Ctrl+K `configKeys`.
+- Sizes: `sidebar.leftWidth`/`sidebar.rightWidth` 320–640 (default today's `Appearance.sizes.sidebarWidth`), `sidebar.panels.panelSizes {id: px}` clamped to each panel's min/max; width classes compact < 380, regular, wide > 520; resizing never re-creates panel content and keeps 60 fps in the rig's frame timing.
+- Desktop-theme layer contract gains read-only `wallpaper` (current wallpaper path for that screen).
 - IPC: `sidebarLeft arrange`, `sidebarRight arrange`; `screenshot edit <path|last>`; `settings book [chapter]`. Existing targets unchanged.
 - Nothing loads until used (Loaders/LazyLoader; WarmKeeper for sidebars); 0 frames when idle; Appearance motion; reduced motion honoured; connected-frame aware.
 - Ported files carry a GPL-3.0 credit header naming dhrruvsharma; README credits row updated.
@@ -47,6 +49,7 @@
 
 **Files:** `modules/sidebarLeft/SidebarLeftContent.qml`, `modules/sidebarRight/SidebarRightContent.qml` → both use new `modules/sidebars/PanelHost.qml` (tabs + scrolling column of panel Loaders by id), `modules/sidebars/PanelRegistry.js` (id → component, name, icon), `modules/sidebars/ArrangeOverlay.qml` (handles, ✕, tab strip editing, + new tab, shelf drawer, ghost drag), Sidebars settings list editor; `qs ipc call sidebarLeft|sidebarRight arrange`.
 
+- Also: resizing per spec "Resizing" — sidebar width handle at the inner edge in edit mode; per-panel bottom handle within registry min/max; width-class layouts for quickToggles/media/notifications/systemInfo.
 - [ ] **Step 1:** Rig tests: default model renders like today (right column order, left AI/Translator tabs); only the active tab's panels are instantiated; edit mode via pencil and IPC opens both sidebars; drag a panel within a tab, to another tab, to the other sidebar, to "+ new tab", to the shelf and back (rig seat pointer); drop outside → nothing changes (Review Focus 2); same-edge → "Move to the other sidebar" menu (Review Focus 3); one config write per drop; Esc/Done exits; idle 0 frames after.
 - [ ] **Step 2:** RED → implement → GREEN. **Step 3:** Commit.
 
@@ -54,14 +57,14 @@
 
 **Files:** `modules/bar/BarContent.qml` (+ new `modules/bar/BarDrag.qml` overlay: 8 px threshold, ghost via grabToImage, caret, drop resolve), uses `BarEdit.moveModule/addGroup`; `scripts/dev/test-bar-drag.sh` (or extend an existing bar rig).
 
-- [ ] **Step 1:** Rig tests on full, islands (pill) and a vertical bar: drag module into another group at a caret; into a gap → new group; drag a group to reorder; click without moving still activates the module; drop off the bar / with a popout open → nothing (Review Focus 2); one write per drop.
+- [ ] **Step 1:** Rig tests on full, islands (pill) and a vertical bar: drag module into another group at a caret; into a gap → new group; drag a group to reorder; click without moving still activates the module; drop off the bar / with a popout open → nothing (Review Focus 2); one write per drop; modules with a width option resize by handle in edit mode within their limits.
 - [ ] **Step 2:** RED → implement → GREEN. **Step 3:** Commit.
 
 ### Task 5: Workspace disc
 
 **Files:** new `modules/workspaceDisc/{WorkspaceDisc.qml,WorkspaceDiscWindow.qml,DiscWindowsPopup.qml,skins/{Cog,Waterwheel,Gris}.qml}`, `services/WorkspaceDisc.qml` (thin, Config-backed), shell wiring via PanelGate; Settings card; ported from his `modules/workspacedisc` + `services/WorkspaceDiscService.qml`.
 
-- [ ] **Step 1:** Rig tests: off by default (nothing created); on → sliver in the corner; hover opens; ring turns to the active workspace; click chamber switches (rig compositor); occupied chamber hover shows a window list; drag to another corner saves `corner`; auto-hide/reveal; corner used by Revolver/hot corner → refused with a note (Review Focus 4); input mask only over the disc; 0 frames idle.
+- [ ] **Step 1:** Rig tests: off by default (nothing created); on → sliver in the corner; hover opens; ring turns to the active workspace; click chamber switches (rig compositor); occupied chamber hover shows a window list; drag to another corner saves `corner`; auto-hide/reveal; rim drag resizes `discRadius` within 36–96; corner used by Revolver/hot corner → refused with a note (Review Focus 4); input mask only over the disc; 0 frames idle.
 - [ ] **Step 2:** RED → implement → GREEN. **Step 3:** Commit.
 
 ### Task 6: Screenshot editor
@@ -85,9 +88,16 @@
 - [ ] **Step 1:** Rig tests: `settings.style=book` opens the book; keys turn pages, Home → contents, 1–9/0 chapters, Esc closes; a control on a right page writes the same config key as its Settings page; at most two spreads instantiated; book style follows HUD/Mainframe/Neon Noir; Ctrl+K "bar height" turns to the bar chapter; switching back to pages works.
 - [ ] **Step 2:** RED → implement → GREEN. **Step 3:** Commit.
 
-### Task 9: Docs, doctor, demos
+### Task 9: Broadsheet desktop theme
 
-**Files:** `docs/sidebars.md` (new or extend), `docs/configuration.md`, `docs/screenshots.md`/existing screenshot doc, `docs/pieces.md`, `docs/settings.md` (book), README rows + credits; `docs/images/*` (sidebar edit mode, bar drag clip, disc, editor, new faces sheet, quote piece, book cover + a spread).
+**Files:** `desktop-themes/broadsheet/{theme.json,Layer.qml,Clock.qml}`, `shaders/desktop_press.frag` (+ qsb via the repo's shader build), optional `shaders/newspaper_screen.frag`, `services/desktopThemes/tone.js` (`print`), `services/desktopThemes/barDressing.js` (`print` kind), the layer host (pass `wallpaper`), piece dressing "clipping", `docs/desktop-themes.md`; ported from his BroadsheetLayer/BroadsheetClock/desktop_press/DesktopTheme entry.
+
+- [ ] **Step 1:** Rig tests like the other themes (test-desktop-themes.sh): on/off leaves config unchanged; each part's switch; layer gets `wallpaper` and draws (pixel check), 0 frames idle; clock renders; lock/power links resolve to newspaper/broadsheet; memory within the theme budget.
+- [ ] **Step 2:** RED → implement → GREEN. **Step 3:** Commit.
+
+### Task 10: Docs, doctor, demos
+
+**Files:** `docs/sidebars.md` (new or extend), `docs/configuration.md`, `docs/screenshots.md`/existing screenshot doc, `docs/pieces.md`, `docs/settings.md` (book), README rows + credits; `docs/images/*` (sidebar edit mode, bar drag clip, disc, editor, new faces sheet, quote piece, book cover + a spread, Broadsheet desktop, a resize clip).
 
 - [ ] **Step 1:** Write docs; take distinct shots/clips in the rig; doctor entries if any new binary is used. Memory/idle check: each feature off → nothing created; on and idle → 0 frames.
 - [ ] **Step 2:** All tests (node, `go test ./...`, all rigs). Commit.
