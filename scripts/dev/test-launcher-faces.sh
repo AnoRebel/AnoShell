@@ -25,7 +25,7 @@ if [[ "$(ps -o comm= -p "$PPID")" == dbus-run-sessio* ]]; then
 fi
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 FACES=("$@")
-[[ ${#FACES[@]} -gt 0 ]] || FACES=(hud reel neon sonar orrery astrolabe enso shield)
+[[ ${#FACES[@]} -gt 0 ]] || FACES=(hud reel neon sonar orrery astrolabe enso shield konark rose tsuba circle luopan phone valve garden sunburst)
 RIG="${RIG:-$(mktemp -d)}"
 RIG="$(cd "$RIG" && pwd)"
 mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell,state,data/applications,cache,run,home,previews}

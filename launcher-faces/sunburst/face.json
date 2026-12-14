@@ -1,0 +1,8 @@
+{
+  "name": "Sunburst",
+  "description": "Art Deco's wheel: the dial over an elevator's doors, gone round. Black lacquer fanned with gilt rays under stepped gilt rings, the floors numbered round its rim, turning with the apps; the dial's gilt needle reaches from the rim to the chosen app's name. Numbered in Poiret One (OFL), its gold a tone of your accent, both from the Express Elevator lock screen, so it needs that package.",
+  "credits": "dhrruvsharma (quickshell config, GPL-3.0), ported by AnoShell",
+  "fonts": [
+    "../../lockscreens/artdeco/fonts/PoiretOne-Regular.ttf"
+  ]
+}

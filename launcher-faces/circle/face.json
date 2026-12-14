@@ -1,0 +1,9 @@
+{
+  "name": "Summoning circle",
+  "description": "Grimoire's wheel: a summoning circle chalked in bone on black. The names of the seven planets written round a double ring, each after its sign, the heptagram inside with a flame of witchfire in your accent at each point, briar round the outside, all turning with the apps; a ritual knife lit along its edges by the witchfire runs from the circle to the chosen app's name. Lettered in Metamorphous (OFL) and the planets' signs from the AnoShell Symbols font, as the Summoning lock screen has them, so it needs that package.",
+  "credits": "dhrruvsharma (quickshell config, GPL-3.0), ported by AnoShell",
+  "fonts": [
+    "../../lockscreens/grimoire/fonts/Metamorphous-Regular.ttf",
+    "../../modules/lock/dh/fonts/AnoShellSymbols-Regular.ttf"
+  ]
+}

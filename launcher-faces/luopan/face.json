@@ -1,0 +1,5 @@
+{
+  "name": "Luopan",
+  "description": "The Sealed Cave Abode's wheel: a luopan, the geomancer's compass. A gilded face in rings under a lacquered rim, the twenty-four mountains, the eight trigrams in vermilion and the twelve earthly branches turning with the apps round the heaven pool and its needle, which keeps to the south; the red thread across the face is the pointer and runs on to the chosen app's name. The characters are set in the system's Noto Serif CJK SC when installed (the lock screen's subset lacks half of them), otherwise in the shell's reading font with Qt's glyph fallback.",
+  "credits": "dhrruvsharma (quickshell config, GPL-3.0), ported by AnoShell"
+}

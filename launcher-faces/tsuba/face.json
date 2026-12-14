@@ -1,0 +1,8 @@
+{
+  "name": "Tsuba",
+  "description": "Sekiro's wheel: a great iron tsuba. Hammered plate under a raised rim, a ring of gold inlay and nanako dots, the two hitsu-ana beside the tang's hole and the season's character inlaid in gold, all turning with the apps while the light on it stays put; the blade is the pointer, a gold habaki at the rim and steel with its temper line running out to the chosen app's name, brushed over a swash of crimson. The character is set in Yuji Boku and the swash is the Deathblow lock screen's brush stroke, both from that package (OFL), so it needs it.",
+  "credits": "dhrruvsharma (quickshell config, GPL-3.0), ported by AnoShell",
+  "fonts": [
+    "../../lockscreens/sekiro/fonts/YujiBoku-Regular-subset.ttf"
+  ]
+}

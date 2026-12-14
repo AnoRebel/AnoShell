@@ -1,0 +1,10 @@
+{
+  "name": "Rotary phone",
+  "description": "Broadsheet's wheel: the newsroom telephone's rotary dial, black bakelite with the numbers and exchange letters showing through its finger holes, turning with the apps; the chromed finger stop at three o'clock is the pointer. What's beside it is set on a clipping of the night edition (dark stock, the wheel's text staying light) under a heavy rule. The newsprint and type (Playfair Display, Anton, Old Standard TT: OFL) are the Extra! Extra! lock screen's, so it needs that package.",
+  "credits": "dhrruvsharma (quickshell config, GPL-3.0), ported by AnoShell",
+  "fonts": [
+    "../../lockscreens/newspaper/fonts/PlayfairDisplay-Black.otf",
+    "../../lockscreens/newspaper/fonts/Anton-Regular.ttf",
+    "../../lockscreens/newspaper/fonts/OldStandard-Regular.ttf"
+  ]
+}
