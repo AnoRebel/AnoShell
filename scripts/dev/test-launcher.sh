@@ -27,7 +27,7 @@
 # actions menu opens in the trie.
 # The catalogue (modules/launcher/LauncherCatalogue.qml): opens at the most-used drawer (the most
 # launched app the front card), ↓ flips, →/← change drawers; "tr x" opens the fixture group's drawer and
-# Enter runs its card; "2+2" opens the calculator's card and Enter copies 4 (the clipboard cleared first); "zq" opens the Z drawer
+# Enter runs its card; "3+4" opens the calculator's card and Enter copies 7; "zq" opens the Z drawer
 # holding what's found, the no-prefix plugin a drawer too, Tab moves on keeping the query; "tk zz" opens
 # the keyword plugin's drawer; "zqx" + Enter launches; the stage's actions menu opens in it.
 # Run: bash scripts/dev/test-launcher.sh   (RIG=<dir> keeps the rig's files and logs there)
@@ -96,6 +96,7 @@ expect() { # expect <jq filter> <json value> <what>: waits up to 5 s
     fail "$3: $1 is $got, expected $2 (status: $(lc status 2>&1))"
 }
 
+saved() { for _ in $(seq 100); do jq -e "$1" "$CFG" >/dev/null 2>&1 && return 0; sleep 0.05; done; return 1; }
 expect '.open' 'false' "closed at start"
 expect '.style' '"list"' "default style"
 expect '.branchStyle' '"organic"' "auto branch style with no theme"
@@ -123,10 +124,9 @@ for _ in $(seq 60); do [[ -e "$RIG/launched" ]] && break; sleep 0.05; done
 sleep 0.6 # past Config's write delay
 [[ "$(cfg get search.launchCounts | jq -c '.["zqx-fixture"]')" == 1 ]] || fail "launchCounts after one launch: $(cfg get search.launchCounts)"
 [[ "$(cfg get search.recentApps | jq -c '.[0]')" == '"zqx-fixture"' ]] || fail "recents: $(cfg get search.recentApps)"
-jq -e '.search.launchCounts["zqx-fixture"] == 1' "$CFG" >/dev/null || fail "launchCounts not saved: $(jq -c .search "$CFG")"
+saved '.search.launchCounts["zqx-fixture"] == 1' || fail "launchCounts not saved: $(jq -c .search "$CFG")"
 lc launch zqx-fixture >/dev/null
-sleep 0.6
-jq -e '.search.launchCounts["zqx-fixture"] == 2' "$CFG" >/dev/null || fail "second launch: $(jq -c .search "$CFG")"
+saved '.search.launchCounts["zqx-fixture"] == 2' || fail "second launch: $(jq -c .search "$CFG")"
 [[ "$(lc launch no-such-app)" != ok ]] || fail "launching a missing app said ok"
 echo "ok: launching the fixture app runs it and saves search.launchCounts (1, then 2) and recents"
 
@@ -195,8 +195,7 @@ sq open
 sexpect '.open' 'true' "reopened"
 type -M ctrl -k Tab -m ctrl
 expect '.style' '"wheel"' "Ctrl+Tab: the next style"
-sleep 0.6
-jq -e '.search.style == "wheel"' "$CFG" >/dev/null || fail "Ctrl+Tab didn't save search.style: $(jq -c .search "$CFG")"
+saved '.search.style == "wheel"' || fail "Ctrl+Tab didn't save search.style: $(jq -c .search "$CFG")"
 [[ "$(lc style list)" == ok ]] || fail "style list"
 type -k Escape
 sexpect '.open' 'false' "closed"
@@ -204,8 +203,7 @@ echo "ok: Ctrl+Tab saves the next style"
 
 [[ "$(lc style wheel)" == ok ]] || fail "style wheel"
 expect '.style' '"wheel"' "style after setStyle"
-sleep 0.6
-jq -e '.search.style == "wheel"' "$CFG" >/dev/null || fail "search.style not saved: $(jq -c .search "$CFG")"
+saved '.search.style == "wheel"' || fail "search.style not saved: $(jq -c .search "$CFG")"
 [[ "$(lc style nonsense)" != ok ]] || fail "an unknown style was accepted"
 expect '.style' '"wheel"' "an unknown style changes nothing"
 echo "ok: setStyle(\"wheel\") saves search.style; an unknown style is refused"
@@ -256,8 +254,7 @@ sq open
 stexpect '.view' '"wheel"' "reopened"
 type -M ctrl -k Tab -m ctrl
 expect '.style' '"trie"' "Ctrl+Tab in the stage: the next style"
-sleep 0.6
-jq -e '.search.style == "trie"' "$CFG" >/dev/null || fail "Ctrl+Tab didn't save search.style: $(jq -c .search "$CFG")"
+saved '.search.style == "trie"' || fail "Ctrl+Tab didn't save search.style: $(jq -c .search "$CFG")"
 stexpect '[.window, .view]' '[true,"trie"]' "Ctrl+Tab hands the stage to the trie"
 [[ "$(lc style wheel)" == ok ]] || fail "style wheel"
 stexpect '.view' '"wheel"' "back to the wheel"
@@ -397,12 +394,11 @@ type -k Return
 sexpect '.open' 'false' "tr x + Enter runs the group's card (and closes)"
 sq open
 stexpect '.view' '"catalogue"' "reopened in the catalogue"
-timeout 3 wl-copy --clear || true   # the trie's sum left 4 there
-type 2+2
-stexpect '[.catalogue.open, .catalogue.front]' '["calculator","= 4"]' "2+2: the calculator's card, at the front"
+type 3+4   # not 2+2: the trie's sum left 4 on the clipboard
+stexpect '[.catalogue.open, .catalogue.front]' '["calculator","= 7"]' "3+4: the calculator's card, at the front"
 type -k Return
-sexpect '.open' 'false' "2+2 + Enter runs the sum (and closes)"
-[[ "$(timeout 3 wl-paste -n 2>/dev/null)" == 4 ]] || fail "2+2 + Enter didn't copy 4 (clipboard: $(timeout 3 wl-paste -n 2>&1 | head -1))"
+sexpect '.open' 'false' "3+4 + Enter runs the sum (and closes)"
+[[ "$(timeout 3 wl-paste -n 2>/dev/null)" == 7 ]] || fail "3+4 + Enter didn't copy 7 (clipboard: $(timeout 3 wl-paste -n 2>&1 | head -1))"
 sq open
 stexpect '.view' '"catalogue"' "reopened in the catalogue"
 type zq

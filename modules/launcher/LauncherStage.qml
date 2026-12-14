@@ -67,7 +67,9 @@ Scope {
     property bool released: false
     onLiveChanged: if (live) released = false
     Timer { id: releaseTimer; interval: AnimationConfig.scaledDuration(300); onTriggered: if (!root.wanted) root.released = true }
-    readonly property bool holdsKeys: root.live && !!root.window && !root.window.waiting && !root.released
+    // From a real frame only: the 250 ms startAnyway fallback starts the scene, not the keyboard
+    // handover (the list keeps the keys until the stage is really on screen).
+    readonly property bool holdsKeys: root.live && !!root.window && root.window.framed && !root.released
 
     readonly property var window: loader.item
     // For `search status`: whether the window exists, which view is loaded,
@@ -117,8 +119,10 @@ Scope {
             // slow first frame (a new full-screen surface) would swallow the
             // opening. 250 ms in case that frame never comes.
             property bool waiting: true
+            // The window has shown a frame (holdsKeys).
+            property bool framed: false
             function start(): void { if (!win.waiting) return; win.waiting = false; startAnyway.stop(); if (root.wanted) win.comeIn() }
-            Connections { target: field.Window.window; enabled: win.waiting; function onFrameSwapped() { win.start() } }
+            Connections { target: field.Window.window; enabled: !win.framed; function onFrameSwapped() { win.framed = true; win.start() } }
             Timer { id: startAnyway; interval: 250; running: true; onTriggered: win.start() }
             Component.onCompleted: field.forceActiveFocus()
             MotionNumber { id: comeInAnim; target: win; property: "shown"; to: 1; curve: "emphasizedDecel"; baseDuration: 300 }
