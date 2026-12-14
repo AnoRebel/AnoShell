@@ -1,5 +1,5 @@
 {
   "name": "Ensō",
-  "description": "Wabi-sabi's wheel: a round sheet of washi with one ensō brushed on it, cracked once and mended in gold, turning with the apps; the pointer is a vermilion seal at the paper's edge and a seam of gold runs from it to the chosen app's name. It draws the ensō from the Wabi-sabi lock screen, so it needs that package. The seal's character (選) is outside that package's Noto Serif JP subset: it uses the system's Noto Serif CJK JP when installed and otherwise Qt's glyph fallback.",
+  "description": "Wabi-sabi's wheel: a round sheet of washi with one ensō brushed on it, cracked once and mended in gold, turning with the apps; the pointer is a vermilion seal at the paper's edge and a seam of gold runs from it to the chosen app's name. It draws the ensō from the Ensō lock screen, so it needs that package. The seal's character (選) is outside that package's Noto Serif JP subset: it uses the system's Noto Serif CJK JP when installed and otherwise Qt's glyph fallback.",
   "credits": "dhrruvsharma (quickshell config, GPL-3.0), ported by AnoShell"
 }

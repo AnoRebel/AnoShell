@@ -128,6 +128,7 @@ Item {
             model: 14
 
             Rectangle {
+                id: contact
                 required property int index
                 readonly property real a: index * 2.3999632 + 0.4
                 readonly property real d: face.r * (0.3 + 0.62 * ((index * 0.6180339) % 1))
@@ -144,7 +145,7 @@ Item {
                     height: 4
                     radius: 2
                     color: face.lume
-                    opacity: 0.5 + (parent.index % 3) * 0.2
+                    opacity: 0.5 + (contact.index % 3) * 0.2
                 }
             }
         }

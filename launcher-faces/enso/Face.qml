@@ -9,7 +9,7 @@ import "../../lockscreens/wabisabi"
 // Wabi-sabi's wheel: a round sheet of washi with one ensō brushed on it,
 // cracked once and mended in gold, turning with the apps. The pointer is
 // a seal stamped in vermilion at the paper's edge, and a seam of gold from
-// it to the chosen app's name. The ensō is the Wabi-sabi lock screen's.
+// it to the chosen app's name. The ensō is the Ensō lock screen's (lockscreens/wabisabi).
 Item {
     id: face
 

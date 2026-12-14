@@ -207,12 +207,12 @@ Scope {
                 onPicked: id => Launcher.setStyle(id)
             }
 
-            // The keys.
+            // The keys: at the left, or where the view says (the wheel's rim runs down the left edge).
             StyledText {
-                x: 40
+                x: win.view?.hintsX ?? 40
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 26
-                width: parent.width - 80
+                width: parent.width - x - 40
                 opacity: win.shown
                 text: (win.view?.hints ?? "esc  close") + "    ctrl ⇥  style"
                 elide: Text.ElideRight

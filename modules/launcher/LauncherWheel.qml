@@ -221,6 +221,9 @@ Item {
             actionIndex = (actionIndex + 1 + by + n + 1) % (n + 1) - 1;
     }
 
+    // The stage's key hints start under what's beside the pointer, clear of the rim's labels
+    // running down the screen's left edge.
+    readonly property real hintsX: info.startX
     // The stage hands on the keys it doesn't keep (Esc, Ctrl+Tab); true when taken.
     readonly property string hints: "↑ ↓  turn    ↵  open" + (actions.length > 0 ? "    ⇥  actions" : "") + "    esc  close"
     function key(event) {
