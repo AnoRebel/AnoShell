@@ -28,6 +28,7 @@ and switch on with a short choreography. Three come with AnoShell, ported from
 | Colours | your palette's | your palette's | your wallpaper's accents pushed to neon |
 | Lock screen | Pause Menu (`arcade`) | Mainframe (`terminal`) | Black ICE (`cyberpunk`) |
 | Power menu | HUD (`hud`) | Mainframe (`terminal`) | Neon Noir (`neon`) |
+| Launcher face | the HUD wheel (`hud`), circuit branches | the film reel (`reel`), circuit branches | the neon sign (`neon`), circuit branches |
 | Widget dressing | chamfer frames, segment meters | console frames, ASCII meters | neon frames and tubes |
 | Corners | square windows and shell surfaces | same | same |
 | Fonts | JetBrains Mono | Iosevka | Fragile Bombers on the bar, Rubik in panels |
@@ -47,7 +48,7 @@ on. Settings search finds the card from "desktop theme", "HUD", "neon", "mainfra
 | Setting | Values |
 |---|---|
 | `desktopTheme.id` | the package id; `""` (default) = no theme |
-| `desktopTheme.parts.<part>` | `true` (default) / `false`, for `windows`, `bar`, `layer`, `clock`, `effect`, `colours`, `fonts`, `corners`, `lock`, `power`, `dressing` |
+| `desktopTheme.parts.<part>` | `true` (default) / `false`, for `windows`, `bar`, `layer`, `clock`, `effect`, `colours`, `fonts`, `corners`, `lock`, `power`, `dressing`, `launcher` (Settings calls it "Launcher face") |
 | `desktopTheme.screenEffect` | `subtle` (default), `strong`, `off` |
 
 From a terminal: `qs -c ano ipc call desktopTheme set <id>` (empty for none), `... desktopTheme
@@ -80,7 +81,7 @@ screen effect depend on the compositor:
 |---|---|---|---|---|---|---|
 | Windows | glow, shadows, dimming, border gradient | glow and borders, no dimming | border colours only | one shadow for every window, dimming, border colours | border colours and a shadow, no dimming or gradients | not available |
 | Screen effect | yes | not available | not available | not available | not available | not available |
-| Bar, layer, clock, colours, fonts, corners, dressing, lock screen, power menu | yes | yes | yes | yes | yes | yes |
+| Bar, layer, clock, colours, fonts, corners, dressing, lock screen, power menu, launcher face | yes | yes | yes | yes | yes | yes |
 
 The Settings switches say the same ("Partial on niri: glow and borders, no dimming", "not
 available on sway"). Details per compositor are in [compositors](compositors.md).
@@ -149,7 +150,7 @@ active theme's layer is created.
 | `bar` | the bar dressing's hairline, as his bar looks have it: `{ "border": 1, "borderRole": "primary" \| "tertiary" \| "accent" \| "accent2" \| "secondary" \| "on_surface", "borderAlpha": 0.45 }`; absent, each dressing's own default |
 | `window` | window styling |
 | `dressing` | widget dressing: how the clock, media, system and lyrics pieces look (below) |
-| `launcherFace` | reserved |
+| `launcher` | `{ "face": "<id>", "branchStyle": "<style>" }`: a [launcher face](launcher.md#faces) id for the wheel and the app tree's branch style (`organic`, `circuit`, `chart`, `constellation`). While the `launcher` part ("Launcher face") is on they win over `search.face` and `search.branchStyle`, and are never saved. A branch style of "auto" follows the theme only while that part is on; with it off, "auto" is organic |
 | `credits` | who made it, licence |
 
 Overrides currently read: `appearance.radius.enable`, `appearance.radius.scale`,

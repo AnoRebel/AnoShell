@@ -364,6 +364,13 @@ To use it from your own compositor config, bind a key to `anos run launcher`
 (the full path, `~/.local/bin/anos`, if that compositor's startup `PATH` lacks
 it). `anos run --print launcher` shows what it would run.
 
+## Launcher
+
+Settings → Modules → **Launcher style** (`search.style`): the list, a wheel, an app tree or a
+card catalogue; **Ctrl+Tab** in the launcher switches too. With the wheel, **Wheel face**
+(`search.face`) picks how it looks; with the app tree, **Branch style** (`search.branchStyle`).
+**App Launcher** on the same page turns providers and plugins on. See [Launcher](launcher.md).
+
 ## Overview and switchers
 
 The overview (Super+Tab, `qs -c ano ipc call anoview toggle`) lays windows out

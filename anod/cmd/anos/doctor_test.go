@@ -133,13 +133,22 @@ func TestDoctorReportsLockFonts(t *testing.T) {
 	if c := row("fonts: desktop theme Neon Noir (neon-noir)"); c.Level != "info" || !strings.Contains(c.Msg, "KogniGear") || strings.Contains(c.Msg, "Electroharmonix") {
 		t.Fatalf("theme set missing: %+v", c)
 	}
-	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Electroharmonix*) echo x;; esac\n"), 0o755)
+	// The launcher faces' system CJK fonts: info naming the font when missing, ok when installed.
+	for name, font := range map[string]string{"launcher face Neon (neon)": "Noto Sans CJK JP", "launcher face Ensō (enso)": "Noto Serif CJK JP", "launcher face Luopan (luopan)": "Noto Serif CJK SC"} {
+		if c := row("fonts: " + name); c.Level != "info" || !strings.Contains(c.Msg, font) {
+			t.Fatalf("face font missing: %+v", c)
+		}
+	}
+	os.WriteFile(filepath.Join(bin, "fc-list"), []byte("#!/bin/sh\ncase \"$1\" in *Electroharmonix*|*CJK*) echo x;; esac\n"), 0o755)
+	if c := row("fonts: launcher face Luopan (luopan)"); c.Level != "ok" {
+		t.Fatalf("face font installed: %+v", c)
+	}
 	if c := row("font: ESPACION"); c.Level != "info" || !strings.Contains(c.Msg, "Astral") {
 		t.Fatalf("missing: %+v", c)
 	}
 	// Fonts the packages bundle aren't checked.
 	for _, c := range rows() {
-		for _, f := range []string{"Noto Serif CJK JP", "Adwaita", "Iosevka", "Cinzel", "Poiret One", "Stardos Stencil", "JetBrains"} {
+		for _, f := range []string{"Noto Serif JP", "Adwaita", "Iosevka", "Cinzel", "Poiret One", "Stardos Stencil", "JetBrains"} {
 			if strings.Contains(c.Name, f) || strings.Contains(c.Msg, f) {
 				t.Fatalf("bundled font %s still checked: %+v", f, c)
 			}

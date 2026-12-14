@@ -1,8 +1,8 @@
 # Atelier
 
 One place for shareable content: **themes**, **looks**, **pieces** (desktop widgets),
-**launcher plugins**, **lock screens**, **power menus**, **desktop themes**, **wallpapers** and
-**rices** (a whole setup). Open it at **Settings → Atelier**,
+**launcher plugins**, **launcher faces** (the launcher wheel's look), **lock screens**,
+**power menus**, **desktop themes**, **wallpapers** and **rices** (a whole setup). Open it at **Settings → Atelier**,
 or from a terminal:
 
 ```sh
@@ -54,6 +54,12 @@ Installing never changes your setup; **Apply** is a separate button:
   shows the audit first, as for pieces.
 
   ![Settings → Atelier → Desktop themes: HUD, Mainframe and Neon Noir](images/settings-atelier-desktop-themes.webp)
+- **Launcher faces**: **Use** sets `search.face`, the face the launcher's wheel style draws
+  (**In use** on the one in use). While a desktop theme's Launcher face part is on, the theme's
+  face wins and the card says so. See [Launcher](launcher.md#faces). A catalog face is code (QML),
+  so installing one shows the audit first.
+
+  ![Settings → Atelier → Launcher faces: the bundled faces with their previews](images/atelier-launcher-faces.webp)
 - **Rices**: see below.
 
 ## Wallhaven
@@ -113,7 +119,7 @@ item and on the update confirmation, and `anos atelier install` prints it.
 2. Unpacks it into a staging folder next to its destination, refusing
    symlinks, device files, absolute paths, `..`, too many or too large files,
    and ids other than `a-z`, `0-9` and `-`.
-3. For **pieces, plugins, lock screens, power menus and desktop themes** (code that runs with your
+3. For **pieces, plugins, launcher faces, lock screens, power menus and desktop themes** (code that runs with your
    rights, no sandbox), checks the
    files for risky patterns: downloading and running scripts, `sudo` or
    undeclared `pkexec`, writing to `~/.ssh`, `/etc` or your shell config,
@@ -124,7 +130,7 @@ item and on the update confirmation, and `anos atelier install` prints it.
    **Cancel**. The check is not a security audit, and neither is a catalog's
    review. An update that declares different hosts or commands asks again.
 4. Moves it into place in one step and writes the receipt. Code items (pieces,
-   plugins, lock screens, power menus, desktop themes) get a fresh folder per installed version (`<id>~<n>`), so an update never runs
+   plugins, launcher faces, lock screens, power menus, desktop themes) get a fresh folder per installed version (`<id>~<n>`), so an update never runs
    old cached code.
 
 **If an update doesn't load, the previous version comes back.** An update of

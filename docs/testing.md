@@ -319,6 +319,22 @@ sent. The engine itself has Go tests
   the static theme's file. Two foot windows floated by a window rule show the glow; the clip
   is `wf-recorder -D -o <output>` around `config set desktopTheme.id`.
 
+## Launcher
+
+- `scripts/dev/test-launcher.sh` (headless sway, its own D-Bus session, no anod; fixture plugins
+  with and without a prefix and fixture apps): the core (results, home list, launch counts), the
+  list's keys and first-frame typing, the stage and each style (wheel, app tree, card
+  catalogue: plugin results, sums, Enter, the actions menu, Ctrl+Tab then Esc at once leaving
+  nothing behind), broken and missing faces falling back to plain, the desktop theme's Launcher
+  face part.
+- `scripts/dev/test-launcher-faces.sh [id...]`: each bundled face loads with no warnings and
+  draws nothing once the wheel has settled; `PREVIEWS=1` writes the faces' `preview.webp`.
+- `node scripts/dev/test-launcher-rank.js`, `node scripts/dev/test-app-trie.js`: ranking, the
+  home list and the app tree.
+- **Memory:** in a headless rig with fixture apps, `Pss` from `/proc/<pid>/smaps_rollup` with
+  the launcher closed and with each style open ("ca" typed, 3 s after opening), all styles in
+  turn per round, 13 rounds, medians compared (the table in [launcher](launcher.md#memory)).
+
 ## Safety rules
 
 - **Never engage a real session lock to test, and never type a wrong password

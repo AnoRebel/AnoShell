@@ -766,6 +766,9 @@ ColumnLayout {
                 ? `"${LauncherFaces.selected}" doesn't load (${LauncherFaces.problem}): the plain face is used`
                 : "What the wheel is drawn as. More in Settings → Atelier → Launcher faces"
             ChoiceRow {
+                // 18 faces: wrap them into lines beside the label (a Flow's implicit width is one
+                // long row, which squeezed the label to a word per line).
+                Layout.maximumWidth: Math.max(240, parent.width * 0.62)
                 model: [{ value: "", label: "Plain", icon: "radio_button_unchecked" }].concat(LauncherFaces.list.map(e => ({ value: e.id, label: e.name, icon: "style", enabled: LauncherFaces.registry.usable(e.id) })))
                 current: LauncherFaces.selected
                 onChose: value => Config.setNestedValue("search.face", value)

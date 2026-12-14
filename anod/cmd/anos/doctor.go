@@ -233,7 +233,8 @@ func runChecks() []check {
 		add("warn", "power menu: busctl", "not found: hibernate can't be offered in power menu packages")
 	}
 
-	// Fonts of the lock screens and desktop themes ported from dhrruvsharma that their packages can't bundle.
+	// Fonts of the lock screens, desktop themes and launcher faces ported from dhrruvsharma that their
+	// packages can't bundle.
 	for _, f := range lockFonts {
 		out = append(out, fontCheck(f[0], f[1]))
 	}
@@ -598,14 +599,18 @@ var lockFonts = [][2]string{
 	{"ESPACION", "lock screen Astral's (cosmos) display type"},
 }
 
-// Packages with several such fonts (lock screens, desktop themes): one row each, naming the
-// missing ones (each falls back to one of the shell's own fonts).
+// Packages with several such fonts (lock screens, desktop themes, launcher faces): one row each,
+// naming the missing ones (each falls back to one of the shell's own fonts). The CJK faces use the
+// system's full Noto CJK fonts: the subsets the lock screens bundle lack most of their lettering.
 var lockFontSets = []struct {
 	name     string
 	families []string
 }{
 	{"lock screen Black ICE (cyberpunk)", []string{"KogniGear", "Electroharmonix"}},
 	{"desktop theme Neon Noir (neon-noir)", []string{"KogniGear", "Electroharmonix"}},
+	{"launcher face Neon (neon)", []string{"Noto Sans CJK JP"}},
+	{"launcher face Ensō (enso)", []string{"Noto Serif CJK JP"}},
+	{"launcher face Luopan (luopan)", []string{"Noto Serif CJK SC"}},
 }
 
 // fontSetCheck is fontCheck for a package's set of fonts: ok when fontconfig has them all.

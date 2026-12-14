@@ -29,7 +29,10 @@ Folders are watched: a plugin you add or edit is picked up without a restart.
 One whose manifest is invalid or whose QML doesn't compile is listed in
 Settings with its error and can't be turned on.
 
-![The launcher](images/launcher.webp)
+Plugin results show in every [launcher style](launcher.md): rows in the list, on the wheel's
+rim, on a branch of the app tree and in a drawer of the card catalogue.
+
+![The list with "km cat": the kaomoji plugin's results](images/launcher.webp)
 
 ## plugin.json
 

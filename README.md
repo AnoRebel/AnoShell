@@ -17,7 +17,7 @@ backend is picked from the session at start.
 - **Looks and colours:** Liquid, Ink, Neo-tech and Clay looks, static themes or
   wallpaper colours (matugen), glass, colour modes, your own looks
   ([looks](docs/looks.md)).
-- **Atelier:** themes, looks, pieces, launcher plugins, lock screens, power menus,
+- **Atelier:** themes, looks, pieces, launcher plugins, launcher faces, lock screens, power menus,
   wallpapers (and Wallhaven) and whole-setup rices from built-in, your folders
   and catalogs, with previews, checksums, a code check and undo
   ([atelier](docs/atelier.md)).
@@ -29,6 +29,9 @@ backend is picked from the session at start.
   that grows from the pill, pinned commands (in a terminal or the background)
   and a prompt for notes, to-dos, commands, web searches and AI questions
   ([scratchpad](docs/scratchpad.md)).
+- **Launcher** in four styles: the list, a wheel with 17 faces, an app tree and a
+  card catalogue, ported from dhrruvsharma; Ctrl+Tab switches
+  ([launcher](docs/launcher.md)).
 - **Launcher plugins:** web search, files, kaomoji, unicode symbols, keybinds,
   windows and clipboard history, plus your own ([plugins](docs/plugins.md)).
 - **Lock screen** on every compositor with the session lock protocol (Hyprland
@@ -176,7 +179,8 @@ Service singletons sit under `services/` and are auto-loaded by `import "service
 | `FontService` | Installed font families (`fc-list`) for the Settings font pickers. |
 | `BarStyle` | Pill or classic bar (Ano family), and moving the pill or dock to an edge. |
 | `PillTransient` | The moments the pill morphs into (volume, brightness, mic, layout, notifications, charging, recording, devices). |
-| `Atelier` | The shell side of anod's content store (themes, looks, pieces, plugins, lock screens, power menus, wallpapers, rices). |
+| `Atelier` | The shell side of anod's content store (themes, looks, pieces, plugins, launcher faces, lock screens, power menus, desktop themes, wallpapers, rices). |
+| `Launcher` / `LauncherFaces` | The launcher's core for every style (query, ranked apps, the home list of recents, most used and A–Z, provider and plugin results, launching and launch counts) and the wheel's face packages, bundled and yours ([launcher](docs/launcher.md)). |
 | `LauncherPlugins` / `LockScreens` / `PowerMenus` | Launcher plugin, lock screen and power menu packages, bundled and yours ([plugins](docs/plugins.md), [lock screens](docs/lockscreens.md), [power menus](docs/powermenus.md)). |
 | `Game` | The game layer's stats from anod (`game.*`), fetched when something shows them (a lock screen only if it calls `ctx.wantStats()`) and leased for live values only while it stays open ([game layer](docs/game.md)). |
 | `Pieces` | Desktop piece registry (bundled `pieces/` + `~/.config/anoshell/pieces/`, live, broken ones marked) and the per-screen layout; the layer is `modules/pieces` ([docs/pieces.md](docs/pieces.md)). Off by default. |
@@ -292,7 +296,7 @@ The Settings UI has 15 pages, opening on Home, each owning a set of top-level co
 | Home         | `user`                                                                                   | Quick settings (dark/light, patterns, rounded corners, text size, wallpaper), presets, export/import, backup & restore (through anod, same archives as `anos backup`), avatar picker, system info, the shell's QML errors (Errors card; their count shows on Home in the page list), credits, global "Reset every setting" card |
 | Player       | —                                                                                        | Your level, rank, XP, streak, live HP/MP/stamina/lives, equipment and trophies; change your picture (`~/.face`) |
 | General      | `audio`, `battery`, `time`, `notifications`, `interactions`, `sounds.*` (but `theme`), `session` | Volume protection, battery thresholds (with ordering warning), clock/date format with live preview, notification timeout/silent/max popups and per-app rules, logout & shutdown confirmation, scroll speed |
-| Modules      | `enabledPanels`, `panelFamily`, `osd`, `screenCorners`, `revolver`, `pet`, `altSwitcher`, `apps`, `focusTime`, `taskView`, `media`, `compositor`, `displayManager`, `display.primaryMonitor`, `sounds.theme`, `bar.morphingPanels` | Searchable + categorised module enable/disable, OSD indicators, hot corners, app launcher options, compositor fallback, panel-family picker, advanced toggles |
+| Modules      | `enabledPanels`, `panelFamily`, `osd`, `screenCorners`, `revolver`, `pet`, `altSwitcher`, `apps`, `focusTime`, `taskView`, `media`, `compositor`, `displayManager`, `display.primaryMonitor`, `sounds.theme`, `bar.morphingPanels`, `search` | Searchable + categorised module enable/disable, OSD indicators, hot corners, app launcher options, launcher style (list, wheel and its face, app tree and its branches, card catalogue), compositor fallback, panel-family picker, advanced toggles |
 | Bar          | `bar`, `bars`, `tray`                                                                    | A live preview of the bar, pill and dock you drag things in; edge picker, per-group module chips, click/scroll actions, layout sliders, weather, tray pinning |
 | Dock         | `dock`                                                                                   | Position, style (pill/macOS), sizing, hover-reveal, window previews, pinned apps and their order |
 | Sidebars     | `sidebar`                                                                                | Behavior toggles (instant open, keep loaded), right-sidebar widget picker with empty-state warning, quick-slider sub-toggles |
@@ -302,7 +306,7 @@ The Settings UI has 15 pages, opening on Home, each owning a set of top-level co
 | Services     | `ai`, `autostart`, `gameMode`, `performance`, `powerProfiles`, `network`, `vpn`, `nightLight`, `lyrics`, `calendar`, `resources`, `light`, `shell`, `weather` | Toggle and configure every optional service (see Optional services below) |
 | Displays     | `cursor`, `icons`                                                                        | Monitor arrangement, mode, scale, rotation, VRR and profiles (through anod), cursor and icon themes |
 | Keybinds     | `keyboard`                                                                               | Search, record, add, change or remove binds (Hyprland, niri, sway, mango, Umbriel); keyboard layouts |
-| Atelier      | `atelier`                                                                                | Themes, looks, pieces, plugins, lock screens, power menus, desktop themes, wallpapers and rices: browse, preview, install, use, undo |
+| Atelier      | `atelier`                                                                                | Themes, looks, pieces, plugins, launcher faces, lock screens, power menus, desktop themes, wallpapers and rices: browse, preview, install, use, undo |
 | Actions      | `actions`                                                                                | Macros: build, reorder, test and run step lists; the ring on Super+Ctrl+X (see docs/actions.md) |
 
 Settings opens via `qs -c ano ipc call settings toggle`, the standalone window via `qs -n -p ~/.config/quickshell/ano/settings.qml` (or **AnoShell Settings** in your app launcher: `anod/install.sh` writes `anoshell-settings.desktop`; the window's app id is `anoshell-settings`, floating under the bundled Hyprland and niri rules), or `Super+,` (Hyprland default).
@@ -527,6 +531,7 @@ All of the following are **disabled by default**. Enable from Settings → Servi
 | `lyrics` | Synced lyric overlay in MediaControls + AnoSpot | `enable`, `backend`, `dir` |
 | `apps` | Default apps for binds (`anos run …`) and shell actions ([configuration](docs/configuration.md#default-applications)) | `terminal`, `browser`, `fileManager`, `launcher` (`anoshell`/`custom`), `launcherCommand` |
 | `nightLight` | wlsunset-backed warm-shift (Hyprland, niri, sway) | `enable` (on now), `schedule` (off/sun/times), `start`, `end`, `fade` (min), `dayTemp`, `nightTemp`, `latitude`, `longitude`, `gamma`, `outputs` |
+| `search` | The launcher ([launcher](docs/launcher.md), [providers](docs/extras.md#launcher-providers), [plugins](docs/plugins.md)) | `style` (`list`/`wheel`/`trie`/`catalogue`), `face` (the wheel's; `""` plain), `branchStyle` (`auto`/`organic`/`circuit`/`chart`/`constellation`), `launchCounts`, `recentApps`, `plugins.<provider>`, `userPlugins` |
 | `lock` | Who locks (`locker`: `shell` everywhere with the session lock protocol, or `external` running `externalCommand`), the lock screen package, the intro and arranged layouts ([lock screens](docs/lockscreens.md)) | `locker`, `externalCommand`, `screen`, `intro` (none/waves/padlock/portal), `layouts.<id>` |
 | `lock.notifications` | Mirror notifications onto the lock screen | `maxItems` |
 | `terminal` | Terminal looks (one marked include per terminal) and prompt styles ([terminal](docs/terminal.md)) | `enable`, `apps.<kitty\|foot\|ghostty\|alacritty>`, `background`, `opacity`, `blur`, `padding`, `cursor`, `font.family`, `font.size`, `prompt` (own/segments/minimal), `shells` |
@@ -587,7 +592,8 @@ qs -c ano ipc call <target> <method>
 | `sharePicker` | `pick`, `pending`, `cancel` (used by `anos share-pick`, not by hand) |
 | `clipboard` / `cliphistService` | `toggle`, `open`, `close` / direct cliphist actions |
 | `altSwitcher` | `show`, `hide`, `next`, `prev`, `activate` |
-| `search` | `toggle`, `open`, `close` |
+| `search` | `toggle`, `open`, `close`, `status` (what's on screen, as JSON), `actions id` (an app's actions menu, as a right-click) |
+| `launcher` | `style id` (`list`, `wheel`, `trie`, `catalogue`), `status` (query, results, style, face, as JSON), `query text`, `launch id`, `app id` |
 | `taskView` | `toggle`, `open`, `close` |
 | `mediaControls` | `toggle`, `open`, `close` |
 | `controlPanel` | `toggle`, `open`, `close` |
@@ -810,6 +816,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | External locker (`lock.locker` `external`) | whatever `lock.externalCommand` runs (`hyprlock` by default) | `qs ipc call lock lock` does nothing useful |
 | KDE Connect (`kdeConnect.enable`, off by default; bar module "Phone") | `kdeconnect` with `kdeconnectd` running (the shell doesn't start it; the bundled Hyprland/niri configs do), `systemd` (`busctl`), `glib2` (`gdbus`), `util-linux` (`setpriv`); sending a file: `zenity` | no pill and no phone actions; a hung kdeconnectd shows as not answering |
 | Fingerprint unlock (niri lock; `lock.fingerprint.enable`, off by default) | `fprintd` (`fprintd-list`, `pam_fprintd.so`) and at least one enrolled print (`fprintd-enroll`); the shell's own `modules/lock/pam/fprint` service, no faillock | password only |
+| Launcher styles and faces (`search.style`, `search.face`) | nothing new (the wheel, app tree and catalogue are drawn by the shell; the faces' fonts come from the bundled lock screens); the Neon, Ensō and Luopan faces' lettering: the system's Noto Sans CJK JP, Noto Serif CJK JP and Noto Serif CJK SC (`noto-fonts-cjk`), `anos doctor` reports them (info) | another font stands in for those characters; a face that doesn't load gives way to the plain one |
 | Launcher plugins (`search.userPlugins`; bundled `clipboard`, `websearch`, `files`, `kaomoji`, `unicode`, `keybinds`, `windows`) | nothing for the loader; `clipboard` needs `cliphist`; `files` needs `fd`; `kaomoji`, `unicode` and `keybinds` copy with `wl-copy` (`wl-clipboard`); `keybinds` needs anod | that plugin shows nothing (keybinds says anod isn't running) |
 | Scratchpad & Pins (`scratchpad.enable`, off by default) | `wl-clipboard` (copy), `libnotify` (`notify-send`: failed background commands), a terminal (Settings → Default apps) for terminal pins; `??` needs an AI provider (left sidebar) | no copy / no failure notice / terminal pins don't open / `??` says no provider |
 | Text recognition (Super+Shift+X, `screenshot ocr`) | `tesseract` and the data for each of `screenshot.ocrLanguages` (`tesseract-data-eng` by default); on Hyprland and other wlroots: `grim` + `slurp`; `wl-clipboard` | a notification names what's missing |
@@ -853,7 +860,7 @@ Built from: **@rebels** (base), **@hyprview** (layouts), **@inir** (Niri/dock/al
 
 GPL-3.0 (`LICENSE`), as the ported Bioma and novelmangareader code requires.
 
-The fonts bundled with the lock screens, power menus and desktop themes (their `fonts/` folders and `modules/lock/dh/fonts/`) keep their own licences, each file beside its font: the SIL Open Font License 1.1, Apache 2.0 for Special Elite, and CC0 (public domain) for Fragile Bombers (Ray Larabie, Typodermic) in `lockscreens/cyberpunk`. The desktop themes reuse the lock screens' Orbitron, JetBrains Mono, Iosevka and Noto Sans JP cut and bundle Rubik (OFL) in `desktop-themes/neon-noir/fonts/`. Most are cut down to the characters a package draws; fonts with a Reserved Font Name ship unmodified.
+The fonts bundled with the lock screens, power menus and desktop themes (their `fonts/` folders and `modules/lock/dh/fonts/`) keep their own licences, each file beside its font: the SIL Open Font License 1.1, Apache 2.0 for Special Elite, and CC0 (public domain) for Fragile Bombers (Ray Larabie, Typodermic) in `lockscreens/cyberpunk`. The desktop themes reuse the lock screens' Orbitron, JetBrains Mono, Iosevka and Noto Sans JP cut and bundle Rubik (OFL) in `desktop-themes/neon-noir/fonts/`. The launcher faces bundle no fonts of their own: they load the lock screens' copies by relative path. Most are cut down to the characters a package draws; fonts with a Reserved Font Name ship unmodified.
 
 ## Architecture
 
@@ -889,7 +896,8 @@ ano/
 │   ├── overview/                   # AnoView with 11 layout algorithms
 │   ├── taskView/                   # Current-workspace window view
 │   ├── altSwitcher/                # Alt-Tab switcher with thumbnails
-│   ├── search/                     # App launcher + calculator
+│   ├── search/                     # App launcher: the list style + providers
+│   ├── launcher/                   # The launcher's stage, wheel, app tree and card catalogue
 │   ├── sidebarLeft/                # AI Chat | Notifications | Translator
 │   ├── sidebarRight/               # Configurable widget stack (see Sidebar Right widgets)
 │   ├── controlPanel/               # Floating notification-shade
@@ -920,6 +928,7 @@ ano/
 │
 ├── assets/themes/                  # 75 bundled static themes
 ├── layouts/                        # 11 overview layout algorithms
+├── launcher-faces/                 # The launcher wheel's faces (face.json + Face.qml + preview.webp)
 ├── lockscreens/                    # Lock screen packages (lockscreen.json + QML, fonts/ with licences)
 ├── powermenus/                     # Power menu packages (powermenu.json + QML)
 │
