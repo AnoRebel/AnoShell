@@ -1650,6 +1650,11 @@ Singleton {
                 // When true (default), a sidebar opens only on the focused
                 // monitor; false opens it on every monitor at once.
                 property bool onlyOnFocusedMonitor: true
+                // The screen edge each sidebar opens from (left|right): the AI &
+                // notifications one and the controls one. Both on one edge: opening
+                // one closes the other.
+                property string leftSide: "left"
+                property string rightSide: "right"
                 property JsonObject translator: JsonObject {
                     property int delay: 600 // ms of typing pause before translating
                 }

@@ -8,6 +8,7 @@ import qs.modules.common.widgets
 import qs.services
 import qs.modules.sidebarRight
 import "."
+import "../common/SidebarEdge.js" as SidebarEdge
 /**
  * Right sidebar — slides in from the right edge.
  * Contains quick toggles, sliders, notifications, calendar, system info.
@@ -18,7 +19,30 @@ Scope {
     readonly property bool instantOpen: Config.options?.sidebar?.instantOpen ?? false
     readonly property real globalMargin: Config.options?.appearance?.bezel ?? 0
 
+    // The edge this sidebar opens from (sidebar.rightSide). A change while open closes it,
+    // then reopens it once it has retracted into the old edge, on the new one.
+    readonly property string wantSide: SidebarEdge.norm(Config.options?.sidebar?.rightSide, "right")
+    property string side: wantSide
+    onWantSideChanged: {
+        if (!GlobalStates.sidebarRightOpen) { side = wantSide; return }
+        GlobalStates.sidebarRightOpen = false
+        _reopen.restart()
+    }
+    Timer {
+        id: _reopen; interval: 450
+        onTriggered: { root.side = root.wantSide; GlobalStates.sidebarRightOpen = true }
+    }
+    // Two sidebars on one edge would overlap: the one opening closes the other.
+    Connections {
+        target: GlobalStates
+        function onSidebarRightOpenChanged() {
+            if (GlobalStates.sidebarRightOpen && SidebarEdge.clash(root.wantSide, SidebarEdge.norm(Config.options?.sidebar?.leftSide, "left")))
+                GlobalStates.sidebarLeftOpen = false
+        }
+    }
+
     Variants {
+        id: perScreen
         model: Quickshell.screens
 
         PanelWindow {
@@ -80,23 +104,29 @@ Scope {
                     else restart()
                 }
             }
+            // The body's place on screen, for the rig test (`sidebarRight status`).
+            function status() {
+                const p = contentLoader.mapToItem(null, 0, 0)
+                return { "open": GlobalStates.sidebarRightOpen, "shown": shouldShow, "parked": parked, "side": root.side,
+                         "x": Math.round(p.x), "w": Math.round(contentLoader.width), "ww": Math.round(width) }
+            }
             function hide() { GlobalStates.sidebarRightOpen = false }
 
             // Fuse into the connected frame, following the slide.
             ConnectedSurfaceLease {
                 key: "sidebarRight:" + (sidebarRoot.modelData?.name ?? "")
-                kind: "sidebar"; edge: "right"; priority: 5
+                kind: "sidebar"; edge: root.side; priority: 5
                 // Full height between the bar and the bottom band: both ends are
                 // flush, so they fillet into them instead of rounding on their own.
                 omitStartConnector: true; omitEndConnector: true
                 screenName: sidebarRoot.modelData?.name ?? ""
                 active: !sidebarRoot.parked && progress > 0
-                x: (sidebarRoot.screen?.width ?? 0) - PanelRegistry.inset(_scr, "right") - root.sidebarWidth + root.globalMargin + slide.x
+                x: SidebarEdge.leftX(root.side, sidebarRoot.screen?.width ?? 0, PanelRegistry.inset(_scr, root.side), root.globalMargin, w, slide.x)
                 readonly property string _scr: sidebarRoot.modelData?.name ?? ""
                 y: sidebarRoot._insetTop + root.globalMargin
                 w: root.sidebarWidth - root.globalMargin * 2
                 h: (sidebarRoot.screen?.height ?? 0) - sidebarRoot._insetTop - sidebarRoot._insetBottom - root.globalMargin * 2
-                progress: 1 - slide.x / Math.max(1, sidebarRoot._slideAway)
+                progress: SidebarEdge.progress(slide.x, sidebarRoot._slideAway)
             }
 
             // Where the content starts and ends: past the bar's zone, but not
@@ -104,15 +134,16 @@ Scope {
             // (it then reaches the edge). Ignoring zones means placing past the
             // others by hand, which only the connected frame's registry knows.
             readonly property string _scr: sidebarRoot.modelData?.name ?? ""
-            readonly property real _from: (sidebarRoot.screen?.width ?? 0) - root.sidebarWidth
-            readonly property real _to: sidebarRoot.screen?.width ?? 0
+            readonly property var _span: SidebarEdge.range(root.side, sidebarRoot.screen?.width ?? 0, root.sidebarWidth)
+            readonly property real _from: _span.from
+            readonly property real _to: _span.to
             readonly property real _insetTop: PanelRegistry.insetBeside(_scr, "top", _from, _to)
             readonly property real _insetBottom: PanelRegistry.insetBeside(_scr, "bottom", _from, _to)
             readonly property bool _besidePill: PanelRegistry.enabled
                 && (_insetTop < PanelRegistry.inset(_scr, "top") || _insetBottom < PanelRegistry.inset(_scr, "bottom"))
             exclusionMode: _besidePill ? ExclusionMode.Ignore : ExclusionMode.Normal
             // Fully past the screen edge (and the frame band there, when the window covers it).
-            readonly property real _slideAway: root.sidebarWidth + root.globalMargin + (_besidePill ? PanelRegistry.inset(_scr, "right") : 0)
+            readonly property real _slideAway: root.sidebarWidth + root.globalMargin + (_besidePill ? PanelRegistry.inset(_scr, root.side) : 0)
             exclusiveZone: 0
             implicitWidth: screen?.width ?? 1920
             WlrLayershell.namespace: "quickshell:sidebarRight"
@@ -138,17 +169,20 @@ Scope {
                 active: contentKeeper.warm || (Config?.options?.sidebar?.keepRightSidebarLoaded ?? false)
                 WarmKeeper { id: contentKeeper; wanted: GlobalStates.sidebarRightOpen }
                 anchors {
-                    top: parent.top; right: parent.right; bottom: parent.bottom
+                    top: parent.top; bottom: parent.bottom
                     // Ignoring zones, the window covers the screen: add the insets.
                     topMargin: root.globalMargin + (sidebarRoot._besidePill ? sidebarRoot._insetTop : 0)
                     bottomMargin: root.globalMargin + (sidebarRoot._besidePill ? sidebarRoot._insetBottom : 0)
-                    rightMargin: root.globalMargin + (sidebarRoot._besidePill ? PanelRegistry.inset(sidebarRoot._scr, "right") : 0)
                 }
                 width: root.sidebarWidth - root.globalMargin * 2
+                // Placed by x, not left/right anchors: swapping anchors in place leaves both set for a
+                // moment, and the item is then stretched across the screen for good.
+                readonly property real _edgeGap: root.globalMargin + (sidebarRoot._besidePill ? PanelRegistry.inset(sidebarRoot._scr, root.side) : 0)
+                x: root.side === "left" ? _edgeGap : parent.width - width - _edgeGap
 
                 transform: Translate {
                     id: slide
-                    x: sidebarRoot.shouldShow ? 0 : sidebarRoot._slideAway // per screen (see keyboardFocus)
+                    x: sidebarRoot.shouldShow ? 0 : SidebarEdge.dir(root.side) * sidebarRoot._slideAway // per screen (see keyboardFocus)
                     Behavior on x {
                         id: slideMotion
                         enabled: !root.instantOpen
@@ -168,6 +202,10 @@ Scope {
 
     IpcHandler {
         target: "sidebarRight"
+        function status(): string {
+            const w = perScreen.instances.find(i => i.shouldShow) ?? perScreen.instances[0]
+            return JSON.stringify(w ? w.status() : {})
+        }
         function toggle(): void { GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen }
         function close(): void { GlobalStates.sidebarRightOpen = false }
         function open(): void { GlobalStates.sidebarRightOpen = true }

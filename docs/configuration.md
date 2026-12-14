@@ -143,6 +143,12 @@ so a long session doesn't keep every panel you ever opened in memory:
 - **Sidebars → Keep left / right sidebar loaded** keeps a sidebar built all
   the time, for instant opens at the cost of its memory
   (`sidebar.keepLeftSidebarLoaded`, `sidebar.keepRightSidebarLoaded`).
+- **Sidebars → Sidebar Side** picks the screen edge each sidebar opens from:
+  the AI & notifications sidebar (`sidebar.leftSide`, default `left`) and the
+  controls sidebar (`sidebar.rightSide`, default `right`). It slides in from,
+  and joins the frame on, its own edge. With both on one edge, opening one
+  closes the other; changing the side while one is open reopens it on the new
+  edge. IPC names (`sidebarLeft`, `sidebarRight`) and keybinds don't change.
 - `anos doctor` warns when the shell has piled up memory over a long session
   (Qt's JavaScript heap leaving freed blocks behind) and suggests
   `anos restart`.

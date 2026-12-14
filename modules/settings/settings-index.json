@@ -2184,6 +2184,16 @@
  },
  {
   "page": 6,
+  "card": "Sidebar Side",
+  "label": "Sidebar Side",
+  "sublabel": "AI & notifications sidebar and Controls sidebar: open each from the left or the right edge. A sidebar on the right or left; on the same edge, opening one closes the other",
+  "keys": [
+   "sidebar.leftSide",
+   "sidebar.rightSide"
+  ]
+ },
+ {
+  "page": 6,
   "card": "Left Sidebar",
   "label": "Left Sidebar",
   "sublabel": "AI Chat and Notifications panel",

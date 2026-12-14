@@ -50,4 +50,7 @@ expectCard("app tree", "Launcher style", 1);
 expectCard("card catalogue", "Launcher style", 1);
 expect("launcher face", "search.face", 3);
 expect("wheel face", "search.face", 3);
+// Which edge each sidebar opens from.
+expectCard("sidebar side", "Sidebar Side", 3);
+expectCard("sidebar on the right", "Sidebar Side", 3);
 process.exit(fail ? 1 : (console.log("settings search ok"), 0));

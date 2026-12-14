@@ -62,6 +62,41 @@ ColumnLayout {
         }
     }
 
+    // ═══ Which edge each sidebar opens from ═══
+    SettingsCard {
+        icon: "swap_horiz"
+        title: "Sidebar Side"
+        subtitle: "AI & notifications sidebar and Controls sidebar: open each from the left or the right edge. A sidebar on the right or left; on the same edge, opening one closes the other"
+        configKeys: ["sidebar.leftSide", "sidebar.rightSide"]
+
+        StyledText {
+            text: "AI & notifications sidebar opens from"
+            color: Appearance.colors.colOnLayer1
+        }
+        ChoiceRow {
+            Layout.fillWidth: true
+            model: [
+                { value: "left", label: "Left", icon: "align_horizontal_left" },
+                { value: "right", label: "Right", icon: "align_horizontal_right" }
+            ]
+            current: Config.options?.sidebar?.leftSide ?? "left"
+            onChose: v => Config.setNestedValue("sidebar.leftSide", v)
+        }
+        StyledText {
+            text: "Controls sidebar opens from"
+            color: Appearance.colors.colOnLayer1
+        }
+        ChoiceRow {
+            Layout.fillWidth: true
+            model: [
+                { value: "left", label: "Left", icon: "align_horizontal_left" },
+                { value: "right", label: "Right", icon: "align_horizontal_right" }
+            ]
+            current: Config.options?.sidebar?.rightSide ?? "right"
+            onChose: v => Config.setNestedValue("sidebar.rightSide", v)
+        }
+    }
+
     // ═══ Left Sidebar ═══
     SettingsCard {
         icon: "view_sidebar"
