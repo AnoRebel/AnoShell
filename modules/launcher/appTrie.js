@@ -9,8 +9,10 @@
 // "fi"). An app is drawn once, under its best root there.
 //
 // Ours adds the launcher's result groups (Launcher.groups): a group whose
-// prefix is typed ("tr ", ":", "pkg ") is a branch from the root, its
-// results the leaves, everything after the prefix walking inside it; any
+// prefix is typed ("tr ", ":", "pkg "), or whose keyword is ("g cats":
+// the group's `keyword`, set by Providers when a plugin's manifest keyword
+// was typed first), is a branch from the root, its results the leaves,
+// everything after the prefix or keyword walking inside it; any
 // other group with results (no prefix, or one not typed: the calculator,
 // actions, a plugin that answers any query) is a bud on the trunk, the
 // leading ones before the apps and the trailing ones after. A sum's answer
@@ -125,18 +127,24 @@ function build(apps, groups, weightOf) {
     return { root: root, byId: byId, weight: weight, count: Object.keys(byId).length, groups: _list(groups) };
 }
 
-// The group whose prefix `query` starts with (or is, untrimmed), if it has results.
+// The group with results whose prefix `query` starts with (or is, untrimmed)
+// or whose keyword was typed (Providers matched it: `keyword` is set), and
+// the branch's path: { group, path }, or null.
 function _entered(trie, query) {
     const raw = String(query ?? "").toLowerCase().replace(/^\s+/, "");
     for (const g of trie.groups) {
+        if (_list(g.results).length === 0)
+            continue;
         const p = String(g.prefix ?? "").toLowerCase();
         if (p.trim().length > 0 && (raw.startsWith(p) || raw === p.trim()))
-            return g;
+            return { group: g, path: p.trim() };
+        if (g.keyword)
+            return { group: g, path: String(g.keyword).toLowerCase() };
     }
     return null;
 }
 
-// The ids of the apps filed at or below `node`.
+// How many apps are filed at or below `node`.
 function _below(node) {
     const ids = {};
     const stack = [node];
@@ -155,9 +163,10 @@ function _below(node) {
 // offTree, group (the group branch it's in, or null), ruledOut (how many
 // apps it has left behind) }.
 function walk(trie, query) {
-    const g = _entered(trie, query);
-    if (g) {
-        const p = String(g.prefix).trim().toLowerCase();
+    const e = _entered(trie, query);
+    if (e) {
+        const g = e.group;
+        const p = e.path;
         const typed = String(query).toLowerCase().replace(/^\s+/, "");
         const node = _node(p, trie.root);
         node.path = p;

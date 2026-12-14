@@ -35,15 +35,17 @@ Item {
     property string message: ""     // a one-line note (guarded action, missing helper)
 
     // The same results by provider, for styles that show each kind apart
-    // (services/Launcher.qml): { id, label, icon, prefix, results, trailing },
-    // only those with results, leading ones in the order above, then trailing.
+    // (services/Launcher.qml): { id, label, icon, prefix, keyword, results,
+    // trailing }, only those with results, leading ones in the order above,
+    // then trailing. `keyword` is the manifest keyword typed first ("g" in
+    // "g cats", _keywordOf), "" when none was.
     readonly property var groups: {
         const colon = root.query.trim().startsWith(":")
-        const g = (id, label, icon, prefix, results, trailing) => results.length ? [{ id, label, icon, prefix, results, trailing }] : []
+        const g = (id, label, icon, prefix, results, trailing, keyword) => results.length ? [{ id, label, icon, prefix, keyword: keyword ?? "", results, trailing }] : []
         // A plugin's group takes its first result's icon (plugins have none of their own).
         const plugins = bottom => [].concat(...LauncherPlugins.active.filter(e => (e.manifest.position === "bottom") === bottom).map(e => {
             const r = root._pluginOut[e.id] ?? []
-            return g(e.id, e.name, r[0]?.icon ?? "extension", typeof e.manifest.prefix === "string" ? e.manifest.prefix : "", r, bottom)
+            return g(e.id, e.name, r[0]?.icon ?? "extension", typeof e.manifest.prefix === "string" ? e.manifest.prefix : "", r, bottom, root._keywordOf(e))
         }))
         const emoji = g("emoji", "Emoji", "mood", ":", root.emojiResults, !colon)
         return [].concat(
@@ -246,12 +248,15 @@ Item {
     }
     // manifest.keywords: words that, typed first with a space ("g cats"),
     // also activate the plugin; it gets the query whole, keyword included.
-    function _keywordFor(e) {
+    // The keyword typed (lower case), or "".
+    function _keywordOf(e) {
         const k = e.manifest.keywords
-        if (!Array.isArray(k)) return false
+        if (!Array.isArray(k)) return ""
         const sp = root.query.indexOf(" ")
-        return sp > 0 && k.includes(root.query.slice(0, sp).toLowerCase()) && root.query.slice(sp + 1).trim().length > 0
+        const w = sp > 0 ? root.query.slice(0, sp).toLowerCase() : ""
+        return w && k.includes(w) && root.query.slice(sp + 1).trim().length > 0 ? w : ""
     }
+    function _keywordFor(e) { return root._keywordOf(e) !== "" }
     function _activeFor(e) {
         const p = e.manifest.prefix
         if (root._keywordFor(e)) return true

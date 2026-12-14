@@ -22,7 +22,9 @@
 # The trie (modules/launcher/LauncherTrie.qml): "tr x" walks into the fixture group's branch (its
 # results the leaves); Backspace climbs back out; "zq" walks to the fixture app with the no-prefix
 # plugin's bud on the trunk and the other apps ruled out; ← climbs to the fork above; "2+2" is one
-# calculator leaf, chosen; "zqx" + Enter launches; the stage's actions menu opens in the trie.
+# calculator leaf, chosen, and Enter copies the answer; "tr x" + Enter runs the group's result; the
+# fixture's manifest keyword ("tk zz") summons its own branch; "zqx" + Enter launches; the stage's
+# actions menu opens in the trie.
 # Run: bash scripts/dev/test-launcher.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -294,6 +296,12 @@ stexpect '.trie.ruledOut' '0' "nothing ruled out at the root"
 type 'tr x'
 stexpect '[.trie.group, .trie.path, .trie.branches]' '["test-results","tr",["test-results"]]' "tr x walks into the fixture group's branch"
 stexpect '.trie.selected' '{"kind":"test-results","title":"Test result one: x"}' "tr x: its first result chosen"
+type -k Return
+sexpect '.open' 'false' "tr x + Enter runs the group's result (and closes)"
+sq open
+stexpect '.view' '"trie"' "reopened in the trie"
+type 'tr x'
+stexpect '.trie.group' '"test-results"' "tr x again"
 type -k BackSpace -k BackSpace
 sexpect '.query' '"tr"' "Backspace takes letters back"
 stexpect '.trie.group' '""' "Backspace climbs out of the group's branch"
@@ -310,6 +318,14 @@ type -k Escape
 type 2+2
 stexpect '.trie.selected' '{"kind":"calculator","title":"= 4"}' "2+2: the answer is a leaf, chosen"
 [[ "$(sfield '[.stage.trie.branches[] | select(. == "calculator")] | length')" == 1 ]] || fail "2+2: one calculator leaf: $(sfield .stage.trie)"
+type -k Return
+sexpect '.open' 'false' "2+2 + Enter runs the answer (and closes)"
+[[ "$(timeout 3 wl-paste -n 2>/dev/null)" == 4 ]] || fail "2+2 + Enter didn't copy 4 (clipboard: $(timeout 3 wl-paste -n 2>&1 | head -1))"
+sq open
+stexpect '.view' '"trie"' "reopened in the trie"
+type 'tk zz'
+stexpect '[.trie.group, .trie.path, .trie.branches]' '["test-results-any","tk",["test-results-any"]]' "tk zz: the manifest keyword summons the plugin's branch"
+stexpect '.trie.selected' '{"kind":"test-results-any","title":"Any result: tk zz"}' "tk zz: its result chosen"
 type -k Escape
 rm -f "$RIG/launched"
 type zqx -k Return
@@ -324,7 +340,7 @@ type -k Escape
 sexpect '[.menu, .open]' '[[],true]' "Esc closes the menu first"
 type -k Escape
 sexpect '.open' 'false' "then the stage"
-echo "ok: the trie walks into a group's branch and back, buds a no-prefix group, climbs, grows a sum's leaf, launches"
+echo "ok: the trie walks into a group's branch (by prefix or keyword) and back, buds a no-prefix group, climbs, grows a sum's leaf, runs results, launches"
 
 if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|LauncherStage\.qml|LauncherWheel\.qml|WheelItem\.qml|PlainFace\.qml|LauncherTrie\.qml|TrieNode\.qml|appTrie\.js|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then

@@ -23,8 +23,9 @@ import "appTrie.js" as AppTrie
 // ":", "pkg ") grows that group's own branch with its results as leaves; a
 // group the query already yields (the calculator, actions, a plugin with
 // no prefix) is a bud on the trunk, and a sum is a single leaf with the
-// answer. Typing off the tree leaves the last letters a dead, drooping
-// twig, with the launcher's ranked matches (Launcher.apps) grafted on.
+// answer. Typing off the app tree grafts on the launcher's ranked matches
+// (Launcher.apps); when nothing at all answers, the letters past the tree
+// are a dead, drooping twig.
 //
 // The stage (LauncherStage) owns the field, Esc, Ctrl+Tab and the darkened
 // desktop, and loads this for the style. Branches are drawn in
@@ -57,11 +58,14 @@ Item {
     readonly property var trie: Object.assign({}, appTrie, { groups: groups })
     readonly property var walked: AppTrie.walk(trie, launcher.settledQuery)
     readonly property string typed: walked.typed
-    readonly property int matched: walked.matched
+    // The letters drawn alive: all of them when something answers a query off
+    // the app tree (a sum, a plugin, the ranked search), else those on it.
+    readonly property int matched: walked.offTree && !dead ? typed.length : walked.matched
 
     // What's below where the query stands (AppTrie.view).
     property var tree: null
-    readonly property bool dead: walked.offTree
+    // Off the tree and nothing at all answers: the dead, drooping twig.
+    property bool dead: false
     // The rows' keys, top to bottom, and the chosen one.
     property var rows: []
     property string selKey: ""
@@ -70,7 +74,7 @@ Item {
     property var parentOf: ({})
     // Group buds opened with Enter (whether they fit or not), for this query.
     property var opened: ({})
-    onTypedChanged: if (Object.keys(opened).length > 0) opened = {}
+    property string _openedFor: ""
 
     readonly property var selApp: selKey.length > 1 && (selKey[0] === "L" || selKey[0] === "F") ? trie.byId[selKey.slice(1)] ?? null : null
     readonly property var selResult: selKey[0] === "R" ? byKey[selKey]?.result ?? null : null
@@ -119,12 +123,16 @@ Item {
 
     onWalkedChanged: rebuild()
     onHeightChanged: rebuild()
-    onOpenedChanged: rebuild()
 
     function rebuild() {
         if (!appTrie || height <= 0)
             return;
+        if (_openedFor !== walked.typed) {
+            opened = {};
+            _openedFor = walked.typed;
+        }
         tree = AppTrie.view(trie, walked, budget, launcher.apps.slice(0, 12), opened);
+        dead = walked.offTree && tree.top.length === 0;
         relayout(true);
     }
 
@@ -179,7 +187,7 @@ Item {
         return {
             nkey: n.key, kind: n.kind, path: n.path, label: n.label, depth: n.depth,
             nx: n.x, ny: n.y, px: n.px, py: n.py,
-            wn: dead ? 0.3 : Math.min(1, n.w / Math.max(1, tree.total)),
+            wn: tree.grafted ? 0.3 : Math.min(1, n.w / Math.max(1, tree.total)),
             lit: n.lit, sel: n.sel,
             appId: n.kind === "leaf" && n.ids.length === 1 ? n.ids[0] : "",
             count: g && !d.result ? g.results.length : n.ids.length,
@@ -248,6 +256,7 @@ Item {
         const o = Object.assign({}, opened);
         o[k] = true;
         opened = o;
+        rebuild();
         // Onto its first result.
         const first = Object.keys(parentOf).find(c => parentOf[c] === k);
         if (first) {
@@ -261,7 +270,7 @@ Item {
         launcher.settle();
         if (selKey[0] === "B")
             return openBud(selKey);
-        if (dead) {
+        if (tree?.grafted) {
             if (selApp)
                 setQuery(AppTrie.keyOf(selApp.name));
             return;
@@ -281,8 +290,8 @@ Item {
             return;
         if (walked.group)
             setQuery("");
-        else if (dead)
-            setQuery(typed.slice(0, matched));
+        else if (walked.offTree)
+            setQuery(typed.slice(0, walked.matched));
         else
             setQuery(AppTrie.forkAbove(walked.node).path);
     }
@@ -310,7 +319,7 @@ Item {
 
     // The stage hands on the keys it doesn't keep (Esc, Ctrl+Tab); true when
     // taken. Backspace is the field's: a letter back is a step up the tree.
-    readonly property string hints: "type to walk the branches    ↑ ↓  choose    ⇥ →  on to the fork    ←  back a fork    ↵  open" + (actions.length > 0 ? "    ⇧⇥  actions" : "") + "    esc  close"
+    readonly property string hints: "⌫  a letter back    ←  back a fork    ⇥ →  on to the fork    ↑ ↓  choose    ↵  open" + (actions.length > 0 ? "    ⇧⇥  actions" : "") + "    esc  clear, close"
     function key(event) {
         switch (event.key) {
         case Qt.Key_Down:
@@ -359,7 +368,16 @@ Item {
     MouseArea {
         anchors.fill: parent
         onClicked: root.stage.close()
-        onWheel: wheel => root.moveSel(wheel.angleDelta.y > 0 ? -1 : 1)
+        // A row per notch (120 units); a touchpad's small steps add up.
+        property real spun: 0
+        onWheel: wheel => {
+            spun -= wheel.angleDelta.y / 120;
+            const whole = spun > 0 ? Math.floor(spun) : Math.ceil(spun);
+            if (whole !== 0) {
+                spun -= whole;
+                root.moveSel(whole);
+            }
+        }
     }
 
     Item {

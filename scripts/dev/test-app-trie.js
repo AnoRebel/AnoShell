@@ -49,7 +49,15 @@ const trv = T.view(tt, trw, 40, [])
 a(trv.top.length === 2 && trv.top.every(d => d.kind === 'leaf' && d.result), `its results are its leaves: ${keys(trv.top)}`)
 a(trv.top[0].result.title === 'Test result one: x' && trv.best === trv.top[0].key, 'the first result is chosen')
 a(T.walk(tt, 'TR x').group?.id === 'test-results', 'case does not matter')
-a(!T.walk(trie, 'tr x').group, 'no group without its results')
+a(!T.walk(T.build(apps, [Object.assign({}, tr, { results: [] })], () => 1), 'tr x').group, 'no group without its results')
+
+// A group summoned by a keyword (Providers sets `keyword` when a plugin's manifest keyword is typed first).
+const web = { id: 'websearch', label: 'Web', icon: 'travel_explore', prefix: '', keyword: 'g', trailing: false, results: [{ title: 'Search for cats' }] }
+const tk = T.build(apps, [web], () => 1)
+const gw = T.walk(tk, 'g cats')
+a(gw.group?.id === 'websearch' && gw.path === 'g' && !gw.offTree, `"g cats" walks into the keyword's branch: ${gw.path} ${gw.group?.id}`)
+a(T.view(tk, gw, 40, []).top.map(d => d.result?.title).join() === 'Search for cats', 'its results are its leaves')
+a(!T.walk(T.build(apps, [Object.assign({}, web, { keyword: '' })], () => 1), 'g cats').group, 'no keyword typed: no branch')
 
 // No prefix (or one not typed): a bud on the trunk, leading before the apps, trailing after.
 const any = { id: 'test-results-any', label: 'Any', icon: 'science', prefix: '', trailing: true, results: [{ title: 'Any one' }, { title: 'Any two' }] }

@@ -20,7 +20,8 @@ import "../modules/launcher/rank.js" as Rank
  *   apps                  ranked for settledQuery (modules/launcher/rank.js),
  *                         or the home list (recents, most-used, A–Z) when empty
  *   liveApps              the same for query, on every key (the list style)
- *   groups                { id, label, icon, prefix, results, trailing }
+ *   groups                { id, label, icon, prefix, keyword, results, trailing }
+ *                         (keyword: a plugin's manifest keyword typed first, or "")
  *
  * IPC `launcher`: style <id>, status (JSON), and for tests query <text>,
  * launch <app id>.
@@ -112,7 +113,7 @@ Singleton {
             return JSON.stringify({
                 open: GlobalStates.searchOpen, style: root.style, face: root.face, branchStyle: root.branchStyle,
                 query: root.query, apps: root.apps.length, groups: root.groups.length,
-                groupList: root.groups.map(g => ({ id: g.id, prefix: g.prefix, results: g.results.length, trailing: g.trailing }))
+                groupList: root.groups.map(g => ({ id: g.id, prefix: g.prefix, keyword: g.keyword, results: g.results.length, trailing: g.trailing }))
             })
         }
         // For tests: type a query (settled at once), launch an app by id.
