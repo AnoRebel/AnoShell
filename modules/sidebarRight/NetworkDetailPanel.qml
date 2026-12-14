@@ -19,6 +19,8 @@ import "."
  */
 Rectangle {
     id: root
+    // Shown in an open sidebar (set by the sidebar panel host; either sidebar can hold it).
+    property bool sidebarShown: GlobalStates.sidebarRightOpen
 
     readonly property bool showBandwidth: Config.options?.network?.usage?.enable ?? false
     readonly property bool showVpn: (Config.options?.vpn?.enable ?? true)
@@ -216,7 +218,7 @@ Rectangle {
             visible: active
             // Fast polling only while the sidebar is actually open (it stays
             // loaded but hidden when closed, which doesn't change `visible`).
-            readonly property bool watching: active && GlobalStates.sidebarRightOpen
+            readonly property bool watching: active && root.sidebarShown
             onWatchingChanged: VPN.watch(watching)
             Component.onCompleted: if (watching) VPN.watch(true)
             Component.onDestruction: if (watching) VPN.watch(false)

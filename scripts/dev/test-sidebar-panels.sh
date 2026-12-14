@@ -252,4 +252,60 @@ q sidebarRight close >/dev/null
 cfg set sidebar.leftSide '"left"' >/dev/null
 stop_shell
 
+# ── 4. Resizing ──
+start_shell '{"onboarding":{"seen":true},"background":{"hooks":[]},"sidebar":{"instantOpen":true}}'
+until_ok "migrated" bash -c "jq -e '.sidebar.panels.known | length > 0' '$CFG'"
+q sidebarRight arrange >/dev/null
+until_ok "arranging" lj right '.editing and .widthHandle != null and (.loaded | length) > 3'
+sleep 1
+serials() { jl right '[.loaded[] | [.id, .serial]]'; }
+s0=$(serials)
+# slow_frames <t0> <t1>: frames that took over 50 ms between the two marks, and the slowest
+slow_frames() { awk -v a="$1" -v b="$2" '$1 > a && $1 < b && /frame rendered in/ { match($0, /frame rendered in [0-9]+/); v = substr($0, RSTART + 18, RLENGTH - 18) + 0; n++; if (v > 50) s++; if (v > m) m = v } END { printf "%d %d %d\n", s + 0, n + 0, m + 0 }' "$RIG/qs.log"; }
+# The width handle on the controls sidebar's inner (left) edge: 460 -> 580, live while held.
+read -r wx wy < <(ctr right '.widthHandle')
+n0=$(grep -c 'sidebar.rightWidth\|\[sidebar\]' "$RIG/qs.log" || true)
+t0=$EPOCHREALTIME
+pm move "$wx" "$wy"; sleep 0.15; pm down
+for i in $(seq 1 24); do pm move $((wx - i * 5)) "$wy"; sleep 0.03; done
+lj right '.width > 540 and .widthClass == "wide"' >/dev/null || fail "the width doesn't follow the handle while held ($(jl right '[.width, .widthClass]'))"
+[[ "$(jq -r '.sidebar.rightWidth // 460' "$CFG")" == 460 ]] || fail "the width was written before the release"
+pm up; t1=$EPOCHREALTIME; sleep 0.8
+until_ok "rightWidth written" bash -c "jq -e '.sidebar.rightWidth >= 570 and .sidebar.rightWidth <= 590' '$CFG'"
+[[ "$(serials)" == "$s0" ]] || fail "resizing re-created panels: $s0 -> $(serials)"
+read -r slow nfr worst < <(slow_frames "$t0" "$t1")
+(( nfr > 5 )) || fail "too few frames while resizing ($nfr): not live?"
+(( slow <= 2 )) || fail "$slow of $nfr frames over 50 ms while resizing (slowest $worst ms)"
+echo "ok: the width handle resizes live ($nfr frames, $slow over 50 ms, slowest $worst ms), wide class, panels kept, written on release"
+shot resize-wide
+# Narrow, past the minimum: clamped to 320, compact.
+read -r wx wy < <(ctr right '.widthHandle')
+drag "$wx" "$wy" $((wx + 400)) "$wy"
+until_ok "clamped to 320" bash -c "jq -e '.sidebar.rightWidth == 320' '$CFG'"
+until_ok "compact class" lj right '.width < 380 and .widthClass == "compact"'
+[[ "$(serials)" == "$s0" ]] || fail "narrowing re-created panels"
+echo "ok: narrowing clamps at 320 and switches to the compact layouts"
+shot resize-compact
+read -r wx wy < <(ctr right '.widthHandle')
+drag "$wx" "$wy" $((wx - 140)) "$wy"
+until_ok "back to regular" lj right '.widthClass == "regular"'
+pan0=$(jq -c .sidebar.panels "$CFG")
+# A panel's bottom handle: quick toggles taller, then past its minimum.
+read -r hx hy < <(ctr right '.loaded[] | select(.id == "quickToggles") | .size')
+h0=$(jl right '.loaded[] | select(.id == "quickToggles") | .rect[3]')
+drag "$hx" "$hy" "$hx" $((hy + 60))
+until_ok "quickToggles height written" bash -c "jq -e '.sidebar.panelSizes.quickToggles >= $((h0 + 50)) and .sidebar.panelSizes.quickToggles <= $((h0 + 70))' '$CFG'"
+until_ok "quickToggles shown at its new height" lj right ".loaded[] | select(.id == \"quickToggles\") | .rect[3] >= $((h0 + 50))"
+read -r hx hy < <(ctr right '.loaded[] | select(.id == "quickToggles") | .size')
+drag "$hx" "$hy" "$hx" $((hy - 400))
+until_ok "quickToggles clamped to 60" bash -c "jq -e '.sidebar.panelSizes.quickToggles == 60' '$CFG'"
+[[ "$(jq -c .sidebar.panels "$CFG")" == "$pan0" ]] || fail "resizing a panel changed the layout"
+[[ "$(serials)" == "$s0" ]] || fail "a panel resize re-created panels"
+# A stored size out of range is clamped when shown.
+cfg set sidebar.panelSizes '{"quickToggles":60,"calendar":5000}' >/dev/null
+until_ok "calendar clamped to 420" lj right '.loaded[] | select(.id == "calendar") | .rect[3] == 420'
+echo "ok: a panel's bottom handle sets its height within its limits; a stored size out of range is clamped"
+q sidebarRight close >/dev/null; q sidebarLeft close >/dev/null
+stop_shell
+
 echo PASS

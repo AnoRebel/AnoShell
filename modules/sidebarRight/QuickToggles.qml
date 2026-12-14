@@ -19,6 +19,8 @@ Rectangle {
     property bool bluetoothExpanded: false
     property bool easyEffectsExpanded: false
 
+    // compact | regular | wide (the sidebar's width): 2, 3 or 4 toggles to a row.
+    property string widthClass: "regular"
     implicitHeight: contentCol.implicitHeight + 16
     radius: Appearance?.rounding.normal ?? 12
     color: Appearance?.colors.colLayer1 ?? "#E5E1EC"
@@ -31,7 +33,7 @@ Rectangle {
     GridLayout {
         id: toggleGrid
         Layout.fillWidth: true
-        columns: 3; columnSpacing: 6; rowSpacing: 6
+        columns: root.widthClass === "compact" ? 2 : root.widthClass === "wide" ? 4 : 3; columnSpacing: 6; rowSpacing: 6
 
         // WiFi — tap toggles, chevron opens the network detail panel (pick a
         // network). Toggling here just turns the radio on/off.

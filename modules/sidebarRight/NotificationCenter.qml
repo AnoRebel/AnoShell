@@ -13,6 +13,8 @@ import "."
  */
 Rectangle {
     id: root
+    // compact | regular | wide (the sidebar's width): compact drops the count.
+    property string widthClass: "regular"
     implicitHeight: notifCol.implicitHeight + 20
     radius: Appearance?.rounding.normal ?? 12
     color: Appearance?.colors.colLayer1 ?? "#E5E1EC"
@@ -31,6 +33,7 @@ Rectangle {
                 Layout.fillWidth: true
             }
             StyledText {
+                visible: root.widthClass !== "compact"
                 text: `${Notifications.list.length}`
                 font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
                 opacity: 0.5

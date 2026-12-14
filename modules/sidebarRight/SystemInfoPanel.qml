@@ -14,7 +14,11 @@ import "../systemMonitor"
 Rectangle {
     id: root
     // ResourceUsage polls only while a visible consumer holds a lease.
-    ServiceLease { service: ResourceUsage; name: "sidebarSystemInfo"; active: GlobalStates.sidebarRightOpen }
+    // Shown in an open sidebar (set by the sidebar panel host; either sidebar can hold it).
+    property bool sidebarShown: GlobalStates.sidebarRightOpen
+    // compact | regular | wide (the sidebar's width): compact puts the gauges two to a row.
+    property string widthClass: "regular"
+    ServiceLease { service: ResourceUsage; name: "sidebarSystemInfo"; active: root.sidebarShown }
 
     implicitHeight: infoCol.implicitHeight + 20
     radius: Appearance?.rounding.normal ?? 12
@@ -50,16 +54,18 @@ Rectangle {
     readonly property string style: Config.options?.sidebar?.right?.systemInfo?.style ?? "gauges"
     Component { id: graphsStyle; GraphsStyle {} }
     Component { id: ringsStyle; RingsStyle {} }
-    Component { id: bubbleStyle; BubbleStyle { live: GlobalStates.sidebarRightOpen } }
+    Component { id: bubbleStyle; BubbleStyle { live: root.sidebarShown } }
     Component {
         id: gaugesStyle
         ColumnLayout {
             spacing: 10
             // CPU + RAM + Swap + Battery gauges — each claims an equal share of the
             // row (fillWidth + equal preferredWidth) and centres its content.
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                columns: root.widthClass === "compact" ? 2 : 5
+                columnSpacing: 8
+                rowSpacing: 8
 
                 // CPU
                 GaugeItem {

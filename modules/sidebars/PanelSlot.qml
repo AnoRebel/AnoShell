@@ -64,6 +64,9 @@ Item {
                 serial = Arrange.nextSerial()
                 if ("brightnessMonitor" in item) item.brightnessMonitor = Qt.binding(() => slot.ph.brightnessMonitor)
                 if ("widthClass" in item) item.widthClass = Qt.binding(() => slot.ph.widthClass)
+                // Live data only while the sidebar holding it is shown (either sidebar may).
+                if ("sidebarShown" in item) item.sidebarShown = Qt.binding(() => slot.ph.shown)
+                if (slot.pid === "screenTime") item.live = Qt.binding(() => slot.ph.shown)
             }
         }
     }
@@ -86,7 +89,7 @@ Item {
         border.width: 1
         border.color: Appearance?.colors.colPrimary ?? "#65558F"
         // The panel underneath doesn't take clicks while arranging.
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: w => w.accepted = false }
+        MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onWheel: w => w.accepted = false }
 
         Rectangle {
             id: bar
