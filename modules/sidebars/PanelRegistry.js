@@ -1,0 +1,35 @@
+.pragma library
+// The sidebar panels: id -> what to load and how tall it may be. `url` is relative to this
+// folder; `gate` is a config path (or "player") that must be on for the panel to load (it is
+// still shown as a placeholder in edit mode); `fill` panels share the column's leftover space;
+// `minH`/`maxH` bound the height set with a panel's bottom handle (no handle when not resizable).
+// Names and icons come from panelModel.js.
+
+var DEFS = {
+    ai:            { url: "../sidebarLeft/AiChat.qml", fill: true, minH: 240, maxH: 2000 },
+    translator:    { url: "../sidebarLeft/Translator.qml", fill: true, minH: 200, maxH: 2000 },
+    notifications: { url: "../sidebarRight/NotificationCenter.qml", minH: 120, maxH: 800 },
+    media:         { url: "../sidebarRight/CompactMediaPlayer.qml", gate: "player", minH: 80, maxH: 400 },
+    systemButtons: { url: "SystemButtonsPanel.qml", resizable: false },
+    quickSliders:  { url: "../sidebarRight/QuickSliders.qml", resizable: false },
+    quickToggles:  { url: "../sidebarRight/QuickToggles.qml", minH: 60, maxH: 600 },
+    networkDetail: { url: "../sidebarRight/NetworkDetailPanel.qml", minH: 80, maxH: 700 },
+    calendar:      { url: "CalendarPanel.qml", minH: 160, maxH: 420 },
+    systemInfo:    { url: "../sidebarRight/SystemInfoPanel.qml", minH: 80, maxH: 480 },
+    screenTime:    { url: "../sidebarRight/ScreenTimeCard.qml", gate: "screenTime.enable", minH: 80, maxH: 600 },
+    pomodoro:      { url: "../sidebarRight/PomodoroCard.qml", gate: "pomodoro.enable", resizable: false },
+    todo:          { url: "../sidebarRight/TodoCard.qml", gate: "todo.enable", minH: 120, maxH: 800 },
+    notepad:       { url: "../sidebarRight/NotepadCard.qml", gate: "notepad.enable", minH: 120, maxH: 800 }
+}
+
+function def(id) { return DEFS[id] || null }
+function resizable(id) { var d = DEFS[id]; return !!d && d.resizable !== false }
+// { id: { min, max } } for panelModel.clampSizes.
+function limits() {
+    var out = {}
+    Object.keys(DEFS).forEach(function (id) { if (resizable(id)) out[id] = { min: DEFS[id].minH, max: DEFS[id].maxH } })
+    return out
+}
+// compact < 380 <= regular <= 520 < wide
+function widthClass(w) { return w < 380 ? "compact" : w > 520 ? "wide" : "regular" }
+function clampWidth(w) { var n = Number(w); return Math.max(320, Math.min(640, isFinite(n) && n > 0 ? n : 460)) }

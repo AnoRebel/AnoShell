@@ -1,0 +1,8 @@
+module qs.modules.sidebars
+singleton Arrange 1.0 Arrange.qml
+PanelHost 1.0 PanelHost.qml
+PanelSlot 1.0 PanelSlot.qml
+ArrangeOverlay 1.0 ArrangeOverlay.qml
+ArrangeGhost 1.0 ArrangeGhost.qml
+SystemButtonsPanel 1.0 SystemButtonsPanel.qml
+CalendarPanel 1.0 CalendarPanel.qml

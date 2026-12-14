@@ -7,6 +7,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 import qs.modules.sidebarLeft
+import qs.modules.sidebars
 import "."
 import "../common/SidebarEdge.js" as SidebarEdge
 /**
@@ -15,7 +16,8 @@ import "../common/SidebarEdge.js" as SidebarEdge
  */
 Scope {
     id: root
-    property int sidebarWidth: Appearance?.sizes.sidebarWidth ?? 420
+    // sidebar.leftWidth (320-640), live while its edge is dragged in edit mode.
+    readonly property int sidebarWidth: Arrange.widthOf("left")
     readonly property bool instantOpen: Config.options?.sidebar?.instantOpen ?? false
     readonly property real globalMargin: Config.options?.appearance?.bezel ?? 0
 
@@ -88,8 +90,16 @@ Scope {
             // Unmapped for a moment (a real unmap, not a same-turn flip), then mapped above the frame.
             Timer { id: _remap; interval: 30; onTriggered: { sidebarRoot._mapped = true; sidebarRoot._mappedGen = GlobalStates.frameGeneration } }
             Component.onCompleted: if (shouldShow) _ensureMapped()
-            mask: parked ? noInput : null
+            // Arranging, only the body takes input, so both sidebars can be used at once.
+            mask: parked ? noInput : (Arrange.editing ? bodyOnly : null)
             Region { id: noInput; item: null } // an empty input region: clicks pass through
+            Region { id: bodyOnly; item: contentLoader }
+            // This window's top-left on the screen, for drags between the two sidebars. Both
+            // windows cover the screen alike unless one ignores the zones (beside the pill).
+            // ponytail: zones only known in connected mode; floating, both windows share an origin, so 0 is consistent.
+            readonly property real originX: _besidePill || !PanelRegistry.enabled ? 0 : PanelRegistry.inset(_scr, "left")
+            readonly property real originY: _besidePill || !PanelRegistry.enabled ? 0 : PanelRegistry.inset(_scr, "top")
+            function layout() { return contentLoader.item ? contentLoader.item.host.dump() : {} }
 
             Connections {
                 target: GlobalStates
@@ -205,9 +215,21 @@ Scope {
                 }
 
                 focus: sidebarRoot.shouldShow
-                Keys.onPressed: event => { if (event.key === Qt.Key_Escape) sidebarRoot.hide() }
+                Keys.onPressed: event => { if (event.key === Qt.Key_Escape) { if (Arrange.editing) Arrange.editing = false; else sidebarRoot.hide() } }
 
-                sourceComponent: SidebarLeftContent {}
+                sourceComponent: SidebarLeftContent {
+                    edge: root.side
+                    screenName: sidebarRoot._scr
+                    shown: sidebarRoot.shouldShow
+                    originX: sidebarRoot.originX
+                    originY: sidebarRoot.originY
+                }
+            }
+
+            ArrangeGhost {
+                originX: sidebarRoot.originX; originY: sidebarRoot.originY
+                mine: Arrange.dragScreen === sidebarRoot._scr && (Arrange.dragFrom === "left"
+                    || (sidebarRoot.shouldShow && contentLoader.item?.host.targetAt(Arrange.px, Arrange.py) !== null))
             }
         }
     }
@@ -222,5 +244,17 @@ Scope {
         function toggle(): void { GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen }
         function close(): void { root._reopen = false; GlobalStates.sidebarLeftOpen = false }
         function open(): void { GlobalStates.sidebarLeftOpen = true }
+        // Edit mode: this sidebar opens, and the other too unless it shares this one's edge.
+        function arrange(): void {
+            Arrange.editing = true
+            GlobalStates.sidebarLeftOpen = true
+            if (SidebarEdge.norm(Config.options?.sidebar?.rightSide, "right") !== root.wantSide) GlobalStates.sidebarRightOpen = true
+        }
+        // The shown copy's panels, as JSON (rig tests): tabs, loaded panels with load serials, rects.
+        function layout(): string {
+            let w = null
+            for (const i of perScreen.instances) if (!w || i.shouldShow) w = i
+            return JSON.stringify(w ? w.layout() : {})
+        }
     }
 }

@@ -15,8 +15,8 @@ once(t, 'tidy')
 eq(tabs(t), { l: ['ai'], r: ['media'] }, 'dupes/unknown/empty dropped')
 eq([t.left.active, t.right.active], [0, 0], 'active clamped')
 eq(t.right.tabs[0].name, 'Media', 'blank name falls back to the first panel')
-a(t.shelf[0] === 'todo' && t.shelf.length === 11, 'kept shelf order, unknown and unplaced ids land on the shelf')
-eq(P.tidy(null).shelf.length, 13, 'null model: everything on the shelf')
+a(t.shelf[0] === 'todo' && t.shelf.length === 12, 'kept shelf order, unknown and unplaced ids land on the shelf')
+eq(P.tidy(null).shelf.length, P.PANEL_IDS.length, 'null model: everything on the shelf')
 a(P.tidy({ left: { tabs: [] }, right: { tabs: [] }, shelf: [], known: ['ai'] }, ['ai', 'newOne']).shelf.includes('newOne'), 'id not in known goes to the shelf')
 const nw = P.tidy({ left: { tabs: [{ name: 'x', panels: ['ai', 'newOne'] }], active: 0 }, right: { tabs: [], active: 0 }, shelf: [], known: ['ai'] }, ['ai', 'newOne'])
 eq([nw.left.tabs[0].panels, nw.shelf], [['ai'], ['newOne']], 'an unseen id found in a tab goes to the shelf')
@@ -27,10 +27,10 @@ eq(P.tidy({ left: { tabs: [{ name: 'x', panels: { length: 1, 0: 'ai' } }] } }).l
 const d = P.migrate(undefined, {})
 once(d, 'default'); a(P.isMigrated(d) && !P.isMigrated({ known: [] }), 'isMigrated')
 eq(tabs(d), { l: ['ai', 'translator'], r: ['systemButtons+quickSliders+quickToggles+networkDetail+media+notifications+calendar+systemInfo'] }, 'defaults')
-eq(d.shelf, ['screenTime', 'pomodoro', 'todo'], 'defaults: features off sit on the shelf')
+eq(d.shelf, ['screenTime', 'pomodoro', 'todo', 'notepad'], 'defaults: features off sit on the shelf')
 const c = P.migrate(['calendar', 'quickToggles', 'media', 'notifications'], {})
 once(c, 'custom'); eq(tabs(c).r, ['calendar+quickToggles+media+notifications'], 'custom order kept')
-eq(c.shelf, ['systemButtons', 'quickSliders', 'networkDetail', 'systemInfo', 'screenTime', 'pomodoro', 'todo'].sort((x, y) => P.PANEL_IDS.indexOf(x) - P.PANEL_IDS.indexOf(y)), 'unlisted on the shelf')
+eq(c.shelf, ['systemButtons', 'quickSliders', 'networkDetail', 'systemInfo', 'screenTime', 'pomodoro', 'todo', 'notepad'].sort((x, y) => P.PANEL_IDS.indexOf(x) - P.PANEL_IDS.indexOf(y)), 'unlisted on the shelf')
 const n = P.migrate(['systemButtons', 'calendar', 'media'], {})
 once(n, 'notifications off'); eq(tabs(n), { l: ['ai', 'translator', 'notifications'], r: ['systemButtons+calendar+media'] }, 'notifications moves to a left tab')
 eq(n.left.tabs[2].name, 'Notifications', 'named Notifications')
@@ -68,7 +68,7 @@ m = P.setTabIcon(base, 'right', 0, 'star'); eq(m.right.tabs[0].icon, 'star', 'se
 // a long random walk never loses or doubles a panel
 let w = base, seed = 7; const rnd = k => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % k
 for (let i = 0; i < 400; i++) {
-    const id = P.PANEL_IDS[rnd(13)], side = ['left', 'right'][rnd(2)], nt = w[side].tabs.length
+    const id = P.PANEL_IDS[rnd(P.PANEL_IDS.length)], side = ['left', 'right'][rnd(2)], nt = w[side].tabs.length
     const r = [() => P.movePanel(w, id, side, rnd(nt + 1), rnd(6) - 1), () => P.newTab(w, id, side, rnd(nt + 2) - 1), () => P.leaveOut(w, id),
         () => P.removeTab(w, side, rnd(nt + 1)), () => P.moveTab(w, side, rnd(nt + 1), rnd(nt + 1))][rnd(5)]()
     if (r) { w = r; once(w, 'walk ' + i) }

@@ -6,17 +6,17 @@
 // reimplemented for two sides, a shelf, and no per-tab cap.
 
 var PANEL_IDS = ["ai", "notifications", "media", "translator", "systemButtons", "quickSliders",
-    "quickToggles", "networkDetail", "calendar", "systemInfo", "screenTime", "pomodoro", "todo"]
+    "quickToggles", "networkDetail", "calendar", "systemInfo", "screenTime", "pomodoro", "todo", "notepad"]
 var SIDES = ["left", "right"]
 var DEFAULT_RIGHT = ["systemButtons", "quickSliders", "quickToggles", "networkDetail", "media",
     "notifications", "calendar", "systemInfo"]
-var FEATURE_PANELS = ["screenTime", "pomodoro", "todo"]
+var FEATURE_PANELS = ["screenTime", "pomodoro", "todo", "notepad"]
 var NAMES = { ai: "AI", notifications: "Notifications", media: "Media", translator: "Translator",
     systemButtons: "Controls", quickSliders: "Controls", quickToggles: "Controls", networkDetail: "Controls",
-    calendar: "Calendar", systemInfo: "System", screenTime: "Screen time", pomodoro: "Pomodoro", todo: "To-do" }
+    calendar: "Calendar", systemInfo: "System", screenTime: "Screen time", pomodoro: "Pomodoro", todo: "To-do", notepad: "Notepad" }
 var ICONS = { ai: "smart_toy", notifications: "notifications", media: "music_note", translator: "translate",
     systemButtons: "tune", quickSliders: "tune", quickToggles: "tune", networkDetail: "tune",
-    calendar: "calendar_month", systemInfo: "monitor_heart", screenTime: "hourglass_top", pomodoro: "timer", todo: "checklist" }
+    calendar: "calendar_month", systemInfo: "monitor_heart", screenTime: "hourglass_top", pomodoro: "timer", todo: "checklist", notepad: "edit_note" }
 
 // Config lists read back from QML can be array-like, not arrays.
 function list(v) {
@@ -138,7 +138,7 @@ function setTabIcon(model, side, i, icon) {
 }
 
 // An existing user's sidebars -> a model. `enabledWidgets` is sidebar.right.enabledWidgets
-// (undefined = the defaults); `features` is { screenTime, pomodoro, todo } booleans.
+// (undefined = the defaults); `features` is { screenTime, pomodoro, todo, notepad } booleans.
 // Listed widgets in order become the right tab, enabled features follow; unlisted go to the shelf,
 // except notifications/media, which move to left tabs when the user had them off on the right.
 function migrate(enabledWidgets, features) {
