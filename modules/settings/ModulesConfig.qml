@@ -723,6 +723,8 @@ ColumnLayout {
         configKeys: ["search.style", "search.face", "search.branchStyle"]
 
         readonly property string style: Config.options?.search?.style ?? "list"
+        // The faces are read only once something shows them (LauncherFaces).
+        Component.onCompleted: LauncherFaces.use()
 
         ConfigRow {
             label: "Style"
@@ -762,14 +764,14 @@ ColumnLayout {
             label: "Wheel face"
             configKey: "search.face"
             visible: launcherStyleCard.style === "wheel"
-            sublabel: LauncherFaces.problem
-                ? `"${LauncherFaces.selected}" doesn't load (${LauncherFaces.problem}): the plain face is used`
-                : "What the wheel is drawn as. More in Settings → Atelier → Launcher faces"
+            // The plain text first on one line: settings-index.py reads it from there.
+            sublabel: !LauncherFaces.problem ? "What the wheel is drawn as. More in Settings → Atelier → Launcher faces"
+                : `"${LauncherFaces.selected}" doesn't load (${LauncherFaces.problem}): the plain face is used`
             ChoiceRow {
                 // 18 faces: wrap them into lines beside the label (a Flow's implicit width is one
                 // long row, which squeezed the label to a word per line).
                 Layout.maximumWidth: Math.max(240, parent.width * 0.62)
-                model: [{ value: "", label: "Plain", icon: "radio_button_unchecked" }].concat(LauncherFaces.list.map(e => ({ value: e.id, label: e.name, icon: "style", enabled: LauncherFaces.registry.usable(e.id) })))
+                model: [{ value: "", label: "Plain", icon: "radio_button_unchecked" }].concat(LauncherFaces.list.map(e => ({ value: e.id, label: e.name, icon: "style", enabled: LauncherFaces.usable(e.id) })))
                 current: LauncherFaces.selected
                 onChose: value => Config.setNestedValue("search.face", value)
             }

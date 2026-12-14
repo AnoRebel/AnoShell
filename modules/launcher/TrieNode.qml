@@ -424,6 +424,7 @@ Item {
         // The icon and name open it; a right-click on an app opens its actions menu.
         MouseArea {
             id: fruitMouse
+            objectName: node.isApp ? "app:" + node.appId : "" // for tests (`search pointOf`)
             width: iconBox.width + 12 + Math.min(column.width, 320)
             height: fruit.iconSize
             hoverEnabled: true

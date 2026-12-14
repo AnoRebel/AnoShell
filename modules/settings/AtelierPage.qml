@@ -140,7 +140,7 @@ ColumnLayout {
             else if (sel.source !== "catalog") root.selected = Atelier.catalog.find(x => x.type === sel.type && x.id === sel.id) ? Object.assign({ source: "catalog" }, Atelier.catalog.find(x => x.type === sel.type && x.id === sel.id)) : null
         }
     }
-    Component.onCompleted: { if (_checkPieces) Pieces.hold(true); Atelier.list(); if (Atelier.catalogs.length === 0 && (Config.options?.atelier?.catalogs ?? []).length) Atelier.refresh() }
+    Component.onCompleted: { if (_checkPieces) Pieces.hold(true); LauncherFaces.use(); Atelier.list(); if (Atelier.catalogs.length === 0 && (Config.options?.atelier?.catalogs ?? []).length) Atelier.refresh() }
 
     SettingsPageHeader {
         title: "Atelier"

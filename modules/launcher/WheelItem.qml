@@ -33,6 +33,8 @@ Item {
         && (index === 0 || String(dial.results[index - 1].name[0] ?? "").toUpperCase() !== initial)
 
     visible: away < 96
+    // For tests (`search pointOf`): where a right-click on this app lands.
+    objectName: isApp ? "app:" + modelData.id : ""
     x: dial.cx + dial.track * Math.cos(rad) - size / 2
     y: dial.cy + dial.track * Math.sin(rad) - size / 2
     width: size

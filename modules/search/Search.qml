@@ -133,9 +133,25 @@ Scope {
                 open: GlobalStates.searchOpen, window: searchWindow.visible, query: Launcher.query,
                 selected: root.itemAt(root.selectedIndex), total: root.totalCount,
                 menu: stage.wanted ? stage.menuEntries() : appMenu.visible ? appMenu.entries.map(e => e.name) : [],
+                // The open actions menu: its app, place and size, the window's size (null when closed).
+                menuBox: stage.wanted ? stage.menuBox() : appMenu.box(),
                 veiled: GlobalStates.shellVeiled,
                 stage: stage.status()
             })
+        }
+        /// For tests: the middle of app <id> as shown in the open style, in the window's (= the
+        /// output's) pixels, "x y"; "" when it isn't shown. A real right-click goes there.
+        function pointOf(id: string): string {
+            const found = (it, name) => {
+                if (!it || !it.visible) return null
+                if (it.objectName === name) return it
+                for (const c of it.children) { const f = found(c, name); if (f) return f }
+                return null
+            }
+            const it = found(stage.wanted ? stage.window?.contentItem : searchWindow.contentItem, "app:" + id)
+            if (!it) return ""
+            const p = it.mapToItem(null, it.width / 2, it.height / 2)
+            return `${Math.round(p.x)} ${Math.round(p.y)}`
         }
         /// For tests: the actions menu of an app, as a right-click on it opens it.
         function actions(id: string): string {
@@ -172,6 +188,8 @@ Scope {
                 if (appMenu.visible) appMenu.close(); else GlobalStates.searchOpen = false
                 event.accepted = true; return
             }
+            // The actions menu takes the keys it uses (↑↓, Enter): none reaches the row under it.
+            if (appMenu.key(event)) { event.accepted = true; return }
             // Handing over to the stage: letters still reach the query, the rows act on nothing.
             if (!root.listOpen && !(event.key === Qt.Key_Tab && (event.modifiers & Qt.ControlModifier))) return
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -336,6 +354,7 @@ Scope {
 
                                 MouseArea {
                                     id: appItemMA
+                                    objectName: "app:" + modelData.id // for tests (`search pointOf`)
                                     anchors.fill: parent; hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     cursorShape: Qt.PointingHandCursor

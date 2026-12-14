@@ -4,6 +4,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
+import "scroll.js" as Scroll
 
 // Ported from dhrruvsharma's quickshell config (modules/launcher/LauncherDial.qml), GPL-3.0.
 //
@@ -71,7 +72,7 @@ Item {
     readonly property int current: count > 0 ? wrap(Math.round(target)) : -1
     // The item at the pointer (the face contract's `app`).
     readonly property var app: current >= 0 ? results[current] : null
-    readonly property var actions: app?.kind === "app" ? launcher.appActions(app.app).slice(0, 4) : []
+    readonly property var actions: app?.kind === "app" ? launcher.appActions(app.app).slice(0, launcher.viewActions) : []
     // The action Tab is on, -1 for the item itself.
     property int actionIndex: -1
     onCurrentChanged: actionIndex = -1
@@ -225,7 +226,7 @@ Item {
     // running down the screen's left edge.
     readonly property real hintsX: info.startX
     // The stage hands on the keys it doesn't keep (Esc, Ctrl+Tab); true when taken.
-    readonly property string hints: "↑ ↓  turn    ↵  open" + (actions.length > 0 ? "    ⇥  actions" : "") + "    esc  close"
+    readonly property string hints: "↑ ↓  turn    ↵  open" + (actions.length > 0 ? "    ⇥  actions" : "") + "    esc  clear, close"
     function key(event) {
         switch (event.key) {
         case Qt.Key_Return:
@@ -368,18 +369,12 @@ Item {
                 root.stage.close();
             }
         }
+        // A notch an item; a touchpad glides with the fingers (an item per item's arc on the rim).
         onWheel: wheel => {
-            if (wheel.pixelDelta.y !== 0 && wheel.angleDelta.y % 120 !== 0) {
-                // A touchpad: glide with the fingers, rest when they lift.
-                spun -= wheel.pixelDelta.y / (Math.PI * root.track * root.step / 180);
-            } else {
-                spun -= wheel.angleDelta.y / 120;
-            }
-            const whole = spun > 0 ? Math.floor(spun) : Math.ceil(spun);
-            if (whole !== 0) {
-                spun -= whole;
+            const [whole, left] = Scroll.steps(spun, wheel, Math.PI * root.track * root.step / 180);
+            spun = left;
+            if (whole !== 0)
                 root.turnBy(whole);
-            }
         }
     }
 

@@ -6,18 +6,19 @@ const a = (c, m) => { if (!c) throw new Error(m) }
 const ids = list => list.map(x => x.id).join()
 
 const apps = [
-    { id: 'c', name: 'My Term', comment: '', exec: 'myterm' },
-    { id: 'b', name: 'Term B', comment: '', exec: 'termb' },
-    { id: 'a', name: 'Term A', comment: '', exec: 'terma' },
-    { id: 'z', name: 'Zed', comment: 'An editor', exec: 'zed' },
-    { id: 'n', name: undefined, comment: undefined, exec: undefined }
+    { id: 'c', name: 'My Term', comment: '', execString: 'myterm' },
+    { id: 'b', name: 'Term B', comment: '', execString: 'termb' },
+    { id: 'a', name: 'Term A', comment: '', execString: 'terma' },
+    { id: 'z', name: 'Zed', comment: 'An editor', execString: 'zed-editor --new' },
+    { id: 'n', name: undefined, comment: undefined, execString: undefined }
 ]
 
-// Today's matching: name, comment, exec or id contains the query; prefix matches first, then A–Z.
+// Today's matching: name, comment, command line (execString) or id contains the query; prefix matches first, then A–Z.
 a(ids(R.matchApps(apps, 'term', {}, 30)) === 'a,b,c', `prefix first, A–Z: ${ids(R.matchApps(apps, 'term', {}, 30))}`)
 a(ids(R.matchApps(apps, 'TERM', {}, 30)) === 'a,b,c', 'case-insensitive')
 a(ids(R.matchApps(apps, 'editor', {}, 30)) === 'z', 'matches the comment')
 a(ids(R.matchApps(apps, 'term', {}, 2)) === 'a,b', 'limit')
+a(ids(R.matchApps(apps, 'zed-editor', {}, 30)) === 'z', 'matches the command line (execString, as appRecords holds it)')
 // Launch counts break ties among equal prefix matches, before A–Z; never over a prefix match.
 a(ids(R.matchApps(apps, 'term', { b: 5 }, 30)) === 'b,a,c', `count before A–Z: ${ids(R.matchApps(apps, 'term', { b: 5 }, 30))}`)
 a(ids(R.matchApps(apps, 'term', { c: 100 }, 30)) === 'a,b,c', 'a prefix match still beats a count')

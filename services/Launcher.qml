@@ -113,11 +113,15 @@ Singleton {
         GlobalStates.searchOpen = false
         return true
     }
+    // How many of an app's actions the wheel, trie and catalogue show beside it (Tab picks
+    // one); the right-click menu (AppActionsMenu) lists them all.
+    readonly property int viewActions: 3
     // The desktop entry's own actions ("New private window", …); `icon` is a theme icon name or "".
     function appActions(app): var {
         return Array.from(app?.actions ?? []).map(a => ({
             name: a.name, icon: a.icon ?? "",
-            run: () => { DefaultApps.launch(Array.from(a.command), app.workingDirectory, app.id); GlobalStates.searchOpen = false }
+            // In the terminal too when the app asks for one (Terminal=true), as launchEntry does for the app.
+            run: () => { DefaultApps.launchEntry({ id: app.id, command: a.command, workingDirectory: app.workingDirectory, runInTerminal: app.runInTerminal }); GlobalStates.searchOpen = false }
         }))
     }
 

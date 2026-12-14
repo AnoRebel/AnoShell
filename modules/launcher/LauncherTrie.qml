@@ -6,6 +6,7 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 import "appTrie.js" as AppTrie
+import "scroll.js" as Scroll
 
 // Ported from dhrruvsharma's quickshell config (modules/launcher/LauncherTrie.qml), GPL-3.0.
 //
@@ -78,7 +79,7 @@ Item {
 
     readonly property var selApp: selKey.length > 1 && (selKey[0] === "L" || selKey[0] === "F") ? trie.byId[selKey.slice(1)] ?? null : null
     readonly property var selResult: selKey[0] === "R" ? byKey[selKey]?.result ?? null : null
-    readonly property var actions: selApp ? launcher.appActions(selApp).slice(0, 4) : []
+    readonly property var actions: selApp ? launcher.appActions(selApp).slice(0, launcher.viewActions) : []
     property int actionIndex: -1
     onSelKeyChanged: actionIndex = -1
 
@@ -368,15 +369,13 @@ Item {
     MouseArea {
         anchors.fill: parent
         onClicked: root.stage.close()
-        // A row per notch (120 units); a touchpad's small steps add up.
+        // A row per notch; a touchpad glides, a row's height a row.
         property real spun: 0
         onWheel: wheel => {
-            spun -= wheel.angleDelta.y / 120;
-            const whole = spun > 0 ? Math.floor(spun) : Math.ceil(spun);
-            if (whole !== 0) {
-                spun -= whole;
+            const [whole, left] = Scroll.steps(spun, wheel, root.rowH);
+            spun = left;
+            if (whole !== 0)
                 root.moveSel(whole);
-            }
         }
     }
 

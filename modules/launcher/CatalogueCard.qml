@@ -123,6 +123,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         anchors.topMargin: -Math.round(20 * card.u)
+        objectName: card.app ? "app:" + card.app.id : "" // for tests (`search pointOf`)
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: mouse => {
@@ -344,7 +345,7 @@ Item {
                     }
                     Repeater {
                         id: seeAlso
-                        model: card.app && card.d < 1.5 ? card.scene.launcher.appActions(card.app).slice(0, 3) : []
+                        model: card.app && card.d < 1.5 ? card.scene.launcher.appActions(card.app).slice(0, card.scene.launcher.viewActions) : []
                         StyledText {
                             id: action
                             required property var modelData

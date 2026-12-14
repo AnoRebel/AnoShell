@@ -4,6 +4,7 @@ import QtQuick.Shapes
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import "scroll.js" as Scroll
 
 // Ported from dhrruvsharma's quickshell config (modules/launcher/LauncherCatalogue.qml), GPL-3.0.
 //
@@ -191,7 +192,7 @@ Item {
     readonly property int current: count > 0 ? Math.max(0, Math.min(count - 1, Math.round(target))) : -1
     readonly property var front: current >= 0 ? cards[current] : null
     readonly property var frontApp: front?.app ?? null
-    readonly property var actions: frontApp ? launcher.appActions(frontApp).slice(0, 3) : []
+    readonly property var actions: frontApp ? launcher.appActions(frontApp).slice(0, launcher.viewActions) : []
     property int actionIndex: -1
     onCurrentChanged: actionIndex = -1
 
@@ -334,18 +335,16 @@ Item {
     // ── The scene ────────────────────────────────────────────────────────────
 
     // A click on nothing closes; the scroll wheel flips, a card per notch
-    // (120 units; a touchpad's small steps add up).
+    // (120 units; a touchpad glides, two cards' rise to a card).
     MouseArea {
         anchors.fill: parent
         onClicked: root.stage.close()
         property real spun: 0
         onWheel: wheel => {
-            spun -= wheel.angleDelta.y / 120;
-            const whole = spun > 0 ? Math.floor(spun) : Math.ceil(spun);
-            if (whole !== 0) {
-                spun -= whole;
+            const [whole, left] = Scroll.steps(spun, wheel, root.rise * 2);
+            spun = left;
+            if (whole !== 0)
                 root.flipBy(whole);
-            }
         }
     }
 

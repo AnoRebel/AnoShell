@@ -36,7 +36,7 @@ function matchApps(apps, query, counts, limit) {
         if (!app) return false
         const name = (app.name ?? "").toLowerCase()
         const desc = (app.comment ?? "").toLowerCase()
-        const exec = (app.exec ?? "").toLowerCase()
+        const exec = (app.execString ?? "").toLowerCase()
         const id = (app.id ?? "").toLowerCase()
         return name.includes(q) || desc.includes(q) || exec.includes(q) || id.includes(q)
     }).sort((a, b) => {

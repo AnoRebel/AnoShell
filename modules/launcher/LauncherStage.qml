@@ -84,6 +84,7 @@ Scope {
     // The actions menu (right-click on an app; `search actions` for tests).
     function openActions(app, x: real, y: real): void { root.window?.openActions(app, x, y) }
     function menuEntries(): var { return root.window?.menuEntries() ?? [] }
+    function menuBox(): var { return root.window?.menuBox() ?? null }
 
     property var _told: ({})
 
@@ -114,6 +115,7 @@ Scope {
             function close(): void { GlobalStates.searchOpen = false }
             function openActions(app, x: real, y: real): void { menu.app = app; menu.open(x, y) }
             function menuEntries(): var { return menu.visible ? menu.entries.map(e => e.name) : [] }
+            function menuBox(): var { return menu.box() }
 
             // The scene comes in from the window's first frame: started at once, a
             // slow first frame (a new full-screen surface) would swallow the
@@ -135,9 +137,13 @@ Scope {
                     // One press is one step: a held (or, on a stalled frame, client-repeated) Esc
                     // must not clear and then close.
                     if (event.isAutoRepeat) { event.accepted = true; return }
+                    // Clears first only while this is the style shown: handing over to the list,
+                    // Esc closes at once, as the list's own does.
                     if (menu.visible) menu.close()
-                    else if (Launcher.query.length > 0) Launcher.query = ""
+                    else if (root.wanted && Launcher.query.length > 0) Launcher.query = ""
                     else win.close()
+                } else if (menu.key(event)) {
+                    // The actions menu took it (↑↓, Enter): nothing reaches the view under it.
                 } else {
                     // Keys that act on the results search what's typed, at once.
                     if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Up, Qt.Key_Down, Qt.Key_PageUp, Qt.Key_PageDown, Qt.Key_Tab, Qt.Key_Backtab].includes(event.key))

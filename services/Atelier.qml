@@ -113,7 +113,7 @@ Singleton {
         case "lockscreens": return item.id === "default" ? [] : LockScreens.registry.errorsOf(item.id)
         case "powermenus": return item.id === "default" ? [] : PowerMenus.registry.errorsOf(item.id)
         case "desktop-themes": return DesktopThemes.registry.errorsOf(item.id)
-        case "launcher-faces": return item.id === "plain" ? [] : LauncherFaces.registry.errorsOf(item.id)
+        case "launcher-faces": return item.id === "plain" ? [] : LauncherFaces.errorsOf(item.id)
         }
         return []
     }

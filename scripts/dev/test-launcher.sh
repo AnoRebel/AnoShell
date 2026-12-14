@@ -19,6 +19,10 @@
 # puts the calculator at the pointer; "zqx" + Enter launches the fixture app; Ctrl+Tab saves trie;
 # Ctrl+Tab then Esc within 100 ms leaves no stage window or view behind; reopening in trie, then
 # wheel, then list works; Esc clears the query first, then closes.
+# A real right-click in every style (list, wheel, trie, catalogue): the rig's own seat pointer (swaymsg
+# seat - cursor, never ydotool; fixtures/rig-pointer.c gives the device-less seat a pointer) goes to the fixture app where the style shows it (`search pointOf`) and
+# presses button 3; the actions menu opens for that app, at the pointer, inside the window; then ↓ and
+# Enter run the highlighted action (its file), not the app under the menu.
 # The trie (modules/launcher/LauncherTrie.qml): "tr x" walks into the fixture group's branch (its
 # results the leaves); Backspace climbs back out; "zq" walks to the fixture app with the no-prefix
 # plugin's bud on the trunk and the other apps ruled out; ← climbs to the fork above; "2+2" is one
@@ -77,8 +81,8 @@ export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
 export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
-SWAY="" QS="" SET=""
-cleanup() { for p in $SET $QS $SWAY; do kill "$p" 2>/dev/null || true; done
+SWAY="" QS="" SET="" PTR=""
+cleanup() { for p in $SET $QS $PTR $SWAY; do kill "$p" 2>/dev/null || true; done
     [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -89,6 +93,16 @@ SWAY=$!
 for _ in $(seq 100); do [[ -S "$RIG/run/wayland-1" ]] && break; sleep 0.1; done
 [[ -S "$RIG/run/wayland-1" ]] || fail "sway didn't start"
 ln -sf "$RIG/run/wayland-1" "$RIG/run/wayland-rig"
+# The rig sway's IPC socket, named on every swaymsg (never the session's own).
+for _ in $(seq 50); do RIG_SWAYSOCK=$(ls "$RIG"/run/sway-ipc.*.sock 2>/dev/null | head -1); [[ -n "$RIG_SWAYSOCK" ]] && break; sleep 0.1; done
+[[ -n "$RIG_SWAYSOCK" ]] || fail "no rig sway IPC socket"
+# A pointer for the rig's seat (it has no input devices): scripts/dev/fixtures/rig-pointer.c.
+cc -o "$RIG/rig-pointer" "$ROOT/scripts/dev/fixtures/rig-pointer.c" $(pkg-config --cflags --libs wayland-client) \
+    || fail "couldn't build the rig pointer (needs cc and wayland's client headers)"
+"$RIG/rig-pointer" > "$RIG/pointer.log" 2>&1 &
+PTR=$!
+for _ in $(seq 50); do grep -q ready "$RIG/pointer.log" && break; sleep 0.1; done
+grep -q ready "$RIG/pointer.log" || fail "the rig pointer didn't start: $(cat "$RIG/pointer.log")"
 
 : > "$RIG/qs.log"
 setsid qs -c ano >>"$RIG/qs.log" 2>&1 &
@@ -154,6 +168,34 @@ sexpect() { # sexpect <jq filter> <json value> <what>: waits up to 5 s
 WT_WAIT=${WT_WAIT:-700}
 type() { wtype -s "$WT_WAIT" -k Shift_L "$@"; }
 sq status 2>/dev/null | jq -e . >/dev/null 2>&1 || fail "no search status (got: $(sq status 2>&1 | head -1))"
+# rclick <app id> <what>: right-click the app where the open style shows it, with the rig's seat pointer;
+# its actions menu must open for it, at the pointer (or pushed back inside), wholly inside the window.
+# Then ↓ Enter must run the highlighted desktop action, not launch the app under the menu.
+rclick() {
+    local xy="" box
+    for _ in $(seq 60); do xy=$(sq pointOf "$1" 2>/dev/null || true); [[ -n "$xy" ]] && break; sleep 0.05; done
+    [[ -n "$xy" ]] || fail "$2: $1 isn't shown (search status: $(sq status 2>&1))"
+    sleep 0.8   # past the opening's motion: the app stays where it was found
+    xy=$(sq pointOf "$1")
+    swaymsg -s "$RIG_SWAYSOCK" -q seat - cursor set $xy
+    sleep 0.15
+    swaymsg -s "$RIG_SWAYSOCK" -q seat - cursor press button3
+    swaymsg -s "$RIG_SWAYSOCK" -q seat - cursor release button3
+    sexpect '.menuBox.app' "\"$1\"" "$2: a right-click on $1 at $xy opens its actions menu"
+    box=$(sfield .menuBox)
+    jq -e --arg xy "$xy" '($xy | split(" ") | map(tonumber)) as [$px, $py]
+        | .x >= 0 and .y >= 0 and .x + .width <= .windowWidth and .y + .height <= .windowHeight
+          and .x <= $px + 1 and .y <= $py + 1 and $px - .x < .width and $py - .y < .height + 8' <<<"$box" >/dev/null \
+        || fail "$2: the menu isn't at the pointer ($xy) inside the window: $box"
+    sexpect '.menu' '["Launch","Zqx Second Window"]' "$2: the menu lists the desktop action"
+    rm -f "$RIG/launched" "$RIG/launched-action"
+    type -k Down -k Return
+    for _ in $(seq 60); do [[ -e "$RIG/launched-action" ]] && break; sleep 0.05; done
+    [[ -e "$RIG/launched-action" ]] || fail "$2: ↓ Enter in the menu didn't run the highlighted action (menu: $box)"
+    [[ ! -e "$RIG/launched" ]] || fail "$2: Enter with the menu open launched the app under it"
+    sexpect '.open' 'false' "$2: closed after the action"
+    echo "ok: $2: a right-click with the pointer opens $1's menu at the pointer; ↓ Enter runs the action"
+}
 lc query "" >/dev/null
 sq open
 sexpect '[.open, .window]' '[true,true]' "search open shows the list window"
@@ -204,6 +246,12 @@ echo "ok: the actions menu lists the fixture's [Desktop Action]"
 
 sq open
 sexpect '.open' 'true' "reopened"
+type zqx
+sexpect '.selected' '{"kind":"app","id":"zqx-fixture"}' "zqx in the list"
+rclick zqx-fixture "list"
+
+sq open
+sexpect '.open' 'true' "reopened"
 type -M ctrl -k Tab -m ctrl
 expect '.style' '"wheel"' "Ctrl+Tab: the next style"
 saved '.search.style == "wheel"' || fail "Ctrl+Tab didn't save search.style: $(jq -c .search "$CFG")"
@@ -248,6 +296,12 @@ sexpect '[.menu, .open]' '[[],true]' "Esc closes the stage's menu first"
 type -k Escape
 sexpect '.open' 'false' "then the stage"
 echo "ok: a right-click's actions menu opens on the stage in the wheel"
+
+sq open
+stexpect '.view' '"wheel"' "reopened"
+type zqx
+stexpect '.pointer' '{"kind":"app","id":"zqx-fixture"}' "zqx at the wheel's pointer"
+rclick zqx-fixture "wheel"
 
 sq open
 stexpect '.view' '"wheel"' "reopened"
@@ -303,6 +357,16 @@ stexpect '.view' '"wheel"' "reopens in the wheel after that"
 type -k Escape
 sexpect '.open' 'false' "closed"
 echo "ok: Ctrl+Tab then Esc across the list and the stage leaves the launcher closed with no window"
+# With something typed: the outgoing stage's Esc closes, as the incoming list's does (it doesn't clear).
+[[ "$(lc style catalogue)" == ok ]] || fail "style catalogue"
+sq open
+stexpect '.view' '"catalogue"' "the stage up in catalogue"
+type ab
+sexpect '.query' '"ab"' "typed into the catalogue"
+wtype -s "$WT_WAIT" -k Shift_L -M ctrl -k Tab -m ctrl -s 60 -k Escape
+expect '.style' '"list"' "Ctrl+Tab to the list"
+sexpect '[.open, .window, .stage.window]' '[false,false,false]' "stage → list with a query, then Esc: closed (not cleared)"
+echo "ok: Esc in the outgoing stage closes, as the list's Esc"
 
 # Letters typed right after Ctrl+Tab reach the query, both ways (no launcher surface is without
 # keyboard focus while the other window maps); once the outgoing window is gone (on schedule), the
@@ -384,6 +448,11 @@ type -k Escape
 sexpect '[.menu, .open]' '[[],true]' "Esc closes the menu first"
 type -k Escape
 sexpect '.open' 'false' "then the stage"
+sq open
+stexpect '.view' '"trie"' "reopened in the trie"
+type zqx
+stexpect '.trie.selected' '{"kind":"app","id":"zqx-fixture"}' "zqx: the fixture app chosen in the trie"
+rclick zqx-fixture "trie"
 echo "ok: the trie walks into a group's branch (by prefix or keyword) and back, buds a no-prefix group, climbs, grows a sum's leaf, runs results, launches"
 
 # ── The card catalogue ──
@@ -438,6 +507,11 @@ type -k Escape
 sexpect '[.menu, .open]' '[[],true]' "Esc closes the menu first"
 type -k Escape
 sexpect '.open' 'false' "then the stage"
+sq open
+stexpect '.view' '"catalogue"' "reopened in the catalogue"
+type zq
+stexpect '.catalogue.front' '"Zqx Fixture"' "zq: the fixture app's card at the front"
+rclick zqx-fixture "catalogue"
 echo "ok: the catalogue opens the most-used drawer, flips and changes drawers, opens a group's drawer (by prefix or keyword), a sum's card, runs results, launches"
 
 # ── Faces ──

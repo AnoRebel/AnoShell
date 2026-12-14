@@ -1096,7 +1096,7 @@
   "page": 3,
   "card": "",
   "label": "Wheel face",
-  "sublabel": "",
+  "sublabel": "What the wheel is drawn as. More in Settings → Atelier → Launcher faces",
   "keys": [
    "search.face"
   ]
