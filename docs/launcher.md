@@ -15,12 +15,15 @@ The launcher remembers the last one (`search.style`). It opens on the same scree
 ![Settings → Modules → Launcher style: the four styles, and the wheel's face](images/settings-launcher-style.webp)
 
 With nothing typed, every style starts from the same list: the apps you opened most recently,
-then the ones you open most, then the rest A to Z.
+then the ones you open most, then the rest A to Z. The wheel's rim holds the first 50 of them;
+type to reach the others. (Every app on the rim made the wheel take about three times as long to
+show its first frame with 240 apps, so the rim stops at 50.)
 
 **In every style:** type to search, **Enter** opens what's chosen (an app starts; a result does
 what it does, e.g. a sum's answer is copied), **Esc** closes (on the wheel, app tree and
-catalogue it first clears what you typed), a **right-click** on an app shows its actions (a new window, and the like), and
-**Ctrl+Tab** switches style without losing what you typed.
+catalogue it first clears what you typed), a **right-click** on an app shows its actions (a new window, and the like;
+**↑ ↓** and **Enter** work in that menu too, **Esc** closes it), and **Ctrl+Tab** switches style without
+losing what you typed.
 
 ## List
 
@@ -63,6 +66,7 @@ prefix (`km `, `? `…) is a branch of its own from the root.
 | ← | back to the fork above |
 | Tab, → | on to the next fork |
 | ↑ ↓, scroll | choose |
+| PgUp PgDn | move six |
 | Shift+Tab | the chosen app's actions |
 | Enter | open |
 
@@ -99,7 +103,8 @@ Summoning circle, Luopan, Rotary phone, Valve, Dry garden and Sunburst. Pick one
 
 ![Settings → Atelier → Launcher faces: each face with its preview](images/atelier-launcher-faces.webp)
 
-Only the face you picked is loaded, and only while the wheel is open. A face that's missing or
+Only the face you picked is drawn, and only while the wheel is open; the face folders aren't even
+read unless the style is wheel or Settings or the Atelier shows them ([Memory](#memory)). A face that's missing or
 doesn't load (a deleted folder, a broken file) gives way to the plain one; the shell's log says so
 once.
 
@@ -168,24 +173,45 @@ Things to know:
 
 ## Memory
 
-Only the style that's open is loaded, and it's dropped when the launcher closes; only the chosen
-face is loaded. Measured in a headless test session (the shell's proportional memory, PSS; the
-median of 13 rounds, each opening every style in turn with "ca" typed):
+The budget: an open wheel, app tree or card catalogue costs at most 25 MB more than the list,
+and nothing while the launcher is closed. Only the style that's open is loaded, and it's dropped
+when the launcher closes. The face packages are read only once something needs them: the wheel
+style chosen, or Settings or the Atelier showing the faces; then only the chosen face is drawn.
+(Picking the wheel for the first time in a session reads them then, so its first opening may
+show the plain face for a moment before yours.)
 
-| Launcher | PSS (MB) | over closed | over the list |
-|---|---|---|---|
-| closed | 610 | | |
-| list | 624 | +10 | |
-| wheel, plain face | 633 | +21 | +9 |
-| wheel, Shield face | 637 | +25 | +14 |
-| app tree | 635 | +26 | +11 |
-| card catalogue | 635 | +23 | +11 |
+Measured in a headless test session (the shell's proportional memory, PSS, in MB; fixture apps,
+software drawing at 1440×900).
 
-The differences are the medians of each round's own differences (one reading alone varies by
-±10 MB). The test session draws in software at 1440×900, so a full-screen style's window buffers
-(about 5 MB each) count in the shell's memory there; on a GPU they mostly don't. The first opening
-after the shell starts costs more (what the launcher loads the first time), and the shell keeps
-some of that: closed was 527 MB before the first opening and about 610 MB after.
+**Closed, against `main` without the launcher styles** (6 shell starts each, alternating; the
+median of each start's own median; "after the list" is the shell closed again after opening the
+list four times with "ca" typed):
+
+| Shell | closed at start | after the list |
+|---|---|---|
+| `main` | 406–408 | 449 |
+| this branch, the face packages read at start | 418 (+10) | 464 (+14) |
+| this branch as it is (read only when needed) | 409 (+3) | 451 (+2) |
+
+The remaining 2–3 MB is inside the spread of single starts (±4 MB) and of the closed readings
+after the list (±7 MB).
+
+The first opening after the shell starts costs more than the later ones on `main` as well: the
+shell keeps what the launcher loaded the first time (its window, the icons, the providers), about
+40 MB here. It doesn't grow after that.
+
+**Open, against the list** (13 rounds in one shell, each opening every style in turn with "ca"
+typed; the medians of each round's own differences; one reading alone varies by ±10 MB):
+
+| Launcher | over the list (MB) |
+|---|---|
+| wheel, plain face | +9 |
+| wheel, Shield face | +14 |
+| app tree | +11 |
+| card catalogue | +11 |
+
+Every style is inside the 25 MB budget. The test session draws in software, so a full-screen
+style's window buffers (about 5 MB each) count in the shell's memory there; on a GPU they may not.
 
 ## Settings
 

@@ -325,12 +325,16 @@ sent. The engine itself has Go tests
   with and without a prefix and fixture apps): the core (results, home list, launch counts), the
   list's keys and first-frame typing, the stage and each style (wheel, app tree, card
   catalogue: plugin results, sums, Enter, the actions menu, Ctrl+Tab then Esc at once leaving
-  nothing behind), broken and missing faces falling back to plain, the desktop theme's Launcher
-  face part.
+  nothing behind), a real right-click in all four styles (the rig sway's own seat pointer,
+  `swaymsg -s <rig socket> seat - cursor set X Y` / `press button3`, never ydotool, which types
+  into your session; `scripts/dev/fixtures/rig-pointer.c`, built by the test, holds a virtual pointer
+  on the rig's display so its device-less seat has one; `search pointOf <id>` says where the app is shown) opening the app's menu at
+  the pointer, the menu's ↑↓ Enter, broken and missing faces falling back to plain, the desktop
+  theme's Launcher face part.
 - `scripts/dev/test-launcher-faces.sh [id...]`: each bundled face loads with no warnings and
   draws nothing once the wheel has settled; `PREVIEWS=1` writes the faces' `preview.webp`.
-- `node scripts/dev/test-launcher-rank.js`, `node scripts/dev/test-app-trie.js`: ranking, the
-  home list and the app tree.
+- `node scripts/dev/test-launcher-rank.js`, `node scripts/dev/test-app-trie.js`,
+  `node scripts/dev/test-launcher-scroll.js`: ranking, the home list, the app tree and scrolling.
 - **Memory:** in a headless rig with fixture apps, `Pss` from `/proc/<pid>/smaps_rollup` with
   the launcher closed and with each style open ("ca" typed, 3 s after opening), all styles in
   turn per round, 13 rounds, medians compared (the table in [launcher](launcher.md#memory)).
