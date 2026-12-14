@@ -38,8 +38,8 @@ Item {
         return c >= "A" && c <= "Z" ? c : "#";
     }
 
-    // The apps' drawers, for this opening (the view is built per opening):
-    // { most: [...], letters: { A: [...], … } }.
+    // The apps' drawers: { most: [...], letters: { A: [...], … } }. A binding, but
+    // its inputs (the installed apps, launch counts) rarely change while it's open.
     readonly property var shelves: {
         const counts = launcher.counts;
         const apps = launcher.allApps.filter(a => !!a && !!a.id).sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
@@ -143,7 +143,9 @@ Item {
     function goDrawer(by) {
         if (drawers.length === 0)
             return;
-        const to = Math.max(0, Math.min(drawers.length - 1, Math.max(0, openIndex) + by));
+        // From a drawer that isn't there (a query nothing answers): → the first, ← the last.
+        const from = openIndex >= 0 ? openIndex : by > 0 ? -1 : drawers.length;
+        const to = Math.max(0, Math.min(drawers.length - 1, from + by));
         openId = drawers[to].id;
         moved = true;
         if (!searching)

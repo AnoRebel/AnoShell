@@ -157,7 +157,11 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "quickshell:search"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: root.listOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // A launcher surface always has the keyboard while it's open: this window until the
+        // stage's has drawn its first frame (handing over to it), and again once the stage
+        // has played out (handing back; LauncherStage.holdsKeys), so nothing typed during a
+        // style switch falls through to the window underneath.
+        WlrLayershell.keyboardFocus: GlobalStates.searchOpen && searchWindow.visible && !stage.holdsKeys ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         anchors { top: true; bottom: true; left: true; right: true }
 
         // Keys can't attach to a window; the focused input forwards here.
@@ -166,6 +170,8 @@ Scope {
                 if (appMenu.visible) appMenu.close(); else GlobalStates.searchOpen = false
                 event.accepted = true; return
             }
+            // Handing over to the stage: letters still reach the query, the rows act on nothing.
+            if (!root.listOpen && !(event.key === Qt.Key_Tab && (event.modifiers & Qt.ControlModifier))) return
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 if (root.selectedIndex < root.totalCount) root.activate(root.selectedIndex)
                 event.accepted = true; return

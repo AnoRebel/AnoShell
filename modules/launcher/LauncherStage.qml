@@ -43,18 +43,31 @@ Scope {
         if (GlobalStates.searchOpen && root.styleId !== "list") {
             const back = dropTimer.running   // reopened while playing out
             dropTimer.stop()
+            releaseTimer.stop()
+            root.released = false
             root.viewStyle = root.styleId
             if (!root.live) root.live = true
             else if (back) root.window?.comeIn()
         } else if (root.live) {
             root.window?.goOut()
             dropTimer.restart()
+            releaseTimer.restart()
         }
     }
     onWantedChanged: _sync()
     onStyleIdChanged: _sync()
     // Dropped once the view has played out (one timer, so no animation can leave it behind).
     Timer { id: dropTimer; interval: AnimationConfig.scaledDuration(300) + 60; onTriggered: if (!root.wanted) root.live = false }
+
+    // The keyboard, handed between this window and the list's (Search.qml) without a gap:
+    // the stage has it from its first frame until it has played out (`released`, 60 ms
+    // before the window goes); the list keeps it while the stage doesn't hold it. Where the
+    // two overlap the compositor gives it to the newer one; keys in between land in the
+    // outgoing window, whose field still writes the query.
+    property bool released: false
+    onLiveChanged: if (live) released = false
+    Timer { id: releaseTimer; interval: AnimationConfig.scaledDuration(300); onTriggered: if (!root.wanted) root.released = true }
+    readonly property bool holdsKeys: root.live && !!root.window && !root.window.waiting && !root.released
 
     readonly property var window: loader.item
     // For `search status`: whether the window exists, which view is loaded,
@@ -88,7 +101,10 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:launcher"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: root.wanted ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            // Kept while the launcher is open, also while handing over to the list (Ctrl+Tab)
+            // and playing out (see holdsKeys), so nothing typed meanwhile falls through to
+            // the window underneath.
+            WlrLayershell.keyboardFocus: GlobalStates.searchOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             anchors { top: true; bottom: true; left: true; right: true }
 
             function comeIn(): void { goOutAnim.stop(); comeInAnim.restart(); win.view?.comeIn?.() }
@@ -119,7 +135,9 @@ Scope {
                     // Keys that act on the results search what's typed, at once.
                     if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Up, Qt.Key_Down, Qt.Key_PageUp, Qt.Key_PageDown, Qt.Key_Tab, Qt.Key_Backtab].includes(event.key))
                         Launcher.settle()
-                    if (!win.view?.key?.(event)) return
+                    // Handing over to the list: letters still reach the query (the field), but
+                    // the outgoing view acts on nothing.
+                    if (!root.wanted || !win.view?.key?.(event)) return
                 }
                 event.accepted = true
             }

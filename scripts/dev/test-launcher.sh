@@ -27,7 +27,7 @@
 # actions menu opens in the trie.
 # The catalogue (modules/launcher/LauncherCatalogue.qml): opens at the most-used drawer (the most
 # launched app the front card), ↓ flips, →/← change drawers; "tr x" opens the fixture group's drawer and
-# Enter runs its card; "3+4" opens the calculator's card and Enter copies 7; "zq" opens the Z drawer
+# Enter runs its card; "2+2" opens the calculator's card and Enter copies 4 (the clipboard cleared first); "zq" opens the Z drawer
 # holding what's found, the no-prefix plugin a drawer too, Tab moves on keeping the query; "tk zz" opens
 # the keyword plugin's drawer; "zqx" + Enter launches; the stage's actions menu opens in it.
 # Run: bash scripts/dev/test-launcher.sh   (RIG=<dir> keeps the rig's files and logs there)
@@ -138,7 +138,10 @@ sexpect() { # sexpect <jq filter> <json value> <what>: waits up to 5 s
     for _ in $(seq 100); do got=$(sfield "$1"); [[ "$got" == "$2" ]] && return 0; sleep 0.05; done
     fail "$3: $1 is $got, expected $2 (search status: $(sq status 2>&1))"
 }
-type() { wtype -s 400 -k Shift_L "$@"; }   # the first key of a call can be dropped
+# wtype's virtual keyboard is new each call: wait for the compositor to take it (longer on a
+# loaded machine, where a whole call was seen lost at 400 ms), and lead with a key that may be dropped.
+WT_WAIT=${WT_WAIT:-700}
+type() { wtype -s "$WT_WAIT" -k Shift_L "$@"; }
 sq status 2>/dev/null | jq -e . >/dev/null 2>&1 || fail "no search status (got: $(sq status 2>&1 | head -1))"
 lc query "" >/dev/null
 sq open
@@ -259,7 +262,7 @@ stexpect '[.window, .view]' '[true,"trie"]' "Ctrl+Tab hands the stage to the tri
 [[ "$(lc style wheel)" == ok ]] || fail "style wheel"
 stexpect '.view' '"wheel"' "back to the wheel"
 # Review Focus 4: Ctrl+Tab then Esc within 100 ms.
-wtype -s 400 -k Shift_L -M ctrl -k Tab -m ctrl -s 60 -k Escape
+wtype -s "$WT_WAIT" -k Shift_L -M ctrl -k Tab -m ctrl -s 60 -k Escape
 sexpect '.open' 'false' "Ctrl+Tab then Esc closes"
 expect '.style' '"trie"' "the Ctrl+Tab still took"
 stexpect '[.window, .view]' '[false,""]' "no stage window or view left after Ctrl+Tab then Esc"
@@ -279,12 +282,12 @@ echo "ok: Ctrl+Tab saves trie; Ctrl+Tab then Esc leaves no stage behind; reopeni
 [[ "$(lc style catalogue)" == ok ]] || fail "style catalogue"
 sq open
 stexpect '.window' 'true' "the stage up in catalogue"
-wtype -s 400 -k Shift_L -M ctrl -k Tab -m ctrl -s 60 -k Escape
+wtype -s "$WT_WAIT" -k Shift_L -M ctrl -k Tab -m ctrl -s 60 -k Escape
 expect '.style' '"list"' "Ctrl+Tab from the stage to the list"
 sexpect '[.open, .window, .stage.window, .stage.view, .veiled]' '[false,false,false,"",false]' "stage → list then Esc: closed, no window"
 sq open
 sexpect '.window' 'true' "the list up"
-wtype -s 400 -k Shift_L -M ctrl -k Tab -m ctrl -s 60 -k Escape
+wtype -s "$WT_WAIT" -k Shift_L -M ctrl -k Tab -m ctrl -s 60 -k Escape
 expect '.style' '"wheel"' "Ctrl+Tab from the list to the wheel"
 sexpect '[.open, .window, .stage.window, .stage.view, .veiled]' '[false,false,false,"",false]' "list → wheel then Esc: closed, no window"
 sq open
@@ -292,6 +295,32 @@ stexpect '.view' '"wheel"' "reopens in the wheel after that"
 type -k Escape
 sexpect '.open' 'false' "closed"
 echo "ok: Ctrl+Tab then Esc across the list and the stage leaves the launcher closed with no window"
+
+# Letters typed right after Ctrl+Tab reach the query, both ways (no launcher surface is without
+# keyboard focus while the other window maps); once the outgoing window is gone (on schedule), the
+# incoming one has the focus: a letter typed then lands too.
+[[ "$(lc style catalogue)" == ok ]] || fail "style catalogue"
+sq open
+stexpect '.view' '"catalogue"' "the stage up in catalogue"
+wtype -s "$WT_WAIT" -k Shift_L -M ctrl -k Tab -m ctrl -s 60 ab
+expect '[.style, .query]' '["list","ab"]' "catalogue → list: letters typed at once reach the query"
+sexpect '[.window, .stage.window]' '[true,false]' "the stage window is gone after the handover"
+type c
+sexpect '.query' '"abc"' "after the handover the list has the focus"
+type -k Escape
+sexpect '[.open, .window, .query]' '[false,false,""]' "Esc closes the list"
+sq open
+sexpect '.window' 'true' "the list up"
+wtype -s "$WT_WAIT" -k Shift_L -M ctrl -k Tab -m ctrl -s 60 ab
+expect '[.style, .query]' '["wheel","ab"]' "list → wheel: letters typed at once reach the query"
+stexpect '[.window, .view]' '[true,"wheel"]' "the wheel on the stage"
+for _ in $(seq 100); do [[ "$(sfield .window)" == false ]] && break; sleep 0.05; done
+[[ "$(sfield .window)" == false ]] || fail "the list window didn't unmap after the handover"
+type c
+sexpect '.query' '"abc"' "after the handover the stage has the focus"
+type -k Escape -k Escape
+sexpect '[.open, .stage.window]' '[false,false]' "Esc clears, then closes"
+echo "ok: letters typed right after Ctrl+Tab reach the query both ways; the new window has the focus after"
 
 # ── The trie ──
 [[ "$(lc style trie)" == ok ]] || fail "style trie"
@@ -320,6 +349,7 @@ type -k Left
 for _ in $(seq 100); do [[ "$(sfield '.stage.trie.path | length')" -lt 2 ]] 2>/dev/null && break; sleep 0.05; done
 [[ "$(sfield '.stage.trie.path | length')" -lt 2 ]] 2>/dev/null || fail "← didn't climb from zq: $(sfield .stage.trie)"
 type -k Escape
+sexpect '[.open, .query]' '[true,""]' "Esc clears"   # before typing on
 type 2+2
 stexpect '.trie.selected' '{"kind":"calculator","title":"= 4"}' "2+2: the answer is a leaf, chosen"
 [[ "$(sfield '[.stage.trie.branches[] | select(. == "calculator")] | length')" == 1 ]] || fail "2+2: one calculator leaf: $(sfield .stage.trie)"
@@ -332,6 +362,7 @@ type 'tk zz'
 stexpect '[.trie.group, .trie.path, .trie.branches]' '["test-results-any","tk",["test-results-any"]]' "tk zz: the manifest keyword summons the plugin's branch"
 stexpect '.trie.selected' '{"kind":"test-results-any","title":"Any result: tk zz"}' "tk zz: its result chosen"
 type -k Escape
+sexpect '[.open, .query]' '[true,""]' "Esc clears"   # before typing on
 rm -f "$RIG/launched"
 type zqx -k Return
 for _ in $(seq 60); do [[ -e "$RIG/launched" ]] && break; sleep 0.05; done
@@ -366,11 +397,12 @@ type -k Return
 sexpect '.open' 'false' "tr x + Enter runs the group's card (and closes)"
 sq open
 stexpect '.view' '"catalogue"' "reopened in the catalogue"
-type 3+4
-stexpect '[.catalogue.open, .catalogue.front]' '["calculator","= 7"]' "3+4: the calculator's card, at the front"
+timeout 3 wl-copy --clear || true   # the trie's sum left 4 there
+type 2+2
+stexpect '[.catalogue.open, .catalogue.front]' '["calculator","= 4"]' "2+2: the calculator's card, at the front"
 type -k Return
-sexpect '.open' 'false' "3+4 + Enter runs the sum (and closes)"
-[[ "$(timeout 3 wl-paste -n 2>/dev/null)" == 7 ]] || fail "3+4 + Enter didn't copy 7 (clipboard: $(timeout 3 wl-paste -n 2>&1 | head -1))"
+sexpect '.open' 'false' "2+2 + Enter runs the sum (and closes)"
+[[ "$(timeout 3 wl-paste -n 2>/dev/null)" == 4 ]] || fail "2+2 + Enter didn't copy 4 (clipboard: $(timeout 3 wl-paste -n 2>&1 | head -1))"
 sq open
 stexpect '.view' '"catalogue"' "reopened in the catalogue"
 type zq
@@ -381,9 +413,11 @@ for _ in $(seq 100); do [[ "$(sfield .stage.catalogue.open)" != '"Z"' ]] && brea
 [[ "$(sfield .stage.catalogue.open)" != '"Z"' ]] || fail "Tab didn't move from the Z drawer"
 sexpect '.query' '"zq"' "Tab keeps the query"
 type -k Escape
+sexpect '[.open, .query]' '[true,""]' "Esc clears"   # before typing on: a late Esc would clear that too
 type 'tk zz'
 stexpect '[.catalogue.open, .catalogue.front]' '["test-results-any","Any result: tk zz"]' "tk zz: the manifest keyword opens the plugin's drawer"
 type -k Escape
+sexpect '[.open, .query]' '[true,""]' "Esc clears"
 rm -f "$RIG/launched"
 type zqx -k Return
 for _ in $(seq 60); do [[ -e "$RIG/launched" ]] && break; sleep 0.05; done
