@@ -7,11 +7,12 @@
 
 function _count(counts, id) { return (counts && counts[id]) || 0 }
 
-// DesktopEntries' entries as plain records, one per id (the first seen wins, as
-// in XDG_DATA_DIRS order), with what the launcher's styles read and launch
-// with. Plain data, so the list can be compared with the last one: Quickshell
-// replaces (destroys and re-creates) an entry it finds in two data dirs on each
-// rescan of the app folders, and those come often.
+// DesktopEntries' entries as plain records, with what the launcher's styles read
+// and launch with. Plain data, so the list can be compared with the last one:
+// Quickshell rescans the app folders often and destroys and re-creates an entry
+// it finds in two data dirs each time, so its objects can't be held across one.
+// One record per id is only a guard (Quickshell 0.3.2 never lists an id twice;
+// the first seen would win, as in XDG_DATA_DIRS order).
 function appRecords(entries) {
     const seen = new Set(), out = []
     for (const e of Array.from(entries ?? [])) {

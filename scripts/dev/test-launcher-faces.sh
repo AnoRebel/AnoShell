@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Rig test for the bundled wheel faces (launcher-faces/<id>/): a headless 1440x900 sway with its own
-# shell, XDG dirs, D-Bus session and HOME. XDG_DATA_DIRS is the rig's XDG_DATA_HOME again, so only the
-# fixture apps below exist and every one of them is seen through two data dirs (as some home-manager and
-# flatpak setups have it): Quickshell then replaces those entries on each rescan of the app folders, and
+# shell, XDG dirs, D-Bus session and HOME. XDG_DATA_DIRS shows the rig's XDG_DATA_HOME again ($RIG/dup,
+# its applications/ a link to the data dir's), so only the fixture apps below exist and every one of them
+# is seen through two data dirs (as some home-manager and flatpak setups have it): Quickshell then
+# replaces those entries on each rescan of the app folders, and
 # a rescan follows any file made or removed in one of them or their parents. The rig makes them happen
 # (poke: a file made and removed in the data dir every 0.25 s) while it counts frames.
 # Churn: with the launcher closed, the core doesn't rebuild its home list (launcher status homeBuilds)
 # and nothing renders while the data dir is poked.
+# Edits (after the faces, the duplicate link removed, so no entry is replaced on a rescan): an app in a
+# system-like data dir only ($RIG/sys) is added, its Name= and Exec= edited (Quickshell updates such an
+# entry in place, `values` unchanged), a user override of it added to the rig's data dir and removed
+# again; `launcher app <id>` follows each step.
 # For each face id: search.face is set, the wheel opens, status reports that face drawn (not the plain
 # fallback), the face's files (and the lock-screen and power-menu files the faces borrow) log no QML
 # warning and no "[launcher] face" fallback line, the stage renders 0 frames in the 3 s after the
@@ -28,7 +33,9 @@ FACES=("$@")
 [[ ${#FACES[@]} -gt 0 ]] || FACES=(hud reel neon sonar orrery astrolabe enso shield konark rose tsuba circle luopan phone valve garden sunburst)
 RIG="${RIG:-$(mktemp -d)}"
 RIG="$(cd "$RIG" && pwd)"
-mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell,state,data/applications,cache,run,home,previews}
+mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell,state,data/applications,sys/applications,cache,run,home,previews}
+rm -f "$RIG"/sys/applications/*.desktop
+mkdir -p "$RIG/dup"; ln -sfn ../data/applications "$RIG/dup/applications"
 chmod 700 "$RIG/run"
 ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
 # Fixture apps only (XDG_DATA_DIRS is the rig's data dir too): names and icons, nothing of the user's.
@@ -52,7 +59,7 @@ E
 printf '%s\n' '{"onboarding":{"seen":true},"background":{"hooks":[]},"appearance":{"theme":{"appColorScheme":"dark"}},"search":{"style":"wheel"}}' > "$RIG/cfg/anoshell/config.json"
 printf 'output HEADLESS-1 resolution 1440x900 position 0,0\ndefault_border none\n' > "$RIG/sway.conf"
 
-export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_DATA_DIRS="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
+export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_DATA_DIRS="$RIG/dup:$RIG/sys" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
 export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
 export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory QSG_RENDER_TIMING=1
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
@@ -139,4 +146,25 @@ for id in "${FACES[@]}"; do
     fi
     echo "ok: $id draws, no warnings, 0 frames idle, preview taken ($RIG/previews/$id.webp)"
 done
+# Edits reach the launcher: an entry Quickshell updates in place, and a user override coming and going.
+appfield() { qs ipc --pid "$QS" call launcher app "$1" 2>/dev/null | jq -c "$2" 2>/dev/null || echo "?"; }
+aexpect() { # aexpect <id> <jq filter> <json value> <what>: waits up to 8 s
+    local got
+    for _ in $(seq 80); do got=$(appfield "$1" "$2"); [[ "$got" == "$3" ]] && return 0; sleep 0.1; done
+    fail "$4: launcher app $1 | $2 is $got, expected $3"
+}
+rm -f "$RIG/dup/applications"
+ED="$RIG/sys/applications/editor.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Editor\nExec=true\n' > "$ED"
+aexpect editor '[.name, .command]' '["Editor",["true"]]' "a new app is listed"
+sleep 1
+printf '[Desktop Entry]\nType=Application\nName=Text Editor\nExec=true --edited\n' > "$ED.tmp"; mv "$ED.tmp" "$ED"
+aexpect editor '[.name, .command]' '["Text Editor",["true","--edited"]]' "an edited Name= and Exec= (entry updated in place)"
+printf '[Desktop Entry]\nType=Application\nName=My Editor\nExec=true --mine\n' > "$RIG/data/applications/editor.desktop"
+aexpect editor '[.name, .command]' '["My Editor",["true","--mine"]]' "a user override"
+rm -f "$RIG/data/applications/editor.desktop"
+aexpect editor '[.name, .command]' '["Text Editor",["true","--edited"]]' "the user override removed"
+rm -f "$ED"
+aexpect editor '.' '' "the app removed"
+echo "ok: edits, an override and its removal reach the launcher"
 echo PASS

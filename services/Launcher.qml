@@ -60,9 +60,12 @@ Singleton {
         root._appsKey = key
         root.allApps = apps
     }
-    // One look per rescan (it removes and adds entries one at a time).
+    // One look per rescan: it removes and adds entries one at a time, and a look costs a
+    // record and a JSON string per app. applicationsChanged follows every scan, also one that
+    // updated entries in place (an edited Exec= or Icon=) without changing `values`.
     Timer { id: appsSync; interval: 50; onTriggered: root.syncApps() }
     Connections { target: DesktopEntries.applications; function onValuesChanged() { appsSync.restart() } }
+    Connections { target: DesktopEntries; function onApplicationsChanged() { appsSync.restart() } }
     readonly property var counts: Config.options?.search?.launchCounts ?? ({})
     // The home list is kept while closed, rebuilt only once DesktopEntries /
     // recents / counts settle, so opening doesn't build its rows in the first frame.
@@ -137,6 +140,8 @@ Singleton {
         }
         // For tests: type a query (settled at once), launch an app by id.
         function query(text: string): void { root.query = text; root.settle() }
+        // For tests: the app's record as the launcher holds it (JSON), or "".
+        function app(id: string): string { const a = root.allApps.find(x => x.id === id); return a ? JSON.stringify(a) : "" }
         function launch(id: string): string {
             const app = root.allApps.find(a => a.id === id)
             if (!app) return `error: no app "${id}"`

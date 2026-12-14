@@ -17,11 +17,20 @@ Item {
 
     readonly property real r: dial.radius
     readonly property color gilt: dial.accent
-    // The wallpaper the glass takes its colours from; with none set, the glass is the
-    // Cathedral's own colours (the stand-in image only lets the shader draw).
-    readonly property string wallpaper: {
+    // The wallpaper the glass takes its colours from, once it has loaded as an image; with
+    // none set, a video or anything that doesn't load, the glass is the Cathedral's own
+    // colours (the stand-in image only lets the shader draw).
+    readonly property string wallpaperPath: {
         const p = Config.options?.background?.wallpaperPath ?? "";
         return p.length ? (p.startsWith("file://") ? p : "file://" + p) : "";
+    }
+    readonly property string wallpaper: probe.status === Image.Ready ? wallpaperPath : ""
+    Image {
+        id: probe
+        visible: false
+        source: face.wallpaperPath
+        sourceSize: Qt.size(256, 256)
+        asynchronous: true
     }
 
     Item {

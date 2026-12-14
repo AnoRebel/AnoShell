@@ -208,8 +208,10 @@ Scope {
             }
 
             // The keys: at the left, or where the view says (the wheel's rim runs down the left edge).
+            // Back at 40 when the view's place leaves too little room for them.
             StyledText {
-                x: win.view?.hintsX ?? 40
+                readonly property real want: win.view?.hintsX ?? 40
+                x: parent.width - want - 40 >= implicitWidth ? want : 40
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 26
                 width: parent.width - x - 40
