@@ -213,6 +213,11 @@ if [[ -f "$manifest" ]]; then
     done < "$manifest"
 fi
 
+# Agent skill links into the checkout (install.sh "Agent skill").
+for link in "$HOME/.claude/skills/anoshell" "$HOME/.codex/skills/anoshell" "$HOME/.pi/agent/skills/anoshell" "$HOME/.agents/skills/anoshell"; do
+    if [[ -L "$link" && "$(readlink "$link")" == "$dir"/* ]]; then run rm -f -- "$link"; note "removed the agent skill link ${link/#$HOME/\~}"; fi
+done
+
 # ── 4. The program ────────────────────────────────────────────────────────
 step "Removing AnoShell"
 if (( ! packaged )) && [[ -d "$dir" ]]; then

@@ -10,6 +10,9 @@ backend is picked from the session at start.
 
 ## What's in it
 
+- **Ask an agent:** an agent skill for Claude Code, Codex, Pi and others, linked
+  by the installer, so a coding agent can find settings, fix problems and add
+  pieces or themes the safe way ([coding agents](docs/installation.md#coding-agents)).
 - **Panels and the pill:** bars in several forms with attachable groups, the
   AnoSpot pill (faces, transients, any edge), sidebars, dock, launcher,
   overview, and four panel families; with the connected frame they fuse into
@@ -711,7 +714,7 @@ Source files: `~/.config/hypr/Ano/hyprland/keybinds.conf` (defaults, tracked) an
 | `python3` | Scripts (general + AnoSpot LocalSend discovery/send) |
 | `xdg-utils` (`xdg-open`) | AnoSpot Open / Reveal actions |
 
-Sway (1.12+), Mango (0.18), labwc (0.20) and Umbriel (1.0) sessions have their own backends and bundled configs (`external/sway/ano.conf`, `external/mango/ano.conf`, `external/labwc/`, `external/umbriel/ano.toml`); see [docs/compositors.md](docs/compositors.md). Sway needs `swaymsg` (part of sway), Umbriel its `umbriel` CLI (part of umbriel); Mango and labwc need nothing extra (labwc users with a `<privilegedInterfaces>` block must allow the protocols listed there).
+Sway (1.12+), Mango (0.18), labwc (0.20) and Umbriel (1.0; the bundled config needs 1.1) sessions have their own backends and bundled configs (`external/sway/ano.conf`, `external/mango/ano.conf`, `external/labwc/`, `external/umbriel/ano.toml`); see [docs/compositors.md](docs/compositors.md). Sway needs `swaymsg` (part of sway), Umbriel its `umbriel` CLI (part of umbriel); Mango and labwc need nothing extra (labwc users with a `<privilegedInterfaces>` block must allow the protocols listed there).
 
 For the Niri session specifically, **niri ≥ 26.04** is required — `~/.config/niri/ano.kdl` uses the `background-effect { blur }` and window-rule `popups { … }` blocks introduced in 26.04 for visual parity with Hyprland-Ano.
 
@@ -824,7 +827,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Frame jelly (`appearance.connectedCorners.jelly`) | nothing (a spring in the frame shader) | — |
 | Screen-share picker (Hyprland; `sharePicker.enable`, Settings → Services → Screen sharing) | `xdg-desktop-portal-hyprland` with `custom_picker_binary` in `~/.config/hypr/xdph.conf` set to `scripts/share-picker` (the Settings button or `anos share-pick install` writes it, after a backup); `anos` (`~/.local/bin` or PATH); region: `slurp`; fallback: `hyprland-share-picker` (ships with xdph) | the stock picker opens |
 | Actions (Settings → Actions, the ring on Super+Ctrl+X, `actions` IPC) | per step: open file/URL `xdg-utils` (`xdg-open`); shell command `sh`; brightness as for brightness (`brightnessctl`, or `ddcutil` for external monitors); power profile `power-profiles-daemon`; wallpaper anod (else `awww`) | that step fails, a notification names it, and the steps after it don't run |
-| Umbriel session | `umbriel` ≥ 1.0 (its CLI: `umbriel subscribe` for workspaces, windows, layouts and outputs, `umbriel msg` for actions, `umbriel config set` for gaps and display settings, through anod with Keep/revert and profiles) and `UMBRIEL_SOCKET`, which umbriel exports; shaped blur through ext-background-effect-v1 (`appearance.blur.client_requests`, on in `external/umbriel/ano.toml`), other shell blur from that file's layer rules | the generic backend (ext-workspace, foreign-toplevel); no blur |
+| Umbriel session | `umbriel` ≥ 1.0, bundled config ≥ 1.1 (its CLI: `umbriel subscribe` for workspaces, windows, layouts and outputs, `umbriel msg` for actions, `umbriel config set` for gaps and display settings, through anod with Keep/revert and profiles) and `UMBRIEL_SOCKET`, which umbriel exports; shaped blur through ext-background-effect-v1 (`appearance.blur.client_requests`, on in `external/umbriel/ano.toml`), other shell blur from that file's layer rules | the generic backend (ext-workspace, foreign-toplevel); no blur |
 | Dropdown terminal (Super+Shift+T, `dropTerminal`) | a terminal that sets its window class: `kitty`, `foot`, `alacritty`, `ghostty` or `wezterm` (Settings → Default apps); on Umbriel the `anodrop` scratchpad from `external/umbriel/ano.toml` | a notification says the terminal can't; on Umbriel without that file it doesn't hide |
 | Live pins (Super+Alt+P, `livePins`) | window capture: Hyprland (hyprland-toplevel-export) | not offered on other compositors |
 

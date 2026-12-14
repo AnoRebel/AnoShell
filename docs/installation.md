@@ -163,6 +163,26 @@ systemctl --user enable --now oo7-daemon.service
 
 gnome-keyring or KeePassXC's Secret Service work as well; run one, not two.
 
+## Coding agents
+
+AnoShell ships an agent skill, `agent-skill/anoshell/SKILL.md`, that teaches
+coding agents how to manage your install: where your settings live (and that
+the checkout isn't edited), the `anos` commands, how to find a setting, fix a
+problem or add a piece, plugin, look or theme, what each compositor can and
+can't do, and what to ask you before doing. The installer links it, unless you
+pass `--no-agent-skill`, for each agent that's set up:
+
+| Agent | Link |
+|---|---|
+| Claude Code | `~/.claude/skills/anoshell` |
+| Codex | `~/.codex/skills/anoshell` |
+| Pi | `~/.pi/agent/skills/anoshell` |
+| Others that read `~/.agents` | `~/.agents/skills/anoshell` |
+
+A folder of your own at one of those paths is left alone. The links point into
+the checkout, so the skill updates with the shell; the uninstaller removes them.
+To link it by hand: `ln -s ~/.config/quickshell/ano/agent-skill/anoshell ~/.claude/skills/anoshell`.
+
 ## Uninstalling
 
 ```sh

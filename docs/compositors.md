@@ -12,7 +12,7 @@ backend from the session, or from `compositor.backend` when you force one
 | `sway` | `SWAYSOCK` | supported (sway ≥ 1.12) |
 | `mango` | `MANGO_INSTANCE_SIGNATURE` | supported (mango ≥ 0.18) |
 | `labwc` | `LABWC_PID` | supported (labwc ≥ 0.20) |
-| `umbriel` | `UMBRIEL_SOCKET` | supported (umbriel ≥ 1.0) |
+| `umbriel` | `UMBRIEL_SOCKET` | supported (umbriel ≥ 1.0; bundled config ≥ 1.1) |
 | `generic` | anything else | experimental |
 
 `UMBRIEL_SOCKET` with `XDG_CURRENT_DESKTOP=umbriel` comes before everything,
@@ -164,7 +164,19 @@ Written against mango 0.18.3 ([IPC](https://mangowm.github.io/docs/ipc/),
 
 Written against umbriel 1.0.0 (`umbriel --help`, `umbriel msg --help`,
 `umbriel config schema --json`, [docs](https://github.com/noctalia-dev/umbriel/tree/v1.0.0/docs/user)),
-run nested in Hyprland.
+run nested in Hyprland, and checked against 1.1.0.
+
+- The bundled config needs umbriel 1.1 or newer: the dropdown terminal's
+  scratchpad (`anodrop`) sets `capture_launches = false`, so an app launched
+  while the dropdown is shown opens as a normal window instead of inside the
+  dropdown's pad. Umbriel 1.0 refuses the key; delete that line to use 1.0.
+  Your own `main` scratchpad keeps Umbriel's default (launches go into it
+  while it's shown).
+- 1.1 also fixes workspace switching across several monitors, keeps
+  fullscreen windows inside the bar's reserved space, and removes a stall
+  when closing windows with blur on. Its overview additions (workspace
+  strip, right-button pan) are Umbriel's own overview; AnoShell's overview
+  (Super+Tab) doesn't use them.
 
 - Umbriel exports `UMBRIEL_SOCKET` (`$XDG_RUNTIME_DIR/umbriel-<display>.sock`)
   and `XDG_CURRENT_DESKTOP=umbriel` to everything it starts; the `umbriel`
