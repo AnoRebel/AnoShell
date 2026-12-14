@@ -35,14 +35,7 @@
 
 ---
 
-### Task 0: Sidebar side — each sidebar opens from the left or the right
-
-**Spec:** `docs/superpowers/specs/2026-12-14-sidebar-side-design.md` (independent of the AI work; done first so Task 3 builds on it).
-
-**Files:** Modify `modules/sidebarLeft/SidebarLeft.qml`, `modules/sidebarRight/SidebarRight.qml` (position, slide, frame `edge`, insets from the setting via one shared helper, e.g. `modules/common/SidebarEdge.js`), `modules/common/Config.qml` + `anod/internal/config/schema.json` (`sidebar.leftSide` = "left", `sidebar.rightSide` = "right", enum left|right), the Sidebars settings card + `settings-index.json` + Ctrl+K `configKeys`, `docs/configuration.md`, README config row.
-
-- [ ] **Step 1:** Rig tests (connected mode and floating): each sidebar on each edge opens at the right x, slides from its own edge, frame join on that edge; both on one edge → opening one closes the other; changing the setting while open reopens on the new edge; IPC `sidebarLeft toggle` / `sidebarRight toggle` unchanged; search "sidebar side" resolves.
-- [ ] **Step 2:** RED → implement → GREEN (+ node tests, settings audit). **Step 3:** Commit.
+> Task 0 (sidebar side) moved to `docs/superpowers/plans/2026-12-15-remaining-ports.md` Task 1; the AI tab is now the `ai` panel (that plan's Task 3), so Task 3 below builds its tabs inside that panel.
 
 ### Task 1: anod `ai` core — chats, events, keys, IPC
 
