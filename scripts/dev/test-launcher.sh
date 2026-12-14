@@ -25,6 +25,11 @@
 # calculator leaf, chosen, and Enter copies the answer; "tr x" + Enter runs the group's result; the
 # fixture's manifest keyword ("tk zz") summons its own branch; "zqx" + Enter launches; the stage's
 # actions menu opens in the trie.
+# The catalogue (modules/launcher/LauncherCatalogue.qml): opens at the most-used drawer (the most
+# launched app the front card), ↓ flips, →/← change drawers; "tr x" opens the fixture group's drawer and
+# Enter runs its card; "3+4" opens the calculator's card and Enter copies 7; "zq" opens the Z drawer
+# holding what's found, the no-prefix plugin a drawer too, Tab moves on keeping the query; "tk zz" opens
+# the keyword plugin's drawer; "zqx" + Enter launches; the stage's actions menu opens in it.
 # Run: bash scripts/dev/test-launcher.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -207,7 +212,7 @@ stexpect() { # stexpect <jq filter on .stage> <json value> <what>
     sexpect ".stage | $1" "$2" "$3"
 }
 [[ "$(lc style wheel)" == ok ]] || fail "style wheel"
-sexpect '.stage' '{"window":false,"view":"","rim":[],"pointer":null,"trie":null}' "the stage costs nothing while closed"
+sexpect '.stage' '{"window":false,"view":"","rim":[],"pointer":null,"trie":null,"catalogue":null}' "the stage costs nothing while closed"
 sq open
 stexpect '[.window, .view]' '[true,"wheel"]' "search open in style wheel maps the stage with the wheel"
 sexpect '.window' 'false' "no list window in style wheel"
@@ -342,7 +347,59 @@ type -k Escape
 sexpect '.open' 'false' "then the stage"
 echo "ok: the trie walks into a group's branch (by prefix or keyword) and back, buds a no-prefix group, climbs, grows a sum's leaf, runs results, launches"
 
-if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|LauncherStage\.qml|LauncherWheel\.qml|WheelItem\.qml|PlainFace\.qml|LauncherTrie\.qml|TrieNode\.qml|appTrie\.js|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
+# ── The card catalogue ──
+[[ "$(lc style catalogue)" == ok ]] || fail "style catalogue"
+sq open
+stexpect '[.window, .view, .catalogue.open]' '[true,"catalogue","most"]' "the catalogue opens on the stage at the most-used drawer"
+stexpect '[.catalogue.drawers[] | select(. == "most" or . == "F" or . == "Z")]' '["most","F","Z"]' "drawers: most used, then the letters that have apps"
+stexpect '.catalogue.front' '"Zqx Fixture"' "the most launched app is the front card"
+type -k Down
+stexpect '.catalogue.front' '"Firefox"' "↓ flips to the next card"
+type -k Up -k Right
+stexpect '.catalogue.open == .catalogue.drawers[1]' 'true' "→ goes to the next drawer"
+type -k Left
+stexpect '.catalogue.open' '"most"' "← back"
+type 'tr x'
+stexpect '[.catalogue.open, .catalogue.front]' '["test-results","Test result one: x"]' "tr x opens the fixture group's drawer"
+stexpect '[.catalogue.drawers[] | select(. == "test-results")]' '["test-results"]' "tr x: the group has a drawer"
+type -k Return
+sexpect '.open' 'false' "tr x + Enter runs the group's card (and closes)"
+sq open
+stexpect '.view' '"catalogue"' "reopened in the catalogue"
+type 3+4
+stexpect '[.catalogue.open, .catalogue.front]' '["calculator","= 7"]' "3+4: the calculator's card, at the front"
+type -k Return
+sexpect '.open' 'false' "3+4 + Enter runs the sum (and closes)"
+[[ "$(timeout 3 wl-paste -n 2>/dev/null)" == 7 ]] || fail "3+4 + Enter didn't copy 7 (clipboard: $(timeout 3 wl-paste -n 2>&1 | head -1))"
+sq open
+stexpect '.view' '"catalogue"' "reopened in the catalogue"
+type zq
+stexpect '[.catalogue.open, .catalogue.front]' '["Z","Zqx Fixture"]' "zq: the Z drawer holds what's found"
+stexpect '[.catalogue.drawers[] | select(. == "test-results-any")]' '["test-results-any"]' "zq: the no-prefix plugin has a drawer"
+type -k Tab
+for _ in $(seq 100); do [[ "$(sfield .stage.catalogue.open)" != '"Z"' ]] && break; sleep 0.05; done
+[[ "$(sfield .stage.catalogue.open)" != '"Z"' ]] || fail "Tab didn't move from the Z drawer"
+sexpect '.query' '"zq"' "Tab keeps the query"
+type -k Escape
+type 'tk zz'
+stexpect '[.catalogue.open, .catalogue.front]' '["test-results-any","Any result: tk zz"]' "tk zz: the manifest keyword opens the plugin's drawer"
+type -k Escape
+rm -f "$RIG/launched"
+type zqx -k Return
+for _ in $(seq 60); do [[ -e "$RIG/launched" ]] && break; sleep 0.05; done
+[[ -e "$RIG/launched" ]] || fail "zqx + Enter in the catalogue didn't launch the fixture app (catalogue: $(sfield .stage.catalogue))"
+stexpect '[.window, .view]' '[false,""]' "the stage is dropped after a launch from the catalogue"
+sq open
+stexpect '.view' '"catalogue"' "reopened in the catalogue"
+[[ "$(sq actions zqx-fixture)" == ok ]] || fail "actions menu in the catalogue"
+sexpect '.menu' '["Launch","Zqx Second Window"]' "the catalogue's actions menu (the stage's)"
+type -k Escape
+sexpect '[.menu, .open]' '[[],true]' "Esc closes the menu first"
+type -k Escape
+sexpect '.open' 'false' "then the stage"
+echo "ok: the catalogue opens the most-used drawer, flips and changes drawers, opens a group's drawer (by prefix or keyword), a sum's card, runs results, launches"
+
+if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|LauncherStage\.qml|LauncherWheel\.qml|WheelItem\.qml|PlainFace\.qml|LauncherTrie\.qml|TrieNode\.qml|appTrie\.js|LauncherCatalogue\.qml|CatalogueCard\.qml|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi

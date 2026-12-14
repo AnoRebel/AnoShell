@@ -28,8 +28,8 @@ Scope {
 
     required property string styleId
 
-    // A view per style; a style without one yet shows the stage empty (and says so once).
-    readonly property var views: ({ wheel: "LauncherWheel.qml", trie: "LauncherTrie.qml" })
+    // A view per style; a style without one shows the stage empty (and says so once).
+    readonly property var views: ({ wheel: "LauncherWheel.qml", trie: "LauncherTrie.qml", catalogue: "LauncherCatalogue.qml" })
 
     readonly property bool wanted: GlobalStates.searchOpen && root.styleId !== "list"
     // The bar and the pill step aside while the stage is up (GlobalStates.shellVeiled).
@@ -59,10 +59,11 @@ Scope {
     readonly property var window: loader.item
     // For `search status`: whether the window exists, which view is loaded,
     // the kinds on the wheel's rim and the item at its pointer, and the
-    // trie's state (path walked, group branch, branch kinds, ruled out, chosen row).
+    // trie's state (path walked, group branch, branch kinds, ruled out, chosen row), and the
+    // catalogue's (the open drawer, the drawers, the front card's title).
     function status(): var {
         const v = root.window?.view ?? null
-        return { window: !!root.window && root.window.visible, view: v ? root.viewStyle : "", rim: v?.rimKinds ?? [], pointer: v?.pointerInfo ?? null, trie: v?.trieInfo ?? null }
+        return { window: !!root.window && root.window.visible, view: v ? root.viewStyle : "", rim: v?.rimKinds ?? [], pointer: v?.pointerInfo ?? null, trie: v?.trieInfo ?? null, catalogue: v?.catalogueInfo ?? null }
     }
 
     // The actions menu (right-click on an app; `search actions` for tests).
