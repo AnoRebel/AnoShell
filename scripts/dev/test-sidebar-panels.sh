@@ -70,7 +70,10 @@ start_shell() { # start_shell <config json>
     q config get sidebar.leftSide >/dev/null 2>&1 || fail "the shell didn't answer IPC"
     grep -qx "XDG_CONFIG_HOME=$RIG/cfg" <(tr '\0' '\n' < "/proc/$QS/environ") || fail "the rig shell doesn't have the rig's XDG_CONFIG_HOME"
 }
-stop_shell() { kill "$QS" 2>/dev/null || true; for _ in $(seq 50); do kill -0 "$QS" 2>/dev/null || break; sleep 0.1; done; QS=""; }
+stop_shell() {
+    if grep -E "modules/sidebars/|SidebarLeft|SidebarRight|SidebarsConfig|CompactMediaPlayer|QuickToggles|SystemInfoPanel|NotificationCenter|NetworkDetailPanel" "$RIG/qs.log" \
+        | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined' | grep -v 'Cannot open: file'; then fail "QML warnings above"; fi
+    kill "$QS" 2>/dev/null || true; for _ in $(seq 50); do kill -0 "$QS" 2>/dev/null || break; sleep 0.1; done; QS=""; }
 q() { qs ipc --pid "$QS" call "$@"; }
 cfg() { q config "$@"; }
 lay() { q "sidebar${1^}" layout 2>/dev/null || echo '{}'; }
@@ -306,6 +309,12 @@ cfg set sidebar.panelSizes '{"quickToggles":60,"calendar":5000}' >/dev/null
 until_ok "calendar clamped to 420" lj right '.loaded[] | select(.id == "calendar") | .rect[3] == 420'
 echo "ok: a panel's bottom handle sets its height within its limits; a stored size out of range is clamped"
 q sidebarRight close >/dev/null; q sidebarLeft close >/dev/null
+# Settings -> Sidebars: the same model as a list.
+q settings reveal sidebar.panels >/dev/null
+until_ok "Settings opens on Sidebars" bash -c "qs ipc --pid $QS call settings status | jq -e '.open and .page == \"Sidebars\"'"
+sleep 2.5
+shot settings-panels
+q settings close >/dev/null 2>&1 || true
 stop_shell
 
 echo PASS

@@ -2194,18 +2194,14 @@
  },
  {
   "page": 6,
-  "card": "AI & Notifications Sidebar",
-  "label": "AI & Notifications Sidebar",
-  "sublabel": "AI Chat and Notifications panel",
-  "keys": []
- },
- {
-  "page": 6,
-  "card": "Controls Sidebar Widgets",
-  "label": "Controls Sidebar Widgets",
-  "sublabel": "Choose which modules appear in the controls sidebar",
+  "card": "Sidebar Panels",
+  "label": "Sidebar Panels",
+  "sublabel": "Move panels between the sidebars and their tabs, hide them on the shelf, and set each sidebar's width. Or press a sidebar's pencil and drag them there",
   "keys": [
-   "sidebar.right"
+   "sidebar.panels",
+   "sidebar.panelSizes",
+   "sidebar.leftWidth",
+   "sidebar.rightWidth"
   ]
  },
  {

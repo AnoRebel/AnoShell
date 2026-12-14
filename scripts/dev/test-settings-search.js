@@ -53,4 +53,9 @@ expect("wheel face", "search.face", 3);
 // Which edge each sidebar opens from.
 expectCard("sidebar side", "Sidebar Side", 3);
 expectCard("sidebar on the right", "Sidebar Side", 3);
+// Panels, tabs and widths of the sidebars.
+expectCard("sidebar panels", "Sidebar Panels", 3);
+expectCard("sidebar tabs", "Sidebar Panels", 3);
+expectCard("sidebar width", "Sidebar Panels", 3);
+expectCard("move panels", "Sidebar Panels", 3);
 process.exit(fail ? 1 : (console.log("settings search ok"), 0));

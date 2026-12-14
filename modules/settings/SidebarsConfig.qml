@@ -5,7 +5,10 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.services
+import qs.modules.sidebars
 import "."
+import "../common/panelModel.js" as PanelModel
+import "../sidebars/PanelRegistry.js" as PanelDefs
 
 /**
  * Sidebar configuration — elaborate with widget enable/disable,
@@ -16,7 +19,7 @@ ColumnLayout {
 
     SettingsPageHeader {
         title: "Sidebars"
-        subtitle: "Behavior, widget toggles, sliders"
+        subtitle: "Behavior, panels and tabs, widths, sliders"
         configRoots: ["sidebar", "notepad", "todo", "pomodoro", "stickyNotes", "screenTime", "scratchpad", "clock"]
     }
 
@@ -97,77 +100,172 @@ ColumnLayout {
         }
     }
 
-    // ═══ AI & notifications sidebar ═══
+    // ═══ Panels: the same layout as the sidebars' edit mode, as a list ═══
     SettingsCard {
+        id: panelsCard
         icon: "view_sidebar"
-        title: "AI & Notifications Sidebar"
-        subtitle: "AI Chat and Notifications panel"
+        title: "Sidebar Panels"
+        subtitle: "Move panels between the sidebars and their tabs, hide them on the shelf, and set each sidebar's width. Or press a sidebar's pencil and drag them there"
+        configKeys: ["sidebar.panels", "sidebar.panelSizes", "sidebar.leftWidth", "sidebar.rightWidth"]
 
-        NoticeBox {
-            text: "The AI & notifications sidebar contains two tabs: AI Chat and Notifications with a compact media player. AI model configuration is in the Services page."
-            iconName: "info"
+        readonly property var model: Arrange.model
+        // The menu: [{ label, icon, run }] shown under the button that opened it.
+        property var menuItems: []
+        function showMenu(items, btn) {
+            menuItems = items
+            const p = btn.mapToItem(panelsCard, 0, btn.height)
+            panelMenu.x = Math.max(0, Math.min(panelsCard.width - panelMenu.width, p.x + btn.width - panelMenu.width))
+            panelMenu.y = p.y + 2
+            panelMenu.visible = true
         }
-    }
-
-    // ═══ Controls Sidebar Widgets ═══
-    SettingsCard {
-        id: rightWidgetsCard
-        icon: "widgets"
-        title: "Controls Sidebar Widgets"
-        subtitle: "Choose which modules appear in the controls sidebar"
-        configKeys: ["sidebar.right"]
-
-        readonly property var _enabled: Config.options?.sidebar?.right?.enabledWidgets ?? [
-            "systemButtons", "quickSliders", "quickToggles", "media", "notifications", "calendar", "systemInfo"
-        ]
-
-        NoticeBox {
-            visible: rightWidgetsCard._enabled.length === 0
-            iconName: "warning"
-            text: "The controls sidebar is empty — re-enable at least one widget below or it won't render anything."
+        function panelMenu(id, side, tab, btn) {
+            const items = []
+            panelsCard.model[side].tabs.forEach((t, i) => { if (i !== tab) items.push({ label: "Move to " + t.name, icon: t.icon, run: () => Arrange.toTab(id, side, i) }) })
+            items.push({ label: "In a new tab", icon: "add", run: () => Arrange.toNewTab(id, side) })
+            items.push({ label: side === "left" ? "Move to the controls sidebar" : "Move to the AI & notifications sidebar", icon: "swap_horiz", run: () => Arrange.toSide(id, Arrange.other(side)) })
+            items.push({ label: "To the shelf (hidden)", icon: "inventory_2", run: () => Arrange.toShelf(id) })
+            showMenu(items, btn)
         }
 
-        // Widget toggles
         Repeater {
-            model: [
-                { key: "systemButtons", label: "System Buttons", sublabel: "Uptime, reload, settings, power", icon: "power_settings_new" },
-                { key: "quickSliders", label: "Quick Sliders", sublabel: "Volume, brightness, microphone", icon: "tune" },
-                { key: "quickToggles", label: "Quick Toggles", sublabel: "WiFi, Bluetooth, DND, Idle inhibit", icon: "toggle_on" },
-                { key: "media", label: "Media Player", sublabel: "Compact media controls with vinyl art", icon: "music_note" },
-                { key: "notifications", label: "Notifications", sublabel: "Recent notification list", icon: "notifications" },
-                { key: "calendar", label: "Calendar", sublabel: "Month calendar grid", icon: "calendar_month" },
-                { key: "systemInfo", label: "System Info", sublabel: "CPU, memory, battery and more, in the style picked below", icon: "monitor_heart" },
-            ]
-
-            RowLayout {
+            model: [{ side: "left", label: "AI & notifications sidebar" }, { side: "right", label: "Controls sidebar" }]
+            ColumnLayout {
+                id: sideCol
                 required property var modelData
+                readonly property string side: modelData.side
                 Layout.fillWidth: true
-                spacing: 12
+                spacing: 6
 
-                MaterialSymbol {
-                    text: modelData.icon; iconSize: 20
-                    color: Appearance?.colors.colPrimary ?? "#65558F"
+                StyledText { text: sideCol.modelData.label; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
+                StyledText {
+                    visible: !panelsCard.model[sideCol.side].tabs.length
+                    text: "No panels: add some from the shelf below"
+                    font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtext
                 }
-                ColumnLayout {
-                    Layout.fillWidth: true; spacing: 0
-                    StyledText { text: modelData.label; font.pixelSize: Appearance?.font.pixelSize.small ?? 14 }
-                    StyledText { text: modelData.sublabel; font.pixelSize: Appearance?.font.pixelSize.smallest ?? 11; opacity: 0.4 }
+                Repeater {
+                    model: panelsCard.model[sideCol.side].tabs
+                    ColumnLayout {
+                        id: tabCol
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 8
+                        spacing: 2
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            MaterialSymbol { text: tabCol.modelData.icon; iconSize: 18; color: Appearance.colors.colPrimary }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 30
+                                radius: Appearance.rounding.small
+                                color: Appearance.colors.colLayer2
+                                TextInput {
+                                    anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    color: Appearance.colors.colOnLayer2
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    maximumLength: 24
+                                    selectByMouse: true
+                                    text: tabCol.modelData.name
+                                    Accessible.name: "Tab name"
+                                    onEditingFinished: if (text !== tabCol.modelData.name) Arrange.renameTab(sideCol.side, tabCol.index, text)
+                                }
+                            }
+                            ToolbarButton { iconName: "arrow_upward"; iconSize: 16; toolTipText: "Tab earlier"; enabled: tabCol.index > 0; onClicked: Arrange.moveTab(sideCol.side, tabCol.index, tabCol.index - 1) }
+                            ToolbarButton { iconName: "arrow_downward"; iconSize: 16; toolTipText: "Tab later"; enabled: tabCol.index < panelsCard.model[sideCol.side].tabs.length - 1; onClicked: Arrange.moveTab(sideCol.side, tabCol.index, tabCol.index + 1) }
+                            ToolbarButton { iconName: "delete"; iconSize: 16; toolTipText: "Remove the tab (its panels go to the shelf)"; onClicked: Arrange.removeTab(sideCol.side, tabCol.index) }
+                        }
+                        Repeater {
+                            model: tabCol.modelData.panels
+                            RowLayout {
+                                id: panelRow
+                                required property string modelData
+                                required property int index
+                                Layout.fillWidth: true
+                                Layout.leftMargin: 26
+                                spacing: 4
+                                MaterialSymbol { text: PanelModel.ICONS[panelRow.modelData] ?? "widgets"; iconSize: 16; color: Appearance.colors.colOnLayer1 }
+                                StyledText { text: PanelDefs.title(panelRow.modelData); Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 }
+                                ToolbarButton { iconName: "keyboard_arrow_up"; iconSize: 16; toolTipText: "Up"; enabled: panelRow.index > 0; onClicked: Arrange.toTab(panelRow.modelData, sideCol.side, tabCol.index, panelRow.index - 1) }
+                                ToolbarButton { iconName: "keyboard_arrow_down"; iconSize: 16; toolTipText: "Down"; enabled: panelRow.index < tabCol.modelData.panels.length - 1; onClicked: Arrange.toTab(panelRow.modelData, sideCol.side, tabCol.index, panelRow.index + 2) }
+                                ToolbarButton { id: moveBtn; iconName: "more_vert"; iconSize: 16; toolTipText: "Move to…"; onClicked: panelsCard.panelMenu(panelRow.modelData, sideCol.side, tabCol.index, moveBtn) }
+                            }
+                        }
+                    }
                 }
-                StyledSwitch {
-                    checked: (Config.options?.sidebar?.right?.enabledWidgets ?? [
-                        "systemButtons", "quickSliders", "quickToggles", "media", "notifications", "calendar", "systemInfo"
-                    ]).includes(modelData.key)
-                    // onToggled (user-driven only) — bind-time mutations
-                    // never fire it, so the array can't be corrupted by
-                    // initial-bind cascades like ModulesConfig had.
-                    onToggled: {
-                        const widgets = Config.options?.sidebar?.right?.enabledWidgets ?? [
-                            "systemButtons", "quickSliders", "quickToggles", "media", "notifications", "calendar", "systemInfo"
-                        ]
-                        if (checked && !widgets.includes(modelData.key)) {
-                            Config.setNestedValue("sidebar.right.enabledWidgets", [...widgets, modelData.key])
-                        } else if (!checked && widgets.includes(modelData.key)) {
-                            Config.setNestedValue("sidebar.right.enabledWidgets", widgets.filter(w => w !== modelData.key))
+                ConfigSlider {
+                    Layout.fillWidth: true
+                    label: "Width"
+                    configKey: sideCol.side === "left" ? "sidebar.leftWidth" : "sidebar.rightWidth"
+                    from: 320; to: 640; stepSize: 10
+                    value: Arrange.widthOf(sideCol.side)
+                    onValueChanged: Config.setNestedValue(configKey, Math.round(value))
+                    valueText: `${Math.round(value)} px`
+                }
+            }
+        }
+
+        StyledText { text: "Shelf (not shown)"; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
+        Repeater {
+            model: panelsCard.model.shelf
+            RowLayout {
+                id: shelfRow
+                required property string modelData
+                Layout.fillWidth: true
+                Layout.leftMargin: 8
+                spacing: 4
+                MaterialSymbol { text: PanelModel.ICONS[shelfRow.modelData] ?? "widgets"; iconSize: 16; color: Appearance.colors.colOnLayer1 }
+                StyledText { text: PanelDefs.title(shelfRow.modelData); Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 }
+                ToolbarButton {
+                    id: addBtn; iconName: "add"; iconSize: 16; toolTipText: "Add to…"
+                    onClicked: panelsCard.showMenu([
+                        { label: "The AI & notifications sidebar", icon: "view_sidebar", run: () => Arrange.toSide(shelfRow.modelData, "left") },
+                        { label: "The controls sidebar", icon: "view_sidebar", run: () => Arrange.toSide(shelfRow.modelData, "right") }
+                    ], addBtn)
+                }
+            }
+        }
+        NoticeBox {
+            Layout.fillWidth: true
+            iconName: "info"
+            text: "Screen time, Pomodoro, To-do and Notepad show only while they're turned on (Productivity, below); Media only while something plays."
+        }
+
+        // The menu, over the card; a click elsewhere on the card closes it.
+        MouseArea {
+            parent: panelsCard
+            anchors.fill: parent
+            visible: panelMenu.visible
+            z: 9
+            onClicked: panelMenu.visible = false
+        }
+        Rectangle {
+            id: panelMenu
+            parent: panelsCard
+            visible: false
+            z: 10
+            width: 280
+            height: menuCol.implicitHeight + 8
+            radius: Appearance.rounding.normal
+            color: Appearance.colors.colLayer2
+            border.width: 1
+            border.color: Appearance.colors.colOutlineVariant
+            Column {
+                id: menuCol
+                anchors { fill: parent; margins: 4 }
+                Repeater {
+                    model: panelsCard.menuItems
+                    RippleButton {
+                        required property var modelData
+                        width: menuCol.width
+                        implicitHeight: 34
+                        buttonRadius: Appearance.rounding.small
+                        onClicked: { panelMenu.visible = false; const run = modelData.run; Qt.callLater(run) }
+                        contentItem: RowLayout {
+                            spacing: 8
+                            MaterialSymbol { text: modelData.icon; iconSize: 18; Layout.leftMargin: 6 }
+                            StyledText { text: modelData.label; Layout.fillWidth: true; elide: Text.ElideRight }
                         }
                     }
                 }
@@ -231,10 +329,10 @@ ColumnLayout {
         // Sub-toggles only matter when the parent "Quick Sliders" widget
         // is enabled. Disable them visually rather than hide so the page
         // doesn't reflow when the parent toggle flips.
-        readonly property bool _parentEnabled: rightWidgetsCard._enabled.includes("quickSliders")
+        readonly property bool _parentEnabled: Arrange.whereIs("quickSliders").side !== "shelf"
         subtitle: _parentEnabled
             ? "Configure which sliders appear in the controls sidebar"
-            : "Enable the Quick Sliders widget above to use these"
+            : "Put the Sliders panel in a sidebar (Sidebar Panels, above) to use these"
         enabled: _parentEnabled
 
         ConfigSwitch {

@@ -149,6 +149,14 @@ so a long session doesn't keep every panel you ever opened in memory:
   and joins the frame on, its own edge. With both on one edge, opening one
   closes the other; changing the side while one is open reopens it on the new
   edge. IPC names (`sidebarLeft`, `sidebarRight`) and keybinds don't change.
+- **Sidebars → Sidebar Panels** arranges what each sidebar shows
+  (`sidebar.panels`: tabs of panels per sidebar, and a shelf of hidden ones),
+  each sidebar's width (`sidebar.leftWidth`, `sidebar.rightWidth`, 320–640 px)
+  and panel heights (`sidebar.panelSizes`, kept within each panel's limits).
+  The same in place: a sidebar's pencil, or `qs -c ano ipc call sidebarLeft
+  arrange` (or `sidebarRight`), opens both sidebars for dragging; Done or Esc
+  ends it. Each drop is one change to your config. The first start builds the
+  layout from `sidebar.right.enabledWidgets` once and logs it.
 - `anos doctor` warns when the shell has piled up memory over a long session
   (Qt's JavaScript heap leaving freed blocks behind) and suggests
   `anos restart`.

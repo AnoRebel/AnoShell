@@ -359,18 +359,29 @@ Connected mode and AnoSpot are available in every family.
 
 Set via `panelFamily: "ano"|"hefty"|"clean"|"minimal"` in `config.json`, cycle with `Ctrl+Super+P`, or via `qs -c ano ipc call panelFamily cycle`. Switching plays a configurable ripple-transition animation (`familyTransitionAnimation: true`).
 
-### Sidebar Right widgets
-Configurable via `sidebar.right.enabledWidgets[]` in any order:
+### Sidebar panels
+Both sidebars hold movable panels (`sidebar.panels`): each sidebar is a set of tabs, each tab a
+scrolling column of panels, and panels you don't use wait on a shelf. Press a sidebar's pencil (or
+`qs -c ano ipc call sidebarLeft arrange` / `sidebarRight arrange`) to arrange them: both sidebars
+open, and you drag a panel by its grip to another place, another tab, the other sidebar, "+ New tab"
+or the shelf; its ⋮ menu does the same without dragging ("Move to the other sidebar" when both open
+from the same edge). Drag a sidebar's inner edge to set its width (320–640 px,
+`sidebar.leftWidth`/`rightWidth`) and a panel's bottom edge to set its height within its limits
+(`sidebar.panelSizes`). Done or Esc ends it. Settings → Sidebars → Sidebar Panels has the same as a
+list. The first start builds the layout from the old `sidebar.right.enabledWidgets`, once.
 
-| Widget          | Purpose                                                            |
+| Panel           | Purpose                                                            |
 |-----------------|--------------------------------------------------------------------|
+| `ai`            | AI chat (fills the free space)                                     |
+| `translator`    | Translator (fills the free space)                                  |
 | `systemButtons` | Uptime + reload/settings/session row                               |
 | `quickSliders`  | Volume / Brightness / (optionally) Mic                             |
-| `quickToggles`  | WiFi / Hotspot / BT / DND / Idle / NightLight pills                |
+| `quickToggles`  | WiFi / Hotspot / BT / DND / Idle / NightLight pills (2, 3 or 4 to a row by width) |
 | `networkDetail` | Bandwidth (rx/tx) + VPN status (auto-hides when both dormant)      |
-| `media`         | Compact Mpris player                                               |
+| `media`         | Compact Mpris player (controls beside the track when wide)         |
 | `notifications` | Recent notifications                                               |
 | `calendar`      | Month grid                                                         |
+| `screenTime`, `pomodoro`, `todo`, `notepad` | Shown while turned on (Settings → Sidebars → Productivity) |
 | `systemInfo`    | CPU / RAM / battery and more: gauges, graphs, rings or bubbles (`sidebar.right.systemInfo.style`) |
 
 The night-light pill has a chevron — tap the body to toggle, tap the chevron to expand an inline temperature slider (animated reveal).
@@ -855,7 +866,7 @@ Set `morphingPanel: true` on any bar in `bars[]` to use polygon-based ShapeCanva
 
 ## Credits
 Built from: **@rebels** (base), **@hyprview** (layouts), **@inir** (Niri/dock/alt-switcher/translator), **@ilyamiro** (FocusTime/display manager/Network Orbit/widget designs), **@caelestia** (animations/HUD), **@noctalia-shell** (spectrum/settings), **@end-4** (AI chat/anti-flashbang/systray menus), **@end-4 hefty-hype** (polygon morphing system), **wallpaperpicker** (wallpaper card deck, spectrum ribbon, Wallhaven source)
-**Bioma** (GPL-3.0: palette cursors and icon themes, the Bioma Gate lock screen, the sound effects in `assets/sounds` and their player, the files launcher plugin, the dock's icon menu and file drops (ideas), the desktop "organisms" in `pieces/bioma-*` with their support code in `pieces/_bioma`, downloads, ideas throughout), **novelmangareader** (GPL-3.0: the reader), **dhrruvsharma** (GPL-3.0: the clock faces piece, the kaomoji list; the 17 lock screens in `lockscreens/` with their shared pieces in `modules/lock/dh/`, the 18 power menus in `powermenus/` with `modules/session/dh/`, the game layer's trophies, ranks and unlock bonuses, the desktop themes' tones, window styling and widget dressing (`services/desktopThemes/`, `anod/internal/desktoptheme`, `anod/internal/display/theme.go`) and the HUD, Mainframe and Neon Noir desktop themes (`desktop-themes/hud`, `desktop-themes/mainframe`, `desktop-themes/neon-noir`), the launcher's style switch, stage, wheel, trie and card catalogue (`modules/launcher/StyleSwitch.qml`, `LauncherStage.qml`, `LauncherWheel.qml`, `WheelItem.qml`, `PlainFace.qml`, `LauncherTrie.qml`, `TrieNode.qml`, `appTrie.js`, `LauncherCatalogue.qml`, `CatalogueCard.qml`), and the wheel faces in `launcher-faces/` (`hud`, `reel`, `neon`, `sonar`, `orrery`, `astrolabe`, `enso`, `shield`, `konark`, `rose`, `tsuba`, `circle`, `luopan`, `phone`, `valve`, `garden`, `sunburst`, with the Siege buckler shader in `launcher-faces/shield/`); the idea of choosing LRCLIB lyrics by track length), **iNiR** theme presets (GPL-3.0: 37 colour themes).
+**Bioma** (GPL-3.0: palette cursors and icon themes, the Bioma Gate lock screen, the sound effects in `assets/sounds` and their player, the files launcher plugin, the dock's icon menu and file drops (ideas), the desktop "organisms" in `pieces/bioma-*` with their support code in `pieces/_bioma`, downloads, ideas throughout), **novelmangareader** (GPL-3.0: the reader), **dhrruvsharma** (GPL-3.0: the clock faces piece, the kaomoji list; the 17 lock screens in `lockscreens/` with their shared pieces in `modules/lock/dh/`, the 18 power menus in `powermenus/` with `modules/session/dh/`, the game layer's trophies, ranks and unlock bonuses, the desktop themes' tones, window styling and widget dressing (`services/desktopThemes/`, `anod/internal/desktoptheme`, `anod/internal/display/theme.go`) and the HUD, Mainframe and Neon Noir desktop themes (`desktop-themes/hud`, `desktop-themes/mainframe`, `desktop-themes/neon-noir`), the launcher's style switch, stage, wheel, trie and card catalogue (`modules/launcher/StyleSwitch.qml`, `LauncherStage.qml`, `LauncherWheel.qml`, `WheelItem.qml`, `PlainFace.qml`, `LauncherTrie.qml`, `TrieNode.qml`, `appTrie.js`, `LauncherCatalogue.qml`, `CatalogueCard.qml`), and the wheel faces in `launcher-faces/` (`hud`, `reel`, `neon`, `sonar`, `orrery`, `astrolabe`, `enso`, `shield`, `konark`, `rose`, `tsuba`, `circle`, `luopan`, `phone`, `valve`, `garden`, `sunburst`, with the Siege buckler shader in `launcher-faces/shield/`); the idea of choosing LRCLIB lyrics by track length; the sidebars' movable panels, tabs and shelf after his EdgeLine (`modules/sidebars/`, `modules/common/panelModel.js`)), **iNiR** theme presets (GPL-3.0: 37 colour themes).
 **[minflair](https://github.com/t4lentles5/minflair)** (GPL-3.0; ideas only, reimplemented): the terminal font, the Hyprland pointer-warp switch and niri xray as a setting.
 **[Anserin](https://github.com/lukpednoi/Anserin)** (AGPL-3.0; ideas only, everything reimplemented and no code copied): Wi-Fi location, the desktop pets, the corner revolver, the system monitor views and Bubble Monitor, the wavy clock and gauge pieces, the animated weather scene, the Simple lock screen and lock layout editor, the terminal looks, scrolling workspaces on every compositor and the infinite desktop.
 
@@ -902,7 +913,7 @@ ano/
 │   ├── search/                     # App launcher: the list style + providers
 │   ├── launcher/                   # The launcher's stage, wheel, app tree and card catalogue
 │   ├── sidebarLeft/                # AI Chat | Notifications | Translator
-│   ├── sidebarRight/               # Configurable widget stack (see Sidebar Right widgets)
+│   ├── sidebarRight/               # The controls panels (see Sidebar panels)
 │   ├── controlPanel/               # Floating notification-shade
 │   ├── settings/                   # 10-page settings system + SettingsKeyHandler + SettingsPageHeader + SettingsCommandPalette (Ctrl+K) + SettingsRegistry (dynamic search index)
 │   ├── osd/                        # 6-indicator on-screen display
