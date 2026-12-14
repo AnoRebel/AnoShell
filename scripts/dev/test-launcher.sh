@@ -16,9 +16,13 @@
 # [Desktop Action]; Ctrl+Tab saves the next style.
 # The stage (modules/launcher/LauncherStage.qml) and the wheel: with style wheel, `search open` maps the
 # stage window with the wheel loaded and no list window; the fixture plugin's result rides the rim; "2+2"
-# puts the calculator at the pointer; "zqx" + Enter launches the fixture app; Ctrl+Tab saves trie (no
-# view yet, the stage stays); Ctrl+Tab then Esc within 100 ms leaves no stage window or view behind;
-# reopening in trie, then wheel, then list works; Esc clears the query first, then closes.
+# puts the calculator at the pointer; "zqx" + Enter launches the fixture app; Ctrl+Tab saves trie;
+# Ctrl+Tab then Esc within 100 ms leaves no stage window or view behind; reopening in trie, then
+# wheel, then list works; Esc clears the query first, then closes.
+# The trie (modules/launcher/LauncherTrie.qml): "tr x" walks into the fixture group's branch (its
+# results the leaves); Backspace climbs back out; "zq" walks to the fixture app with the no-prefix
+# plugin's bud on the trunk and the other apps ruled out; ← climbs to the fork above; "2+2" is one
+# calculator leaf, chosen; "zqx" + Enter launches; the stage's actions menu opens in the trie.
 # Run: bash scripts/dev/test-launcher.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -201,7 +205,7 @@ stexpect() { # stexpect <jq filter on .stage> <json value> <what>
     sexpect ".stage | $1" "$2" "$3"
 }
 [[ "$(lc style wheel)" == ok ]] || fail "style wheel"
-sexpect '.stage' '{"window":false,"view":"","rim":[],"pointer":null}' "the stage costs nothing while closed"
+sexpect '.stage' '{"window":false,"view":"","rim":[],"pointer":null,"trie":null}' "the stage costs nothing while closed"
 sq open
 stexpect '[.window, .view]' '[true,"wheel"]' "search open in style wheel maps the stage with the wheel"
 sexpect '.window' 'false' "no list window in style wheel"
@@ -244,7 +248,7 @@ type -M ctrl -k Tab -m ctrl
 expect '.style' '"trie"' "Ctrl+Tab in the stage: the next style"
 sleep 0.6
 jq -e '.search.style == "trie"' "$CFG" >/dev/null || fail "Ctrl+Tab didn't save search.style: $(jq -c .search "$CFG")"
-stexpect '[.window, .view]' '[true,""]' "trie has no view yet: the stage stays, empty"
+stexpect '[.window, .view]' '[true,"trie"]' "Ctrl+Tab hands the stage to the trie"
 [[ "$(lc style wheel)" == ok ]] || fail "style wheel"
 stexpect '.view' '"wheel"' "back to the wheel"
 # Review Focus 4: Ctrl+Tab then Esc within 100 ms.
@@ -253,7 +257,7 @@ sexpect '.open' 'false' "Ctrl+Tab then Esc closes"
 expect '.style' '"trie"' "the Ctrl+Tab still took"
 stexpect '[.window, .view]' '[false,""]' "no stage window or view left after Ctrl+Tab then Esc"
 sq open
-stexpect '[.window, .view]' '[true,""]' "reopened in trie"
+stexpect '[.window, .view]' '[true,"trie"]' "reopened in trie"
 [[ "$(lc style wheel)" == ok ]] || fail "style wheel"
 stexpect '[.window, .view]' '[true,"wheel"]' "then the wheel"
 [[ "$(lc style list)" == ok ]] || fail "style list"
@@ -282,7 +286,47 @@ type -k Escape
 sexpect '.open' 'false' "closed"
 echo "ok: Ctrl+Tab then Esc across the list and the stage leaves the launcher closed with no window"
 
-if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|LauncherStage\.qml|LauncherWheel\.qml|WheelItem\.qml|PlainFace\.qml|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
+# ── The trie ──
+[[ "$(lc style trie)" == ok ]] || fail "style trie"
+sq open
+stexpect '[.window, .view, .trie.path, .trie.group]' '[true,"trie","",""]' "the trie opens on the stage at its root"
+stexpect '.trie.ruledOut' '0' "nothing ruled out at the root"
+type 'tr x'
+stexpect '[.trie.group, .trie.path, .trie.branches]' '["test-results","tr",["test-results"]]' "tr x walks into the fixture group's branch"
+stexpect '.trie.selected' '{"kind":"test-results","title":"Test result one: x"}' "tr x: its first result chosen"
+type -k BackSpace -k BackSpace
+sexpect '.query' '"tr"' "Backspace takes letters back"
+stexpect '.trie.group' '""' "Backspace climbs out of the group's branch"
+type -k Escape
+sexpect '[.open, .query]' '[true,""]' "Esc clears"
+type zq
+stexpect '[.trie.path, .trie.group, .trie.branches]' '["zq","",["app","test-results-any"]]' "zq walks to the fixture app, the no-prefix plugin a bud on the trunk"
+stexpect '.trie.selected' '{"kind":"app","id":"zqx-fixture"}' "zq: the fixture app chosen"
+[[ "$(sfield .stage.trie.ruledOut)" -gt 0 ]] 2>/dev/null || fail "zq rules no app out: $(sfield .stage.trie)"
+type -k Left
+for _ in $(seq 100); do [[ "$(sfield '.stage.trie.path | length')" -lt 2 ]] 2>/dev/null && break; sleep 0.05; done
+[[ "$(sfield '.stage.trie.path | length')" -lt 2 ]] 2>/dev/null || fail "← didn't climb from zq: $(sfield .stage.trie)"
+type -k Escape
+type 2+2
+stexpect '.trie.selected' '{"kind":"calculator","title":"= 4"}' "2+2: the answer is a leaf, chosen"
+[[ "$(sfield '[.stage.trie.branches[] | select(. == "calculator")] | length')" == 1 ]] || fail "2+2: one calculator leaf: $(sfield .stage.trie)"
+type -k Escape
+rm -f "$RIG/launched"
+type zqx -k Return
+for _ in $(seq 60); do [[ -e "$RIG/launched" ]] && break; sleep 0.05; done
+[[ -e "$RIG/launched" ]] || fail "zqx + Enter in the trie didn't launch the fixture app (trie: $(sfield .stage.trie))"
+stexpect '[.window, .view]' '[false,""]' "the stage is dropped after a launch from the trie"
+sq open
+stexpect '.view' '"trie"' "reopened in the trie"
+[[ "$(sq actions zqx-fixture)" == ok ]] || fail "actions menu in the trie"
+sexpect '.menu' '["Launch","Zqx Second Window"]' "the trie's actions menu (the stage's)"
+type -k Escape
+sexpect '[.menu, .open]' '[[],true]' "Esc closes the menu first"
+type -k Escape
+sexpect '.open' 'false' "then the stage"
+echo "ok: the trie walks into a group's branch and back, buds a no-prefix group, climbs, grows a sum's leaf, launches"
+
+if grep -E "Launcher\.qml|AppActionsMenu\.qml|StyleSwitch\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|LauncherStage\.qml|LauncherWheel\.qml|WheelItem\.qml|PlainFace\.qml|LauncherTrie\.qml|TrieNode\.qml|appTrie\.js|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi
