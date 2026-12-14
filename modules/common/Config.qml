@@ -1413,6 +1413,12 @@ Singleton {
             // Launcher state
             property JsonObject search: JsonObject {
                 property var recentApps: [] // app ids, most recent first
+                property var launchCounts: ({}) // { appId: launches }: most-used apps rank higher
+                // The launcher's style (services/Launcher.qml): "list" | "wheel" | "trie" | "catalogue".
+                property string style: "list"
+                property string face: ""           // the wheel's face package; "" = plain
+                // The trie's branches: "auto" (the desktop theme's, else organic) | "organic" | "circuit" | "chart" | "constellation".
+                property string branchStyle: "auto"
                 // Launcher plugin packages that are on (LauncherPlugins; plugins/,
                 // ~/.config/anoshell/plugins/), by id.
                 property var userPlugins: []

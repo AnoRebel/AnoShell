@@ -140,7 +140,8 @@ Singleton {
     /// A desktop entry, in the default terminal when it asks for one.
     function launchEntry(entry): bool {
         if (!entry) return false
-        let cmd = entry.command
+        // A QStringList arrives as a list type Array.isArray refuses (Quickshell 0.3.2).
+        let cmd = Array.from(entry.command ?? [])
         if (entry.runInTerminal) {
             const term = root.command("terminal")
             if (term.length) cmd = term.concat(root.terminalArgs(term[0], ["-e"].concat(cmd)))

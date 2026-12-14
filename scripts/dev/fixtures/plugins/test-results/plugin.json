@@ -1,0 +1,9 @@
+{
+  "id": "test-results",
+  "name": "Test results",
+  "description": "Test fixture (scripts/dev/test-launcher.sh): two fixed results for \"tr \" and anything after it.",
+  "author": "AnoShell",
+  "version": "1.0.0",
+  "entry": "main.qml",
+  "prefix": "tr "
+}

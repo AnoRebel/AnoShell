@@ -34,6 +34,31 @@ Item {
     readonly property var trailing: (root.query.trim().startsWith(":") ? [] : emojiResults).concat(pluginResults.bottom)
     property string message: ""     // a one-line note (guarded action, missing helper)
 
+    // The same results by provider, for styles that show each kind apart
+    // (services/Launcher.qml): { id, label, icon, prefix, results, trailing },
+    // only those with results, leading ones in the order above, then trailing.
+    readonly property var groups: {
+        const colon = root.query.trim().startsWith(":")
+        const g = (id, label, icon, prefix, results, trailing) => results.length ? [{ id, label, icon, prefix, results, trailing }] : []
+        // A plugin's group takes its first result's icon (plugins have none of their own).
+        const plugins = bottom => [].concat(...LauncherPlugins.active.filter(e => (e.manifest.position === "bottom") === bottom).map(e => {
+            const r = root._pluginOut[e.id] ?? []
+            return g(e.id, e.name, r[0]?.icon ?? "extension", typeof e.manifest.prefix === "string" ? e.manifest.prefix : "", r, bottom)
+        }))
+        const emoji = g("emoji", "Emoji", "mood", ":", root.emojiResults, !colon)
+        return [].concat(
+            g("calculator", "Calculator", "calculate", "", root.calcResults, false),
+            g("actions", "Actions", "bolt", "", root.actionResults, false),
+            g("schemes", "Colour schemes", "palette", "scheme ", root.schemeResults, false),
+            g("looks", "Looks", "style", "look ", root.lookResults, false),
+            colon ? emoji : [],
+            g("packages", "Packages", "download", "pkg ", root.packageResults, false),
+            plugins(false),
+            colon ? [] : emoji,
+            plugins(true)
+        )
+    }
+
     // ── Which helpers exist (once, only for enabled providers) ────────
     property var have: ({})
     Process {

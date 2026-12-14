@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Rig test for the launcher core (services/Launcher.qml): a headless sway with its own shell, XDG dirs,
+# D-Bus session and HOME, no anod. The fixture plugins (scripts/dev/fixtures/plugins/: test-results with
+# the prefix "tr ", test-results-any with none) are copied into the rig's ~/.config/anoshell/plugins/ and
+# turned on, and a fixture app (Exec touches a file) is installed in the rig's XDG_DATA_HOME.
+# Checks: `launcher status` answers; "tr x" yields the test-results group with its prefix (and the
+# no-prefix one too); a no-prefix query yields only test-results-any; "" yields no groups and the home
+# list; launching the fixture app runs it and writes search.launchCounts (and recents); a second launch
+# counts 2; `launcher style wheel` saves search.style, an unknown style is refused; the resolved
+# branch style is organic with no theme; no QML warnings from the touched files.
+# Run: bash scripts/dev/test-launcher.sh   (RIG=<dir> keeps the rig's files and logs there)
+set -euo pipefail
+# Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
+[[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
+RIG_BUS_PID=""
+if [[ "$(ps -o comm= -p "$PPID")" == dbus-run-sessio* ]]; then   # comm is cut at 15 characters
+    for p in $(pgrep -x -P "$PPID" dbus-daemon || true); do
+        [[ "$(ps -o args= -p "$p")" == *rig-session-bus.conf* ]] && RIG_BUS_PID=$p
+    done
+fi
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+RIG="${RIG:-$(mktemp -d)}"
+RIG="$(cd "$RIG" && pwd)"   # absolute: Qt and GLib ignore a relative XDG path
+mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell/plugins,state,data/applications,cache,run,home}
+chmod 700 "$RIG/run"
+ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
+for p in test-results test-results-any; do
+    rm -rf "$RIG/cfg/anoshell/plugins/$p"
+    cp -r "$ROOT/scripts/dev/fixtures/plugins/$p" "$RIG/cfg/anoshell/plugins/$p"
+done
+rm -f "$RIG/launched"
+printf '[Desktop Entry]\nType=Application\nName=Zqx Fixture\nComment=Launcher test app\nExec=touch %s/launched\n' "$RIG" \
+    > "$RIG/data/applications/zqx-fixture.desktop"
+CFG="$RIG/cfg/anoshell/config.json"
+printf '%s\n' '{"onboarding":{"seen":true},"background":{"hooks":[]},"search":{"userPlugins":["test-results","test-results-any"]}}' > "$CFG"
+printf 'output HEADLESS-1 resolution 1280x800 position 0,0\ndefault_border none\n' > "$RIG/sway.conf"
+
+export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
+export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
+export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
+unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
+
+SWAY="" QS=""
+cleanup() { for p in $QS $SWAY; do kill "$p" 2>/dev/null || true; done
+    [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true
+}
+trap cleanup EXIT
+fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; tail -n 30 "$RIG/qs.log" 2>/dev/null; exit 1; }
+
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman setsid sway -c "$RIG/sway.conf" -d >"$RIG/sway.log" 2>&1 &
+SWAY=$!
+for _ in $(seq 100); do [[ -S "$RIG/run/wayland-1" ]] && break; sleep 0.1; done
+[[ -S "$RIG/run/wayland-1" ]] || fail "sway didn't start"
+ln -sf "$RIG/run/wayland-1" "$RIG/run/wayland-rig"
+
+: > "$RIG/qs.log"
+setsid qs -c ano >>"$RIG/qs.log" 2>&1 &
+QS=$!
+lc() { qs ipc --pid "$QS" call launcher "$@"; }
+cfg() { qs ipc --pid "$QS" call config "$@"; }
+for _ in $(seq 200); do cfg get search.style >/dev/null 2>&1 && break; sleep 0.1; done
+cfg get search.style >/dev/null 2>&1 || fail "the shell didn't answer IPC"
+grep -qx "XDG_CONFIG_HOME=$RIG/cfg" <(tr '\0' '\n' < "/proc/$QS/environ") || fail "the rig shell doesn't have the rig's XDG_CONFIG_HOME"
+lc status 2>/dev/null | jq -e . >/dev/null 2>&1 || fail "no launcher IPC target (status: $(lc status 2>&1 | head -1))"
+
+field() { lc status 2>/dev/null | jq -c "$1" 2>/dev/null || echo "?"; }
+expect() { # expect <jq filter> <json value> <what>: waits up to 5 s
+    local got
+    for _ in $(seq 100); do got=$(field "$1"); [[ "$got" == "$2" ]] && return 0; sleep 0.05; done
+    fail "$3: $1 is $got, expected $2 (status: $(lc status 2>&1))"
+}
+
+expect '.open' 'false' "closed at start"
+expect '.style' '"list"' "default style"
+expect '.branchStyle' '"organic"' "auto branch style with no theme"
+# The plugins compile asynchronously: wait for the prefix fixture's group.
+lc query "tr x" >/dev/null
+expect '[.groupList[] | select(.id == "test-results") | .prefix, .results, .trailing]' '["tr ",2,false]' "tr x: the prefix plugin's group"
+expect '[.groupList[].id]' '["test-results","test-results-any"]' "tr x: both fixture groups, in package order"
+expect '.query' '"tr x"' "query"
+echo "ok: \"tr x\" yields the test-results group (prefix \"tr \", 2 results)"
+
+lc query "zqx" >/dev/null
+expect '[.groupList[].id]' '["test-results-any"]' "zqx: only the no-prefix plugin"
+expect '.apps' '1' "zqx: the fixture app matches"
+echo "ok: a no-prefix query yields the test-results-any group"
+
+lc query "" >/dev/null
+expect '.groups' '0' "empty query: no groups"
+for _ in $(seq 100); do [[ "$(field .apps)" -gt 1 ]] 2>/dev/null && break; sleep 0.05; done
+[[ "$(field .apps)" -gt 1 ]] || fail "empty query: the home list is empty"
+echo "ok: an empty query shows the home list and no groups"
+
+[[ "$(lc launch zqx-fixture)" == ok ]] || fail "launch zqx-fixture"
+for _ in $(seq 60); do [[ -e "$RIG/launched" ]] && break; sleep 0.05; done
+[[ -e "$RIG/launched" ]] || fail "the fixture app didn't run (launch mode: $(qs ipc --pid "$QS" call apps launchMode))"
+sleep 0.6 # past Config's write delay
+[[ "$(cfg get search.launchCounts | jq -c '.["zqx-fixture"]')" == 1 ]] || fail "launchCounts after one launch: $(cfg get search.launchCounts)"
+[[ "$(cfg get search.recentApps | jq -c '.[0]')" == '"zqx-fixture"' ]] || fail "recents: $(cfg get search.recentApps)"
+jq -e '.search.launchCounts["zqx-fixture"] == 1' "$CFG" >/dev/null || fail "launchCounts not saved: $(jq -c .search "$CFG")"
+lc launch zqx-fixture >/dev/null
+sleep 0.6
+jq -e '.search.launchCounts["zqx-fixture"] == 2' "$CFG" >/dev/null || fail "second launch: $(jq -c .search "$CFG")"
+[[ "$(lc launch no-such-app)" != ok ]] || fail "launching a missing app said ok"
+echo "ok: launching the fixture app runs it and saves search.launchCounts (1, then 2) and recents"
+
+[[ "$(lc style wheel)" == ok ]] || fail "style wheel"
+expect '.style' '"wheel"' "style after setStyle"
+sleep 0.6
+jq -e '.search.style == "wheel"' "$CFG" >/dev/null || fail "search.style not saved: $(jq -c .search "$CFG")"
+[[ "$(lc style nonsense)" != ok ]] || fail "an unknown style was accepted"
+expect '.style' '"wheel"' "an unknown style changes nothing"
+echo "ok: setStyle(\"wheel\") saves search.style; an unknown style is refused"
+
+if grep -E "Launcher\.qml|Providers\.qml|DefaultApps\.qml|rank\.js|Search\.qml|fixtures/plugins|plugins/test-results" "$RIG/qs.log" \
+    | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
+    fail "QML warnings above"
+fi
+echo PASS

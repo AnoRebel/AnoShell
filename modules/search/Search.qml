@@ -38,7 +38,10 @@ Scope {
     Timer { id: homeDebounce; interval: 300; onTriggered: root._home = root._computeHome() }
     onAllAppsChanged: homeDebounce.restart()
     Connections { target: Config.options?.search ?? null; ignoreUnknownSignals: true; function onRecentAppsChanged() { homeDebounce.restart() } }
-    Component.onCompleted: homeDebounce.restart()
+    Component.onCompleted: {
+        homeDebounce.restart()
+        void Launcher // the launcher core and its `launcher` IPC
+    }
 
     readonly property var filteredApps: {
         if (query.length === 0) return root._home.filter(a => !!a && !!a.id) // an entry gone before the rebuild
