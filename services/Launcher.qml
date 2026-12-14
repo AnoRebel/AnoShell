@@ -46,7 +46,23 @@ Singleton {
     Timer { id: settleTimer; interval: 150; onTriggered: root.settledQuery = root.query }
     function settle(): void { settleTimer.stop(); root.settledQuery = root.query }
 
-    readonly property var allApps: DesktopEntries.applications.values
+    // The apps (rank.js appRecords: plain records, one per id), replaced only when
+    // one of them changed. Quickshell rescans the app folders whenever a file is made
+    // or removed in them or any folder above them, and re-creates every entry seen in
+    // two data dirs each time; holding its objects, the home list was rebuilt and an
+    // open view redrawn on every rescan, with nothing changed.
+    property var allApps: []
+    property string _appsKey: ""
+    function syncApps(): void {
+        const apps = Rank.appRecords(DesktopEntries.applications.values)
+        const key = JSON.stringify(apps)
+        if (key === root._appsKey) return
+        root._appsKey = key
+        root.allApps = apps
+    }
+    // One look per rescan (it removes and adds entries one at a time).
+    Timer { id: appsSync; interval: 50; onTriggered: root.syncApps() }
+    Connections { target: DesktopEntries.applications; function onValuesChanged() { appsSync.restart() } }
     readonly property var counts: Config.options?.search?.launchCounts ?? ({})
     // The home list is kept while closed, rebuilt only once DesktopEntries /
     // recents / counts settle, so opening doesn't build its rows in the first frame.
@@ -54,12 +70,14 @@ Singleton {
     Timer {
         id: homeDebounce
         interval: 300
-        onTriggered: root.home = Rank.homeList(root.allApps, Config.options?.search?.recentApps ?? [], root.counts, 50)
+        onTriggered: { root.home = Rank.homeList(root.allApps, Config.options?.search?.recentApps ?? [], root.counts, 50); root.homeBuilds++ }
     }
+    // How often the home list was built (launcher status; the rig checks it stays put while nothing changed).
+    property int homeBuilds: 0
     onAllAppsChanged: homeDebounce.restart()
     onCountsChanged: homeDebounce.restart()
     Connections { target: Config.options?.search ?? null; ignoreUnknownSignals: true; function onRecentAppsChanged() { homeDebounce.restart() } }
-    Component.onCompleted: homeDebounce.restart()
+    Component.onCompleted: { root.syncApps(); homeDebounce.restart() }
 
     // The apps for a query: the home list when it's empty, else ranked (rank.js).
     function rank(q: string): var {
@@ -113,7 +131,7 @@ Singleton {
         function status(): string {
             return JSON.stringify({
                 open: GlobalStates.searchOpen, style: root.style, face: root.face, branchStyle: root.branchStyle,
-                query: root.query, apps: root.apps.length, groups: root.groups.length,
+                query: root.query, apps: root.apps.length, homeBuilds: root.homeBuilds, groups: root.groups.length,
                 groupList: root.groups.map(g => ({ id: g.id, prefix: g.prefix, keyword: g.keyword, results: g.results.length, trailing: g.trailing }))
             })
         }

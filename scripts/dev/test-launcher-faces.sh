@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # Rig test for the bundled wheel faces (launcher-faces/<id>/): a headless 1440x900 sway with its own
-# shell, XDG dirs (XDG_DATA_DIRS too: only the fixture apps below exist), D-Bus session and HOME.
+# shell, XDG dirs, D-Bus session and HOME. XDG_DATA_DIRS is the rig's XDG_DATA_HOME again, so only the
+# fixture apps below exist and every one of them is seen through two data dirs (as some home-manager and
+# flatpak setups have it): Quickshell then replaces those entries on each rescan of the app folders, and
+# a rescan follows any file made or removed in one of them or their parents. The rig makes them happen
+# (poke: a file made and removed in the data dir every 0.25 s) while it counts frames.
+# Churn: with the launcher closed, the core doesn't rebuild its home list (launcher status homeBuilds)
+# and nothing renders while the data dir is poked.
 # For each face id: search.face is set, the wheel opens, status reports that face drawn (not the plain
-# fallback), the face's files log no QML warning and no "[launcher] face" fallback line, the stage
-# renders 0 frames in the 3 s after the opening has ended (QSG_RENDER_TIMING; one retry in case the bar's
-# clock ticks over), and its preview is taken (preview.webp, 1440x900, TZ=UTC, the fixture apps only).
+# fallback), the face's files (and the lock-screen and power-menu files the faces borrow) log no QML
+# warning and no "[launcher] face" fallback line, the stage renders 0 frames in the 3 s after the
+# opening has ended while the data dir is poked (QSG_RENDER_TIMING; one retry in case the bar's clock
+# ticks over), and its preview is taken (preview.webp, 1440x900, TZ=UTC, the fixture apps only).
 # Run: bash scripts/dev/test-launcher-faces.sh [face-id ...]   (default: every face below)
 #      RIG=<dir> keeps the rig's files and logs; PREVIEWS=1 writes each face's preview.webp into the
 #      package (default: the shots go to $RIG/previews/)
@@ -24,11 +31,7 @@ RIG="$(cd "$RIG" && pwd)"
 mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell,state,data/applications,cache,run,home,previews}
 chmod 700 "$RIG/run"
 ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
-# Fixture apps only (XDG_DATA_DIRS is the rig's data dir): names and icons, nothing of the user's.
-# XDG_DATA_DIRS is the system's share minus applications/ (icons, mime, glib schemas stay); the rig's own
-# XDG_DATA_HOME must not be in it too, or every fixture app is listed twice and the wheel churns.
-mkdir -p "$RIG/share"
-for e in /usr/share/*; do [[ "$(basename "$e")" == applications ]] || ln -sfn "$e" "$RIG/share/$(basename "$e")"; done
+# Fixture apps only (XDG_DATA_DIRS is the rig's data dir too): names and icons, nothing of the user's.
 rm -f "$RIG"/data/applications/*.desktop
 while IFS='|' read -r id name icon; do
     printf '[Desktop Entry]\nType=Application\nName=%s\nComment=Rig fixture\nIcon=%s\nExec=true\n' "$name" "$icon" > "$RIG/data/applications/$id.desktop"
@@ -49,7 +52,7 @@ E
 printf '%s\n' '{"onboarding":{"seen":true},"background":{"hooks":[]},"appearance":{"theme":{"appColorScheme":"dark"}},"search":{"style":"wheel"}}' > "$RIG/cfg/anoshell/config.json"
 printf 'output HEADLESS-1 resolution 1440x900 position 0,0\ndefault_border none\n' > "$RIG/sway.conf"
 
-export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_DATA_DIRS="$RIG/share" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
+export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_DATA_DIRS="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
 export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
 export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory QSG_RENDER_TIMING=1
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
@@ -74,6 +77,16 @@ setsid qs -c ano > >(stamp >> "$RIG/qs.log") 2>&1 &
 QS=$!
 cfg() { qs ipc --pid "$QS" call config "$@"; }
 sq() { qs ipc --pid "$QS" call search "$@"; }
+homebuilds() { qs ipc --pid "$QS" call launcher status 2>/dev/null | jq -r '.homeBuilds // "?"' 2>/dev/null || echo "?"; }
+# poke <seconds>: a file made and removed in the rig's data dir every 0.25 s (each one a rescan of the apps).
+poke() { local end; end=$(( $(date +%s%N) + ${1%.*} * 1000000000 ))
+    while (( $(date +%s%N) < end )); do : > "$RIG/data/.rig-poke"; sleep 0.12; rm -f "$RIG/data/.rig-poke"; sleep 0.13; done
+}
+# idle_frames <seconds>: frames rendered while the data dir is poked that long (one retry if not 0).
+idle_frames() { local t0 n=-1
+    for try in 1 2; do t0=$EPOCHREALTIME; poke "$1"; n=$(frames_since "$t0"); [[ "$n" == 0 ]] && break; done
+    echo "$n"
+}
 for _ in $(seq 200); do cfg get search.style >/dev/null 2>&1 && break; sleep 0.1; done
 cfg get search.style >/dev/null 2>&1 || fail "the shell didn't answer IPC"
 grep -qx "XDG_CONFIG_HOME=$RIG/cfg" <(tr '\0' '\n' < "/proc/$QS/environ") || fail "the rig shell doesn't have the rig's XDG_CONFIG_HOME"
@@ -91,21 +104,25 @@ sexpect '.stage.window' 'false' "stage closed at start"
 # open and close the wheel once, so the idle count below is the face's and nothing else's.
 sleep 10
 sq open; sexpect '[.stage.view]' '["wheel"]' "warm-up open"; sleep 4; sq close >/dev/null; sexpect '.stage.window' 'false' "warm-up closed"
+sleep 1
+
+# Churn: the apps rescanned (each entry replaced: it's in two data dirs) while the launcher is closed.
+b0=$(homebuilds)
+[[ "$b0" =~ ^[0-9]+$ ]] || fail "launcher status has no homeBuilds ($b0)"
+frames=$(idle_frames 4)
+b1=$(homebuilds)
+[[ "$b1" == "$b0" ]] || fail "churn: the home list was rebuilt $((b1 - b0)) times while closed, with no app changed"
+[[ "$frames" == 0 ]] || fail "churn: $frames frames rendered with the launcher closed while the apps were rescanned"
+echo "ok: closed launcher: 0 home rebuilds and 0 frames over the rescans"
 
 for id in "${FACES[@]}"; do
-    [[ "$(cfg set search.face "\"$id\"")" ]] || true
+    cfg set search.face "\"$id\"" >/dev/null
     mark=$EPOCHREALTIME
     sq open
     sexpect '[.stage.view, .stage.face]' "[\"wheel\",\"$id\"]" "$id: the wheel draws the face (not the plain fallback)"
     sleep 3   # the opening and the wheel's settle
-    frames=-1
-    for try in 1 2; do
-        t0=$EPOCHREALTIME
-        sleep 3
-        frames=$(frames_since "$t0")
-        [[ "$frames" == 0 ]] && break
-    done
-    [[ "$frames" == 0 ]] || fail "$id: $frames frames rendered while idle (3 s after the opening)"
+    frames=$(idle_frames 3)
+    [[ "$frames" == 0 ]] || fail "$id: $frames frames rendered while idle (3 s after the opening, the apps rescanned)"
     WAYLAND_DISPLAY=wayland-rig grim "$RIG/previews/$id.png"
     magick "$RIG/previews/$id.png" -quality 80 "$RIG/previews/$id.webp"
     [[ "$(magick identify -format '%wx%h' "$RIG/previews/$id.webp")" == 1440x900 ]] || fail "$id: the preview isn't 1440x900"
@@ -114,7 +131,7 @@ for id in "${FACES[@]}"; do
     sq close >/dev/null 2>&1 || true
     sexpect '[.open, .stage.window]' '[false,false]' "$id: closed"
     # the face's own files logged nothing bad, and no fallback line
-    if awk -v t="$mark" '$1 > t' "$RIG/qs.log" | grep -E "launcher-faces/$id/" | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined|not installed|failed'; then
+    if awk -v t="$mark" '$1 > t' "$RIG/qs.log" | grep -E "launcher-faces/$id/|lockscreens/|powermenus/|modules/lock/dh/" | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined|not installed|failed'; then
         fail "$id: QML warnings above"
     fi
     if awk -v t="$mark" '$1 > t' "$RIG/qs.log" | grep -F "[launcher] face \"$id\""; then

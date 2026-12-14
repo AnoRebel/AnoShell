@@ -7,6 +7,26 @@
 
 function _count(counts, id) { return (counts && counts[id]) || 0 }
 
+// DesktopEntries' entries as plain records, one per id (the first seen wins, as
+// in XDG_DATA_DIRS order), with what the launcher's styles read and launch
+// with. Plain data, so the list can be compared with the last one: Quickshell
+// replaces (destroys and re-creates) an entry it finds in two data dirs on each
+// rescan of the app folders, and those come often.
+function appRecords(entries) {
+    const seen = new Set(), out = []
+    for (const e of Array.from(entries ?? [])) {
+        if (!e || !e.id || seen.has(e.id)) continue
+        seen.add(e.id)
+        out.push({
+            id: e.id, name: e.name, genericName: e.genericName, comment: e.comment, icon: e.icon,
+            execString: e.execString, command: Array.from(e.command ?? []), workingDirectory: e.workingDirectory,
+            runInTerminal: !!e.runInTerminal, categories: Array.from(e.categories ?? []), keywords: Array.from(e.keywords ?? []),
+            actions: Array.from(e.actions ?? []).map(a => ({ name: a.name, icon: a.icon, command: Array.from(a.command ?? []) }))
+        })
+    }
+    return out
+}
+
 // Apps whose name, comment, command or id contains the query: name-prefix
 // matches first, then the most launched, then A–Z.
 function matchApps(apps, query, counts, limit) {

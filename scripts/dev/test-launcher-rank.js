@@ -1,7 +1,7 @@
 // Check for modules/launcher/rank.js (the launcher's app matching and home list). Run: node scripts/dev/test-launcher-rank.js
 const fs = require('fs'), path = require('path')
 const src = fs.readFileSync(path.join(__dirname, '../../modules/launcher/rank.js'), 'utf8').replace('.pragma library', '')
-const R = new Function(src + ';return {matchApps, homeList, bumpCount};')()
+const R = new Function(src + ';return {matchApps, homeList, bumpCount, appRecords};')()
 const a = (c, m) => { if (!c) throw new Error(m) }
 const ids = list => list.map(x => x.id).join()
 
@@ -37,4 +37,17 @@ const after = R.bumpCount(before, 'a'), fresh = R.bumpCount(after, 'q')
 a(after.a === 3 && before.a === 2 && after !== before, 'bump does not mutate')
 a(fresh.q === 1 && fresh.a === 3 && after.q === undefined, 'new id starts at 1')
 a(R.bumpCount(undefined, 'x').x === 1, 'no counts yet')
+// appRecords: one plain record per id (the first seen, as in XDG_DATA_DIRS order), the same data for
+// a rescan that re-created the entries, so the launcher can tell nothing changed.
+const entry = (id, name, extra) => Object.assign({ id, name, comment: 'c', icon: 'i', execString: id, command: [id], categories: ['Utility'], keywords: [], actions: [{ name: 'New', icon: '', command: [id, '--new'] }] }, extra)
+const first = [entry('a', 'A'), entry('b', 'B'), entry('a', 'A from the second data dir'), null, { id: '' }]
+const recs = R.appRecords(first)
+a(ids(recs) === 'a,b', `one record per id: ${ids(recs)}`)
+a(recs[0].name === 'A', 'the first data dir wins')
+a(Array.isArray(recs[0].command) && recs[0].actions[0].command.join(' ') === 'a --new', 'commands and actions copied as arrays')
+const again = R.appRecords([entry('a', 'A'), entry('b', 'B'), entry('a', 'A again')])
+a(JSON.stringify(again) === JSON.stringify(recs), 're-created entries: the same records')
+a(JSON.stringify(R.appRecords([entry('a', 'A'), entry('b', 'B2')])) !== JSON.stringify(recs), 'a changed name: different records')
+a(R.appRecords(undefined).length === 0, 'no entries yet')
+a(ids(R.homeList(recs, ['a'], {}, 50)) === 'a,b', 'records rank as entries do')
 console.log('launcher rank ok')
