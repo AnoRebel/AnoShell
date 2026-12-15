@@ -207,9 +207,27 @@ var hyprThemeOptions = []string{
 	"decoration:shadow:offset", "decoration:shadow:sharp",
 }
 
-// Options a Hyprland may not report in a form read here (vec2 before its JSON had one): left
-// out of the snapshot rather than failing it.
-var hyprOptionalOptions = map[string]bool{"decoration:shadow:offset": true, "decoration:shadow:sharp": true}
+// Options a Hyprland may not report in a form read here (vec2 before its JSON had one), and
+// that a snapshot taken before they were themed doesn't have: put back as Hyprland's defaults
+// (hyprBaseDefaults) rather than failing the snapshot or leaving the theme's value behind.
+var hyprOptionalOptions = map[string]string{
+	"decoration:shadow:offset": "hl.config({ decoration = { shadow = { offset = { 0, 0 } } } })\n",
+	"decoration:shadow:sharp":  "hl.config({ decoration = { shadow = { sharp = false } } })\n",
+}
+
+// hyprBaseDefaults adds to a snapshot the defaults of the optional options it lacks.
+func hyprBaseDefaults(base string) string {
+	if base == "" {
+		return ""
+	}
+	for _, opt := range []string{"decoration:shadow:offset", "decoration:shadow:sharp"} {
+		keys := strings.Split(opt, ":")
+		if !strings.Contains(base, keys[len(keys)-1]+" = ") {
+			base += hyprOptionalOptions[opt]
+		}
+	}
+	return base
+}
 
 // themeBase is what puts back what the compositor had before the theme
 // (s.ThemeBase): Hyprland and sway can only be told values, not "back to the
@@ -252,12 +270,16 @@ func (s *Service) hyprSnapshot() (string, error) {
 	var b strings.Builder
 	shadow := ""
 	for _, opt := range hyprThemeOptions {
+		_, optional := hyprOptionalOptions[opt]
 		out, err := h.run("-j", "getoption", opt)
+		if err != nil && optional {
+			continue // hyprBaseDefaults puts its default
+		}
 		if err != nil {
 			return "", fmt.Errorf("getoption %s: %v", opt, err)
 		}
 		v, ok := hyprOptionLua(out)
-		if !ok && hyprOptionalOptions[opt] {
+		if !ok && optional {
 			continue
 		}
 		if !ok {

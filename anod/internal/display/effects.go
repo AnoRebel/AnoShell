@@ -110,7 +110,7 @@ func (s *Service) refreshEffects(start bool) error {
 	themed := e != nil && e.Themed
 	switch s.Backend.Name() {
 	case "hyprland":
-		base := s.themeBase(themed, s.hyprSnapshot)
+		base := hyprBaseDefaults(s.themeBase(themed, s.hyprSnapshot))
 		live := hyprWarpLive(e, warpWasOff)
 		switch {
 		case themed && base == "": // couldn't keep what to put back: the theme waits for the next reload (the file has it)

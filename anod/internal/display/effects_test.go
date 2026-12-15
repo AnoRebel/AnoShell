@@ -154,7 +154,7 @@ func hyprRig(t *testing.T, dir string, opts map[string]string, evals *[]string, 
 	return &Service{
 		Backend: Hyprland{Run: func(args ...string) ([]byte, error) {
 			if len(args) == 3 && args[0] == "-j" && args[1] == "getoption" {
-				if opts == nil {
+				if opts == nil || opts[args[2]] == "ERR" {
 					return nil, os.ErrPermission
 				}
 				return []byte(opts[args[2]]), nil
@@ -492,14 +492,59 @@ func TestWindowThemeOffsetShadow(t *testing.T) {
 			t.Errorf("snapshot: missing %q in\n%s", w, b)
 		}
 	}
-	// Not reported: left out of the snapshot, the rest kept.
-	dir = t.TempDir()
-	evals = nil
-	s = hyprRig(t, dir, hyprOpts(), &evals, func() *Effects { return &Effects{Warp: true, Xray: true, Theme: bs, Themed: true} })
-	if err := s.RefreshEffects(); err != nil {
+	// Not readable (unparsable, or getoption failing): the rest of the snapshot is kept, and
+	// turning the theme off puts Hyprland's defaults back for those two.
+	for _, bad := range []string{"", "ERR"} {
+		dir = t.TempDir()
+		evals = nil
+		o := hyprOpts()
+		o["decoration:shadow:offset"], o["decoration:shadow:sharp"] = bad, bad
+		var theme *WindowTheme = bs
+		s = hyprRig(t, dir, o, &evals, func() *Effects {
+			if theme == nil {
+				return &Effects{Warp: true, Xray: true}
+			}
+			return &Effects{Warp: true, Xray: true, Theme: theme, Themed: true}
+		})
+		if err := s.RefreshEffects(); err != nil {
+			t.Fatalf("%q: %v", bad, err)
+		}
+		if b, _ := os.ReadFile(s.ThemeBase); !strings.Contains(string(b), "range = 4") {
+			t.Errorf("%q: snapshot lost the rest:\n%s", bad, b)
+		}
+		theme = nil
+		s.RefreshEffects()
+		if last := evals[len(evals)-1]; !strings.Contains(last, "offset = { 0, 0 }") || !strings.Contains(last, "sharp = false") {
+			t.Errorf("%q: off doesn't put the defaults back: %q", bad, last)
+		}
+	}
+}
+
+// A snapshot kept from before offset/sharp were themed (on disk while an older theme stayed
+// on): switching to Broadsheet and off again still puts Hyprland's defaults back.
+func TestWindowThemeOldSnapshotOffset(t *testing.T) {
+	dir := t.TempDir()
+	var evals []string
+	bs := &WindowTheme{ID: "broadsheet", Shadow: "000000a0", Range: 2, Power: 1, Offset: []int{7, 7}, Sharp: true}
+	theme := bs
+	s := hyprRig(t, dir, hyprOpts(), &evals, func() *Effects {
+		if theme == nil {
+			return &Effects{Warp: true, Xray: true}
+		}
+		return &Effects{Warp: true, Xray: true, Theme: theme, Themed: true}
+	})
+	old := "hl.config({ decoration = { shadow = { range = 4 } } })\n"
+	if err := os.WriteFile(s.ThemeBase, []byte(old), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(s.ThemeBase); !strings.Contains(string(b), "range = 4") || strings.Contains(string(b), "offset") {
-		t.Errorf("snapshot without offset:\n%s", b)
+	s.RefreshEffects()
+	if !strings.Contains(evals[0], "offset = { 7, 7 }") {
+		t.Errorf("on: %q", evals[0])
+	}
+	theme = nil
+	s.RefreshEffects()
+	last := evals[len(evals)-1]
+	if !strings.HasPrefix(last, old) || !strings.Contains(last, "offset = { 0, 0 }") || !strings.Contains(last, "sharp = false") {
+		t.Errorf("off: %q", last)
 	}
 }
