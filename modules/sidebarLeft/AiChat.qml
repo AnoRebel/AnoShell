@@ -193,7 +193,7 @@ Item {
                 }
                 footer: Column {
                     width: list.width
-                    function bodies() { const out = []; for (let i = 0; i < cards.count; i++) { const c = cards.itemAt(i); if (c) out.push({ title: c.title, body: c.body, extras: c.extras }) } return out }
+                    function bodies() { const out = []; for (let i = 0; i < cards.count; i++) { const c = cards.itemAt(i); if (c) out.push({ title: c.title, body: c.body, extras: c.extras, outside: c.outsideOffered }) } return out }
                     topPadding: cards.count || interrupted.visible ? 6 : 0
                     spacing: 6
                     // anod restarted mid-turn: say so instead of leaving a reply hanging.

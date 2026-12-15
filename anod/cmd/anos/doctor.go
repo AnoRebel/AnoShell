@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"ano/anod/internal/ai/acp"
+	"ano/anod/internal/ai/sandbox"
 	"ano/anod/internal/config"
 	"ano/anod/internal/desktoptheme"
 	"ano/anod/internal/game"
@@ -390,6 +391,16 @@ func runChecks() []check {
 		add("info", "AI sidebar agents on PATH", "%s", strings.Join(onPath, ", "))
 	} else if len(harnesses) == 0 {
 		add("info", "AI sidebar agents", "none set up or found (optional: claude-code-acp, gemini, codex-acp, opencode)")
+	}
+
+	// The AI sidebar's security wall (ai.protection "wall"): bwrap present and able to start a
+	// sandbox here (`bwrap --ro-bind / / true`; no agent, no network).
+	if err := sandbox.Available(); err == nil {
+		add("ok", "AI sidebar: security wall (bubblewrap)", "bwrap works")
+	} else if config.String(eff, "ai.protection", "net") == "wall" {
+		add("warn", "AI sidebar: security wall (bubblewrap)", "%s Work chats set to the wall refuse to run.", strings.TrimPrefix(err.Error(), sandbox.Unavailable))
+	} else {
+		add("info", "AI sidebar: security wall (bubblewrap)", "optional, unavailable: %s", strings.TrimPrefix(err.Error(), sandbox.Unavailable))
 	}
 
 	// GPU figures: AMD and Intel come from sysfs and /proc; NVIDIA needs nvidia-smi.

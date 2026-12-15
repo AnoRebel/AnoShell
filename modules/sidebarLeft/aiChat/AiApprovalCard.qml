@@ -13,7 +13,9 @@ import QtQuick.Layouts
  * once, Esc = deny; "allow for this chat" needs Ctrl+Enter or a click.
  * Enter and Ctrl+Enter do nothing for 700 ms after a card comes to the front
  * or into view, nor when held down (Ai.cardKeyOk); Esc always works.
- * Only the answers anod offers are shown; Deny always is.
+ * Only the answers anod offers are shown; Deny always is. Behind the security
+ * wall a command card may also offer "Run outside the sandbox (once)": click
+ * only, never Enter, never remembered.
  * detail (anod/internal/ai/approve.Rules.Card): kind (command|read|write|edit|tool),
  * title?, note?, then command | path + diff/content | text; other fields as lines.
  */
@@ -24,6 +26,7 @@ Rectangle {
     property bool first: false
     readonly property var options: approval?.options ?? ["deny"]
     readonly property var d: approval?.detail ?? null
+    readonly property bool outsideOffered: options.indexOf("outside") >= 0
     readonly property string who: ({ http: "The model", pi: "pi", acp: "Your agent" })[engine] ?? "The agent"
     // An argv list shows as one shell-quoted line (what would run), never comma-joined.
     function shellQuote(a) {
@@ -167,6 +170,24 @@ Rectangle {
                 colBackground: Appearance?.colors.colErrorContainer ?? "#93000A"
                 onClicked: root.answer("deny")
             }
+        }
+        // Behind the security wall: a command may run outside the sandbox, this once.
+        // Click only (no key), never remembered.
+        StyledText {
+            visible: root.outsideOffered
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: "Allow once runs it inside the sandbox. Outside, it runs on your desktop with all your rights."
+            font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
+            color: Appearance?.colors.colSubtext ?? "#999"
+        }
+        RippleButton {
+            visible: root.outsideOffered
+            buttonText: "Run outside the sandbox (once)"
+            implicitHeight: 32
+            buttonRadius: Appearance?.rounding.small ?? 8
+            colBackground: Appearance?.colors.colTertiaryContainer ?? "#633B48"
+            onClicked: root.answer("outside")
         }
     }
 }

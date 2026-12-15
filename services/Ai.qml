@@ -656,6 +656,12 @@ Singleton {
         function setModel(model: string): void { root.setModel(model) }
         function pickModels(): void { root._views.find(v => v.visible)?.openModels() }
         function newMenu(): void { root._views.find(v => v.visible)?.openNew() }
+        // Rig only (ANOSHELL_AI_TEST=1): answers the current chat's first card as its button
+        // would (for answers with no key, like "outside").
+        function answerCard(answer: string): void {
+            if (Quickshell.env("ANOSHELL_AI_TEST") !== "1" || !root.currentChat?.approvals?.length) return
+            root.approve(root.currentChat.approvals[0].id, answer)
+        }
         // Rig only (ANOSHELL_AI_TEST=1): shows an approval card in the current chat without
         // an engine asking, to check its layout and keys (anod refuses the answer: nothing pends).
         function testApproval(json: string): void {

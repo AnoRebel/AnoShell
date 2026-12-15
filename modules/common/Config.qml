@@ -2047,7 +2047,9 @@ Singleton {
                 // id or a provider without a key falls back to the first model
                 // of the first provider with a key (anod says which at ai.new)
                 property string defaultModel: ""
-                property string protection: "net"       // work mode: net (safety net) | sandbox
+                // work mode: "net" (safety net: approval cards) | "wall" (also inside a
+                // bubblewrap sandbox; needs bwrap and a project folder)
+                property string protection: "net"
                 property var providers: []              // [{id, type: openai|anthropic|gemini, name, baseUrl}]
                 // ACP agents ("your own harness"): [{id, name, command, args[], envSecrets[]}];
                 // command is a list (argv) or a string split into words (quotes, no shell);
