@@ -28,8 +28,9 @@ import qs.services
  * surfaces (pieces, the pet, desktop pins) re-map after it each time it maps
  * (DesktopThemes.restack), staying above it. A layer takes boot (0..1,
  * its switch-on, then still), now (the minute), pxScale, still, accent,
- * accent2 and player (from a one-shot game.profile: { name, level, rank,
- * xp }, null without anod), and must sit idle once drawn.
+ * accent2, player (from a one-shot game.profile: { name, level, rank,
+ * xp }, null without anod) and wallpaper (this screen's wallpaper path, ""
+ * for none), and must sit idle once drawn.
  * The contract and the boot (1.1 s, OutCubic) follow dhrruvsharma's
  * modules/desktoptheme/ThemeLayer.qml (GPL-3.0).
  */
@@ -224,7 +225,7 @@ Scope {
             // Click-through but for the theme clock it hosts (Keep this clock).
             mask: Region { item: lwin.clockHere ? layerClock.clock : noInput }
             Item { id: noInput }
-            ThemeLayer { id: host; anchors.fill: parent }
+            ThemeLayer { id: host; anchors.fill: parent; wallpaper: root.imageFor(lwin.modelData.name) }
             // The theme clock with pieces off, here rather than in a window of its own, where the
             // compositor reports the bars' room (its free area); else the clock windows below.
             readonly property var reserved: CompositorService.reservedOf(lwin.modelData.name)
@@ -240,7 +241,7 @@ Scope {
             }
             function layerStatus() {
                 return { screen: lwin.modelData.name, loaded: !!host.themeItem, source: String(host.themeItem ? DesktopThemes.layerUrl : ""),
-                         boot: host.boot, frames: host.frames, busy: host.busy(), player: host.player,
+                         boot: host.boot, frames: host.frames, busy: host.busy(), player: host.player, wallpaper: host.wallpaper,
                          accent: String(host.themeItem?.accent ?? ""),
                          // What the layer says it shows, if it says (its report()).
                          info: typeof host.themeItem?.report === "function" ? host.themeItem.report() : null }
@@ -307,6 +308,8 @@ Scope {
     component ThemeLayer: Item {
         id: host
         property real boot: 0
+        // This screen's wallpaper path ("" for none: a solid colour), read-only for the layer.
+        property string wallpaper: ""
         readonly property Item themeItem: layerLoader.item
         readonly property var player: {
             const p = Game.profile
@@ -325,7 +328,8 @@ Scope {
             source: DesktopThemes.layerUrl
             onLoaded: {
                 const bind = { boot: () => host.boot, now: () => minute.date, pxScale: () => 1, still: () => false,
-                               accent: () => DesktopThemes.accent, accent2: () => DesktopThemes.accent2, player: () => host.player }
+                               accent: () => DesktopThemes.accent, accent2: () => DesktopThemes.accent2, player: () => host.player,
+                               wallpaper: () => host.wallpaper }
                 for (const k in bind) if (item.hasOwnProperty(k)) item[k] = Qt.binding(bind[k])
                 bootAnim.restart()
             }
