@@ -374,7 +374,14 @@ sent. The engine itself has Go tests
   one in the chat; anod refuses the answer, as nothing is pending); 0 frames with the sidebar
   closed. `qs ipc … call ai state` prints the panel's state as JSON. Shots land in
   `$RIG/shots/`.
-- anod: `go test ./internal/ai/...` (no network, no real keys).
+- The rig puts a fake `pi` first on `PATH`: the pi engine's test binary (`go test -c
+  ./internal/ai/pi`) run with `FAKE_PI=1`, replaying the recorded RPC fixtures in
+  `anod/internal/ai/pi/testdata` (shapes in `docs/superpowers/notes/pi-rpc-shapes.md`). The
+  real pi never runs in the rig; the pi step checks a pi chat's argv (`--mode rpc --no-tools`),
+  reply, thinking and model picker.
+- anod: `go test ./internal/ai/...` (no network, no real keys; the pi tests use the same fake pi).
+  `AI_LIVE_PI=1 AI_LIVE_PI_SESSIONS=<scratch dir>` runs one chat turn and a fork against your
+  real pi (chat mode, no tools; sessions only in that folder).
 
 ## Safety rules
 
