@@ -16,6 +16,7 @@ import (
 
 	"ano/anod/internal/ai"
 	"ano/anod/internal/ai/approve"
+	"ano/anod/internal/ai/sandbox"
 )
 
 // What the agent may ask AnoShell to do (client methods of ACP v1). Every
@@ -438,19 +439,33 @@ func (e *Engine) createTerm(ch *chat, t *turn, folder string, raw json.RawMessag
 		env = append(env, [2]string{v.Name, v.Value})
 	}
 	line := termLine(p.Command, p.Args, env, p.Cwd, folder)
-	if ok, reason := e.gate().Request(t.ctx, ch.id, "bash", map[string]any{"command": line}, folder); !ok {
+	e.mu.Lock()
+	wall := ch.wall
+	e.mu.Unlock()
+	o, reason := e.gate().Ask(t.ctx, ch.id, "bash", map[string]any{"command": line}, folder, wall)
+	if o == approve.Denied {
 		return nil, refused(reason)
 	}
-	var cmd *exec.Cmd
+	argv := []string{p.Command}
 	if len(p.Args) == 0 && strings.ContainsAny(p.Command, shellChars) {
-		cmd = exec.Command("/bin/sh", "-c", p.Command) // the line the user approved, as a shell runs it
+		argv = []string{"/bin/sh", "-c", p.Command} // the line the user approved, as a shell runs it
 	} else {
-		cmd = exec.Command(p.Command, p.Args...)
+		argv = append(argv, p.Args...)
 	}
-	cmd.Dir = folder
+	dir := folder
 	if p.Cwd != "" {
-		cmd.Dir = p.Cwd
+		dir = p.Cwd
 	}
+	if wall && o == approve.Allowed { // inside the wall too; "outside" runs it on the desktop, this once
+		prof := e.profile(ch)
+		prof.Chdir = dir
+		var err error
+		if argv, err = sandbox.Wrap(prof, argv); err != nil {
+			return nil, refused(err.Error())
+		}
+	}
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Dir = dir
 	cmd.Env = os.Environ()
 	for _, kv := range env {
 		cmd.Env = append(cmd.Env, kv[0]+"="+kv[1])

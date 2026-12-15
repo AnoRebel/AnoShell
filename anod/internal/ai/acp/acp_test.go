@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"ano/anod/internal/ai"
+	"ano/anod/internal/ai/sandbox"
 )
 
 var fakeBin string
@@ -843,5 +844,89 @@ func TestStopDeafAgent(t *testing.T) {
 	r.e.Close("c")
 	if d := time.Since(t0); d > 5*time.Second {
 		t.Fatalf("Close took %v", d)
+	}
+}
+
+// Behind the wall the agent runs inside bwrap (its state folder writable,
+// home read-only) and so do the terminals AnoShell runs for it; a terminal
+// card offers "outside", which runs it on the desktop this once.
+func TestWallAgentAndTerminals(t *testing.T) {
+	if err := sandbox.Available(); err != nil {
+		t.Skip(err)
+	}
+	bw, _ := exec.LookPath("bwrap")
+	r := newRig(t)
+	home, _ := filepath.EvalSymlinks(r.home)
+	r.home, r.e.Home = home, home
+	proj, state := filepath.Join(home, "proj"), filepath.Join(home, ".fake")
+	for _, d := range []string{proj, state, filepath.Join(home, "bin"), filepath.Join(home, ".ssh")} {
+		os.MkdirAll(d, 0o700)
+	}
+	os.WriteFile(filepath.Join(home, ".ssh", "id_test"), []byte("FAKE KEY\n"), 0o600)
+	b, _ := os.ReadFile(fakeBin)
+	agent := filepath.Join(home, "bin", "fakeagent")
+	os.WriteFile(agent, b, 0o755)
+	t.Setenv("PATH", os.Getenv("PATH")+":"+filepath.Dir(bw)) // and the commands inside find touch, cat…
+	t.Setenv("HOME", home)                                      // what runs outside stays in the scratch home
+	r.log = filepath.Join(proj, "agent.log")
+	t.Setenv("FAKE_ACP_LOG", r.log)
+	t.Setenv("FAKE_ACP_DIR", state)
+	r.e.Configured = func() []Agent { return []Agent{{ID: "fake", Name: "Fake", Argv: []string{agent}, State: []string{"~/.fake"}}} }
+	if err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "w", Model: "fake", Mode: "work", Folder: proj, Protection: "wall"}}); err != nil {
+		t.Fatal(err)
+	}
+	line := "touch " + home + "/escaped; echo in > made; cat " + home + "/.ssh/id_test || echo nokey"
+	r.send(t, "w", "termline: "+line)
+	a := r.card(t, 1)
+	if strings.Join(a.Options, ",") != "once,deny,outside" {
+		t.Fatalf("wall terminal card: %+v", a)
+	}
+	if p := r.pids(t); len(p) != 1 || p[0] > 10 {
+		t.Fatalf("the agent's pid inside: %v", p)
+	}
+	r.e.Approve("w", a.ID, "once", "")
+	r.waitEnd(t, 1)
+	if m := r.lastMessage(); !strings.Contains(m.Content, "nokey") || strings.Contains(m.Content, "FAKE KEY") {
+		t.Fatalf("inside: %q", m.Content)
+	}
+	if _, err := os.Stat(filepath.Join(home, "escaped")); err == nil {
+		t.Error("a terminal wrote to home inside the wall")
+	}
+	if b, _ := os.ReadFile(filepath.Join(proj, "made")); string(b) != "in\n" {
+		t.Errorf("the folder write didn't land: %q", b)
+	}
+	if fi, err := os.ReadDir(state); err != nil || len(fi) == 0 {
+		t.Errorf("the agent couldn't keep its state: %v %v", fi, err)
+	}
+	r.send(t, "w", "termline: touch "+home+"/outside-ran")
+	a = r.card(t, 2)
+	r.e.Approve("w", a.ID, "outside", "")
+	r.waitEnd(t, 2)
+	if _, err := os.Stat(filepath.Join(home, "outside-ran")); err != nil {
+		t.Errorf("outside didn't run on the host: %q", r.lastMessage().Content)
+	}
+}
+
+// The wall fails closed for agents: no bwrap → an error, the agent never starts.
+func TestWallRefusesWithoutBwrap(t *testing.T) {
+	r := newRig(t)
+	proj := filepath.Join(r.home, "proj")
+	os.MkdirAll(proj, 0o700)
+	if err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "w", Model: "fake", Mode: "work", Folder: proj, Protection: "wall"}}); err != nil {
+		t.Fatal(err)
+	}
+	r.send(t, "w", "hi") // PATH holds only echo and sleep
+	r.waitEnd(t, 1)
+	var errs string
+	for _, ev := range r.evs() {
+		if ev.Kind == ai.KindError {
+			errs += ev.Data.(string)
+		}
+	}
+	if !strings.HasPrefix(errs, sandbox.Unavailable) {
+		t.Errorf("error %q", errs)
+	}
+	if p := r.pids(t); len(p) != 0 {
+		t.Errorf("the agent started: %v", p)
 	}
 }

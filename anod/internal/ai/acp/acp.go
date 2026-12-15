@@ -41,6 +41,7 @@ import (
 
 	"ano/anod/internal/ai"
 	"ano/anod/internal/ai/approve"
+	"ano/anod/internal/ai/sandbox"
 )
 
 // Agent is one ACP agent AnoShell can start.
@@ -48,14 +49,15 @@ type Agent struct {
 	ID, Name string
 	Argv     []string // the program and its arguments (never run through a shell)
 	Env      []string // variable names whose values come from secrets/ai-env-<name, lower case>
+	State    []string // its own state ("~/x"): writable behind the security wall
 }
 
 // Presets are offered when their program is on PATH.
 var Presets = []Agent{
-	{ID: "claude-code", Name: "Claude Code", Argv: []string{"claude-code-acp"}},
-	{ID: "gemini", Name: "Gemini CLI", Argv: []string{"gemini", "--experimental-acp"}},
-	{ID: "codex", Name: "Codex", Argv: []string{"codex-acp"}},
-	{ID: "opencode", Name: "OpenCode", Argv: []string{"opencode", "acp"}},
+	{ID: "claude-code", Name: "Claude Code", Argv: []string{"claude-code-acp"}, State: []string{"~/.claude", "~/.claude.json"}},
+	{ID: "gemini", Name: "Gemini CLI", Argv: []string{"gemini", "--experimental-acp"}, State: []string{"~/.gemini"}},
+	{ID: "codex", Name: "Codex", Argv: []string{"codex-acp"}, State: []string{"~/.codex"}},
+	{ID: "opencode", Name: "OpenCode", Argv: []string{"opencode", "acp"}, State: []string{"~/.local/share/opencode", "~/.local/state/opencode"}},
 }
 
 var idRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
@@ -224,6 +226,7 @@ type session struct {
 type chat struct {
 	id, agent, folder string
 	work              bool
+	wall              bool         // work mode behind the security wall: the agent and its terminals run inside bwrap
 	hist              []ai.Message // user and assistant text so far (for seeding a new session)
 	c                 *conn
 	name              string // the agent's name (messages, errors)
@@ -305,6 +308,22 @@ func (e *Engine) PickModel(_ context.Context, want string) (string, string) {
 	return list[0].ID, ""
 }
 
+// profile is the security wall for ch: home read-only, its folder and the
+// agent's own state writable, the sensitive paths hidden.
+func (e *Engine) profile(ch *chat, state ...string) sandbox.Profile {
+	hide := approve.DefaultSensitive
+	if e.Sensitive != nil {
+		hide = e.Sensitive()
+	}
+	var write []string
+	for _, s := range state {
+		if strings.HasPrefix(s, "~/") {
+			write = append(write, filepath.Join(e.Home, s[2:]))
+		}
+	}
+	return sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: write, Hide: hide}
+}
+
 func (e *Engine) gate() *approve.Approvals {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -315,9 +334,6 @@ func (e *Engine) gate() *approve.Approvals {
 }
 
 func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
-	if c.Mode == "work" && c.Protection == "sandbox" { // never a silent fall back to the safety net
-		return errors.New("the sandbox isn't available yet, so this work chat can't run; start a work chat with the safety net instead")
-	}
 	e.gate()
 	f := c.Folder
 	if f == "" {
@@ -340,7 +356,7 @@ func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
 		go old.c.kill()
 	}
 	e.approvals.Forget(c.ID)
-	ch := &chat{id: c.ID, agent: c.Model, folder: folder, work: c.Mode == "work"}
+	ch := &chat{id: c.ID, agent: c.Model, folder: folder, work: c.Mode == "work", wall: c.Wall()}
 	for _, m := range c.Messages {
 		if (m.Role == "user" || m.Role == "assistant") && strings.TrimSpace(m.Content) != "" {
 			ch.hist = append(ch.hist, ai.Message{Role: m.Role, Content: m.Content})
@@ -503,6 +519,11 @@ func (e *Engine) connect(ch *chat, t *turn) (*conn, bool, error) {
 		return nil, false, fmt.Errorf("AnoShell can't find %q for %s: install it or fix its command in Settings → AI → Harnesses", a.Argv[0], a.Name)
 	}
 	argv := append([]string{bin}, a.Argv[1:]...)
+	if ch.work && ch.wall { // never a silent fall back to the safety net
+		if argv, err = sandbox.Wrap(e.profile(ch, a.State...), argv); err != nil {
+			return nil, false, err
+		}
+	}
 	ctx := e.ctx
 	if ctx == nil {
 		ctx = context.Background()
