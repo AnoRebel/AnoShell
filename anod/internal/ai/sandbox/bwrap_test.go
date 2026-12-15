@@ -1,0 +1,207 @@
+package sandbox
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// scratch: a fake home with a key, a private file, pi's auth file, a project
+// folder and an agent state folder (resolved: t.TempDir may sit under a link).
+func scratch(t *testing.T) (home, proj, state string) {
+	t.Helper()
+	d, _ := filepath.EvalSymlinks(t.TempDir())
+	home, proj, state = filepath.Join(d, "home"), filepath.Join(d, "home", "proj"), filepath.Join(d, "state")
+	for _, x := range []string{proj, state, filepath.Join(home, ".ssh"), filepath.Join(home, ".pi", "agent")} {
+		os.MkdirAll(x, 0o700)
+	}
+	os.WriteFile(filepath.Join(home, ".ssh", "id_test"), []byte("FAKE KEY\n"), 0o600)
+	os.WriteFile(filepath.Join(home, "secret.txt"), []byte("FAKE SECRET\n"), 0o600)
+	os.WriteFile(filepath.Join(home, ".pi", "agent", "auth.json"), []byte(`{"fake":1}`), 0o600)
+	os.WriteFile(filepath.Join(home, "notes.txt"), []byte("notes\n"), 0o644)
+	return
+}
+
+// pair: a then b appear next to each other in args, at or after from; its index.
+func pair(args []string, from int, a, b, c string) int {
+	for i := from; i+2 < len(args); i++ {
+		if args[i] == a && args[i+1] == b && (c == "" || args[i+2] == c) {
+			return i
+		}
+	}
+	return -1
+}
+
+func TestArgs(t *testing.T) {
+	home, proj, state := scratch(t)
+	sock := filepath.Join(state, "g.sock")
+	os.WriteFile(sock, nil, 0o600)
+	hide := []string{"~/.ssh", "~/secret.txt", "~/.pi/agent/auth*", ".env", "~/missing", "/nowhere/x", "relative/x"}
+	base := Profile{Home: home, Folder: proj, Write: []string{state}, Hide: hide, Keep: []string{"~/.pi/agent/auth*"}, Bind: []string{sock}}
+
+	t.Run("profile", func(t *testing.T) {
+		a, err := base.Args()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ro := pair(a, 0, "--ro-bind", home, home)
+		rw := pair(a, 0, "--bind", proj, proj)
+		st := pair(a, 0, "--bind", state, state)
+		ssh := pair(a, 0, "--tmpfs", filepath.Join(home, ".ssh"), "")
+		sec := pair(a, 0, "--ro-bind", "/dev/null", filepath.Join(home, "secret.txt"))
+		sk := pair(a, 0, "--bind", sock, sock)
+		tmp := pair(a, 0, "--tmpfs", "/tmp", "")
+		switch {
+		case ro < 0 || rw < 0 || st < 0:
+			t.Fatalf("home ro %d, folder rw %d, state rw %d: %q", ro, rw, st, a)
+		case !(tmp < ro && ro < rw): // a home or folder under /tmp stays visible
+			t.Errorf("/tmp %d, home %d, folder %d out of order", tmp, ro, rw)
+		case ssh < rw || sec < rw || ssh < st: // hidden after (over) every writable bind
+			t.Errorf("hiding before the binds: ssh %d secret %d folder %d", ssh, sec, rw)
+		case sk < 0:
+			t.Errorf("the socket isn't bound: %q", a)
+		}
+		for _, f := range []string{"--unshare-pid", "--unshare-ipc", "--unshare-uts", "--die-with-parent", "--new-session", "/proc", "/dev"} {
+			if !slices.Contains(a, f) {
+				t.Errorf("missing %s", f)
+			}
+		}
+		for _, v := range []string{"WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "SSH_AUTH_SOCK", "DISPLAY"} {
+			if pair(a, 0, "--unsetenv", v, "") < 0 {
+				t.Errorf("%s not unset", v)
+			}
+		}
+		j := strings.Join(a, " ")
+		for _, bad := range []string{"auth.json", "/run/user", "--share-net", "--unshare-net", "missing", "nowhere", "relative", ".env", "--cap-add"} {
+			if strings.Contains(j, bad) {
+				t.Errorf("args hold %q: %s", bad, j)
+			}
+		}
+		if pair(a, 0, "--chdir", proj, "") < 0 {
+			t.Errorf("doesn't start in the folder")
+		}
+	})
+
+	for _, tc := range []struct{ name, folder, want string }{
+		{"home writable", home, "project folder"},
+		{"root writable", "/", "project folder"},
+		{"parent of home", filepath.Dir(home), "project folder"},
+		{"relative", "proj", "absolute"},
+		{"missing", filepath.Join(home, "nope"), "folder"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := base
+			p.Folder = tc.folder
+			_, err := p.Args()
+			if err == nil || !strings.HasPrefix(err.Error(), Unavailable) || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("folder %q: %v", tc.folder, err)
+			}
+		})
+	}
+
+	t.Run("a link to a hidden folder", func(t *testing.T) {
+		os.Symlink(filepath.Join(home, ".ssh"), filepath.Join(proj, "keys"))
+		p := base
+		p.Hide = []string{proj + "/keys"}
+		a, _ := p.Args()
+		if pair(a, 0, "--tmpfs", filepath.Join(home, ".ssh"), "") < 0 {
+			t.Errorf("the link's target isn't hidden: %q", a)
+		}
+	})
+
+	t.Run("write never home or above", func(t *testing.T) {
+		p := base
+		p.Write = []string{home, filepath.Dir(home)}
+		a, _ := p.Args()
+		if pair(a, 0, "--bind", home, home) >= 0 || pair(a, 0, "--bind", filepath.Dir(home), filepath.Dir(home)) >= 0 {
+			t.Errorf("home made writable: %q", a)
+		}
+	})
+}
+
+// TestLive puts the wall up for real on harmless commands in a scratch home.
+func TestLive(t *testing.T) {
+	if err := Available(); err != nil {
+		t.Skip(err)
+	}
+	home, proj, state := scratch(t)
+	p := Profile{Home: home, Folder: proj, Write: []string{state},
+		Hide: []string{"~/.ssh", "~/secret.txt", "~/.pi/agent/auth*"}, Keep: []string{"~/.pi/agent/auth*"}}
+	run := func(script string) (string, error) {
+		argv, err := Wrap(p, []string{"/bin/sh", "-c", script})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(argv[0], argv[1:]...)
+		cmd.Env = append(os.Environ(), "HOME="+home, "WAYLAND_DISPLAY=wayland-x", "XDG_RUNTIME_DIR=/run/user/1")
+		out, err := cmd.CombinedOutput()
+		return strings.TrimSpace(string(out)), err
+	}
+	must := func(script, want string) {
+		t.Helper()
+		out, err := run(script)
+		if err != nil || (want != "" && !strings.Contains(out, want)) {
+			t.Errorf("%s: %v %q (want %q)", script, err, out, want)
+		}
+	}
+	mustNot := func(script string) {
+		t.Helper()
+		if out, err := run(script); err == nil {
+			t.Errorf("%s worked inside the wall: %q", script, out)
+		}
+	}
+	mustNot("cat ~/.ssh/id_test")
+	must("ls -A ~/.ssh | wc -l", "0")
+	mustNot("cat ~/secret.txt") // /dev/null on a nodev mount: can't be opened at all
+	if out, _ := run("cat ~/secret.txt"); strings.Contains(out, "FAKE") {
+		t.Errorf("the hidden file's content shows: %q", out)
+	}
+	must("cat ~/.pi/agent/auth.json", "fake") // pi must read its login
+	must("cat ~/notes.txt", "notes")
+	mustNot("echo x > ~/written")
+	mustNot("echo x > ~/.pi/agent/auth.json")
+	must("echo inside > "+proj+"/made && cat "+proj+"/made", "inside")
+	if b, _ := os.ReadFile(filepath.Join(proj, "made")); string(b) != "inside\n" {
+		t.Errorf("the folder write didn't land on the host: %q", b)
+	}
+	must("echo s > "+state+"/s", "")
+	mustNot("echo x > /etc/anoshell-test")
+	mustNot("echo x > /usr/anoshell-test")
+	if _, err := exec.LookPath("sudo"); err == nil {
+		mustNot("sudo -n true")
+	}
+	must(`echo "w=${WAYLAND_DISPLAY:-none} r=${XDG_RUNTIME_DIR:-none}"`, "w=none r=none")
+	mustNot("test -e /run/user")
+	host, _ := os.Readlink("/proc/self/ns/pid")
+	if out, _ := run("readlink /proc/self/ns/pid"); out == host || out == "" {
+		t.Errorf("same pid namespace: %q", out)
+	}
+	must("touch /tmp/x && ls /tmp", "x") // a private, writable /tmp
+}
+
+func TestHostRun(t *testing.T) {
+	d := t.TempDir()
+	out := HostRun(context.Background(), "echo hi; pwd; exit 3", d, 0)
+	if !strings.Contains(out, "outside the sandbox") || !strings.Contains(out, "Exit code 3.") || !strings.Contains(out, "hi\n"+d) {
+		t.Errorf("%q", out)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { time.Sleep(200 * time.Millisecond); cancel() }()
+	start := time.Now()
+	out = HostRun(ctx, "sleep 30 & sleep 30", d, 0)
+	if time.Since(start) > 5*time.Second || !strings.Contains(out, "stopped") {
+		t.Errorf("stop: %v %q", time.Since(start), out)
+	}
+	out = HostRun(context.Background(), "head -c 200000 /dev/zero | tr '\\0' a", d, 0)
+	if len(out) > maxOut+500 || !strings.Contains(out, "[earlier output cut]") {
+		t.Errorf("output not bounded: %d", len(out))
+	}
+	if out = HostRun(context.Background(), "sleep 5", d, 100*time.Millisecond); !strings.Contains(out, "stopped after") {
+		t.Errorf("timeout: %q", out)
+	}
+}
