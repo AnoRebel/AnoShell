@@ -23,6 +23,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 FACES=("$@")
 [[ ${#FACES[@]} -gt 0 ]] || FACES=(Abyss Deco Devaloka Gothic Grimoire Observatory Sekiro Siege Wabi Wasteland Xianxia Quote)
 RIG="${RIG:-$(mktemp -d)}"
+mkdir -p "$RIG"
 RIG="$(cd "$RIG" && pwd)"
 mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell,state,data,cache,run,home,previews}
 chmod 700 "$RIG/run"
