@@ -374,3 +374,21 @@ func TestPeerIs(t *testing.T) {
 		t.Error("a stranger pid accepted")
 	}
 }
+
+func TestPiSettingsWriteNote(t *testing.T) {
+	agent, proj := t.TempDir(), t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", agent)
+	e := &Engine{Home: t.TempDir()}
+	for _, p := range []string{filepath.Join(agent, "settings.json"), filepath.Join(proj, ".pi", "settings.json"), ".pi/extensions/x.ts"} {
+		det := map[string]any{"kind": "write", "path": p}
+		e.decorate("write", proj, det)
+		if !strings.Contains(fmt.Sprint(det["note"]), "changes how pi runs commands") {
+			t.Errorf("%s: %v", p, det)
+		}
+	}
+	det := map[string]any{"kind": "write", "path": "src/a.go"}
+	e.decorate("write", proj, det)
+	if det["note"] != nil {
+		t.Errorf("plain write: %v", det)
+	}
+}

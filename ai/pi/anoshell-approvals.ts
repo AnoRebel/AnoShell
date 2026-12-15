@@ -27,6 +27,7 @@ const COMMAND = "anoshell-approvals";
 
 export default function (pi: any) {
 	const path = process.env.ANOSHELL_AI_SOCK ?? "";
+	delete process.env.ANOSHELL_AI_SOCK; // tools and other extensions don't get to see (or reach) it
 	let sock: net.Socket | null = null;
 	let buf = "";
 	let n = 0;

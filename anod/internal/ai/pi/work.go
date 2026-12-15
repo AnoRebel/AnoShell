@@ -53,9 +53,50 @@ func (e *Engine) gate() *approve.Approvals {
 	defer e.mu.Unlock()
 	if e.approvals == nil {
 		e.approvals = &approve.Approvals{Rules: approve.Rules{Home: e.Home, Sensitive: e.Sensitive, WriteGuard: e.WriteGuard},
-			Emit: e.Emit, Decorate: shellPrefix}
+			Emit: e.Emit, Decorate: e.decorate}
 	}
 	return e.approvals
+}
+
+// decorate adds pi's facts to a card: the shell prefix on commands, and a
+// note on writes to pi's own settings (agent folder, the project's .pi).
+func (e *Engine) decorate(tool, folder string, det map[string]any) {
+	shellPrefix(tool, folder, det)
+	if det["kind"] != "write" && det["kind"] != "edit" {
+		return
+	}
+	p, _ := det["path"].(string)
+	real, err := approve.ResolveNew(p, folder, e.Home)
+	if r, ok := det["real"].(string); ok {
+		real, err = r, nil
+	}
+	if err != nil {
+		return
+	}
+	for _, d := range []string{piAgentDir(), filepath.Join(folder, ".pi")} {
+		if d == "" {
+			continue
+		}
+		if rd, err := filepath.EvalSymlinks(d); err == nil {
+			d = rd
+		}
+		if real == d || strings.HasPrefix(real, d+"/") {
+			note, _ := det["note"].(string)
+			det["note"] = strings.TrimSpace(note + " This changes how pi runs commands (its settings or extensions).")
+			return
+		}
+	}
+}
+
+// piAgentDir is pi's agent folder: $PI_CODING_AGENT_DIR, else ~/.pi/agent.
+func piAgentDir() string {
+	if d := os.Getenv("PI_CODING_AGENT_DIR"); d != "" {
+		return d
+	}
+	if h, err := os.UserHomeDir(); err == nil {
+		return filepath.Join(h, ".pi", "agent")
+	}
+	return ""
 }
 
 // shellPrefix shows pi's shellCommandPrefix on a command card: pi runs it
@@ -66,12 +107,7 @@ func shellPrefix(tool, folder string, det map[string]any) {
 	if det["kind"] != "command" {
 		return
 	}
-	agent := os.Getenv("PI_CODING_AGENT_DIR")
-	if agent == "" {
-		if h, err := os.UserHomeDir(); err == nil {
-			agent = filepath.Join(h, ".pi", "agent")
-		}
-	}
+	agent := piAgentDir()
 	prefix := ""
 	for _, f := range []string{filepath.Join(agent, "settings.json"), filepath.Join(folder, ".pi", "settings.json")} {
 		var s struct {

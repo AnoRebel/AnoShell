@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -152,9 +153,31 @@ func TestRules(t *testing.T) {
 			t.Errorf("%q card: %+v", cmd, c)
 		}
 	}
-	for _, cmd := range []string{"ls -la", "make test", "git log --oneline | head", "echo $HOME", "grep -r shell .", "printf 'hi'", "ssh-add -l"} {
+	// "for this chat" is an allow-list: plain words, no interpreter or launcher
+	for _, cmd := range []string{"ls -la", "make test", "grep -r shell .", "ssh-add -l", "npm test", "go test ./...", "make -j4",
+		"cargo build --release", "CI=1 make check", "git status", "find . -name x.go"} {
 		if !Rememberable(cmd) {
 			t.Errorf("%q isn't rememberable", cmd)
+		}
+		if d := r.Check("bash", in("command", cmd), home, []string{cmd}); d.Verdict != Allow {
+			t.Errorf("remembered %q: %+v", cmd, d)
+		}
+	}
+	for _, cmd := range []string{"echo id |& bash", "echo id | env sh", "echo id | command bash", "echo id | xargs sh -c", "bash <(rev f)",
+		"bash -c id", "sh -c id", "bash <<< id", "sh <<EOF\nid\nEOF", "find . -exec sh -c id ;", "find . -exec id", "env -S id", "python -c id",
+		"python3 -c x", "perl -e x", "node -e x", "awk 'BEGIN{system(x)}'", "awk -f x", "bash <(rev <<< 'di odus')",
+		`perl -e 'system(reverse "di odus")'`, `python -c "import os;os.system(chr(115)+'udo id')"`, "echo odus | rev | xargs -I% % id",
+		"X=s; ${X}udo id", "printf -v c 'sud%s' o; $c id", "echo $HOME", "git log --oneline | head", "printf 'hi'", "timeout 5 make",
+		"nice make", "watch ls", "nohup x", "/bin/bash x", "X=1 bash x", "sed -n 1p f", "git -c core.pager=sh log", "ls > f", "ls *",
+		"cd ~ && ls", "ls\nrm x", "X=1", "eval x", "exec ls"} {
+		if Rememberable(cmd) {
+			t.Errorf("%q is rememberable", cmd)
+		}
+		if d := r.Check("bash", in("command", cmd), home, []string{cmd}); d.Verdict != Ask {
+			t.Errorf("remembered %q: %+v", cmd, d)
+		}
+		if c := r.Card("bash", in("command", cmd), home, Decision{Ask, "why"}); slices.Contains(c.Options, "chat") {
+			t.Errorf("%q card offers chat", cmd)
 		}
 	}
 	// ai.sensitivePaths replaces the default list
@@ -172,7 +195,11 @@ func TestCards(t *testing.T) {
 	home, work, _ := layout(t)
 	ask := Decision{Ask, "why"}
 	c := Rules{Home: home}.Card("bash", map[string]any{"command": "echo hi\nls -la"}, work, ask)
-	if c.Detail["command"] != "echo hi\nls -la" || c.Detail["cwd"] != work || c.Detail["kind"] != "command" || strings.Join(c.Options, ",") != "once,chat,deny" {
+	if strings.Join(c.Options, ",") != "once,deny" || c.Detail["note"] != "why" {
+		t.Errorf("multi-line card: %+v", c)
+	}
+	c = Rules{Home: home}.Card("bash", map[string]any{"command": "ls -la"}, work, ask)
+	if c.Detail["command"] != "ls -la" || c.Detail["cwd"] != work || c.Detail["kind"] != "command" || strings.Join(c.Options, ",") != "once,chat,deny" {
 		t.Errorf("bash card: %+v", c)
 	}
 	if c.Detail["note"] != nil {

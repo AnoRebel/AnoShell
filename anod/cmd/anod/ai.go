@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 
 	"ano/anod/internal/ai"
 	"ano/anod/internal/ai/approve"
@@ -77,6 +78,8 @@ func runtimeSub(elem ...string) string {
 	return filepath.Join(append([]string{rt}, elem...)...)
 }
 
+var sensitiveWarn sync.Once
+
 // sensitivePaths reads ai.sensitivePaths (unset: approve.DefaultSensitive),
 // plus AnoShell's secrets folder and pi's auth files wherever they are: reads
 // there always ask.
@@ -84,12 +87,15 @@ func sensitivePaths() []string {
 	list := approve.DefaultSensitive
 	if c, err := config.Effective(); err == nil {
 		if v, ok := config.Get(c, "ai.sensitivePaths"); ok {
-			list = nil
-			l, _ := v.([]any)
-			for _, x := range l {
-				if s, ok := x.(string); ok {
-					list = append(list, s)
+			if l, isList := v.([]any); isList {
+				list = nil
+				for _, x := range l {
+					if s, ok := x.(string); ok {
+						list = append(list, s)
+					}
 				}
+			} else {
+				sensitiveWarn.Do(func() { log.Printf("ai: ai.sensitivePaths isn't a list; using the default sensitive paths") })
 			}
 		}
 	}

@@ -38,7 +38,7 @@ const a = (c, m) => {
 // ── Fake model: the user's prompt names the scenario; after a tool result it says "done". ──
 const calls = {
 	deny: { name: "bash", args: { command: `touch ${work}/denied` } },
-	allow: { name: "bash", args: { command: `echo allowed > ${work}/allowed.txt` } },
+	allow: { name: "bash", args: { command: `echo allowed$ANOSHELL_AI_SOCK > ${work}/allowed.txt` } }, // the socket's path isn't in the tools' env
 	write: { name: "write", args: { path: `${work}/w.txt`, content: "x" } },
 	nosock: { name: "bash", args: { command: `touch ${work}/nosock` } },
 	mutate: { name: "bash", args: { command: `touch ${work}/original` } },
@@ -206,7 +206,7 @@ await check("the gate loads (hello + its command from this file), deny blocks wi
 		a(g.reqs[0].tool === "bash" && g.reqs[0].input.command === `touch ${work}/denied`, `request: ${JSON.stringify(g.reqs[0])}`);
 		r = await turn(st, "allow");
 		a(!r.isError, `allowed result: ${r.text}`);
-		a(fs.readFileSync(`${work}/allowed.txt`, "utf8").trim() === "allowed", "the allowed command didn't run");
+		a(fs.readFileSync(`${work}/allowed.txt`, "utf8").trim() === "allowed", "the allowed command didn't run (or saw ANOSHELL_AI_SOCK)");
 		r = await turn(st, "write");
 		a(r.isError && !fs.existsSync(`${work}/w.txt`), "a denied write wrote");
 		a(g.reqs[2].tool === "write" && g.reqs[2].input.path === `${work}/w.txt` && g.reqs[2].input.content === "x", "write request shape");

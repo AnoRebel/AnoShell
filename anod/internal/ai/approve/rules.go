@@ -66,7 +66,10 @@ func (r Rules) Check(tool string, input map[string]any, folder string, remembere
 		if Hidden(cmd) {
 			return Decision{Ask, "This command builds part of itself as it runs ($(…), eval, decoding, piping into a shell…), so it always asks."}
 		}
-		if strings.TrimSpace(cmd) != "" && slices.Contains(remembered, cmd) {
+		if !Rememberable(cmd) {
+			return Decision{Ask, "This command uses shell features (quotes, $, pipes, redirects…) or starts another interpreter, so it asks every time and can't be allowed for the whole chat."}
+		}
+		if slices.Contains(remembered, cmd) {
 			return Decision{Allow, "Allowed for this chat."}
 		}
 		return Decision{Ask, "Every command asks."}
@@ -127,9 +130,53 @@ func Hidden(cmd string) bool {
 	return hidden.MatchString(cmd) || hidden.MatchString(quoting.Replace(cmd))
 }
 
-// Rememberable: "allow for this chat" may be offered for this command.
+// plain: a command of plain words only: no $, quotes, backslashes, pipes,
+// ;, &, redirects, (), {}, globs or newlines; nothing the shell would turn
+// into something else.
+var plain = regexp.MustCompile(`^[A-Za-z0-9_./=:,@%+ -]+$`)
+
+// launchers run whatever their arguments say: never remembered, whatever follows.
+var launchers = map[string]bool{
+	"sh": true, "bash": true, "zsh": true, "fish": true, "dash": true, "ksh": true, "csh": true, "tcsh": true, "busybox": true,
+	"env": true, "xargs": true, "parallel": true, "eval": true, "exec": true, "command": true, "builtin": true, "source": true, ".": true,
+	"nohup": true, "setsid": true, "timeout": true, "nice": true, "ionice": true, "watch": true, "stdbuf": true, "flock": true,
+	"strace": true, "ltrace": true, "script": true, "chroot": true, "unshare": true, "nsenter": true, "systemd-run": true,
+	"python": true, "perl": true, "ruby": true, "node": true, "deno": true, "bun": true, "php": true, "lua": true, "tclsh": true,
+	"awk": true, "gawk": true, "mawk": true, "nawk": true, "sed": true, "vim": true, "nvim": true, "emacs": true,
+	"sudo": true, "doas": true, "pkexec": true, "su": true, "run0": true, "sudoedit": true,
+}
+
+var interp = regexp.MustCompile(`^(python|pypy|perl|ruby|node|php|lua)[0-9.]*$`)
+
+// Rememberable: "allow for this chat" may be offered for this command. An
+// allow-list: plain words only, its program (after any VAR=x) not a shell,
+// interpreter or launcher, no find -exec/-ok/-delete, no git -c, nothing
+// privileged or self-building.
 func Rememberable(cmd string) bool {
-	return strings.TrimSpace(cmd) != "" && !Privileged(cmd) && !Hidden(cmd)
+	if strings.TrimSpace(cmd) == "" || !plain.MatchString(cmd) || Privileged(cmd) || Hidden(cmd) {
+		return false
+	}
+	words := strings.Fields(cmd)
+	i := 0
+	for i < len(words) && strings.Contains(words[i], "=") && !strings.HasPrefix(words[i], "-") {
+		i++ // VAR=value before the program
+	}
+	if i == len(words) {
+		return false
+	}
+	prog := filepath.Base(words[i])
+	if launchers[prog] || interp.MatchString(prog) {
+		return false
+	}
+	for _, w := range words[i+1:] {
+		switch {
+		case prog == "find" && (strings.HasPrefix(w, "-exec") || strings.HasPrefix(w, "-ok") || w == "-delete" || strings.HasPrefix(w, "-fprint")):
+			return false
+		case prog == "git" && (w == "-c" || strings.HasPrefix(w, "--config") || strings.HasPrefix(w, "--exec-path")):
+			return false
+		}
+	}
+	return true
 }
 
 var unicodeSpaces = regexp.MustCompile("[  -   　]")
