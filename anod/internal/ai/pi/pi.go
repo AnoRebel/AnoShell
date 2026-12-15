@@ -49,6 +49,8 @@ type Engine struct {
 	// WriteGuard: see approve.Rules.
 	Sensitive  func() []string
 	WriteGuard []string
+	sockMu     sync.Mutex
+	sockTmp    string // the private temp folder for sockets when SockDir is unset
 	Now        func() time.Time
 	// Shown: is an AI panel on screen (Manager.Shown)? nil = always.
 	Shown func() bool
@@ -282,6 +284,9 @@ func (e *Engine) spawnLocked(ch *chat) error {
 			g.close()
 		}
 		return fmt.Errorf("pi didn't start: %s", scrub(err.Error()))
+	}
+	if g != nil {
+		g.started(p.cmd.Process.Pid)
 	}
 	ch.p, ch.g, ch.limit = p, g, nil
 	p.call(map[string]any{"type": "get_state"}, func(r response) {

@@ -25,8 +25,10 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"ano/anod/internal/ai"
@@ -121,30 +123,121 @@ type sockGate struct {
 	shut  sync.Once
 	mu    sync.Mutex
 	conn  net.Conn
+	pid   int           // the pi it serves (set once started)
+	ready chan struct{} // closed once pid is set
+	done  chan struct{} // closed by close
+	pidOk sync.Once
+}
+
+// started tells the gate which process is its pi: only that process (or one
+// it started) may connect.
+func (g *sockGate) started(pid int) {
+	g.pidOk.Do(func() {
+		g.mu.Lock()
+		g.pid = pid
+		g.mu.Unlock()
+		close(g.ready)
+	})
+}
+
+// sockDir is a folder only we can use for the sockets: SockDir when it is
+// ours (a real folder, owned by us, 0700), else a fresh private temp folder.
+func (e *Engine) sockDir() (string, error) {
+	e.sockMu.Lock() // not e.mu: spawnLocked holds it
+	defer e.sockMu.Unlock()
+	if e.sockTmp != "" {
+		return e.sockTmp, nil
+	}
+	if dir := e.SockDir; dir != "" {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return "", err
+		}
+		if err := private(dir); err != nil {
+			return "", err
+		}
+		return dir, nil
+	}
+	dir, err := os.MkdirTemp("", "anoshell-ai-")
+	if err != nil {
+		return "", err
+	}
+	e.sockTmp = dir
+	return dir, nil
+}
+
+// private: dir is a folder (not a link), ours, and nobody else's (0700).
+func private(dir string) error {
+	fi, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	switch {
+	case !fi.IsDir():
+		return fmt.Errorf("%s isn't a folder", dir)
+	case !ok || int(st.Uid) != os.Getuid():
+		return fmt.Errorf("%s isn't yours", dir)
+	case fi.Mode().Perm() != 0o700:
+		return fmt.Errorf("%s is open to others (%o)", dir, fi.Mode().Perm())
+	}
+	return nil
+}
+
+// peerIs: the process at the other end of c is ours and is pid or runs
+// under it (pi's launcher may start node as a child).
+func peerIs(c net.Conn, pid int) bool {
+	uc, ok := c.(*net.UnixConn)
+	if !ok {
+		return false
+	}
+	raw, err := uc.SyscallConn()
+	if err != nil {
+		return false
+	}
+	var cred *syscall.Ucred
+	raw.Control(func(fd uintptr) {
+		cred, err = syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
+	})
+	if err != nil || cred == nil || int(cred.Uid) != os.Getuid() {
+		return false
+	}
+	for p, n := int(cred.Pid), 0; p > 1 && n < 64; n++ {
+		if p == pid {
+			return true
+		}
+		b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", p))
+		if err != nil {
+			return false
+		}
+		// pid (comm) state ppid …: comm may hold spaces and parens, so cut at the last ')'
+		f := strings.Fields(string(b[strings.LastIndexByte(string(b), ')')+1:]))
+		if len(f) < 2 {
+			return false
+		}
+		p, _ = strconv.Atoi(f[1])
+	}
+	return false
 }
 
 func (e *Engine) listenGate(ch *chat) (*sockGate, error) {
-	dir := e.SockDir
-	if dir == "" {
-		dir = filepath.Join(os.TempDir(), fmt.Sprintf("anoshell-ai-%d", os.Getuid()))
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	dir, err := e.sockDir()
+	if err != nil {
 		return nil, err
 	}
-	os.Chmod(dir, 0o700)
 	path := filepath.Join(dir, "g-"+newID()+".sock")
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, err
 	}
 	os.Chmod(path, 0o600)
-	g := &sockGate{ln: ln, path: path, hello: make(chan struct{})}
+	g := &sockGate{ln: ln, path: path, hello: make(chan struct{}), ready: make(chan struct{}), done: make(chan struct{})}
 	go g.serve(e, ch)
 	return g, nil
 }
 
 func (g *sockGate) close() {
 	g.shut.Do(func() {
+		close(g.done)
 		g.ln.Close()
 		g.mu.Lock()
 		if g.conn != nil {
@@ -156,15 +249,25 @@ func (g *sockGate) close() {
 }
 
 func (g *sockGate) serve(e *Engine, ch *chat) {
-	for first := true; ; first = false {
+	for taken := false; ; {
 		c, err := g.ln.Accept()
 		if err != nil {
 			return
 		}
-		if !first { // one gate per pi: anyone else is turned away
+		select { // who may connect is known once pi has started
+		case <-g.ready:
+		case <-g.done:
+			c.Close()
+			return
+		}
+		g.mu.Lock()
+		pid := g.pid
+		g.mu.Unlock()
+		if taken || !peerIs(c, pid) { // one gate per pi, and only from that pi
 			c.Close()
 			continue
 		}
+		taken = true
 		g.mu.Lock()
 		g.conn = c
 		g.mu.Unlock()

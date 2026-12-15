@@ -3,6 +3,9 @@ package pi
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -104,6 +107,18 @@ func TestWorkArgvGateAndAllowOnce(t *testing.T) {
 	}
 	if fi, _ := os.Stat(r.e.SockDir); fi.Mode().Perm() != 0o700 {
 		t.Errorf("socket dir %v", fi.Mode())
+	}
+	// another process of ours (this test, pi's parent) is turned away
+	if c, err := net.Dial("unix", sock); err == nil {
+		c.Write([]byte(`{"type":"tool_call","id":"x","tool":"bash","input":{"command":"id"}}` + "\n"))
+		c.SetReadDeadline(time.Now().Add(2 * time.Second))
+		if n, err := c.Read(make([]byte, 64)); n > 0 || err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Errorf("an outsider got an answer or an open line: %d %v", n, err)
+		}
+		c.Close()
+	}
+	if len(r.of(ai.KindApproval)) != 1 {
+		t.Error("an outsider raised a card")
 	}
 	if i := slices.IndexFunc(in, func(c map[string]any) bool { return c["type"] == "get_commands" }); i < 0 ||
 		i > slices.IndexFunc(in, func(c map[string]any) bool { return c["type"] == "prompt" }) {
@@ -300,5 +315,62 @@ func TestShellPrefixOnCard(t *testing.T) {
 	shellPrefix("read", proj, read)
 	if len(read) != 1 {
 		t.Errorf("read card got a prefix: %v", read)
+	}
+}
+
+func TestSockDirMustBePrivate(t *testing.T) {
+	base := t.TempDir()
+	open := filepath.Join(base, "open")
+	os.Mkdir(open, 0o755)
+	os.Chmod(open, 0o755)
+	mine := filepath.Join(base, "mine")
+	os.Mkdir(mine, 0o700)
+	link := filepath.Join(base, "link")
+	os.Symlink(mine, link)
+	for _, d := range []string{open, link} {
+		e := &Engine{SockDir: d}
+		if _, err := e.sockDir(); err == nil {
+			t.Errorf("%s accepted", d)
+		}
+	}
+	if d, err := (&Engine{SockDir: mine}).sockDir(); err != nil || d != mine {
+		t.Errorf("mine: %q %v", d, err)
+	}
+	e := &Engine{}
+	d, err := e.sockDir()
+	if err != nil || private(d) != nil || !strings.Contains(d, "anoshell-ai-") {
+		t.Errorf("temp: %q %v", d, err)
+	}
+	os.Remove(d)
+	// a work chat whose socket folder isn't private doesn't start
+	r := newWorkRig(t)
+	r.e.SockDir = open
+	r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "w9", Mode: "work", Folder: r.dir, Protection: "net"}})
+	err = r.e.Send(context.Background(), "w9", "bash: echo hi")
+	r.waitEnd(t, 1)
+	errs := fmt.Sprint(err, r.of(ai.KindError))
+	if !strings.Contains(errs, "approval socket") {
+		t.Errorf("send: %s", errs)
+	}
+	if starts, _ := r.readLog(); len(starts) != 0 {
+		t.Error("pi started")
+	}
+}
+
+func TestPeerIs(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "s")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() { c, _ := net.Dial("unix", sock); time.Sleep(time.Second); c.Close() }()
+	c, _ := ln.Accept()
+	defer c.Close()
+	if !peerIs(c, os.Getpid()) || !peerIs(c, os.Getppid()) {
+		t.Error("self (and its parent) not accepted")
+	}
+	if peerIs(c, 1<<22+12345) {
+		t.Error("a stranger pid accepted")
 	}
 }
