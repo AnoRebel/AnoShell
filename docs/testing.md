@@ -322,6 +322,13 @@ sent. The engine itself has Go tests
   `Rss` and `Pss` from `/proc/<pid>/smaps_rollup`. No theme and the themes run in turns in
   the same session, six or seven rounds, and the paired differences are compared (one run
   alone is ±3 to 7 MB). The budget is 30 MB over no theme.
+  Broadsheet hasn't been measured there yet. In the headless sway rig (`WLR_RENDERER=pixman`,
+  1280×800, fresh shells, 3 rounds, 25 s, the same wallpaper for both) it sits 35 MB over Neon Noir
+  (630 against 595 MB Pss), all of it anonymous memory; a JPEG wallpaper instead of a PNG
+  (+39) and `MALLOC_ARENA_MAX=1` (+35) don't change it, so it isn't the decode or malloc
+  arenas. With no wallpaper it matches Neon Noir. Absolute numbers in that rig include the
+  software renderer's memory (textures and JIT-compiled shaders live in the process's heap),
+  so only differences between themes mean anything there.
 - **Docs pictures and clips** of the themes come from the same nested Hyprland rig with a
   test anod for window styling. Its runtime dir needs a short path: a unix socket path holds
   at most 107 bytes, and under a long scratch path `hyprctl` can't connect (exit 4). anod reads
