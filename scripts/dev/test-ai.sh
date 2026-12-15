@@ -263,7 +263,7 @@ until_st "working" '.meta.state == "working"'
 stop_anod
 until_st "anod down shown" '.available == false and (.ui.banner | test("anod"))'
 start_anod
-until_st "back, interrupted" '.available and .meta.state == "interrupted" and .ui.stop == false and all(.messages[]; .state != "streaming")'
+until_st "back, interrupted" '.available and .meta.state == "interrupted" and .ui.interrupted == true and .ui.stop == false and all(.messages[]; .state != "streaming")'
 shot interrupted
 run "are you back"
 until_st "resumes" '.meta.state == "idle" and (([.messages[] | select(.role == "assistant")] | last).content | test("are you back"))'

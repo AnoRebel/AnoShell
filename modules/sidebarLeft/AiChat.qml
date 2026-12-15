@@ -59,7 +59,7 @@ Item {
             header: header.summary, stats: stats.visible, stop: stopBtn.visible, send: sendBtn.visible && sendBtn.enabled,
             banner: banner.visible ? bannerText.text : "", placeholder: placeholder.visible,
             sessions: sessions.visible ? sessions.rowsShown : null, cards: root.approvals.length, menu: root.menuOpen ? root.menuItems.map(i => i.label) : null,
-            tabs: tabs.titles, messageRows: list.count, inputEnabled: input.enabled,
+            tabs: tabs.titles, messageRows: list.count, interrupted: root.chat?.state === "interrupted", inputEnabled: input.enabled,
             statsRows: stats.visible ? stats.rows.reduce((o, r) => { o[r[0]] = r[1]; return o }, {}) : null
         }
     }
@@ -135,7 +135,7 @@ Item {
                         buttonText: "Stop and close"
                         implicitHeight: 30
                         buttonRadius: Appearance?.rounding.small ?? 8
-                        colBackground: Appearance?.colors.colError ?? "#ffb4ab"
+                        colBackground: Appearance?.colors.colErrorContainer ?? "#93000A"
                         onClicked: { const id = Ai.closeAsk; Ai.closeAsk = ""; Ai.closeTab(id, true) }
                     }
                 }
@@ -171,8 +171,18 @@ Item {
                 }
                 footer: Column {
                     width: list.width
-                    topPadding: cards.count ? 6 : 0
+                    topPadding: cards.count || interrupted.visible ? 6 : 0
                     spacing: 6
+                    // anod restarted mid-turn: say so instead of leaving a reply hanging.
+                    StyledText {
+                        id: interrupted
+                        visible: root.chat?.state === "interrupted"
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: "This turn was cut off when anod restarted. Send a message to go on."
+                        font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
+                        color: Appearance?.colors.colSubtext ?? "#999"
+                    }
                     Repeater {
                         id: cards
                         model: root.approvals
