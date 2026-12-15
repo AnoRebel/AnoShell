@@ -589,7 +589,20 @@
   "vpn.netbird.adminUrl": "string",
   "vpn.netbird.managementUrl": "string",
   "vpn.notifyOnChange": "bool",
-  "vpn.providers": "var"
+  "vpn.providers": "var",
+  "workspaceDisc.corner": "string",
+  "workspaceDisc.discRadius": "int",
+  "workspaceDisc.enable": "bool",
+  "workspaceDisc.expressive": "bool",
+  "workspaceDisc.hideAfter": "int",
+  "workspaceDisc.minWorkSpaceAmount": "int",
+  "workspaceDisc.openOnSwitch": "bool",
+  "workspaceDisc.peekOffset": "int",
+  "workspaceDisc.revealOnHover": "bool",
+  "workspaceDisc.revealOnSwitch": "bool",
+  "workspaceDisc.skin": "string",
+  "workspaceDisc.visibility": "string",
+  "workspaceDisc.workSpaceAmount": "int"
  },
  "objects": [
   "actions",
@@ -746,6 +759,7 @@
   "updates",
   "user",
   "vpn",
-  "vpn.netbird"
+  "vpn.netbird",
+  "workspaceDisc"
  ]
 }

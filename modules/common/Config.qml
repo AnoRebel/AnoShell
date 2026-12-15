@@ -1815,6 +1815,24 @@ Singleton {
                 property var actions: ["lock", "wallpaperPicker", "shuffleWallpaper", "nightLight", "settings", "restartShell"]
             }
 
+            // Workspace disc: a revolver cylinder of workspaces peeking from a screen corner (modules/workspaceDisc).
+            // Refused in a corner the revolver or a hot corner uses (services/WorkspaceDisc.qml says why).
+            property JsonObject workspaceDisc: JsonObject {
+                property bool enable: false
+                property string corner: "bottomRight" // topLeft | topRight | bottomLeft | bottomRight (also set by dragging it)
+                property string skin: "cog" // cog | waterwheel | gris
+                property bool expressive: true // one chamber per live workspace (at least minWorkSpaceAmount)
+                property int workSpaceAmount: 6 // 3–10 chambers when not expressive
+                property int minWorkSpaceAmount: 1 // 1–10
+                property int discRadius: 55 // 36–96 px; also the rim drag in arrange mode
+                property int peekOffset: 16 // 6–48 px of the closed disc showing
+                property string visibility: "always" // always | auto (tucks away after hideAfter s)
+                property int hideAfter: 4 // 1–120 s
+                property bool revealOnSwitch: true
+                property bool revealOnHover: true
+                property bool openOnSwitch: false // opens out for a moment on a switch
+            }
+
             property JsonObject screenCorners: JsonObject {
                 property bool enable: false
                 property int dwellMs: 300
