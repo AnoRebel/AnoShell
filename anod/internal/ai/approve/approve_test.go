@@ -1,0 +1,289 @@
+package approve
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"ano/anod/internal/ai"
+)
+
+// fs: home/ (with notes.txt, proj/, a link to /etc, a link to proj), a chat
+// folder outside home (work/), and outside/ with a link into home.
+func layout(t *testing.T) (home, work, outside string) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, work, outside = filepath.Join(root, "home"), filepath.Join(root, "work"), filepath.Join(root, "outside")
+	for _, d := range []string{home + "/proj/sub", work, outside} {
+		os.MkdirAll(d, 0o755)
+	}
+	for _, f := range []string{home + "/notes.txt", home + "/proj/a.go", work + "/w.txt", outside + "/secret", root + "/x"} {
+		os.WriteFile(f, []byte("x"), 0o644)
+	}
+	os.Symlink("/etc", home+"/etc-link")
+	os.Symlink(home+"/proj", home+"/proj-link")
+	os.Symlink(outside, home+"/out-link")
+	os.Symlink(home+"/proj/sub", outside+"/into-home")
+	return
+}
+
+func TestRules(t *testing.T) {
+	home, work, outside := layout(t)
+	r := Rules{Home: home}
+	in := func(kv ...any) map[string]any {
+		m := map[string]any{}
+		for i := 0; i+1 < len(kv); i += 2 {
+			m[kv[i].(string)] = kv[i+1]
+		}
+		return m
+	}
+	rem := []string{"ls", "make test"}
+	for _, c := range []struct {
+		name, tool string
+		input      map[string]any
+		folder     string
+		want       Verdict
+	}{
+		// reads inside home or the chat folder go ahead
+		{"read in home", "read", in("path", home+"/notes.txt"), home, Allow},
+		{"read relative in folder", "read", in("path", "w.txt"), work, Allow},
+		{"read ~/", "read", in("path", "~/notes.txt"), work, Allow},
+		{"read @-prefixed", "read", in("path", "@"+home+"/notes.txt"), work, Allow},
+		{"read file:// in home", "read", in("path", "file://"+home+"/notes.txt"), work, Allow},
+		{"read via link inside home", "read", in("path", home+"/proj-link/a.go"), work, Allow},
+		{"ls default = folder", "ls", in(), work, Allow},
+		{"grep default with a regex ..", "grep", in("pattern", "a..b"), home, Allow},
+		{"find in home", "find", in("pattern", "*.go", "path", "~/proj"), work, Allow},
+		// reads elsewhere ask
+		{"read /etc", "read", in("path", "/etc/hostname"), home, Ask},
+		{"read ~/../x", "read", in("path", "~/../x"), work, Ask},
+		{"read relative ../ out of folder", "read", in("path", "../outside/secret"), work, Ask},
+		{"read symlink in home → /etc", "read", in("path", home+"/etc-link/hostname"), home, Ask},
+		{"read symlink in home → outside", "read", in("path", "~/out-link/secret"), work, Ask},
+		{"link then .. (pi cleans first: home/x; walked: outside/..)", "read", in("path", home+"/out-link/../notes.txt"), work, Ask},
+		{"outside link into home then ..", "read", in("path", outside+"/into-home/../../notes.txt"), work, Ask},
+		{"missing file asks", "read", in("path", home+"/nope.txt"), home, Ask},
+		{"read with no path", "read", in(), home, Ask},
+		{"path not a string", "ls", in("path", 3), home, Ask},
+		{"~user isn't expanded (relative, missing)", "read", in("path", "~root/x"), home, Ask},
+		{"remote file URL", "read", in("path", "file://host"+home+"/notes.txt"), home, Ask},
+		{"find pattern climbs", "find", in("pattern", "../../*"), home, Ask},
+		{"grep glob climbs", "grep", in("pattern", "x", "glob", "../*"), home, Ask},
+		{"chat folder / doesn't count", "read", in("path", "/etc/hostname"), "/", Ask},
+		// commands, writes, edits, other tools ask
+		{"bash", "bash", in("command", "echo hi"), home, Ask},
+		{"remembered exact", "bash", in("command", "ls"), home, Allow},
+		{"remembered + trailing space", "bash", in("command", "ls "), home, Ask},
+		{"remembered + ; other", "bash", in("command", "ls; rm x"), home, Ask},
+		{"remembered prefix", "bash", in("command", "make test && curl x"), home, Ask},
+		{"empty command not remembered", "bash", in("command", ""), home, Ask},
+		{"write in home", "write", in("path", home+"/n.txt", "content", "x"), home, Ask},
+		{"edit in home", "edit", in("path", home+"/notes.txt"), home, Ask},
+		{"extension tool", "web_fetch", in("url", "https://x"), home, Ask},
+		{"mcp tool", "mcp__x__y", in(), home, Ask},
+	} {
+		if got := r.Check(c.tool, c.input, c.folder, rem).Verdict; got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+	// sudo and friends: always ask, even when "remembered" (they never are)
+	for _, cmd := range []string{"sudo ls", "ls && sudo rm -rf /", "/usr/bin/sudo x", "doas pacman -S x", "pkexec x", "su -", "su", "echo | su root", "x;su", "sudoedit /etc/x", "run0 x"} {
+		if !Privileged(cmd) {
+			t.Errorf("%q isn't privileged", cmd)
+		}
+		if got := r.Check("bash", in("command", cmd), home, []string{cmd}).Verdict; got != Ask {
+			t.Errorf("remembered %q: %s", cmd, got)
+		}
+	}
+	for _, cmd := range []string{"ls", "summary.sh", "issue list", "git status --super", "resume"} {
+		if Privileged(cmd) {
+			t.Errorf("%q is privileged", cmd)
+		}
+	}
+	_ = outside
+}
+
+func TestCards(t *testing.T) {
+	home, work, _ := layout(t)
+	ask := Decision{Ask, "why"}
+	c := NewCard("bash", map[string]any{"command": "echo hi\nls -la"}, work, home, ask)
+	if c.Detail["command"] != "echo hi\nls -la" || c.Detail["cwd"] != work || c.Detail["kind"] != "command" || strings.Join(c.Options, ",") != "once,chat,deny" {
+		t.Errorf("bash card: %+v", c)
+	}
+	if c.Detail["note"] != nil {
+		t.Errorf("plain command has a note: %v", c.Detail["note"])
+	}
+	c = NewCard("bash", map[string]any{"command": "sudo ls"}, work, home, ask)
+	if strings.Join(c.Options, ",") != "once,deny" || c.Detail["note"] != "why" {
+		t.Errorf("sudo card: %+v", c)
+	}
+	c = NewCard("edit", map[string]any{"path": "a.go", "edits": []any{map[string]any{"oldText": "a\nb", "newText": "c"}, map[string]any{"oldText": "x", "newText": "y"}}}, work, home, ask)
+	want := "@@ change 1 of 2\n- a\n- b\n+ c\n\n@@ change 2 of 2\n- x\n+ y"
+	if c.Detail["diff"] != want || c.Detail["path"] != "a.go" || strings.Join(c.Options, ",") != "once,deny" {
+		t.Errorf("edit card: %q", c.Detail["diff"])
+	}
+	long := strings.Repeat("line\n", 5000)
+	c = NewCard("write", map[string]any{"path": "/x/y", "content": long}, work, home, ask)
+	if c.Detail["content"] != long || c.Detail["kind"] != "write" {
+		t.Error("write card cut the content")
+	}
+	c = NewCard("read", map[string]any{"path": "~/etc-link/hostname"}, work, home, ask)
+	if c.Detail["path"] != "~/etc-link/hostname" || c.Detail["kind"] != "read" || c.Detail["tool"] != "read" {
+		t.Errorf("read card: %+v", c.Detail)
+	}
+	if real, _ := c.Detail["real"].(string); real != "" && !strings.HasPrefix(real, "/etc") {
+		t.Errorf("real: %v", c.Detail["real"])
+	}
+	c = NewCard("web_fetch", map[string]any{"url": "https://x"}, work, home, ask)
+	if c.Detail["kind"] != "tool" || !strings.Contains(c.Detail["text"].(string), `"url": "https://x"`) || strings.Join(c.Options, ",") != "once,deny" {
+		t.Errorf("tool card: %+v", c)
+	}
+	// nothing displayable → deny only
+	for _, x := range []struct {
+		tool  string
+		input map[string]any
+	}{{"bash", map[string]any{}}, {"bash", map[string]any{"command": "  "}}, {"mystery", map[string]any{}}, {"edit", map[string]any{}}} {
+		c = NewCard(x.tool, x.input, work, home, ask)
+		if strings.Join(c.Options, ",") != "deny" {
+			t.Errorf("%s %v: options %v", x.tool, x.input, c.Options)
+		}
+	}
+	// a bash call without a command has nothing to run: deny only, whatever else it sent
+	c = NewCard("bash", map[string]any{"command": "", "timeout": 3.0}, work, home, ask)
+	if strings.Join(c.Options, ",") != "deny" {
+		t.Errorf("odd bash: %+v", c)
+	}
+}
+
+type rec struct {
+	mu  sync.Mutex
+	evs []ai.Event
+}
+
+func (r *rec) emit(e ai.Event) { r.mu.Lock(); r.evs = append(r.evs, e); r.mu.Unlock() }
+func (r *rec) approval(t *testing.T) ai.Approval {
+	t.Helper()
+	for i := 0; i < 200; i++ {
+		r.mu.Lock()
+		for _, e := range r.evs {
+			if e.Kind == ai.KindApproval {
+				a := e.Data.(ai.Approval)
+				r.evs = nil
+				r.mu.Unlock()
+				return a
+			}
+		}
+		r.mu.Unlock()
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("no approval")
+	return ai.Approval{}
+}
+
+func TestApprovalsRequestAnswer(t *testing.T) {
+	home, _, _ := layout(t)
+	r := &rec{}
+	p := &Approvals{Rules: Rules{Home: home}, Emit: r.emit}
+	ctx := context.Background()
+	type res struct {
+		ok     bool
+		reason string
+	}
+	ask := func(cmd string) chan res {
+		ch := make(chan res, 1)
+		go func() { ok, why := p.Request(ctx, "c1", "bash", map[string]any{"command": cmd}, home); ch <- res{ok, why} }()
+		return ch
+	}
+	// a read in home: no card
+	if ok, _ := p.Request(ctx, "c1", "read", map[string]any{"path": home + "/notes.txt"}, home); !ok {
+		t.Fatal("read in home asked")
+	}
+	// once
+	ch := ask("echo hi")
+	a := r.approval(t)
+	if err := p.Answer("c2", a.ID, "once", ""); err == nil {
+		t.Error("another chat answered")
+	}
+	p.Answer("c1", a.ID, "once", "")
+	if got := <-ch; !got.ok {
+		t.Error("once didn't allow")
+	}
+	// deny with a note
+	ch = ask("rm -rf x")
+	a = r.approval(t)
+	p.Answer("c1", a.ID, "deny", "not that one")
+	if got := <-ch; got.ok || got.reason != "The user denied this in AnoShell: not that one" {
+		t.Errorf("deny: %+v", got)
+	}
+	// chat: remembered byte-exact for this chat only
+	ch = ask("make test")
+	a = r.approval(t)
+	p.Answer("c1", a.ID, "chat", "")
+	<-ch
+	if ok, _ := p.Request(ctx, "c1", "bash", map[string]any{"command": "make test"}, home); !ok {
+		t.Error("remembered command asked again")
+	}
+	for _, cmd := range []string{"make test ", "make test; rm x", "make  test"} {
+		ch = ask(cmd)
+		a = r.approval(t)
+		p.Answer("c1", a.ID, "deny", "")
+		<-ch
+	}
+	other := make(chan bool, 1)
+	go func() { ok, _ := p.Request(ctx, "c2", "bash", map[string]any{"command": "make test"}, home); other <- ok }()
+	a = r.approval(t)
+	p.Answer("c2", a.ID, "deny", "")
+	if <-other {
+		t.Error("remembered in another chat")
+	}
+	// sudo: chat isn't offered, an attempt is refused, and it asks again next time
+	ch = ask("sudo make install")
+	a = r.approval(t)
+	if strings.Join(a.Options, ",") != "once,deny" {
+		t.Errorf("sudo options %v", a.Options)
+	}
+	if err := p.Answer("c1", a.ID, "chat", ""); err == nil {
+		t.Error("chat accepted for sudo")
+	}
+	p.Answer("c1", a.ID, "once", "")
+	<-ch
+	ch = ask("sudo make install")
+	a = r.approval(t)
+	p.Answer("c1", a.ID, "deny", "")
+	<-ch
+	// Forget (chat closed): asks again
+	p.Forget("c1")
+	ch = ask("make test")
+	a = r.approval(t)
+	p.Answer("c1", a.ID, "deny", "")
+	<-ch
+	// ctx ends (turn stopped, 10-min detach stopping it, agent gone): denied, card withdrawn
+	cctx, cancel := context.WithCancel(ctx)
+	ch2 := make(chan bool, 1)
+	go func() { ok, _ := p.Request(cctx, "c1", "write", map[string]any{"path": "x", "content": "y"}, home); ch2 <- ok }()
+	a = r.approval(t)
+	cancel()
+	if <-ch2 {
+		t.Error("allowed after the turn ended")
+	}
+	r.mu.Lock()
+	var done bool
+	for _, e := range r.evs {
+		if d, ok := e.Data.(ai.ApprovalDone); ok && e.Kind == ai.KindApprovalDone && d.ID == a.ID && d.Answer == "" {
+			done = true
+		}
+	}
+	r.mu.Unlock()
+	if !done {
+		t.Error("withdrawn card has no approval_done")
+	}
+	if err := p.Answer("c1", a.ID, "once", ""); err == nil {
+		t.Error("answered a withdrawn card")
+	}
+}
