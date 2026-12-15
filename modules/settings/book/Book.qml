@@ -106,10 +106,12 @@ Item {
                 for (const c of cur.children) stack.push(c);
             }
         }
+        // The cards the right page shows (not those it left out).
+        const cards = page ? page.children.filter(c => Array.isArray(c.configKeys) && !f.leaf._hidden.includes(c)).map(c => c.title) : [];
         const s = Chapters.spreads[book.current];
         const fp = book.mapToItem(null, book.pageW * 0.5, 30);
         return { shut: book.shut, turning: book.turning, current: book.current, spreadId: s?.id ?? "", chapter: s?.chapter ?? -1,
-            alive: book.alive, binding: BookStyle.binding, title: BookStyle.b.title, focus: [fp.x, fp.y], rows,
+            alive: book.alive, binding: BookStyle.binding, title: BookStyle.b.title, focus: [fp.x, fp.y], rows, cards,
             shownCard: f?.leaf?.shownCard?.title ?? "" };
     }
     function _switchIn(row) {

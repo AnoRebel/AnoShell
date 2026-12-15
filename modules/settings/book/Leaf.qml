@@ -36,13 +36,17 @@ Item {
     }
 
     // Only the spread's cards: a direct child of the page stays when it is (or
-    // holds) a card meeting the keys; headers, previews and the rest go. (One
-    // hidden already, like a drag ghost, keeps its own visibility.)
+    // holds) a card meeting the keys; headers, previews and the rest go. (A drag
+    // ghost lives on the window, not among them.) Run as the page is built,
+    // while the spread isn't shown yet, so `visible` is only ever set here.
+    property var _hidden: []
     function _trim() {
         if (!loader.item || leaf.keys === "*" && !leaf.bare) return;
+        const out = [];
         for (const c of loader.item.children) {
-            if (c.visible && !leaf._holdsCard(c, 3)) c.visible = false;
+            if (!leaf._holdsCard(c, 3)) { c.visible = false; out.push(c); }
         }
+        leaf._hidden = out;
     }
     function _holdsCard(item, depth) {
         if (!item) return false;
@@ -61,7 +65,8 @@ Item {
         while (stack.length) {
             const cur = stack.shift();
             if (!cur) continue;
-            if (Array.isArray(cur.configKeys) && cur.visible) {
+            if (leaf._hidden.includes(cur)) continue;
+            if (Array.isArray(cur.configKeys)) {
                 if (title !== null && cur.title === title) return cur;
                 for (const ck of cur.configKeys) if (ck === key || ck === top || key.startsWith(ck + ".")) return cur;
             }

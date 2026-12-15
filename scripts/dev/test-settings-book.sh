@@ -118,6 +118,15 @@ key 1;         settle "1: back to chapter 1 (a jump)" '.chapter == 1 and (.turni
 sj '.alive <= 2' >/dev/null || fail "more than two spreads alive at rest: $(e .alive)"
 echo "ok: → ← PgDn 1–9/0 Home turn the pages, never more than two spreads"
 
+# ── 3b. A chapter's right page shows only its cards ──
+q settings bookChapter theme >/dev/null
+settle "the theme chapter" '.spreadId == "theme" and (.turning | not)'
+sj '(.cards | index("Look")) != null and (.cards | index("Theme source")) != null' >/dev/null || fail "the theme page lacks its cards: $(e .cards)"
+sj '(.cards | index("Wallpaper engine")) == null and (.cards | index("Animations")) == null' >/dev/null || fail "the theme page shows other chapters' cards: $(e .cards)"
+n=$(e '.cards | length')
+q settings bookChapter 1 >/dev/null; settle "back to chapter 1" '.chapter == 1 and (.turning | not)'
+echo "ok: a chapter's page shows only its cards ($n on Theme & colour)"
+
 # ── 4. 0 frames open and still ──
 n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s with the book open and still"
 echo "ok: open and still, $n frames in 3 s"
