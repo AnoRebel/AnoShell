@@ -65,6 +65,7 @@ type fakeEngine struct {
 	emit     func(Event)
 	mu       sync.Mutex
 	started  []string
+	models   []string
 	stopped  []string
 	answers  []string
 	sentText []string
@@ -74,6 +75,7 @@ func (f *fakeEngine) Start(_ context.Context, c *Chat) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.started = append(f.started, c.ID)
+	f.models = append(f.models, c.Model)
 	return nil
 }
 func (f *fakeEngine) Send(_ context.Context, id, text string) error {
@@ -581,5 +583,38 @@ func TestErrorTextRedactsStoredKeys(t *testing.T) {
 	}
 	if o.Messages[0].Content != "partial" || o.Messages[0].State != "error" {
 		t.Fatalf("%+v", o.Messages[0])
+	}
+}
+
+func TestSetModelRestartsEngineWithHistory(t *testing.T) {
+	e := setup(t, nil)
+	c, _ := e.m.New(NewChat{Model: "a/one"})
+	if err := e.m.Send(c.ID, "hi"); err != nil {
+		t.Fatal(err)
+	}
+	meta, err := e.m.SetModel(c.ID, " b/two ")
+	if err != nil || meta.Model != "b/two" {
+		t.Fatalf("setModel %+v %v", meta, err)
+	}
+	if err := e.m.Send(c.ID, "again"); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(e.eng.models, ","); got != "a/one,b/two" {
+		t.Errorf("engine started with %q", got)
+	}
+	if o, _ := e.m.Open(c.ID); o.Model != "b/two" || len(o.Messages) != 4 {
+		t.Errorf("open %+v", o)
+	}
+	e.m.Send(c.ID, "hang")
+	if _, err := e.m.SetModel(c.ID, "c/three"); err == nil {
+		t.Error("model changed mid-turn")
+	}
+	if _, err := e.m.SetModel(c.ID, ""); err == nil {
+		t.Error("empty model taken")
+	}
+	e.m.Stop(c.ID)
+	e.load(t, t.TempDir())
+	if o, _ := e.m.Open(c.ID); o.Model != "b/two" {
+		t.Errorf("model not saved: %q", o.Model)
 	}
 }

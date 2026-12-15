@@ -657,6 +657,37 @@ func (m *Manager) Rename(id, title string) error {
 	return nil
 }
 
+// SetModel changes a chat's model (the sidebar's model picker, /model). The
+// engine lets go of the chat if it had started it, so the next send starts it
+// again with the new model and the history so far. Refused while busy.
+func (m *Manager) SetModel(id, model string) (ChatMeta, error) {
+	model = strings.TrimSpace(model)
+	if model == "" || len(model) > 300 {
+		return ChatMeta{}, errors.New("model is 1–300 characters")
+	}
+	e, started, err := m.startedEngine(id)
+	if err != nil {
+		return ChatMeta{}, err
+	}
+	m.mu.Lock()
+	if c := m.chats[id]; busy(c.State) {
+		m.mu.Unlock()
+		return ChatMeta{}, errors.New("a turn is still running")
+	}
+	m.mu.Unlock()
+	if started && e != nil {
+		if err := e.Close(id); err != nil {
+			return ChatMeta{}, err
+		}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c := m.chats[id]
+	c.Model, c.started = model, false
+	m.persistLocked(c, false)
+	return c.ChatMeta, nil
+}
+
 // Move sets a chat's folder (the confirm card is the sidebar's; engines that
 // must fork a session to move will hook in here).
 func (m *Manager) Move(id, folder string) error {
@@ -814,6 +845,7 @@ func (m *Manager) Serve(srv *ipc.Server) {
 		Key        string `json:"key"`
 		Engine     string `json:"engine"`
 		Refresh    bool   `json:"refresh"`
+		Model      string `json:"model"`
 	}
 	bad := func(err error) error { return ipc.Errorf(ipc.CodeBadInput, "%v", err) }
 	h := func(method string, needID bool, f func(r req) (any, error)) {
@@ -864,6 +896,13 @@ func (m *Manager) Serve(srv *ipc.Server) {
 	})
 	h("ai.close", true, func(r req) (any, error) { return ok(m.Close(r.ID)) })
 	h("ai.rename", true, func(r req) (any, error) { return ok(m.Rename(r.ID, r.Title)) })
+	h("ai.setModel", true, func(r req) (any, error) {
+		meta, err := m.SetModel(r.ID, r.Model)
+		if err != nil {
+			return nil, bad(err)
+		}
+		return meta, nil
+	})
 	h("ai.move", true, func(r req) (any, error) { return ok(m.Move(r.ID, r.Folder)) })
 	h("ai.approve", true, func(r req) (any, error) { return ok(m.Approve(r.ID, r.ApprovalID, r.Answer, r.Note)) })
 	h("ai.setKey", false, func(r req) (any, error) { return ok(SetKey(r.Provider, r.Key)) })
