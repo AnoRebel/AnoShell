@@ -4,6 +4,7 @@ import Quickshell
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
+import "../../lockscreens/newspaper"
 
 // Ported from dhrruvsharma's WidgetFrame (https://github.com/dhrruvsharma, GPL-3.0).
 
@@ -60,7 +61,17 @@ Item {
         return host.dressFrame && t ? (host.dressing.labels[t] ?? host.entry.dressing.fallback ?? "") : ""
     }
     // Room the frame takes above the piece: the console's tab straddles its top edge, the title sits in the others.
-    readonly property real dressTop: host.dressFrame === "console" ? 10 : host.dressFrame && host.dressTitle ? titleText.implicitHeight + 8 : 0
+    readonly property real dressTop: host.dressFrame === "console" ? 10 : host.dressFrame && host.dressTitle ? titleText.implicitHeight + 8 + host.ruleRoom : 0
+    // A clipping's heavy rule over its kicker (Broadsheet).
+    readonly property real ruleRoom: host.dressFrame === "clipping" ? 8 : 0
+    // A clipping's own cut, curl, age and tape, the same each session (his WidgetFrame paperDraw, seeded by the piece's uid).
+    readonly property real paperSeed: {
+        const t = String(host.placed?.uid ?? "")
+        let h = 17
+        for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 7919
+        return h / 79.19
+    }
+    function paperDraw(k: int): real { const x = Math.sin(host.paperSeed * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x) }
 
     Component.onCompleted: Pieces.hosts[host.placed.uid] = host
     Component.onDestruction: if (Pieces.hosts[host.placed.uid] === host) delete Pieces.hosts[host.placed.uid]
@@ -192,16 +203,39 @@ Item {
             }
         }
     }
+    // Broadsheet's clipping: a sheet of newsprint (the Extra! Extra! lock screen's Newsprint, his
+    // WidgetFrame clipping), taped up, its title a kicker under a heavy rule. Only built for it.
+    Loader {
+        id: clipping
+        anchors.fill: parent
+        active: host.dressFrame === "clipping"
+        sourceComponent: Newsprint {
+            seed: host.paperSeed
+            age: 0.25 + 0.4 * host.paperDraw(6)
+            tape: 1 + Math.floor(host.paperDraw(1) * 3.999)
+            lift: 0.45 + 0.5 * host.paperDraw(2)
+            liftCorner: tape === 3 ? (host.paperDraw(3) < 0.5 ? 1 : 2) : tape === 4 ? (host.paperDraw(3) < 0.5 ? 0 : 3) : (host.paperDraw(3) < 0.5 ? 2 : 3)
+            Rectangle {
+                visible: host.dressTitle.length > 0
+                x: host.dressing?.pad ?? 0
+                y: host.dressing?.pad ?? 0
+                width: parent.width - 2 * x
+                height: 3
+                color: host.dressing?.ink ?? "transparent"
+            }
+        }
+    }
     Text {
         id: titleText
         x: (host.dressing?.pad ?? 0) + (host.dressFrame === "neon" ? 4 : 0)
-        y: host.dressing?.pad ?? 0
+        y: (host.dressing?.pad ?? 0) + host.ruleRoom
         visible: host.dressTitle.length > 0 && host.dressFrame !== "console"
         text: (host.dressFrame === "chamfer" ? "▸ " : "") + (host.dressing?.labelCase === "upper" ? host.dressTitle.toUpperCase() : host.dressing?.labelCase === "lower" ? host.dressTitle.toLowerCase() : host.dressTitle)
         font.family: host.dressing?.ui ?? ""
         font.pixelSize: host.dressFrame === "neon" ? 15 : 11
         font.weight: host.dressFrame === "chamfer" ? Font.Bold : host.dressFrame === "neon" ? Font.Normal : Font.Medium
         font.letterSpacing: host.dressing?.labelSpacing ?? 0
+        font.capitalization: host.dressing?.labelCase === "small" ? Font.SmallCaps : Font.MixedCase
         color: host.dressing?.labelColor ?? "transparent"
     }
 
@@ -218,6 +252,12 @@ Item {
             if (item.hasOwnProperty("settings")) item.settings = Qt.binding(() => host.settings)
             if (item.hasOwnProperty("dressing")) item.dressing = Qt.binding(() => host.dressing)
         }
+    }
+    // The clipping's ink, light, creases and tape, over its print.
+    Loader {
+        anchors.fill: parent
+        active: clipping.active && clipping.item !== null
+        sourceComponent: NewsprintInk { sheet: clipping.item }
     }
 
     ColumnLayout {

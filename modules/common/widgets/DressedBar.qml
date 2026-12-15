@@ -6,7 +6,8 @@ import qs.modules.common
 /**
  * A meter in the theme's widget dressing (modules/pieces, DesktopThemes.dressing.bar):
  * `segments` (HUD: 20 blocks), `ascii` (Terminal: [####··]) or `neon` (Neon Noir: a lit tube
- * with a tip in the second neon). Any other kind draws nothing. Fill `value` 0..1.
+ * with a tip in the second neon) or `rule` (Broadsheet: a ruled box filled in the spot colour,
+ * ticks at every tenth under it). Any other kind draws nothing. Fill `value` 0..1.
  */
 Item {
     id: root
@@ -21,7 +22,7 @@ Item {
     function _a(c: color, a: real): color { return Qt.rgba(c.r, c.g, c.b, a) }
 
     implicitWidth: root.kind === "ascii" ? ascii.implicitWidth : 200
-    implicitHeight: root.kind === "ascii" ? ascii.implicitHeight : root.kind === "neon" ? 8 : 6
+    implicitHeight: root.kind === "ascii" ? ascii.implicitHeight : root.kind === "neon" || root.kind === "rule" ? 8 : 6
 
     // segments
     Row {
@@ -73,6 +74,27 @@ Item {
             x: Math.max(0, parent.width * root.v - width)
             width: 3; height: 8
             color: root.accent2
+        }
+    }
+
+    // rule
+    Item {
+        anchors.fill: parent
+        visible: root.kind === "rule"
+        Rectangle {
+            width: parent.width; height: 6
+            color: "transparent"
+            border.width: 1; border.color: root.ink
+            Rectangle { x: 1; y: 1; width: (parent.width - 2) * root.v; height: parent.height - 2; color: root.accent }
+        }
+        Repeater {
+            model: root.kind === "rule" ? 9 : 0
+            Rectangle {
+                required property int index
+                x: root.width * (index + 1) / 10; y: 6
+                width: 1; height: index === 4 ? 2 : 1
+                color: root.ink
+            }
         }
     }
 }

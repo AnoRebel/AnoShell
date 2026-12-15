@@ -31,7 +31,8 @@ Item {
             readonly property var player: MprisController.activePlayer
             readonly property bool has: themed.player !== null
             readonly property real length: themed.player?.lengthSupported ? themed.player.length : 0
-            readonly property color ink: Appearance.colors.colOnLayer1
+            // Printer's ink on a clipping (dressing.ink), else the card's.
+            readonly property color ink: themed.d?.ink ?? Appearance.colors.colOnLayer1
             function _a(c: color, a: real): color { return Qt.rgba(c.r, c.g, c.b, a) }
             function time(s: real): string { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") }
 

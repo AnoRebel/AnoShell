@@ -179,9 +179,9 @@ Singleton {
     // Widget dressing while the theme and its Dressing part are on, else null: theme.json `dressing`
     // (his WidgetStyle entry), read by the pieces that take it (PieceHost.dressing). Values it
     // doesn't know are dropped (logged once), so a typo costs one field, not the theme.
-    //   frame chamfer | console | neon     bar segments | ascii | neon     art chamfer | square | neon
+    //   frame chamfer | console | neon | clipping     bar segments | ascii | neon | rule     art chamfer | square | neon
     //   font, display, mono, ui (families), weight light | normal | medium | demibold | bold,
-    //   labelCase upper | lower | none, labelSpacing (px), labelRole (a colour role), pad (px),
+    //   labelCase upper | lower | small (small capitals) | none, labelSpacing (px), labelRole (a colour role), pad (px),
     //   fillAlpha (0..1, the frame's fill; -1/absent: the frame's own),
     //   labels { music, musicIdle, sysmon, cpu, ram, temp, disk, uptime } (wording)
     readonly property var dressing: root._dressing.value
@@ -206,13 +206,20 @@ Singleton {
         const labels = {}
         for (const k in (d.labels ?? {})) if (typeof d.labels[k] === "string") labels[k] = d.labels[k]
         const font = fam("font")
+        const frame = pick("frame", ["chamfer", "console", "neon", "clipping"])
+        // A clipping is newsprint whatever the scheme (his WidgetStyle paper): its text is printer's
+        // ink (Press.ink) and its accent the spot colour printed dark.
+        const paper = frame === "clipping"
+        const a = root.accent
+        const accent = paper ? Qt.hsla(Math.max(0, a.hslHue), 0.68, 0.4, 1) : a
         const value = {
-            frame: pick("frame", ["chamfer", "console", "neon"]), bar: pick("bar", ["segments", "ascii", "neon"]),
+            frame, bar: pick("bar", ["segments", "ascii", "neon", "rule"]),
             art: pick("art", ["chamfer", "square", "neon"]),
+            ink: paper ? Qt.color("#1b1a17") : null,
             font, display: fam("display") || font, mono: fam("mono") || font, ui: fam("ui") || font,
-            weight: weights[d.weight] ?? Font.Normal, labelCase: pick("labelCase", ["upper", "lower", "none"]) || "none",
-            labelSpacing: num("labelSpacing", 0, 8, 0), labelColor: root.roleColor(roles.includes(d.labelRole) ? d.labelRole : "accent"),
-            pad: num("pad", 6, 32, 16), fillAlpha: num("fillAlpha", 0, 1, -1), labels, accent: root.accent, accent2: root.accent2
+            weight: weights[d.weight] ?? Font.Normal, labelCase: pick("labelCase", ["upper", "lower", "small", "none"]) || "none",
+            labelSpacing: num("labelSpacing", 0, 8, 0), labelColor: paper && (d.labelRole ?? "accent") === "accent" ? accent : root.roleColor(roles.includes(d.labelRole) ? d.labelRole : "accent"),
+            pad: num("pad", 6, 32, 16), fillAlpha: num("fillAlpha", 0, 1, -1), labels, accent, accent2: root.accent2
         }
         return { value, bad: bad.join(", ") }
     }

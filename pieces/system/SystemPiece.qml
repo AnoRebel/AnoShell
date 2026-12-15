@@ -20,6 +20,8 @@ Item {
     property var settings: ({})
     property var dressing: null
     readonly property bool dressed: !!root.dressing && root.dressing.bar !== ""
+    // What text is set in: printer's ink on a clipping (dressing.ink), else the card's.
+    readonly property color ink: root.dressing?.ink ?? Appearance.colors.colOnLayer1
     readonly property bool live: root.ctx?.live ?? false
     readonly property bool wantTemp: root.settings?.temperature ?? false
     readonly property bool wantDisk: root.settings?.disk ?? false
@@ -72,7 +74,7 @@ Item {
         visible: root.dressed
         // Up to 8 px between rows, less when five rows (four meters and the uptime) must fit a
         // short piece: a row is its 12 px label line, 2 px, and the meter.
-        readonly property real meterH: root.dressing?.bar === "ascii" ? 16 : root.dressing?.bar === "neon" ? 8 : 6
+        readonly property real meterH: root.dressing?.bar === "ascii" ? 16 : root.dressing?.bar === "neon" || root.dressing?.bar === "rule" ? 8 : 6
         spacing: Math.max(1, Math.min(8, (root.height - root.tiles.length * (18 + meterH) - 16) / Math.max(1, root.tiles.length)))
         Repeater {
             model: root.dressed ? root.tiles : []
@@ -90,15 +92,15 @@ Item {
                         elide: Text.ElideRight
                         font.family: row.d.ui; font.pixelSize: 12; font.weight: row.d.weight
                         font.letterSpacing: Math.min(row.d.labelSpacing, 3)
-                        color: Qt.rgba(Appearance.colors.colOnLayer1.r, Appearance.colors.colOnLayer1.g, Appearance.colors.colOnLayer1.b, 0.78)
+                        color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.78)
                     }
-                    Text { text: row.modelData.text; font.family: row.d.mono; font.pixelSize: 12; font.weight: Font.Medium; color: Appearance.colors.colOnLayer1 }
+                    Text { text: row.modelData.text; font.family: row.d.mono; font.pixelSize: 12; font.weight: Font.Medium; color: root.ink }
                 }
                 DressedBar {
                     Layout.fillWidth: true
                     kind: row.d.bar
                     value: row.modelData.value
-                    accent: row.d.accent; accent2: row.d.accent2; mono: row.d.mono
+                    accent: row.d.accent; accent2: row.d.accent2; mono: row.d.mono; ink: root.ink
                 }
             }
         }
@@ -111,12 +113,12 @@ Item {
                 text: root._word("uptime", "Up")
                 font.family: root.dressing?.ui ?? ""; font.pixelSize: 11; font.weight: root.dressing?.weight ?? Font.Normal
                 font.letterSpacing: Math.min(root.dressing?.labelSpacing ?? 0, 3)
-                color: Qt.rgba(Appearance.colors.colOnLayer1.r, Appearance.colors.colOnLayer1.g, Appearance.colors.colOnLayer1.b, 0.6)
+                color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.6)
             }
             Text {
                 text: root.uptimeText
                 font.family: root.dressing?.mono ?? ""; font.pixelSize: 11
-                color: Qt.rgba(Appearance.colors.colOnLayer1.r, Appearance.colors.colOnLayer1.g, Appearance.colors.colOnLayer1.b, 0.6)
+                color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.6)
             }
         }
     }
@@ -140,7 +142,7 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     implicitSize: Math.min(64, Math.max(36, root.height / 2.2))
                     value: modelData.value
-                    MaterialSymbol { anchors.centerIn: parent; text: modelData.icon; iconSize: 18; color: Appearance.colors.colOnLayer1 }
+                    MaterialSymbol { anchors.centerIn: parent; text: modelData.icon; iconSize: 18; color: root.ink }
                 }
                 StyledText { Layout.alignment: Qt.AlignHCenter; text: modelData.text; font.pixelSize: Appearance.font.pixelSize.small }
                 StyledText { Layout.alignment: Qt.AlignHCenter; text: modelData.label; color: Appearance.colors.colSubtext; font.pixelSize: Appearance.font.pixelSize.smallest }
