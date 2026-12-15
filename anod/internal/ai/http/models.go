@@ -319,14 +319,29 @@ func (e *Engine) PickModel(ctx context.Context, want string) (string, string) {
 			if p.NeedsKey != pass || !e.hasKey(p) {
 				continue
 			}
-			list, err := e.models(ctx, p, false)
-			if err == nil && len(list) > 0 {
+			pctx, cancel := context.WithTimeout(ctx, 5*time.Second) // ai.new waits on this
+			list, err := e.models(pctx, p, false)
+			cancel()
+			if err != nil { // unreachable now: a stale list still names a model
+				c, _ := e.readCache(p.ID)
+				list = c.Models
+			}
+			if len(list) > 0 {
 				picked := p.ID + "/" + list[0].ID
-				return picked, fmt.Sprintf("%s; using %s.", why, picked)
+				return picked, note(want, fmt.Sprintf("%s; using %s.", why, picked))
 			}
 		}
 	}
-	return "", why + ", and no provider with a key or local server (Ollama, LM Studio) answered: add a key in Settings → AI."
+	return "", note(want, why+", and no provider with a key or local server (Ollama, LM Studio) answered: add a key in Settings → AI.")
+}
+
+// note: only a model the user asked for (configured or requested) that
+// couldn't be used is worth a note; an automatic pick is shown quietly.
+func note(want, s string) string {
+	if want == "" {
+		return ""
+	}
+	return s
 }
 
 func newID() string {

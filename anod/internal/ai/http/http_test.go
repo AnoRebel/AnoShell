@@ -337,7 +337,7 @@ func TestNoKeyIsAnErrorInTheChat(t *testing.T) {
 	// no provider usable at all: the chat gets no model and says so
 	c, _ = r.m.New(ai.NewChat{})
 	o = r.turn(t, c.ID, "", "hi")
-	if m := o.Messages[1]; c.Model != "" || c.ModelNote == "" || !strings.Contains(m.Error, "No model picked") {
+	if m := o.Messages[1]; c.Model != "" || c.ModelNote != "" || !strings.Contains(m.Error, "No model picked") {
 		t.Fatalf("%+v %+v", c, m)
 	}
 }
@@ -533,10 +533,23 @@ func TestPickModelFallback(t *testing.T) {
 	}
 	for _, want := range []string{"", "gemini-2.5-flash", "openai/gpt-x", "nope/x"} {
 		m, note := r.e.PickModel(ctx, want)
-		if m != "gemini/gemini-x" || !strings.Contains(note, "gemini/gemini-x") {
+		if m != "gemini/gemini-x" || (want == "") != (note == "") || (note != "" && !strings.Contains(note, "gemini/gemini-x")) {
 			t.Fatalf("%q → %q %q", want, m, note)
 		}
 	}
+	// provider down after 24 h: the stale list still names a model
+	f.mu.Lock()
+	f.status, f.errBody = 503, `{"error":{"message":"down"}}`
+	delete(f.lists, "/v1beta/models")
+	f.mu.Unlock()
+	r.advance(48 * time.Hour)
+	if m, _ := r.e.PickModel(ctx, ""); m != "gemini/gemini-x" {
+		t.Fatalf("stale cache not used: %q", m)
+	}
+	f.mu.Lock()
+	f.status = 0
+	f.lists["/v1beta/models"] = `{"models":[{"name":"models/gemini-x","supportedGenerationMethods":["generateContent"]}]}`
+	f.mu.Unlock()
 	// ai.new reports it
 	c, err := r.m.New(ai.NewChat{Model: "gemini-2.5-flash"})
 	if err != nil || c.Model != "gemini/gemini-x" || !strings.Contains(c.ModelNote, `"gemini-2.5-flash"`) {
