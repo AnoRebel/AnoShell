@@ -371,11 +371,22 @@ cfg set sidebar.panels "$(jq -c --arg id "$id" '.sidebar.panels | .right.tabs |=
 until_ok "a destroyed source ends the drag" lj right '.dragging == ""'
 pm up; sleep 0.3
 echo "ok: a click on a size handle sets nothing; a panel destroyed mid-drag leaves no drag"
-# Opposite edges: widths capped at half the screen, the two never overlap.
+# Opposite edges, both open: widths capped at half the screen, the two never overlap; the saved
+# widths stay as they are, also with Settings open on that card; one sidebar alone uses its own.
 cfg set sidebar.leftWidth 640 >/dev/null; cfg set sidebar.rightWidth 640 >/dev/null
 q sidebarLeft open >/dev/null; q sidebarRight open >/dev/null
 until_ok "capped widths" bash -c "l=\$(qs ipc --pid $QS call sidebarLeft status); r=\$(qs ipc --pid $QS call sidebarRight status); jq -en --argjson l \"\$l\" --argjson r \"\$r\" '\$l.open and \$r.open and \$l.x >= 0 and \$l.w < 640 and (\$l.x + \$l.w) <= \$r.x'"
 echo "ok: on opposite edges both at 640 are capped and don't overlap ($(q sidebarLeft status | jq -c '[.x,.w]') / $(q sidebarRight status | jq -c '[.x,.w]'))"
+q settings reveal sidebar.panels >/dev/null
+until_ok "Settings on Sidebars" bash -c "qs ipc --pid $QS call settings status | jq -e '.open and .page == \"Sidebars\"'"
+sleep 2.5
+[[ "$(jq -c '[.sidebar.leftWidth, .sidebar.rightWidth]' "$CFG")" == "[640,640]" ]] || fail "Settings wrote the capped width: $(jq -c '[.sidebar.leftWidth, .sidebar.rightWidth]' "$CFG")"
+q settings close >/dev/null
+q sidebarRight close >/dev/null
+until_ok "a lone sidebar uses its saved 640" lj left '.width == 640'
+until_ok "and its body is 640 wide" bash -c "qs ipc --pid $QS call sidebarLeft status | jq -e '.open and .w == 640'"
+[[ "$(jq -c '[.sidebar.leftWidth, .sidebar.rightWidth]' "$CFG")" == "[640,640]" ]] || fail "saved widths changed: $(jq -c '[.sidebar.leftWidth, .sidebar.rightWidth]' "$CFG")"
+echo "ok: the cap is only while both are open; Settings leaves the saved widths alone; a lone sidebar is 640"
 q sidebarRight close >/dev/null; q sidebarLeft close >/dev/null
 stop_shell
 
