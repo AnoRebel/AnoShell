@@ -9,7 +9,7 @@ import "desktopThemes/barDressing.js" as Geo
 
 /**
  * BarDressing: the tag shape and workspace pips a desktop theme (or you, by
- * hand) put on the bar (bar.dressing: "" | chamfer | boxed | neon). Drawn by
+ * hand) put on the bar (bar.dressing: "" | chamfer | boxed | neon | print). Drawn by
  * the bar for every style: the group tags (modules/bar/BarGroup) and the
  * workspace pips and the pill's tag (WorkspacesModule). The hairline is the
  * theme's accent (Neon Noir's the second one along the cut); "" leaves the
@@ -55,6 +55,8 @@ Singleton {
     // The same shapes for a `kind` of the caller's (widget frames and art: DressedTag with its own kind and cut).
     function outlineOf(kind: string, w: real, h: real, cut: real, inset: real): var { return Geo.outline(kind, w, h, cut, inset) }
     function markOf(kind: string, w: real, h: real, cut: real, inset: real): var { return Geo.mark(kind, w, h, cut, inset) }
+    // [[y, thickness]] rules across a tag (print), [] for the other kinds.
+    function rulesOf(kind: string, h: real): var { return Geo.rules(kind, h) }
     // { w, h, rotation } of a pip, or null with no dressing.
     function pip(occupied: bool, vertical: bool): var { return Geo.pip(root.kind, occupied, vertical) }
 }

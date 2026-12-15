@@ -11,6 +11,8 @@
 //   "":   the palette's primary and tertiary as they are
 //   neon: full saturation, lit like a tube, and always a duotone: if the two
 //         hues are too close, the second swings round the wheel
+//   print: a newspaper's spot colour (the primary's hue, red for a grey) and the ink it's
+//         printed with: newsprint on a dark scheme, ink on a light one
 
 const U = 65535
 
@@ -84,6 +86,8 @@ function tone(name, palette) {
         const b = _hue(p.tertiary, 0.52)
         return { accent: neon(a), accent2: neon(_hueGap(a, b) < 0.2 ? (a + 0.42) % 1 : b) }
     }
+    case "print":
+        return { accent: _fromHsl(_hue(p.primary, 0), 0.66, dark ? 0.62 : 0.42), accent2: dark ? "#ece6d6" : "#1c1b19" }
     default:
         return { accent: _hex(p.primary), accent2: _hex(p.tertiary) }
     }

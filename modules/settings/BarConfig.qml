@@ -254,13 +254,14 @@ ColumnLayout {
         ConfigRow {
             label: "Tag shape"
             configKey: "bar.dressing"
-            sublabel: "Cut-corner or boxed tags and matching workspace pips, on every bar style"
+            sublabel: "Cut-corner, boxed or ruled tags and matching workspace pips, on every bar style"
             ButtonGroup {
                 buttons: [
                     GroupButton { label: "Plain"; toggled: BarDressing.kind === ""; onClicked: Config.setNestedValue("bar.dressing", "") },
                     GroupButton { label: "Chamfer"; toggled: BarDressing.kind === "chamfer"; onClicked: Config.setNestedValue("bar.dressing", "chamfer") },
                     GroupButton { label: "Boxed"; toggled: BarDressing.kind === "boxed"; onClicked: Config.setNestedValue("bar.dressing", "boxed") },
-                    GroupButton { label: "Neon"; toggled: BarDressing.kind === "neon"; onClicked: Config.setNestedValue("bar.dressing", "neon") }
+                    GroupButton { label: "Neon"; toggled: BarDressing.kind === "neon"; onClicked: Config.setNestedValue("bar.dressing", "neon") },
+                    GroupButton { label: "Ruled"; toggled: BarDressing.kind === "print"; onClicked: Config.setNestedValue("bar.dressing", "print") }
                 ]
             }
         }

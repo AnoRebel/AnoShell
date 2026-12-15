@@ -23,5 +23,18 @@
   {"tone": "neon", "palette": {"primary": "#e0b6ff", "tertiary": "#ffb1c4", "background": "#151217"}, "accent": "#ad3dff", "accent2": "#edff3d"},
   {"tone": "", "palette": {"primary": "#00696d", "tertiary": "#4a6363", "background": "#fafdfc"}, "accent": "#00696d", "accent2": "#4a6363"},
   {"tone": "neon", "palette": {"primary": "#00696d", "tertiary": "#4a6363", "background": "#fafdfc"}, "accent": "#00ced6", "accent2": "#d6005f"},
-  {"tone": "neon", "palette": {"primary": "#2dd5b7", "tertiary": "#549e6a", "background": "#111c18"}, "accent": "#3dffdc", "accent2": "#ff3dbd"}
+  {"tone": "neon", "palette": {"primary": "#2dd5b7", "tertiary": "#549e6a", "background": "#111c18"}, "accent": "#3dffdc", "accent2": "#ff3dbd"},
+  {"tone": "print", "palette": {"primary": "#ff0000", "tertiary": "#00ff00", "background": "#000000"}, "accent": "#de5e5e", "accent2": "#ece6d6"},
+  {"tone": "print", "palette": {"primary": "#a8c8ff", "tertiary": "#dcbce0", "background": "#111318"}, "accent": "#5e8dde", "accent2": "#ece6d6"},
+  {"tone": "print", "palette": {"primary": "#b3d17f", "tertiary": "#a0cfcf", "background": "#11140e"}, "accent": "#afde5e", "accent2": "#ece6d6"},
+  {"tone": "print", "palette": {"primary": "#2dd5b7", "tertiary": "#549e6a", "background": "#111c18"}, "accent": "#5edec7", "accent2": "#ece6d6"},
+  {"tone": "print", "palette": {"primary": "#cbc4cb", "tertiary": "#d1c3c6", "background": "#141313"}, "accent": "#de5ede", "accent2": "#ece6d6"},
+  {"tone": "print", "palette": {"primary": "#e0b6ff", "tertiary": "#ffb1c4", "background": "#151217"}, "accent": "#a85ede", "accent2": "#ece6d6"},
+  {"tone": "print", "palette": {"primary": "#ffb4ab", "tertiary": "#ffb4a8", "background": "#1a1110"}, "accent": "#de6c5e", "accent2": "#ece6d6"},
+  {"tone": "print", "palette": {"primary": "#ffb77b", "tertiary": "#f3bf47", "background": "#1b120c"}, "accent": "#de985e", "accent2": "#ece6d6"},
+  {"tone": "print", "palette": {"primary": "#808080", "tertiary": "#888888", "background": "#202020"}, "accent": "#de5e5e", "accent2": "#ece6d6"},
+  {"tone": "print", "palette": {"primary": "#00696d", "tertiary": "#4a6363", "background": "#fafdfc"}, "accent": "#24adb2", "accent2": "#1c1b19"},
+  {"tone": "print", "palette": {"primary": "#9ccaff", "tertiary": "#bcc7dc", "background": "#fdfcff"}, "accent": "#2466b2", "accent2": "#1c1b19"},
+  {"tone": "print", "palette": {"primary": "#6750a4", "tertiary": "#7d5260", "background": "#fffbfe"}, "accent": "#4b24b2", "accent2": "#1c1b19"},
+  {"tone": "print", "palette": {"primary": "#4285f4", "tertiary": "#4285f4", "background": "#ffffff"}, "accent": "#245ab2", "accent2": "#1c1b19"}
 ]

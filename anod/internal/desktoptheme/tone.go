@@ -134,6 +134,8 @@ func hueGap(a, b float64) float64 {
 //	"":   primary and tertiary as they are
 //	neon: full saturation, lit like a tube, and always a duotone: if the two
 //	      hues are too close, the second swings round the wheel
+//	print: a newspaper's spot colour (the primary's hue, red for a grey) and the
+//	      ink it's printed with: newsprint on a dark scheme, ink on a light one
 func Tone(tone string, pal map[string]string) (accent, accent2 string) {
 	_, _, bl := hsl(pal["background"])
 	dark := bl < 0.5
@@ -148,6 +150,12 @@ func Tone(tone string, pal map[string]string) (accent, accent2 string) {
 			b = math.Mod(a+0.42, 1)
 		}
 		return fromHsl(a, 1, l), fromHsl(b, 1, l)
+	case "print":
+		l, ink := 0.42, "#1c1b19"
+		if dark {
+			l, ink = 0.62, "#ece6d6"
+		}
+		return fromHsl(hue(pal["primary"], 0), 0.66, l), ink
 	default:
 		return normHex(pal["primary"]), normHex(pal["tertiary"])
 	}

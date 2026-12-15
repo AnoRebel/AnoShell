@@ -1,12 +1,12 @@
 // Bar dressing geometry (services/desktopThemes/barDressing.js). Run: node scripts/dev/test-bar-dressing.js
 const fs=require('fs'), path=require('path');
 const src=fs.readFileSync(path.join(__dirname,'../../services/desktopThemes/barDressing.js'),'utf8').replace('.pragma library','');
-const D=new Function(src+';return {kindOf,outline,mark,pip};')();
+const D=new Function(src+';return {kindOf,outline,mark,pip,rules};')();
 const a=(c,m)=>{if(!c)throw new Error(m)};
 const eq=(x,y,m)=>a(JSON.stringify(x)===JSON.stringify(y),`${m}: got ${JSON.stringify(x)}, want ${JSON.stringify(y)}`);
 
 // Kinds: the three, anything else is no dressing.
-eq(['chamfer','boxed','neon','','nonsense',undefined,null,'Chamfer'].map(D.kindOf),['chamfer','boxed','neon','','','','',''],'kindOf');
+eq(['chamfer','boxed','neon','print','','nonsense',undefined,null,'Chamfer'].map(D.kindOf),['chamfer','boxed','neon','print','','','','',''],'kindOf');
 
 // Outlines (inset 0 here): chamfer cuts top-left and bottom-right, neon the top-right, boxed none.
 eq(D.outline('chamfer',100,30,8,0),[[8,0],[100,0],[100,22],[92,30],[0,30],[0,8]],'chamfer outline');
@@ -31,4 +31,11 @@ eq(D.pip('neon',true,false),{w:3,h:12,rotation:0},'neon occupied bar');
 eq(D.pip('neon',false,false),{w:3,h:6,rotation:0},'neon empty bar');
 eq(D.pip('neon',true,true),{w:12,h:3,rotation:0},'neon bar across a vertical bar');
 a(D.pip('',true,false)===null,'no dressing, no pip');
+// Print (Broadsheet): a plain box to fill, no hairline round it, no mark; ruled instead, a thin rule
+// above and a heavy one below ([y, thickness]); square pips. The other kinds have no rules.
+eq(D.outline('print',100,30,8,0),[[0,0],[100,0],[100,30],[0,30]],'print outline is the box');
+eq(D.mark('print',100,30,8,0.5),[],'print has no mark');
+eq(D.rules('print',30),[[0,1],[28,2]],'print: thin rule above, heavy below');
+eq(['chamfer','boxed','neon',''].map(k=>D.rules(k,30)),[[],[],[],[]],'only print is ruled');
+eq(D.pip('print',true,false),{w:6,h:6,rotation:0},'print occupied');
 console.log('bar dressing ok');

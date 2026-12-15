@@ -8,7 +8,8 @@ import qs.services
  * A tag in the shape bar.dressing gives it (services/BarDressing.qml): the
  * fill and hairline over its outline (cut corners for chamfer and neon, a
  * plain box for boxed), the accent mark along the cut, and for neon the faint
- * tube glow bleeding in from the line. Sized by its user; draws nothing with no
+ * tube glow bleeding in from the line; print is ruled instead (a thin rule
+ * above, a heavy one below, in the hairline's colour). Sized by its user; draws nothing with no
  * dressing. Widget dressing (modules/pieces) uses it with a kind, cut and
  * colours of its own.
  */
@@ -42,7 +43,7 @@ Shape {
     }
     ShapePath {
         fillColor: "transparent"
-        strokeColor: root.line
+        strokeColor: root.kind === "print" ? "transparent" : root.line
         strokeWidth: 1
         joinStyle: ShapePath.MiterJoin
         PathPolyline { path: root._outline }
@@ -54,5 +55,14 @@ Shape {
         capStyle: ShapePath.FlatCap
         joinStyle: ShapePath.MiterJoin
         PathPolyline { path: root._mark }
+    }
+    // Print's rules (barDressing.js rules).
+    Repeater {
+        model: BarDressing.rulesOf(root.kind, root.height)
+        Rectangle {
+            required property var modelData
+            y: modelData[0]; width: root.width; height: modelData[1]
+            color: root.line
+        }
     }
 }
