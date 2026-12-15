@@ -2051,7 +2051,8 @@ Singleton {
                 // bubblewrap sandbox; needs bwrap and a project folder)
                 property string protection: "net"
                 property var providers: []              // [{id, type: openai|anthropic|gemini, name, baseUrl}]
-                // ACP agents ("your own harness"): [{id, name, command, args[], envSecrets[]}];
+                // ACP agents ("your own harness"): [{id, name, command, args[], envSecrets[], stateDirs[]}]
+                // (stateDirs: "~/x" paths it may write inside the security wall; "~/x/" a folder);
                 // command is a list (argv) or a string split into words (quotes, no shell);
                 // envSecrets names come from secrets/ai-env-<name in lower case>. Presets
                 // (claude-code-acp, gemini --experimental-acp, codex-acp, opencode acp) are
