@@ -11,6 +11,7 @@ a(S.decide(-60, 4, -2400, W, false) === "turn-next", "a fast short flick turns")
 a(S.decide(60, 4, 2400, W, false) === "turn-prev", "a fast short flick back");
 a(S.decide(-60, 4, 2400, W, false) === "cancel", "a flick against the drag doesn't turn");
 a(S.decide(-8, 0, -3000, W, false) === "cancel", "a twitch isn't a flick");
+a(S.decide(-23, 0, -3000, W, false) === "cancel" && S.decide(-24, 0, -3000, W, false) === "turn-next", "a flick starts where the handler does (24 px)");
 a(S.decide(-60, 4, -2400, W, true) === "cancel", "reduced motion: no flicks");
 a(S.decide(-0.4 * W, 0, 0, W, true) === "turn-next", "reduced motion: distance turns");
 a(S.decide(-100, 240, -100, W, false) === "scroll", "mostly vertical scrolls");

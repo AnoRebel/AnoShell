@@ -7,7 +7,7 @@
 // Reduced motion turns on distance only (no flicks). Anything else springs back.
 
 var flickSpeed = 1100;   // page units per second
-var flickMin = 16;       // a flick still has to move this far
+var flickMin = 24;       // a flick still has to move this far: Swipe.qml's dragThreshold
 
 function decide(dx, dy, vx, pageWidth, reducedMotion) {
     if (Math.abs(dy) > Math.abs(dx)) return "scroll";

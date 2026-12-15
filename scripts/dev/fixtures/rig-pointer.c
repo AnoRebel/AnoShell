@@ -26,6 +26,7 @@ static void global(void *d, struct wl_registry *r, uint32_t name, const char *if
 static void global_remove(void *d, struct wl_registry *r, uint32_t n) {}
 static const struct wl_registry_listener rl = { global, global_remove };
 int main(void) {
+    setvbuf(stdin, NULL, _IONBF, 0);   // lines sent together each get seen (poll on the fd, not stdio's buffer)
     struct wl_display *dpy = wl_display_connect(NULL);
     if (!dpy) { fprintf(stderr, "rig-pointer: no display\n"); return 1; }
     wl_registry_add_listener(wl_display_get_registry(dpy), &rl, NULL);

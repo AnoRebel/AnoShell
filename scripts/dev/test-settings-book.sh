@@ -73,9 +73,14 @@ click() { pm move "$1" "$2"; sleep 0.15; pm move $(( $1 + 1 )) "$2"; sleep 0.1; 
 # swipe <x0> <y0> <x1> <y1> <steps> <pause>: press, move in steps (the two-spread limit watched
 # between them), let go. The rig pointer is a mouse; the book's handlers take mouse and touch alike.
 swipe() { local i; pm move "$1" "$2"; sleep 0.15; pm move $(( $1 + 1 )) "$2"; sleep 0.1; pm move "$1" "$2"; sleep 0.1; pm down; sleep 0.05
-    for (( i = 1; i <= $5; i++ )); do pm move $(( $1 + ($3 - $1) * i / $5 )) $(( $2 + ($4 - $2) * i / $5 ))
+    local last=$5; [[ "$6" == 0 ]] && last=$(( $5 - 1 ))
+    for (( i = 1; i <= last; i++ )); do pm move $(( $1 + ($3 - $1) * i / $5 )) $(( $2 + ($4 - $2) * i / $5 ))
         [[ "$6" == 0 ]] || { sleep "$6"; (( $(jq '.alive // 0' <<<"$(st)") <= 2 )) || fail "more than two spreads alive during a swipe"; }; done
-    pm up; sleep 0.1; }
+    if [[ "$6" == 0 ]]; then   # a flick: the last move and the release at once, as a finger lets go
+        local n; n=$(grep -c '^ok' "$RIG/pointer.log" || true)
+        printf 'move %s %s 1280 800\nup\n' "$3" "$4" >&7
+        for _ in $(seq 100); do (( $(grep -c '^ok' "$RIG/pointer.log" || true) > n + 1 )) && break; sleep 0.01; done
+    else pm up; fi; sleep 0.1; }
 key() { wtype -s 120 "$@"; sleep 0.1; }
 at() { jq -r ".$1 | \"\\(.[0] | floor) \\(.[1] | floor)\"" <<<"$(st)"; }
 # Turn and wait for the turn to settle; the two-spread limit is watched all the while.
@@ -171,6 +176,22 @@ click "$tx" "$ty"; settle "a tap on tab III turns to chapter 3" '.chapter == 3 a
 click $(at ribbon); settle "a tap on the ribbon turns to the contents" '.spreadId == "contents" and (.turning | not)'
 read -r ex ey es < <(jq -r '.entries[4] | map(floor) | join(" ")' <<<"$(st)")
 click "$ex" "$ey"; settle "a tap on a contents entry turns to it" ".current == $es and (.turning | not)"
+# Controls keep their drags and the keys: a slider drags (no turn); a text field typed into keeps focus.
+find_spread() { local id; for id in bar opening windows theme desktop notices sidebars launcher player disc page:Appearance page:Bar page:Modules; do
+    q settings bookChapter "$id" >/dev/null; settle "spread $id" '.turning | not'; sleep 0.3
+    sj "$1" >/dev/null && return 0; done; return 1; }
+find_spread '.slider != null' || fail "no spread shows a slider in view"
+at4=$(e .current); v0=$(e .slider.value); read -r kx ky < <(at slider.at)
+swipe "$kx" "$ky" $(( kx + 140 )) "$ky" 14 0.03; sleep 0.5
+sj ".current == $at4 and (.turning | not) and .slider.value != $v0" >/dev/null || fail "a slider drag turned the page or didn't move it: $(e '{current, slider}') from $at4 $v0"
+swipe "$kx" "$ky" $(( kx - 140 )) "$ky" 14 0.03; sleep 0.5
+sj ".current == $at4" >/dev/null || fail "a slider drag back turned the page: $(e .current)"
+find_spread '.field != null' || fail "no spread shows a text field in view"
+at5=$(e .current); read -r gx gy < <(at field.at)
+click "$gx" "$gy"; sleep 0.3; key zq; sleep 0.4
+sj ".current == $at5 and (.field.text | test(\"zq\"))" >/dev/null || fail "a click into a text field lost its keys: $(e .field)"
+key -k BackSpace -k BackSpace; sleep 0.3
+echo "ok: a slider keeps its drag; a text field keeps the keys"
 n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s after the swipes"
 echo "ok: swipes turn past a third and on a flick, spring back short, scroll when vertical; corner, tab, ribbon and entry taps; $n frames after"
 click "$fx" "$fy"

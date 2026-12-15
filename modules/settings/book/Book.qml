@@ -122,9 +122,27 @@ Item {
             else for (const k of c.children) st.push(k);
         }
         const rp = ribbonArea.mapToItem(null, ribbonArea.width / 2, ribbonArea.height / 2);
+        // The first slider and text field in view on the right page (handle / middle), for drags and typing.
+        let slider = null, field = null;
+        if (page && !book.turning) {
+            const view = f.leaf.mapToItem(null, 0, 0, f.leaf.width, f.leaf.height);
+            const inView = q => q.x > view.x + 8 && q.x < view.x + view.width - 8 && q.y > view.y + 8 && q.y < view.y + view.height - 8;
+            for (const st = [page]; st.length && !(slider && field);) {
+                const c = st.shift();
+                if (!c || !c.visible || !c.enabled) continue;
+                if (!slider && c.visualPosition !== undefined && c.from !== undefined && c.value !== undefined && c.availableWidth !== undefined) {
+                    const q = c.mapToItem(null, c.leftPadding + c.visualPosition * c.availableWidth, c.height / 2);
+                    if (inView(q)) slider = { at: [q.x, q.y], value: c.value };
+                } else if (!field && c.cursorPosition !== undefined && !c.readOnly && c.width > 30) {
+                    const q = c.mapToItem(null, c.width / 2, c.height / 2);
+                    if (inView(q)) field = { at: [q.x, q.y], text: c.text, focused: c.activeFocus };
+                }
+                for (const k of c.children) st.push(k);
+            }
+        }
         return { shut: book.shut, turning: book.turning, current: book.current, spreadId: s?.id ?? "", chapter: s?.chapter ?? -1,
             pages: f ? [f.leftPage, f.rightPage].map(pg => { const r = pg.mapToItem(null, 0, 0, pg.width, pg.height); return [r.x, r.y, r.width, r.height]; }) : [],
-            entries, ribbon: [rp.x, rp.y],
+            entries, ribbon: [rp.x, rp.y], slider, field,
             scrollY: f?.leaf?.flick.contentY ?? 0, heading: cp ? [cp.x, cp.y] : [],
             alive: book.alive, binding: BookStyle.binding, title: BookStyle.b.title, focus: [fp.x, fp.y], rows, cards,
             tabs: Array.from({ length: tabs.count }, (_, i) => { const t = tabs.itemAt(i); const r = t.mapToItem(null, 0, 0, t.width, t.height); return [r.x, r.y, r.width, r.height]; }),
@@ -386,6 +404,11 @@ Item {
         function _swipeMove(dx) {
             book._swipeDx = dx;
             if (stage.instant || book.shut || coverAnim.running) return;
+            // Back past where it started: the other page lifts instead.
+            if (book._held && (dx < 0 ? 1 : -1) !== book._dir && !settleAnim.running) {
+                book._held = false;
+                book._dropTurn();
+            }
             if (!book._held) {
                 const dir = dx < 0 ? 1 : -1;
                 const t = book.current + dir;
@@ -674,13 +697,21 @@ Item {
         // take every press from what lies under it); the Leaf has its own inside
         // the right page's Flickable.
         Swipe {
-            enabled: !book.shut
+            enabled: !book.shut && !GlobalStates.settingsCommandPaletteOpen
             onMoved: dx => book._swipeMove(dx)
             onEnded: (dx, dy, vx) => book._swipeEnd(dx, dy, vx)
             // Its passive grab keeps the press from the click-catcher under the
             // book, so it gives the book the keys itself, on release (a focus
             // change mid-press loses a switch its click).
-            onGrabChanged: t => { if (t === PointerDevice.UngrabPassive) stage.forceActiveFocus() }
+            onLetGo: pos => {
+                // Not from a text field the press was on (it keeps the keys it just got).
+                const a = stage.Window.activeFocusItem;
+                if (a && a.cursorPosition !== undefined) {
+                    const p = a.mapFromItem(null, pos.x, pos.y);
+                    if (a.contains(p)) return;
+                }
+                stage.forceActiveFocus();
+            }
         }
     }
 
