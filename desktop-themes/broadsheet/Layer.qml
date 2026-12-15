@@ -33,13 +33,19 @@ Item {
     readonly property bool printed: root._still && root._has
     // A print is ready; it stays while the next wallpaper loads (no blank paper in between).
     property bool _has: false
+    on_StillChanged: if (!root._still) { root._has = false; root._printedFrom = "" }
+    // What the plate holds (path @ size), and what the Image is loading: once the plate has its
+    // copy the Image lets go of its picture and texture, and loads again only for a new key.
+    readonly property string _key: root._still && root.width > 0 ? root.wallpaper + "@" + root.width + "x" + root.height : ""
+    property string _printedFrom: ""
+    property string _loading: ""
     readonly property size _half: Qt.size(Math.ceil(root.width / 2), Math.ceil(root.height / 2))
 
     // The room the bars take on each edge: [left, top, right, bottom].
     readonly property var _r: CompositorService.reservedOf(root.QsWindow.window?.screen?.name ?? "") ?? [0, 0, 0, 0]
 
     // What it shows (rig tests).
-    function report() { return { printed: root.printed, paper: masthead.text, byline: byline.text } }
+    function report() { return { printed: root.printed, imageLoaded: wall.status !== Image.Null, paper: masthead.text, byline: byline.text } }
 
     // The wallpaper as a screen shows it (cropped to the screen's shape, not stretched), at half
     // the screen's size: a halftone cell is 5 px or more, so the press can't tell. Never drawn
@@ -53,7 +59,7 @@ Item {
             id: wall
             anchors.fill: parent
             // FileUtils, not the Wallpapers service (which would load its folder model for this).
-            source: root._still && root.width > 0 ? FileUtils.fileUrl(root.wallpaper) : ""
+            source: root._key !== "" && root._printedFrom !== root._key ? FileUtils.fileUrl(root.wallpaper) : ""
             asynchronous: true
             // Not in the shared pixmap cache: the print holds the copy that matters.
             cache: false
@@ -61,21 +67,29 @@ Item {
             sourceSize: root._half
             onStatusChanged: {
                 if (status === Image.Ready) {
+                    root._loading = root._key
                     plate.scheduleUpdate()
-                    root._has = true
-                } else if (status === Image.Null || status === Image.Error) {
+                } else if (status === Image.Error) {
                     root._has = false
                 }
             }
         }
     }
+    // Shown (1 px, off screen) so it takes its copy before the press samples it.
     ShaderEffectSource {
         id: plate
-        visible: false
+        x: -1
+        y: -1
+        width: 1
+        height: 1
         sourceItem: frame
         hideSource: true
         live: false
         textureSize: root._half
+        onScheduledUpdateCompleted: {
+            root._has = true
+            root._printedFrom = root._loading
+        }
     }
     // Blank paper for the press when there's nothing to print (white: no ink). Off screen.
     Rectangle {

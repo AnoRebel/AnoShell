@@ -537,6 +537,9 @@ expect gameHolds 0 "broadsheet: no game lease"
 inspect() { # inspect <png>: mean and spread of a patch clear of the pieces and the byline
     magick "$1" -crop 240x200+980+120 -colorspace sRGB -format '%[fx:mean] %[fx:standard_deviation] %[fx:mean.r] %[fx:mean.b]' info:
 }
+# The plate keeps the copy; the wallpaper's Image is let go once it's taken, and the print stays.
+expect_ly '[.[].info.imageLoaded]' '[false,false]' "broadsheet: the wallpaper image let go once printed" 5
+sleep 0.5
 WAYLAND_DISPLAY=wayland-rig grim -o HEADLESS-1 "$RIG/broadsheet-print.png" || fail "broadsheet: grim failed"
 read -r M SD R B <<<"$(inspect "$RIG/broadsheet-print.png")"
 awk -v sd="$SD" 'BEGIN { exit !(sd > 0.06) }' || fail "broadsheet: no halftone print over the wallpaper (spread $SD, mean $M)"
@@ -564,6 +567,7 @@ cfg set pieces.enable false
 cfg set background.wallpaperPath "\"$RIG/disc.png\""
 for _ in $(seq 20); do [[ "$(lyq '[.[].info.printed]')" == '[true,true]' ]] || fail "broadsheet: blank paper while the next wallpaper loaded"; sleep 0.02; done
 sleep 1.5
+expect_ly '[.[].info.imageLoaded]' '[false,false]' "broadsheet: the disc image let go once printed" 5
 WAYLAND_DISPLAY=wayland-rig grim -o HEADLESS-1 "$RIG/broadsheet-disc.png" || fail "broadsheet: grim failed"
 # Its width across the middle rows, its height down the middle columns (clear of the clock clipping).
 disc() { magick "$RIG/broadsheet-disc.png" -crop "$1" +repage -colorspace gray -blur 0x8 -threshold 40% -negate -format '%@' info:; }
