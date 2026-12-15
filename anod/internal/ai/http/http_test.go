@@ -712,3 +712,12 @@ func TestOpenCodeSessionHeader(t *testing.T) {
 		t.Fatalf("%v", h)
 	}
 }
+
+func TestAnthropicInputInMessageDelta(t *testing.T) {
+	tr := &turn{e: &Engine{Emit: func(ai.Event) {}}}
+	anthropicAPI{}.event(tr, "message_start", []byte(`{"type":"message_start","message":{"usage":{"input_tokens":0,"output_tokens":0}}}`))
+	anthropicAPI{}.event(tr, "message_delta", []byte(`{"type":"message_delta","usage":{"input_tokens":40,"cache_read_input_tokens":8,"output_tokens":6}}`))
+	if *tr.in != 48 || *tr.cached != 8 || *tr.out != 6 {
+		t.Fatal(*tr.in, *tr.cached, *tr.out)
+	}
+}

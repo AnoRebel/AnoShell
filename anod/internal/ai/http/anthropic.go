@@ -69,8 +69,13 @@ func (anthropicAPI) event(t *turn, event string, data []byte) (bool, error) {
 			t.think(v.Delta.Thinking)
 		}
 	case "message_delta":
-		if v.Usage != nil && v.Usage.Output != nil {
-			t.out = intp(*v.Usage.Output)
+		if u := v.Usage; u != nil {
+			if u.Output != nil {
+				t.out = intp(*u.Output)
+			}
+			if u.Input != nil && *u.Input > 0 { // some servers report input only here
+				t.in, t.cached = intp(*u.Input+u.CacheRead+u.CacheWrite), intp(u.CacheRead)
+			}
 		}
 	case "message_stop":
 		return true, nil
