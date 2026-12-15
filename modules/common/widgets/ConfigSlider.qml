@@ -17,6 +17,8 @@ ColumnLayout {
     property alias to: slider.to
     property alias stepSize: slider.stepSize
     property string valueText: `${Math.round(slider.value)}`
+    // Only the user's drags and keys (not a binding that moves the value).
+    signal moved()
 
     spacing: 4
     Layout.fillWidth: true
@@ -41,6 +43,7 @@ ColumnLayout {
     StyledSlider {
         id: slider
         Layout.fillWidth: true
+        onMoved: root.moved()
     }
 
     StyledText {

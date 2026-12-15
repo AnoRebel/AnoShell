@@ -57,11 +57,13 @@ Singleton {
 
     // Sidebar widths (320-640); `liveWidth` holds one being dragged.
     property var liveWidth: ({})
-    // On opposite edges two sidebars share the narrowest screen: each gets at most half of it.
+    // Both open on opposite edges, the two sidebars share the screen: each gets at most half of it
+    // (while shown only; a lone sidebar keeps its saved width). ponytail: the narrowest screen, not
+    // the one they're on; per-screen if sidebars ever open on different screens at once.
     readonly property real maxWidth: {
         const l = Config.options?.sidebar?.leftSide === "right" ? "right" : "left"
         const r = Config.options?.sidebar?.rightSide === "left" ? "left" : "right"
-        if (l === r) return 640
+        if (l === r || !GlobalStates.sidebarLeftOpen || !GlobalStates.sidebarRightOpen) return 640
         let w = Infinity
         for (const s of Quickshell.screens) w = Math.min(w, s.width)
         return isFinite(w) ? Math.floor(w / 2) - 16 : 640

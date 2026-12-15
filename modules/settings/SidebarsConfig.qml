@@ -200,7 +200,9 @@ ColumnLayout {
                     configKey: sideCol.side === "left" ? "sidebar.leftWidth" : "sidebar.rightWidth"
                     from: 320; to: Math.max(330, Math.min(640, Arrange.maxWidth)); stepSize: 10
                     value: Arrange.widthOf(sideCol.side)
-                    onValueChanged: Config.setNestedValue(configKey, Math.round(value))
+                    // Written only when you move it: the shown value may be capped (both sidebars open on
+                    // opposite edges), and that cap mustn't overwrite the saved width.
+                    onMoved: Config.setNestedValue(configKey, Math.round(value))
                     valueText: `${Math.round(value)} px`
                 }
             }
