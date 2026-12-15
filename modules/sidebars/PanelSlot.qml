@@ -47,8 +47,8 @@ Item {
     Layout.fillHeight: visible && fills
     // Arranging, every panel is at least tall enough for its grip bar.
     readonly property real _least: editing ? 40 : 0
-    Layout.minimumHeight: !visible ? 0 : !gateOn ? 44 : fills ? def.minH : _least
-    Layout.preferredHeight: !visible ? 0 : !gateOn ? 44 : Math.max(_least, (sized ? size : fills ? def.minH : natural) + (fills ? 0 : inset))
+    Layout.minimumHeight: !visible ? 0 : !gateOn ? 44 + inset : fills ? def.minH : _least
+    Layout.preferredHeight: !visible ? 0 : !gateOn ? 44 + inset : Math.max(_least, (sized ? size : fills ? def.minH : natural) + (fills ? 0 : inset))
 
     Flickable {
         id: fl
@@ -79,7 +79,7 @@ Item {
     // Placeholder for a panel that has nothing to show (no player, feature off): edit mode only.
     StyledText {
         visible: !slot.gateOn
-        anchors { left: parent.left; leftMargin: 40; verticalCenter: parent.verticalCenter }
+        anchors { left: parent.left; leftMargin: 40; verticalCenter: parent.verticalCenter; verticalCenterOffset: slot.inset / 2 }
         text: Reg.title(slot.pid) + (slot.def.gate === "player" ? " (nothing playing)" : " (off: turn it on in Settings)")
         opacity: 0.6
     }

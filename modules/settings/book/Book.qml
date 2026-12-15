@@ -388,7 +388,8 @@ Item {
             NumberAnimation {
                 target: book; property: "openness"; to: coverAnim.closing ? 0 : 1
                 duration: coverAnim.closing ? Math.round(book.coverDuration * 0.68) : book.coverDuration
-                easing.type: Easing.InOutCubic
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.animationCurves.standard
             }
             onStarted: if (!coverAnim.closing) book.shut = false
             onFinished: {
@@ -459,14 +460,15 @@ Item {
         NumberAnimation {
             id: settleAnim
             target: leaf; property: "progress"
-            easing.type: Easing.OutCubic
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
             onFinished: settleAnim.to === 1 ? book._turned() : book._dropTurn()
         }
 
         NumberAnimation {
             id: turnAnim
             target: leaf; property: "progress"; from: 0; to: 1
-            duration: 720
+            duration: book.turnDuration
             easing.type: Easing.Linear
             onFinished: book._turned()
         }

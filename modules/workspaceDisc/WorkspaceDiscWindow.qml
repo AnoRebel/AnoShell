@@ -81,7 +81,12 @@ PanelWindow {
     property int hoveredIndex: -1
     readonly property bool expanded: win.arranging || grip.pressed || win.dragging || win.hoverOpen || win.switchOpen
     property bool awake: true
-    readonly property bool tucked: WorkspaceDisc.autoHide && !win.awake && !win.expanded
+    // A sidebar open on the disc's edge covers its corner (both are top-layer surfaces, so the disc
+    // could sit above it and take its clicks): the disc steps aside, input and all, while it's shown.
+    readonly property string edgeName: win.onLeft ? "left" : "right"
+    readonly property bool underSidebar: (GlobalStates.sidebarLeftOpen && (Config.options?.sidebar?.leftSide ?? "left") === win.edgeName)
+        || (GlobalStates.sidebarRightOpen && (Config.options?.sidebar?.rightSide ?? "right") === win.edgeName)
+    readonly property bool tucked: win.underSidebar || (WorkspaceDisc.autoHide && !win.awake && !win.expanded)
     readonly property int revealSize: 26
     readonly property bool settled: !moveAnim.running && !fadeAnim.running && !spin.running
 
@@ -145,7 +150,7 @@ PanelWindow {
     }
 
     // ── Input: the disc only (open: and the corner it hangs from) ──
-    mask: win.tucked ? (WorkspaceDisc.revealOnHover ? revealMask : noMask) : discMask
+    mask: win.tucked ? (WorkspaceDisc.revealOnHover && !win.underSidebar ? revealMask : noMask) : discMask
     Region { id: noMask }
     Region {
         id: revealMask
@@ -368,11 +373,11 @@ PanelWindow {
         const norm = a => ((Math.round(a) % 360) + 360) % 360
         const act = chambers.itemAt(win.activeIndex)
         const ap = act ? act.mapToItem(grip, act.width / 2, act.height / 2) : c
-        const m = win.tucked ? (WorkspaceDisc.revealOnHover ? [revealMask.x, revealMask.y, revealMask.width, revealMask.height] : [0, 0, 0, 0])
+        const m = win.tucked ? (WorkspaceDisc.revealOnHover && !win.underSidebar ? [revealMask.x, revealMask.y, revealMask.width, revealMask.height] : [0, 0, 0, 0])
             : [disc.x, disc.y, disc.width, disc.height]
         const ps = popupLoader.item
         return {
-            screen: win.screenName, corner: win.corner, expanded: win.expanded, tucked: win.tucked, arranging: win.arranging,
+            screen: win.screenName, corner: win.corner, expanded: win.expanded, tucked: win.tucked, underSidebar: win.underSidebar, arranging: win.arranging,
             settled: win.settled, radius: Math.round(win.r), n: win.n, numbers: win.numbers, active: win.activeNumber,
             activeIndex: win.activeIndex, cornerAngle: norm(win.cornerAngle), faceAngle: norm(Math.atan2(ap.y - c.y, ap.x - c.x) * 180 / Math.PI),
             window: [o.x, o.y, win.width, win.height], center: pt(c),

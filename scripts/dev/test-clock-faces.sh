@@ -38,8 +38,9 @@ export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GS
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
 SWAY="" QS="" ANOD="" FAKE=""
-cleanup() { for p in $FAKE $ANOD $QS $SWAY; do kill "$p" 2>/dev/null || true; done
-    [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true
+source "$(dirname "$0")/lib-reap.sh"
+cleanup() { for p in $FAKE $ANOD $QS $SWAY; do kill "$p" 2>/dev/null || true; done; reap_pids $FAKE $ANOD $QS $SWAY
+    [[ -z "$RIG_BUS_PID" ]] || { kill "$RIG_BUS_PID" 2>/dev/null || true; reap_pids "$RIG_BUS_PID"; }
 }
 trap cleanup EXIT
 fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; tail -n 20 "$RIG/qs.log" 2>/dev/null; exit 1; }

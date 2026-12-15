@@ -48,7 +48,8 @@ export ANOSHELL_POWER_WORLD="file://$RIG/wall.png"
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
 SWAY="" QS=""
-cleanup() { for p in $QS $SWAY; do kill "$p" 2>/dev/null || true; done; }
+source "$(dirname "$0")/lib-reap.sh"
+cleanup() { for p in $QS $SWAY; do kill "$p" 2>/dev/null || true; done; reap_pids $QS $SWAY; }
 trap cleanup EXIT
 fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; tail -n 30 "$RIG/qs.log" 2>/dev/null; exit 1; }
 

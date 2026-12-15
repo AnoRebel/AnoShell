@@ -37,8 +37,9 @@ unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
 SWAY="" QS="" PTR=""
 REC=""
-cleanup() { for p in $REC $QS $PTR $SWAY; do kill "$p" 2>/dev/null || true; done
-    [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true
+source "$(dirname "$0")/lib-reap.sh"
+cleanup() { for p in $REC $QS $PTR $SWAY; do kill "$p" 2>/dev/null || true; done; reap_pids $REC $QS $PTR $SWAY
+    [[ -z "$RIG_BUS_PID" ]] || { kill "$RIG_BUS_PID" 2>/dev/null || true; reap_pids "$RIG_BUS_PID"; }
 }
 trap cleanup EXIT
 fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; grep -v "frame rendered\|polishAndSync\|time in renderer\|syncAndRender\|^[0-9.]* *$" "$RIG/qs.log" 2>/dev/null | tail -n 30; exit 1; }
@@ -128,6 +129,21 @@ lj right '.tabRects == []' >/dev/null || fail "one tab: no tab strip"
 lj right '(.editing | not) and .shelfRect == null and .widthHandle == null and .newTab == null and (.dragging // "") == "" and ([.loaded[] | select(.grip != null or .size != null or .menu != null or .inset != 0)] | length) == 0' >/dev/null || fail "edit handles, shelf or inset present outside edit mode: $(lay right | jq -c "[.editing,.shelfRect,.widthHandle,.newTab,.dragging]")"
 echo "ok: outside edit mode no grip, size handle, menu, shelf, width handle, new-tab button or content inset is shown"
 shot right-default
+# A feature panel is in the controls tab from the start (hidden while its feature is off): turning Pomodoro on shows it.
+[[ "$(filecfg '.sidebar.panels.right.tabs[0].panels | index("pomodoro") != null')" == true ]] || fail "pomodoro isn't in the migrated controls tab: $(filecfg .sidebar.panels)"
+cfg set pomodoro.enable true >/dev/null
+until_ok "pomodoro on shows its panel in the controls sidebar" lj right '[.loaded[] | select(.rect != null) | .id] | index("pomodoro") != null'
+cfg set pomodoro.enable false >/dev/null
+until_ok "pomodoro off hides it again" lj right '[.loaded[] | select(.rect != null) | .id] | index("pomodoro") == null'
+# A layout from an earlier build has it on the shelf: turning the feature on brings it out (once; one write).
+cfg set sidebar.panels "$(jq -c '.sidebar.panels | .right.tabs |= map(.panels -= ["pomodoro"]) | .shelf += ["pomodoro"]' "$CFG")" >/dev/null
+sleep 0.5; n0=$(saves)
+cfg set pomodoro.enable true >/dev/null
+until_ok "pomodoro on takes it off the shelf" bash -c "jq -e '(.sidebar.panels.shelf | index(\"pomodoro\")) == null and (.sidebar.panels.right.tabs[0].panels | index(\"pomodoro\")) != null' '$CFG'"
+sleep 0.6; [[ "$(saves)" == $((n0 + 1)) ]] || fail "feature on: $(( $(saves) - n0 )) writes"
+until_ok "and it shows" lj right '[.loaded[] | select(.rect != null) | .id] | index("pomodoro") != null'
+cfg set pomodoro.enable false >/dev/null
+echo "ok: a feature panel shows when its feature is turned on, from the migrated tab or (older layouts) the shelf"
 q sidebarRight close >/dev/null
 q sidebarLeft open >/dev/null
 until_ok "left shows the AI and Translator tabs, only AI loaded" lj left '.names == ["AI","Translator"] and ([.loaded[].id] == ["ai"]) and (.tabRects | length) == 2'

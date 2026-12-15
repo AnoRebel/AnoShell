@@ -34,8 +34,9 @@ export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GS
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
 SWAY="" QS="" PTR="" WIN=""
-cleanup() { for p in $QS $WIN $PTR $SWAY; do kill "$p" 2>/dev/null || true; done
-    [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true
+source "$(dirname "$0")/lib-reap.sh"
+cleanup() { for p in $QS $WIN $PTR $SWAY; do kill "$p" 2>/dev/null || true; done; reap_pids $QS $WIN $PTR $SWAY
+    [[ -z "$RIG_BUS_PID" ]] || { kill "$RIG_BUS_PID" 2>/dev/null || true; reap_pids "$RIG_BUS_PID"; }
 }
 trap cleanup EXIT
 fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; grep -v "frame rendered\|polishAndSync\|time in renderer\|syncAndRender\|^[0-9.]* *$" "$RIG/qs.log" 2>/dev/null | tail -n 30; exit 1; }
@@ -200,6 +201,8 @@ q workspaceDisc arrange >/dev/null
 until_ok "arranging" lj '.arranging'
 cfg set revolver.corner '"bottomLeft"' >/dev/null
 until_ok "refused under the Revolver" lj '(.screens | length) == 0 and (.blocked | test("pick a free corner")) and (.arranging | not)'
+q workspaceDisc arrange >/dev/null; sleep 0.4
+lj '.arranging | not' >/dev/null || fail "arrange turned on while the disc was blocked"
 cfg set revolver.enable false >/dev/null
 until_ok "back once the Revolver leaves" lj '(.screens | length) == 1 and .blocked == ""'
 cfg set screenCorners.enable true >/dev/null
@@ -236,6 +239,16 @@ until_ok "an out-of-range radius is clamped" lj '.screens[0].radius == 96'
 q workspaceDisc arrange >/dev/null
 until_ok "arrange mode off" lj '.screens[0].arranging | not'
 away
+
+# ── 4b. A sidebar open on the disc's edge: the disc steps aside, its input with it ──
+q sidebarRight open >/dev/null
+until_ok "tucked under the open sidebar, no input" lj '.screens[0].tucked and .screens[0].underSidebar and .screens[0].mask[2] == 0 and .screens[0].mask[3] == 0'
+q sidebarRight close >/dev/null
+until_ok "back when the sidebar closes" lj '(.screens[0].tucked | not) and (.screens[0].underSidebar | not) and .screens[0].mask[2] > 40'
+cfg set sidebar.rightSide '"left"' >/dev/null; sleep 0.5; q sidebarRight open >/dev/null; sleep 1.5
+lj '.screens[0].tucked | not' >/dev/null || fail "a sidebar on the other edge tucked the disc"
+q sidebarRight close >/dev/null; cfg set sidebar.rightSide '"right"' >/dev/null
+echo "ok: a sidebar open on the disc's edge tucks it and drops its input; one on the other edge doesn't"
 
 # ── 5. Auto-hide ──
 cfg set workspaceDisc.visibility '"auto"' >/dev/null; cfg set workspaceDisc.hideAfter 1 >/dev/null

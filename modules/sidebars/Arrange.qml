@@ -36,6 +36,24 @@ Singleton {
     Component.onCompleted: _migrate()
     Connections { target: Config; function onReadyChanged() { root._migrate() } }
 
+    // Turning a feature on in Settings brings its panel out of the shelf (a layout migrated by an
+    // earlier build shelved the ones that were off): to the end of the controls sidebar's active tab.
+    // Once on, the panel is the user's to shelve. One write.
+    readonly property bool _scrOn: Config.options?.screenTime?.enable ?? false
+    readonly property bool _pomOn: Config.options?.pomodoro?.enable ?? false
+    readonly property bool _todoOn: Config.options?.todo?.enable ?? false
+    readonly property bool _noteOn: Config.options?.notepad?.enable ?? false
+    on_ScrOnChanged: _featureOn("screenTime", _scrOn)
+    on_PomOnChanged: _featureOn("pomodoro", _pomOn)
+    on_TodoOnChanged: _featureOn("todo", _todoOn)
+    on_NoteOnChanged: _featureOn("notepad", _noteOn)
+    function _featureOn(id, on) {
+        if (!on || !Config.ready || !migrated || whereIs(id).side !== "shelf") return
+        const r = root.model.right
+        const m = r.tabs.length ? PM.movePanel(root.model, id, "right", Math.min(r.active, r.tabs.length - 1)) : PM.newTab(root.model, id, "right")
+        if (m) { commit(m, "feature on: " + id) }
+    }
+
     // Panel heights ({id: px}) within the registry's limits; `live` holds one being dragged.
     readonly property var sizes: PM.clampSizes(Config.options?.sidebar?.panelSizes, Reg.limits())
     property var liveSize: ({})   // { id: px } while a bottom handle is held

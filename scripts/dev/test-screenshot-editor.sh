@@ -35,8 +35,9 @@ export PATH="$RIG/bin:$PATH"
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
 SWAY="" QS="" PTR=""
-cleanup() { chmod 755 "$RIG/pics" 2>/dev/null || true; for p in $QS $PTR $SWAY; do kill "$p" 2>/dev/null || true; done
-    [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true
+source "$(dirname "$0")/lib-reap.sh"
+cleanup() { chmod 755 "$RIG/pics" 2>/dev/null || true; for p in $QS $PTR $SWAY; do kill "$p" 2>/dev/null || true; done; reap_pids $QS $PTR $SWAY
+    [[ -z "$RIG_BUS_PID" ]] || { kill "$RIG_BUS_PID" 2>/dev/null || true; reap_pids "$RIG_BUS_PID"; }
 }
 trap cleanup EXIT
 fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; grep -v "frame rendered\|polishAndSync\|time in renderer\|syncAndRender\|^[0-9.]* *$" "$RIG/qs.log" 2>/dev/null | tail -n 30; exit 1; }

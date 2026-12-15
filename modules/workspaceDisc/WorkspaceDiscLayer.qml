@@ -100,6 +100,6 @@ Scope {
             return JSON.stringify({ blocked: WorkspaceDisc.blocked, arranging: WorkspaceDisc.arranging, screens: discs.instances.map(s => s.disc.snapshot()) })
         }
         // Arrange mode on/off: the disc stays open and its rim resizes it.
-        function arrange(): void { WorkspaceDisc.arranging = !WorkspaceDisc.arranging }
+        function arrange(): void { if (!WorkspaceDisc.blocked) WorkspaceDisc.arranging = !WorkspaceDisc.arranging }
     }
 }

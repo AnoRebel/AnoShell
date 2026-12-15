@@ -12,10 +12,10 @@ var DEFAULT_RIGHT = ["systemButtons", "quickSliders", "quickToggles", "networkDe
     "notifications", "calendar", "systemInfo"]
 var FEATURE_PANELS = ["screenTime", "pomodoro", "todo", "notepad"]
 var NAMES = { ai: "AI", notifications: "Notifications", media: "Media", translator: "Translator",
-    systemButtons: "System", quickSliders: "Sliders", quickToggles: "Toggles", networkDetail: "Network",
-    calendar: "Calendar", systemInfo: "System", screenTime: "Screen time", pomodoro: "Pomodoro", todo: "To-do", notepad: "Notepad" }
+    systemButtons: "System buttons", quickSliders: "Sliders", quickToggles: "Toggles", networkDetail: "Network",
+    calendar: "Calendar", systemInfo: "System info", screenTime: "Screen time", pomodoro: "Pomodoro", todo: "To-do", notepad: "Notepad" }
 var ICONS = { ai: "smart_toy", notifications: "notifications", media: "music_note", translator: "translate",
-    systemButtons: "tune", quickSliders: "tune", quickToggles: "tune", networkDetail: "tune",
+    systemButtons: "power_settings_new", quickSliders: "tune", quickToggles: "toggle_on", networkDetail: "network_check",
     calendar: "calendar_month", systemInfo: "monitor_heart", screenTime: "hourglass_top", pomodoro: "timer", todo: "checklist", notepad: "edit_note" }
 
 // Config lists read back from QML can be array-like, not arrays.
@@ -26,8 +26,13 @@ function list(v) {
 }
 function tabName(t, ps) { return String(t && t.name !== undefined ? t.name : "").trim().slice(0, 24) || NAMES[ps[0]] }
 function emptyModel() { return { left: { tabs: [], active: 0 }, right: { tabs: [], active: 0 }, shelf: [], known: [] } }
-// False for a config that has never been migrated (known is empty).
-function isMigrated(model) { return !!model && list(model.known).length > 0 }
+// False for a config that has never been migrated: no `known` ids and no tabs either (a model
+// someone wrote by hand with tabs counts as migrated).
+function isMigrated(model) {
+    if (!model) return false
+    if (list(model.known).length > 0) return true
+    return ["left", "right"].some(function (s) { return model[s] && list(model[s].tabs).length > 0 })
+}
 
 // Each panel once, known ids only, no empty tabs, new ids on the shelf, active in range.
 function tidy(model, allIds) {
@@ -139,16 +144,15 @@ function setTabIcon(model, side, i, icon) {
 
 // An existing user's sidebars -> a model. `enabledWidgets` is sidebar.right.enabledWidgets
 // (undefined = the defaults); `features` is { screenTime, pomodoro, todo, notepad } booleans.
-// Listed widgets in order become the right tab, enabled features follow; unlisted go to the shelf,
-// except notifications/media, which move to left tabs when the user had them off on the right.
+// Listed widgets in order become the right tab, the four feature panels follow (hidden by their own
+// switch until the feature is on, so turning one on later shows it); other unlisted ones go to the
+// shelf, except notifications/media, which move to left tabs when the user had them off on the right.
 function migrate(enabledWidgets, features) {
     var f = features || {}, given = list(enabledWidgets)
     var listed = enabledWidgets === undefined || enabledWidgets === null ? DEFAULT_RIGHT : given
     var right = [], seen = {}
-    listed.concat(FEATURE_PANELS.filter(function (p) { return f[p] && listed.indexOf(p) < 0 })).forEach(function (p) {
+    listed.concat(FEATURE_PANELS).forEach(function (p) {
         if (PANEL_IDS.indexOf(p) < 0 || p === "ai" || p === "translator" || seen[p]) return
-        // (a feature widget the user listed but never enabled stays on the shelf)
-        if (FEATURE_PANELS.indexOf(p) >= 0 && !f[p]) return
         seen[p] = true; right.push(p)
     })
     var m = emptyModel()
