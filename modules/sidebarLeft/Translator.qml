@@ -62,19 +62,15 @@ Item {
     function aiTranslate() {
         const text = inputArea.text.trim()
         if (text.length === 0) return
-        if (!(Ai.apiKeys?.google_gemini ?? "")) {
-            root.translatedText = ""
-            root.errorText = "Install translate-shell (trans), or add a Gemini key in AI chat (/key) for translations."
-            return
-        }
         const prompt = `Translate the following text to ${root.targetLanguage}. Only output the translation, nothing else:\n\n${text}`
-        // User text and the key travel via the environment; the script is a
-        // constant, so nothing typed here can reach the shell parser.
+        // The Gemini key is anod's (secrets/ai-gemini): read by the script from its file,
+        // never held here. User text travels via the environment and the script is a
+        // constant, so nothing typed here can reach the shell parser; key and text stay
+        // out of curl's argv (ps): header via a config fd, body on stdin.
         aiTranslateProcess.exec({
-            // Key and text stay out of curl's argv (ps): header via config fd, body on stdin.
-            command: ["bash", "-c", 'curl -s -K <(printf \'header = "x-goog-api-key: %s"\\n\' "$KEY") -H "Content-Type: application/json" --data-binary @- "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" <<< "$BODY" | jq -r \'.candidates[0].content.parts[0].text // ("ERROR: " + (.error.message // "no translation in the reply"))\''],
+            command: ["bash", "-c", '[ -s "$KEYFILE" ] || { echo NOKEY; exit 0; }; curl -s -K <(printf \'header = "x-goog-api-key: %s"\\n\' "$(cat -- "$KEYFILE")") -H "Content-Type: application/json" --data-binary @- "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" <<< "$BODY" | jq -r \'.candidates[0].content.parts[0].text // ("ERROR: " + (.error.message // "no translation in the reply"))\''],
             environment: ({
-                KEY: Ai.apiKeys?.google_gemini ?? "",
+                KEYFILE: `${Directories.secretsDir}/ai-gemini`,
                 BODY: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
             })
         })
@@ -86,6 +82,7 @@ Item {
             id: aiCollector
             onStreamFinished: {
                 const t = aiCollector.text.trim()
+                if (t === "NOKEY") { root.translatedText = ""; root.errorText = "Install translate-shell (trans), or add a Gemini key (/key gemini <key> in AI chat) for translations."; return }
                 if (!t) { root.translatedText = ""; root.errorText = "Couldn't reach Gemini (offline?)"; return }
                 if (t.startsWith("ERROR: ")) { root.translatedText = ""; root.errorText = `Gemini: ${t.slice(7)}`; return }
                 root.translatedText = t

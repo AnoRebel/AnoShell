@@ -205,122 +205,34 @@ ColumnLayout {
         subtitle: "Model configuration, API keys, system prompt, and temperature"
         configKeys: ["ai"]
 
-        // Model status indicator
-        Rectangle {
+        // Where the chat runs: anod (Settings → AI gets its own cards later).
+        RowLayout {
             Layout.fillWidth: true
-            implicitHeight: modelStatusRow.implicitHeight + 16
-            radius: Appearance?.rounding.small ?? 8
-            color: Appearance?.colors.colLayer2 ?? "#2B2930"
-
-            RowLayout {
-                id: modelStatusRow
-
-                anchors { fill: parent; margins: 8 }
-                spacing: 12
-
-                MaterialSymbol {
-                    text: Ai.currentModelHasApiKey ? "check_circle" : "error"
-                    iconSize: 24; fill: 1
-                    color: Ai.currentModelHasApiKey ? Appearance.colors.colSuccess : Appearance?.m3colors.m3error ?? "#BA1A1A"
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true; spacing: 1
-                    StyledText {
-                        text: Ai.getModel()?.name ?? "No model selected"
-                        font.pixelSize: Appearance?.font.pixelSize.normal ?? 16
-                        font.weight: Font.DemiBold
-                    }
-                    StyledText {
-                        text: Ai.currentModelHasApiKey ? "API key configured" : "API key missing — use /key in chat"
-                        font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
-                        color: Ai.currentModelHasApiKey ? Appearance.colors.colSuccess : Appearance?.m3colors.m3error ?? "#BA1A1A"
-                    }
-                }
-                ColumnLayout {
-                    spacing: 1
-                    StyledText { text: "Tokens"; font.pixelSize: Appearance.font.pixelSize.smallest; opacity: 0.4; Layout.alignment: Qt.AlignHCenter }
-                    StyledText {
-                        text: Ai.tokenCount.total > 0 ? `${Ai.tokenCount.total}` : "—"
-                        font.pixelSize: Appearance?.font.pixelSize.small ?? 14
-                        font.family: Appearance?.font.family.numbers ?? "monospace"
-                        Layout.alignment: Qt.AlignHCenter
-                    }
-                }
+            spacing: 12
+            MaterialSymbol {
+                text: Ai.available ? "check_circle" : "error"
+                iconSize: 24; fill: 1
+                color: Ai.available ? Appearance.colors.colSuccess : Appearance?.m3colors.m3error ?? "#BA1A1A"
+            }
+            StyledText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: Ai.available ? "AI chat runs in anod; chats are in the sidebar's AI tab and its Conversations list."
+                    : "anod isn't running, so AI chat is unavailable."
+                font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
             }
         }
 
         ConfigRow {
-            label: "Default model ID"
+            label: "Default model"
             configKey: "ai.defaultModel"
-            sublabel: "One of: " + Ai.modelList.join(", ")
+            sublabel: "<provider>/<model>, e.g. openai/gpt-4.1-mini. Empty: anod picks the first usable one and says which."
             StyledTextInput {
                 boxed: true
                 text: Config.options?.ai?.defaultModel ?? ""
                 onEditingFinished: Config.setNestedValue("ai.defaultModel", text)
                 Layout.preferredWidth: 200
                 font.family: Appearance?.font.family.mono ?? "monospace"
-            }
-        }
-
-        // Available models list
-        ColumnLayout {
-            spacing: 4
-            StyledText { text: "Available models"; font.weight: Font.DemiBold; font.pixelSize: Appearance?.font.pixelSize.small ?? 14 }
-
-            Repeater {
-                model: Ai.modelList
-
-                Rectangle {
-                    required property string modelData
-                    Layout.fillWidth: true
-                    implicitHeight: modelRow.implicitHeight + 12
-                    radius: 8
-                    color: Ai.currentModelId === modelData
-                        ? Qt.rgba((Appearance?.colors.colPrimary ?? "#65558F").r, (Appearance?.colors.colPrimary ?? "#65558F").g, (Appearance?.colors.colPrimary ?? "#65558F").b, 0.15)
-                        : "transparent"
-                    border.width: Ai.currentModelId === modelData ? 1 : 0
-                    border.color: Appearance?.colors.colPrimary ?? "#65558F"
-
-                    RowLayout {
-                        id: modelRow
-                        anchors { fill: parent; margins: 6 }
-                        spacing: 8
-                        MaterialSymbol {
-                            text: "neurology"; iconSize: 18
-                            color: Ai.currentModelId === modelData ? Appearance?.colors.colPrimary ?? "#65558F" : Appearance?.colors.colOnLayer1 ?? "#E6E1E5"
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 0
-                            StyledText {
-                                text: Ai.models[modelData]?.name ?? modelData
-                                font.pixelSize: Appearance?.font.pixelSize.small ?? 14
-                                font.weight: Font.DemiBold
-                            }
-                            StyledText {
-                                readonly property bool _hasKey: (Ai.apiKeys[Ai.models[modelData]?.key_id]?.length ?? 0) > 0
-                                // Append textual marker when key is missing —
-                                // colour-only indication is not enough.
-                                text: {
-                                    const base = `${Ai.models[modelData]?.api_format ?? "?"} • ${Ai.models[modelData]?.description ?? ""}`
-                                    return _hasKey ? base : `${base} · Missing key`
-                                }
-                                font.pixelSize: Appearance?.font.pixelSize.smallest ?? 11
-                                opacity: 0.5; elide: Text.ElideRight; Layout.fillWidth: true
-                            }
-                        }
-                        // API key status
-                        MaterialSymbol {
-                            text: Ai.apiKeys[Ai.models[modelData]?.key_id]?.length > 0 ? "key" : "key_off"
-                            iconSize: 16
-                            color: Ai.apiKeys[Ai.models[modelData]?.key_id]?.length > 0 ? Appearance.colors.colSuccess : Appearance?.colors.colSubtext ?? "#888"
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                        onClicked: { Ai.setModel(modelData) }
-                    }
-                }
             }
         }
 
@@ -358,7 +270,7 @@ ColumnLayout {
         }
 
         NoticeBox {
-            text: "API keys are managed via the /key command in the AI chat sidebar and stored in ~/.local/share/anoshell/secrets/ai-keys.json (readable only by you). Supported providers: OpenAI, Google Gemini, Anthropic Claude."
+            text: "Keys are set with /key <provider> <key> in the AI chat and kept by anod in ~/.local/share/anoshell/secrets/ai-<provider> (readable only by you)."
             iconName: "security"
         }
     }
