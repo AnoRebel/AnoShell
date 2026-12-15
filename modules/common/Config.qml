@@ -2043,9 +2043,10 @@ Singleton {
             property JsonObject ai: JsonObject {
                 property string defaultEngine: "http"   // http | pi | acp
                 property string defaultMode: "chat"     // chat | work
-                // "<providerId>/<modelId>"; an old bare id falls back to the
-                // first model of the first provider with a key
-                property string defaultModel: "gemini-2.5-flash"
+                // "<providerId>/<modelId>"; "" (pick automatically), an old bare
+                // id or a provider without a key falls back to the first model
+                // of the first provider with a key (anod says which at ai.new)
+                property string defaultModel: ""
                 property string protection: "net"       // work mode: net (safety net) | sandbox
                 property var providers: []              // [{id, type: openai|anthropic|gemini, name, baseUrl}]
                 property var harnesses: []              // [{id, name, command, args[], envSecrets[]}]

@@ -414,7 +414,7 @@
     "historyLength": 60
   },
   "ai": {
-    "defaultModel": "gemini-2.5-flash",
+    "defaultModel": "",
     "temperature": 0.5,
     "systemPrompt": "You are a helpful assistant integrated into a Linux desktop shell called Ano. Be concise and use markdown formatting.",
     "models": {}

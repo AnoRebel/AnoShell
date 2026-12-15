@@ -25,7 +25,7 @@ Singleton {
     property bool pendingRequest: false
     property string pendingFilePath: ""
     property real temperature: Config.options?.ai?.temperature ?? 0.5
-    property string currentModelId: Config.options?.ai?.defaultModel ?? ""
+    property string currentModelId: Config.options?.ai?.defaultModel || "gemini-2.5-flash" // old client until the anod sidebar replaces it
     property var apiKeys: ({})
     property string systemPrompt: Config.options?.ai?.systemPrompt ?? "You are a helpful assistant integrated into a Linux desktop shell called Ano."
     property QtObject tokenCount: QtObject { property int input: -1; property int output: -1; property int total: -1 }
