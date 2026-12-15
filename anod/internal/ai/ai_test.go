@@ -770,3 +770,36 @@ func TestNonHistorianChatsKeepMessages(t *testing.T) {
 		t.Fatalf("fork after restart: %+v %v", r.Messages, err)
 	}
 }
+
+type prunerEngine struct {
+	fakeEngine
+	mu    sync.Mutex
+	known []map[string]bool
+}
+
+func (p *prunerEngine) Prune(known map[string]bool) {
+	p.mu.Lock()
+	p.known = append(p.known, known)
+	p.mu.Unlock()
+}
+
+// Pruner engines get the index's chat ids at Load and on ai.chats.
+func TestPrunerGetsIndexIDs(t *testing.T) {
+	e := setup(t, nil)
+	meta, err := e.m.New(NewChat{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &prunerEngine{}
+	m := &Manager{Dir: e.state, LegacyDir: e.cache, Home: filepath.Dir(e.state), Clock: e.clock}
+	m.AddEngine("acp", p)
+	if err := m.Load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	m.Chats()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.known) != 2 || !p.known[0][meta.ID] || !p.known[1][meta.ID] || len(p.known[1]) != 1 {
+		t.Fatalf("prune calls: %v", p.known)
+	}
+}

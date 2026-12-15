@@ -96,3 +96,11 @@ type Sessioner interface {
 type Releaser interface {
 	Release()
 }
+
+// Pruner is implemented by engines that keep per-chat state of their own on
+// disk (acp: each chat's agent session). The Manager calls Prune with the
+// chat ids its index holds, at Load and on ai.chats; state for any other id
+// is dropped.
+type Pruner interface {
+	Prune(known map[string]bool)
+}

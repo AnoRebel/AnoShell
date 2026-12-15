@@ -185,16 +185,40 @@ func (m *Manager) Load(ctx context.Context) error {
 		}
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.keysMigrated = idx.KeysMigrated
 	m.chats = map[string]*chatState{}
 	for _, e := range idx.Chats {
 		m.chats[e.ID] = &chatState{entry: e}
 	}
+	var err2 error
 	if changed {
-		return m.saveLocked()
+		err2 = m.saveLocked()
 	}
+	m.mu.Unlock()
+	if err2 != nil {
+		return err2
+	}
+	m.prune()
 	return nil
+}
+
+// prune hands Pruner engines the chat ids the index holds.
+func (m *Manager) prune() {
+	m.mu.Lock()
+	known := make(map[string]bool, len(m.chats))
+	for id := range m.chats {
+		known[id] = true
+	}
+	var ps []Pruner
+	for _, e := range m.engines {
+		if p, ok := e.(Pruner); ok {
+			ps = append(ps, p)
+		}
+	}
+	m.mu.Unlock()
+	for _, p := range ps {
+		p.Prune(known)
+	}
 }
 
 func (m *Manager) saveLocked() error {
@@ -461,6 +485,7 @@ func (m *Manager) importSessions() {
 // Chats lists the index (with the engines' own sessions added), newest first.
 func (m *Manager) Chats() []ChatMeta {
 	m.importSessions()
+	m.prune()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]ChatMeta, 0, len(m.chats))

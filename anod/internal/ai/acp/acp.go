@@ -319,6 +319,13 @@ func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
 		return errors.New("the sandbox isn't available yet, so this work chat can't run; start a work chat with the safety net instead")
 	}
 	e.gate()
+	f := c.Folder
+	if f == "" {
+		f = e.Home
+	}
+	if s, ok := e.session(c.ID); ok && (s.Agent != c.Model || filepath.Clean(s.Cwd) != filepath.Clean(f)) {
+		e.dropSession(c.ID) // a new agent or folder (SetModel, Move): the next send starts a new session
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.chats == nil {
@@ -849,8 +856,26 @@ func (e *Engine) Close(chatID string) error {
 		e.killTerms(ch)
 	}
 	e.gate().Forget(chatID) // "allow for this chat" lasts while the chat is open
-	e.dropSession(chatID)
-	return nil
+	return nil              // its session stays: reopened, the chat loads it again (Prune drops deleted chats')
+}
+
+// Prune drops the saved sessions of chats anod's index no longer has.
+func (e *Engine) Prune(known map[string]bool) {
+	if e.Dir == "" {
+		return
+	}
+	e.mu.Lock()
+	e.loadSessionsLocked()
+	var gone []string
+	for id := range e.sessions {
+		if !known[id] {
+			gone = append(gone, id)
+		}
+	}
+	e.mu.Unlock()
+	for _, id := range gone {
+		e.saveSession(id, session{})
+	}
 }
 
 // Release stops every chat's agent that has no turn running (the last AI

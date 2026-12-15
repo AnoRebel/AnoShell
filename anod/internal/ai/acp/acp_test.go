@@ -608,10 +608,24 @@ func TestLoadSessionWhenOffered(t *testing.T) {
 	if m := r.lastMessage(); m.Content != "history: 0" {
 		t.Fatalf("moved: %q", m.Content)
 	}
-	// Closing the chat forgets its session.
+	// Closed and reopened (Conversations): the moved chat's session loads again.
+	nLoad := len(r.methods(t, "session/load"))
 	r.e.Close("c")
-	if b, _ := os.ReadFile(filepath.Join(r.e.Dir, "acp-sessions.json")); strings.Contains(string(b), `"c"`) {
-		t.Fatalf("closed chat's session kept: %s", b)
+	r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "c", Model: "fake", Mode: "chat", Folder: other}})
+	r.send(t, "c", "history")
+	r.waitEnd(t, 5)
+	if m := r.lastMessage(); m.Content != "history: 1" || len(r.methods(t, "session/load")) != nLoad+1 {
+		t.Fatalf("reopened: %q, loads %d→%d", m.Content, nLoad, len(r.methods(t, "session/load")))
+	}
+	// A chat anod's index no longer has is pruned; known ones stay.
+	path := filepath.Join(r.e.Dir, "acp-sessions.json")
+	r.e.Prune(map[string]bool{"c": true})
+	if b, _ := os.ReadFile(path); !strings.Contains(string(b), `"c"`) {
+		t.Fatalf("a known chat's session was pruned: %s", b)
+	}
+	r.e.Prune(map[string]bool{"other": true})
+	if b, _ := os.ReadFile(path); strings.Contains(string(b), `"c"`) {
+		t.Fatalf("a deleted chat's session kept: %s", b)
 	}
 }
 
