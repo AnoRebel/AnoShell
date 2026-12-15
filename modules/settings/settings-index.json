@@ -747,6 +747,105 @@
  },
  {
   "page": 3,
+  "card": "Workspace Disc",
+  "label": "Workspace Disc",
+  "sublabel": "A turning cylinder of workspaces peeking from a screen corner: hover it to open, click a chamber to go there, drag it to another corner, right-click it to resize it by its rim",
+  "keys": [
+   "workspaceDisc"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "Enable the workspace disc",
+  "sublabel": "",
+  "keys": [
+   "workspaceDisc.enable"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "One chamber per workspace",
+  "sublabel": "Off: a fixed number of chambers",
+  "keys": [
+   "workspaceDisc.expressive"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "At least",
+  "sublabel": "",
+  "keys": [
+   "workspaceDisc.minWorkSpaceAmount"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "Chambers",
+  "sublabel": "",
+  "keys": [
+   "workspaceDisc.workSpaceAmount"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "Size",
+  "sublabel": "Its radius; or right-click the disc and drag its rim",
+  "keys": [
+   "workspaceDisc.discRadius"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "Peek",
+  "sublabel": "How much of the closed disc shows in its corner",
+  "keys": [
+   "workspaceDisc.peekOffset"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "Hide after",
+  "sublabel": "",
+  "keys": [
+   "workspaceDisc.hideAfter"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "Come back on a workspace switch",
+  "sublabel": "",
+  "keys": [
+   "workspaceDisc.revealOnSwitch"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "Come back when the pointer reaches the corner",
+  "sublabel": "",
+  "keys": [
+   "workspaceDisc.revealOnHover"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "Open out for a moment on a switch",
+  "sublabel": "",
+  "keys": [
+   "workspaceDisc.openOnSwitch"
+  ]
+ },
+ {
+  "page": 3,
   "card": "Desktop Pet",
   "label": "Desktop Pet",
   "sublabel": "A duck, a cat or a dog living along the bottom of the screen; right-click it to edit",

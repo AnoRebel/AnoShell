@@ -31,7 +31,7 @@ ColumnLayout {
             "disabledPanels", "enabledPanels", "panelFamily", "familyTransitionAnimation",
             "osd", "deviceEvents", "screenCorners", "altSwitcher", "apps", "dropTerminal", "focusTime",
             "taskView", "media", "compositor", "hacks", "displayManager",
-            "display.primaryMonitor", "sounds.theme", "bar.morphingPanels", "reader", "search", "screenshot", "livePins", "controlPanel", "pieces"
+            "display.primaryMonitor", "sounds.theme", "bar.morphingPanels", "reader", "search", "screenshot", "livePins", "controlPanel", "pieces", "workspaceDisc"
         ]
     }
 
@@ -302,6 +302,141 @@ ColumnLayout {
             current: revolverCard.chosen
             onChose: v => Config.setNestedValue("revolver.actions", revolverCard.chosen.includes(v)
                 ? revolverCard.chosen.filter(x => x !== v) : revolverCard.chosen.concat([v]))
+        }
+    }
+
+    // ═══ Workspace disc ═══
+    SettingsCard {
+        id: discCard
+        icon: "donut_large"
+        title: "Workspace Disc"
+        subtitle: "A turning cylinder of workspaces peeking from a screen corner: hover it to open, click a chamber to go there, drag it to another corner, right-click it to resize it by its rim"
+        configKeys: ["workspaceDisc"]
+        readonly property var o: Config.options?.workspaceDisc ?? ({})
+        readonly property bool on: discCard.o.enable ?? false
+        readonly property bool auto: discCard.o.visibility === "auto"
+
+        ConfigSwitch {
+            label: "Enable the workspace disc"
+            configKey: "workspaceDisc.enable"
+            checked: discCard.on
+            onCheckedChanged: Config.setNestedValue("workspaceDisc.enable", checked)
+        }
+        NoticeBox {
+            Layout.fillWidth: true
+            visible: discCard.on && WorkspaceDisc.blocked !== ""
+            level: "warning"
+            text: WorkspaceDisc.blocked
+        }
+        // A corner the Corner Revolver or a hot corner uses can't take the disc.
+        ChoiceRow {
+            Layout.fillWidth: true
+            model: WorkspaceDisc.corners.map(c => ({ value: c, label: WorkspaceDisc.takenBy(c) ? `${WorkspaceDisc.cornerLabel(c)} (in use)` : WorkspaceDisc.cornerLabel(c),
+                icon: ({ topLeft: "north_west", topRight: "north_east", bottomLeft: "south_west", bottomRight: "south_east" })[c],
+                enabled: !WorkspaceDisc.takenBy(c) || c === WorkspaceDisc.corner }))
+            current: WorkspaceDisc.corner
+            onChose: v => WorkspaceDisc.setCorner(v)
+        }
+        StyledText {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            visible: WorkspaceDisc.corners.some(c => WorkspaceDisc.takenBy(c))
+            text: "Corners marked in use belong to the Corner Revolver or a hot corner; the disc never shares a corner with them."
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
+        }
+        ChoiceRow {
+            Layout.fillWidth: true
+            model: WorkspaceDisc.skins
+            current: WorkspaceDisc.skin
+            onChose: v => Config.setNestedValue("workspaceDisc.skin", v)
+        }
+        ConfigSwitch {
+            label: "One chamber per workspace"
+            sublabel: "Off: a fixed number of chambers"
+            configKey: "workspaceDisc.expressive"
+            checked: WorkspaceDisc.expressive
+            onCheckedChanged: Config.setNestedValue("workspaceDisc.expressive", checked)
+        }
+        ConfigSlider {
+            visible: WorkspaceDisc.expressive
+            label: "At least"
+            configKey: "workspaceDisc.minWorkSpaceAmount"
+            from: 1; to: 10; stepSize: 1
+            value: WorkspaceDisc.minWorkSpaceAmount
+            onValueChanged: Config.setNestedValue("workspaceDisc.minWorkSpaceAmount", Math.round(value))
+            valueText: `${Math.round(value)} chambers`
+        }
+        ConfigSlider {
+            visible: !WorkspaceDisc.expressive
+            label: "Chambers"
+            configKey: "workspaceDisc.workSpaceAmount"
+            from: 3; to: 10; stepSize: 1
+            value: WorkspaceDisc.workSpaceAmount
+            onValueChanged: Config.setNestedValue("workspaceDisc.workSpaceAmount", Math.round(value))
+            valueText: `${Math.round(value)}`
+        }
+        ConfigSlider {
+            label: "Size"
+            sublabel: "Its radius; or right-click the disc and drag its rim"
+            configKey: "workspaceDisc.discRadius"
+            from: 36; to: 96; stepSize: 1
+            value: WorkspaceDisc.discRadius
+            onValueChanged: Config.setNestedValue("workspaceDisc.discRadius", Math.round(value))
+            valueText: `${Math.round(value)} px`
+        }
+        RippleButtonWithIcon {
+            visible: discCard.on && WorkspaceDisc.blocked === ""
+            iconName: WorkspaceDisc.arranging ? "check" : "open_in_full"
+            buttonText: WorkspaceDisc.arranging ? "Done resizing" : "Resize on screen"
+            onClicked: WorkspaceDisc.arranging = !WorkspaceDisc.arranging
+        }
+        ConfigSlider {
+            label: "Peek"
+            sublabel: "How much of the closed disc shows in its corner"
+            configKey: "workspaceDisc.peekOffset"
+            from: 6; to: 48; stepSize: 1
+            value: WorkspaceDisc.peekOffset
+            onValueChanged: Config.setNestedValue("workspaceDisc.peekOffset", Math.round(value))
+            valueText: `${Math.round(value)} px`
+        }
+        ChoiceRow {
+            Layout.fillWidth: true
+            model: [
+                { value: "always", label: "Always there", icon: "visibility" },
+                { value: "auto", label: "Hide when idle", icon: "visibility_off" }
+            ]
+            current: discCard.auto ? "auto" : "always"
+            onChose: v => Config.setNestedValue("workspaceDisc.visibility", v)
+        }
+        ConfigSlider {
+            visible: discCard.auto
+            label: "Hide after"
+            configKey: "workspaceDisc.hideAfter"
+            from: 1; to: 120; stepSize: 1
+            value: WorkspaceDisc.hideAfter
+            onValueChanged: Config.setNestedValue("workspaceDisc.hideAfter", Math.round(value))
+            valueText: `${Math.round(value)} s`
+        }
+        ConfigSwitch {
+            visible: discCard.auto
+            label: "Come back on a workspace switch"
+            configKey: "workspaceDisc.revealOnSwitch"
+            checked: WorkspaceDisc.revealOnSwitch
+            onCheckedChanged: Config.setNestedValue("workspaceDisc.revealOnSwitch", checked)
+        }
+        ConfigSwitch {
+            visible: discCard.auto
+            label: "Come back when the pointer reaches the corner"
+            configKey: "workspaceDisc.revealOnHover"
+            checked: WorkspaceDisc.revealOnHover
+            onCheckedChanged: Config.setNestedValue("workspaceDisc.revealOnHover", checked)
+        }
+        ConfigSwitch {
+            label: "Open out for a moment on a switch"
+            configKey: "workspaceDisc.openOnSwitch"
+            checked: WorkspaceDisc.openOnSwitch
+            onCheckedChanged: Config.setNestedValue("workspaceDisc.openOnSwitch", checked)
         }
     }
 

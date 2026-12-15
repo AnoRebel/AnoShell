@@ -49,7 +49,7 @@ Singleton {
         { name: "Home",       icon: "home",            configRoots: ["user"] },
         { name: "Player",     icon: "sports_esports",  configRoots: [] },
         { name: "General",    icon: "tune",            configRoots: ["audio", "battery", "time", "notifications", "interactions", "sounds.battery", "session", "polkit"] },
-        { name: "Modules",    icon: "extension",       configRoots: ["disabledPanels", "enabledPanels", "panelFamily", "familyTransitionAnimation", "osd", "deviceEvents", "screenCorners", "altSwitcher", "apps", "focusTime", "taskView", "media", "compositor", "hacks", "displayManager", "display.primaryMonitor", "sounds.theme", "bar.morphingPanels", "reader", "search", "livePins", "widgets"] },
+        { name: "Modules",    icon: "extension",       configRoots: ["disabledPanels", "enabledPanels", "panelFamily", "familyTransitionAnimation", "osd", "deviceEvents", "screenCorners", "altSwitcher", "apps", "focusTime", "taskView", "media", "compositor", "hacks", "displayManager", "display.primaryMonitor", "sounds.theme", "bar.morphingPanels", "reader", "search", "livePins", "widgets", "workspaceDisc"] },
         { name: "Bar",        icon: "dock_to_bottom",  configRoots: ["bar", "bars", "tray"] },
         { name: "Dock",       icon: "space_dashboard", configRoots: ["dock"] },
         { name: "Sidebars",   icon: "view_sidebar",    configRoots: ["sidebar", "notepad", "todo", "pomodoro", "stickyNotes", "clock"] },
