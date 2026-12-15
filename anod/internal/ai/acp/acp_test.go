@@ -23,6 +23,7 @@ import (
 var fakeBin string
 
 func TestMain(m *testing.M) {
+	sandbox.MaybeExec() // the wall's helper in the wall tests
 	dir, err := os.MkdirTemp("", "acp-fake-")
 	if err != nil {
 		panic(err)

@@ -51,8 +51,10 @@ var unset = []string{"DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DBUS_SESSI
 // Unavailable starts every error that means the wall can't be put up.
 const Unavailable = "The sandbox isn't available: "
 
-// Available: bwrap is installed and can start a sandbox here (user
-// namespaces allowed): `bwrap --ro-bind / / true`.
+// Available: the wall can go up here: bwrap is installed and can start a
+// sandbox (`bwrap --ro-bind / / true`; user namespaces allowed), Landlock is
+// new enough to block desktop sockets, and the helper (anod) can be found.
+// Engines call it once when a wall chat's agent starts.
 func Available() error {
 	bin, err := exec.LookPath("bwrap")
 	if err != nil {
@@ -66,22 +68,38 @@ func Available() error {
 		}
 		return errors.New(Unavailable + "bwrap can't start here (" + why + "); unprivileged user namespaces may be turned off.")
 	}
+	if abi := ABI(); abi < MinABI {
+		return fmt.Errorf(Unavailable+"the sandbox needs Landlock (Linux 6.12+) to block desktop sockets; this kernel has Landlock ABI %d.", abi)
+	}
+	if _, err := Helper(); err != nil {
+		return errors.New(Unavailable + "AnoShell can't find its own program to start the sandbox with: " + err.Error())
+	}
 	return nil
 }
 
-// Wrap is argv run inside the wall: bwrap's path, the profile, "--", argv.
-// It fails (never runs unwrapped) when bwrap can't be used or the profile is
+// Wrap is argv run inside the wall: bwrap, the profile, then the helper
+// (Landlock, no new privileges) which execs argv. Call Available first (once
+// per chat start); Wrap fails (never runs unwrapped) when the profile is
 // unsafe.
 func Wrap(p Profile, argv []string) ([]string, error) {
-	if err := Available(); err != nil {
-		return nil, err
+	bin, err := exec.LookPath("bwrap")
+	if err != nil {
+		return nil, errors.New(Unavailable + "bubblewrap (bwrap) isn't installed.")
 	}
-	bin, _ := exec.LookPath("bwrap")
+	helper, err := Helper()
+	if err != nil {
+		return nil, errors.New(Unavailable + err.Error())
+	}
 	args, err := p.Args()
 	if err != nil {
 		return nil, err
 	}
-	return append(append([]string{bin}, args...), append([]string{"--"}, argv...)...), nil
+	var dirs []string
+	for _, s := range p.Bind {
+		dirs = append(dirs, filepath.Dir(s))
+	}
+	args = append(args, "--ro-bind", helper, helper, "--setenv", execEnv, "1", "--setenv", unixEnv, strings.Join(dirs, "\n"))
+	return append(append([]string{bin}, args...), append([]string{"--", helper}, argv...)...), nil
 }
 
 // Args is the bwrap options for p (without the program and "--").

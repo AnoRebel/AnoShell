@@ -18,6 +18,7 @@ package pi
 // replies "allowed" or "blocked: <reason>" and logs {"gate": …}.
 
 import (
+	"ano/anod/internal/ai/sandbox"
 	"bufio"
 	"encoding/json"
 	"fmt"
@@ -32,6 +33,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	sandbox.MaybeExec() // the wall's helper in the wall tests
 	if os.Getenv("FAKE_PI") == "1" {
 		os.Exit(fakePi(os.Args[1:]))
 	}

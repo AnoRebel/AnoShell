@@ -401,6 +401,9 @@ func (e *Engine) wall(ch *chat, g *sockGate, argv []string) ([]string, error) {
 			prof.Read = append(prof.Read, x)
 		}
 	}
+	if err := sandbox.Available(); err != nil {
+		return nil, err
+	}
 	return sandbox.Wrap(prof, argv)
 }
 

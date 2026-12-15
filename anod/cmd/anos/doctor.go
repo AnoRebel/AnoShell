@@ -394,9 +394,9 @@ func runChecks() []check {
 	}
 
 	// The AI sidebar's security wall (ai.protection "wall"): bwrap present and able to start a
-	// sandbox here (`bwrap --ro-bind / / true`; no agent, no network).
+	// sandbox here (`bwrap --ro-bind / / true`; no agent, no network), and the kernel's Landlock ABI.
 	if err := sandbox.Available(); err == nil {
-		add("ok", "AI sidebar: security wall (bubblewrap)", "bwrap works")
+		add("ok", "AI sidebar: security wall (bubblewrap)", "bwrap works; Landlock ABI %d (needs %d; %d+ also blocks path sockets without a walk of home)", sandbox.ABI(), sandbox.MinABI, sandbox.ResolveUnixABI)
 	} else if config.String(eff, "ai.protection", "net") == "wall" {
 		add("warn", "AI sidebar: security wall (bubblewrap)", "%s Work chats set to the wall refuse to run.", strings.TrimPrefix(err.Error(), sandbox.Unavailable))
 	} else {

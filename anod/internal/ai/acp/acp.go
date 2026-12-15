@@ -520,6 +520,9 @@ func (e *Engine) connect(ch *chat, t *turn) (*conn, bool, error) {
 	}
 	argv := append([]string{bin}, a.Argv[1:]...)
 	if ch.work && ch.wall { // never a silent fall back to the safety net
+		if err := sandbox.Available(); err != nil {
+			return nil, false, err
+		}
 		if argv, err = sandbox.Wrap(e.profile(ch, a.State...), argv); err != nil {
 			return nil, false, err
 		}

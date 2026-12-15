@@ -2,6 +2,8 @@ package sandbox
 
 import (
 	"context"
+	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -203,5 +205,82 @@ func TestHostRun(t *testing.T) {
 	}
 	if out = HostRun(context.Background(), "sleep 5", d, 100*time.Millisecond); !strings.Contains(out, "stopped after") {
 		t.Errorf("timeout: %q", out)
+	}
+}
+
+func TestMain(m *testing.M) {
+	MaybeExec()
+	if a := os.Getenv("SANDBOX_TEST_DIAL"); a != "" { // run inside the wall: try one connection
+		netw, addr, _ := strings.Cut(a, " ")
+		c, err := net.Dial(netw, addr)
+		if err != nil {
+			fmt.Println("dial:", err)
+			os.Exit(1)
+		}
+		c.Close()
+		fmt.Println("connected")
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+// TestLiveSockets: inside the wall no socket made outside it can be reached
+// (abstract: Landlock scope; path: RESOLVE_UNIX or hidden), except the ones
+// bound in; TCP to localhost still works (the network is on).
+func TestLiveSockets(t *testing.T) {
+	if err := Available(); err != nil {
+		t.Skip(err)
+	}
+	home, proj, _ := scratch(t)
+	listen := func(netw, addr string) string {
+		l, err := net.Listen(netw, addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { l.Close() })
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				c.Close()
+			}
+		}()
+		return l.Addr().String()
+	}
+	abstract := listen("unix", fmt.Sprintf("@anoshell-wall-test-%d", os.Getpid()))
+	os.MkdirAll(filepath.Join(home, ".app"), 0o700)
+	daemon := listen("unix", filepath.Join(home, ".app", "daemon.sock"))
+	gdir, _ := filepath.EvalSymlinks(t.TempDir())
+	gate := listen("unix", filepath.Join(gdir, "g.sock"))
+	tcp := listen("tcp", "127.0.0.1:0")
+	p := Profile{Home: home, Folder: proj, Bind: []string{gate}}
+	self, _ := Helper()
+	dial := func(target string) (string, error) {
+		argv, err := Wrap(p, []string{self})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(argv[0], argv[1:]...)
+		cmd.Env = append(os.Environ(), "HOME="+home, "SANDBOX_TEST_DIAL="+target)
+		out, err := cmd.CombinedOutput()
+		return strings.TrimSpace(string(out)), err
+	}
+	if out, err := dial("unix " + abstract); err == nil || !strings.Contains(out, "operation not permitted") {
+		t.Errorf("abstract socket from inside: %v %q (want EPERM)", err, out)
+	}
+	if out, err := dial("unix " + daemon); err == nil || !strings.Contains(out, "permission denied") && !strings.Contains(out, "connection refused") {
+		t.Errorf("a socket in home from inside: %q", out)
+	}
+	if out, err := dial("unix " + gate); err != nil {
+		t.Errorf("the bound-in socket: %v %q", err, out)
+	}
+	if out, err := dial("tcp " + tcp); err != nil {
+		t.Errorf("TCP to localhost (the network is on): %v %q", err, out)
+	}
+	argv, _ := Wrap(p, []string{"/bin/sh", "-c", "echo ${ANOSHELL_SANDBOX_EXEC:-none}${ANOSHELL_SANDBOX_UNIX:-none}"})
+	if out, _ := exec.Command(argv[0], argv[1:]...).Output(); strings.TrimSpace(string(out)) != "nonenone" {
+		t.Errorf("the helper's variables leak to the command: %q", out)
 	}
 }
