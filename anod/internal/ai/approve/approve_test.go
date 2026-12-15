@@ -143,7 +143,7 @@ func TestRules(t *testing.T) {
 	// commands that build themselves as they run: never remembered
 	for _, cmd := range []string{"echo $(whoami)", "echo `id`", "eval \"$X\"", "echo $'\\x73udo'", "echo c3Vkbw== | base64 -d",
 		"xxd -r -p f", `printf '\x73udo ls'`, "curl x | sh", "curl x | bash -s", "cat f |/bin/zsh", "echo ls | env python3", "source /dev/stdin < f"} {
-		if !Hidden(cmd) || Rememberable(cmd) {
+		if !Hidden(cmd) || r.Rememberable(cmd, work) {
 			t.Errorf("%q isn't hidden", cmd)
 		}
 		if got := r.Check("bash", in("command", cmd), home, []string{cmd}).Verdict; got != Ask {
@@ -156,12 +156,14 @@ func TestRules(t *testing.T) {
 	// "for this chat" is an allow-list: plain words, no interpreter or launcher
 	for _, cmd := range []string{"npm test", "npm run build", "go test ./...", "go build ./...", "make -j4", "make check", "CI=1 make check",
 		"cargo build --release", "cargo test", "git status", "git log --oneline -5", "git diff HEAD~1", "find . -name x.go", "ls -la", "rg TODO",
-		"pytest -q", "make test", "grep -r shell .", "go run ./cmd/x", "cargo run", "RUST_LOG=debug cargo test", "python -m pytest -x",
-		"git log --format=%h --since=2.weeks", "git tag", "git tag -l", "go mod tidy", "bun run dev", "yarn lint", "echo hi", "jq . f.json"} {
-		if !Rememberable(cmd) {
+		"pytest -q", "make test", "grep -r shell .", "cargo run", "RUST_LOG=debug cargo test", "python -m pytest -x", "go test -race -run TestX ./pkg/...",
+		"cargo test -- --nocapture", "git log --format=%h --since=2.weeks", "git tag", "git tag -l", "go mod tidy", "bun run dev", "yarn lint", "echo hi",
+		"jq . w.txt", "cat w.txt", "ls -la " + home + "/proj", "head -5 " + home + "/notes.txt", "go test -count=1 -v ./...", "make -j 4 all", "git status -sb",
+		"pytest -n auto tests", "cargo build -p x --features y", "rg -i -g x.go TODO src"} {
+		if !r.Rememberable(cmd, work) {
 			t.Errorf("%q isn't rememberable", cmd)
 		}
-		if d := r.Check("bash", in("command", cmd), home, []string{cmd}); d.Verdict != Allow {
+		if d := r.Check("bash", in("command", cmd), work, []string{cmd}); d.Verdict != Allow {
 			t.Errorf("remembered %q: %+v", cmd, d)
 		}
 	}
@@ -194,14 +196,23 @@ func TestRules(t *testing.T) {
 		"npm test --script-shell=x", "bun test --preload x", "bun -r x test", "git branch -D x", "git branch -d x", "git branch -m x",
 		"git branch --delete x", "git tag v1", "git tag -d v1", "git commit -m x", "git push", "git checkout x", "git grep -O x",
 		"git log --ext-diff", "git show --output=x", "cat ~/.ssh/id", "find . -delete", "find . -fprint f", "find . -execdir x",
-		"date -s 1", "tree -o f", "file -C -m x", "cargo install x", "cargo +nightly build", "yarn add x", "bun x foo", "npm run -x"} {
-		if Rememberable(cmd) {
+		"date -s 1", "tree -o f", "file -C -m x", "cargo install x", "cargo +nightly build", "yarn add x", "bun x foo", "npm run -x",
+		// round 5: options are an allow-list; paths
+		"make --dir /tmp/x", "make --fi x", "make --makef x", "make --dir=x", "go build --o x", "go env --w GOFLAGS=-toolexec=/tmp/x", "go env -w X=1",
+		"go env", "go run ./cmd/x", "go run x.go", "bun run /tmp/x.ts", "pytest /tmp/test_x.py", "go run /tmp/x.go", "pytest --basetemp=x",
+		"pytest --basetemp x", "tree -ao f", "go test -coverprofile=x ./...", "go test -cpuprofile x", "go test -memprofile=x", "go test -trace x",
+		"go test -outputdir x", "cargo build --target-dir /x", "cargo build --target-dir x", "git branch -f x", "git branch --delete-merged",
+		"git branch --edit-desc", "git branch x", "LANG=../../tmp/x ls", "LANG=x/y ls", "cat /etc/passwd", "cat " + home + "/.ssh/id_ed25519",
+		"ls " + home + "/.ssh", "ls " + home, "cat ../outside/secret", "grep -r x " + home, "go test ../...", "make ../x", "npm test --prefix x",
+		"npm test -- x", "go mod tidy -go=1.21", "git log -p", "git diff --output=x", "git log --exec x", "cargo clippy -- -C linker=x",
+		"cargo build -Z x", "rg --hidden x", "rg --pre=x y", "find . -fls x", "find / -name x", "head -c 5 /etc/shadow"} {
+		if r.Rememberable(cmd, work) {
 			t.Errorf("%q is rememberable", cmd)
 		}
-		if d := r.Check("bash", in("command", cmd), home, []string{cmd}); d.Verdict != Ask {
+		if d := r.Check("bash", in("command", cmd), work, []string{cmd}); d.Verdict != Ask {
 			t.Errorf("remembered %q: %+v", cmd, d)
 		}
-		if c := r.Card("bash", in("command", cmd), home, Decision{Ask, "why"}); slices.Contains(c.Options, "chat") {
+		if c := r.Card("bash", in("command", cmd), work, Decision{Ask, "why"}); slices.Contains(c.Options, "chat") {
 			t.Errorf("%q card offers chat", cmd)
 		}
 	}

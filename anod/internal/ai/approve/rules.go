@@ -66,7 +66,7 @@ func (r Rules) Check(tool string, input map[string]any, folder string, remembere
 		if Hidden(cmd) {
 			return Decision{Ask, "This command builds part of itself as it runs ($(…), eval, decoding, piping into a shell…), so it always asks."}
 		}
-		if !Rememberable(cmd) {
+		if !r.Rememberable(cmd, folder) {
 			return Decision{Ask, "Only common build/test/read commands can be remembered for this chat."}
 		}
 		if slices.Contains(remembered, cmd) {
@@ -142,62 +142,83 @@ var safeEnv = map[string]bool{
 	"RUST_BACKTRACE": true, "DEBUG": true, "TZ": true, "LANG": true, "LC_ALL": true, "NO_COLOR": true, "FORCE_COLOR": true,
 }
 
-// opts says what the forbidden options of one program are: long names (as
-// "--name", matched before any "="; single-dash long names like go's
-// "-exec" too) and short letters (any single-dash cluster holding one).
-type opts struct {
-	long  []string
-	short string
+// spec is what one remembered program (or subcommand) may carry: its
+// allowed options and nothing else. flags are exact option words ("--name="
+// allows "--name=<value>"); valued ones take the next word as their value;
+// short are letters that may be clustered (-la); shapes are extra option
+// patterns (-5, -j4); rest allows anything after "--"; noPos: no positional
+// words; read: a read-only tool (its paths are checked against home and the
+// sensitive list) rather than a runner (relative paths only).
+type spec struct {
+	flags  []string
+	valued []string
+	short  string
+	shapes *regexp.Regexp
+	rest   bool
+	noPos  bool
+	read   bool
+	grepR  bool // grep: -r/-R with no path reads the folder
 }
 
-func (o opts) bad(w string) bool {
-	if !strings.HasPrefix(w, "-") || w == "-" || w == "--" {
-		return false
-	}
-	name, _, _ := strings.Cut(w, "=")
-	for _, l := range o.long {
-		if name == l || (strings.HasSuffix(l, "*") && strings.HasPrefix(name, strings.TrimSuffix(l, "*"))) {
-			return true
-		}
-	}
-	if !strings.HasPrefix(w, "--") && o.short != "" {
-		return strings.ContainsAny(name[1:], o.short)
-	}
-	return false
-}
-
-// readOnly: tools that only read, any arguments but these options.
-var readOnly = map[string]opts{
-	"ls": {}, "cat": {}, "head": {}, "tail": {}, "wc": {}, "pwd": {}, "echo": {}, "which": {}, "stat": {}, "du": {}, "df": {},
-	"diff": {}, "true": {}, "uname": {}, "jq": {}, "grep": {},
-	"file":   {long: []string{"--compile"}, short: "C"},
-	"tree":   {long: []string{"-o"}},
-	"date":   {long: []string{"--set"}, short: "s"},
-	"rg":     {long: []string{"--pre", "--pre-glob", "--search-zip", "--hostname-bin"}, short: "z"},
-	"find":   {long: []string{"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint*", "-fls"}},
-	"pytest": {long: []string{"--rootdir", "--confcutdir", "--override-ini", "--config-file"}, short: "pco"},
-}
+func set(s ...string) []string { return s }
 
 var (
-	gitSubs   = map[string]bool{"status": true, "log": true, "diff": true, "show": true, "branch": true, "blame": true, "shortlog": true, "rev-parse": true, "describe": true, "ls-files": true, "grep": true, "tag": true}
-	gitOpts   = opts{long: []string{"-C", "-c", "--git-dir", "--work-tree", "--exec-path", "--config*", "--paginate", "--ext-diff", "--output", "--open-files-in-pager", "--delete", "--move", "--copy", "--force", "--set-upstream-to", "--edit-description"}, short: "CcpODdMm"}
-	gitEq     = map[string]bool{"--format": true, "--pretty": true, "--since": true, "--until": true, "--author": true, "--grep": true}
-	goSubs    = map[string]bool{"test": true, "build": true, "vet": true, "list": true, "version": true, "env": true, "fmt": true, "mod": true, "run": true}
-	goOpts    = opts{long: []string{"-exec", "--exec", "-toolexec", "--toolexec", "-vettool", "--vettool", "-overlay", "--overlay", "-modfile", "--modfile", "-C", "-o", "-w", "-u"}}
-	goMod     = map[string]bool{"tidy": true, "download": true, "verify": true, "graph": true}
-	cargoSubs = map[string]bool{"build": true, "check": true, "test": true, "clippy": true, "fmt": true, "doc": true, "tree": true, "run": true, "bench": true}
-	cargoOpts = opts{long: []string{"--manifest-path", "--config", "-Z", "-C"}, short: "ZC"}
-	jsOpts    = opts{long: []string{"--prefix", "-C", "--dir", "--cwd", "--config", "--script-shell", "--node-options", "--preload", "--require", "--userconfig", "--globalconfig"}, short: "Cr"}
-	makeOpts  = opts{long: []string{"--file", "--makefile", "--directory", "--eval", "--include-dir", "--environment-overrides"}, short: "CfeIE"}
+	digits   = regexp.MustCompile(`^-[0-9]+$`)
+	readSpec = map[string]spec{
+		"ls":    {short: "lah1RtS", read: true},
+		"cat":   {short: "nbA", read: true},
+		"head":  {valued: set("-n", "-c"), shapes: digits, read: true},
+		"tail":  {valued: set("-n", "-c"), shapes: digits, read: true},
+		"wc":    {short: "lwcm", read: true},
+		"stat":  {read: true},
+		"file":  {short: "bi", read: true},
+		"du":    {short: "shac", valued: set("-d"), read: true},
+		"df":    {short: "hT", read: true},
+		"diff":  {short: "urqN", read: true},
+		"jq":    {short: "rcSMesn", read: true},
+		"echo":  {short: "n", read: true},
+		"pwd":   {read: true, noPos: true},
+		"true":  {read: true},
+		"uname": {short: "armsn", read: true, noPos: true},
+		"which": {read: true},
+		"date":  {read: true},
+		"tree":  {short: "adf", valued: set("-L", "-I"), read: true},
+		"rg":    {short: "inlcwvF", valued: set("-e", "-g", "--glob", "-t", "--type", "-A", "-B", "-C"), flags: set("--glob=", "--type="), shapes: regexp.MustCompile(`^-[ABC][0-9]+$`), read: true},
+		"grep":  {short: "inlcwvFrR", valued: set("-e", "-A", "-B", "-C"), shapes: regexp.MustCompile(`^-[ABC][0-9]+$`), read: true, grepR: true},
+		"find":  {flags: set("-print"), valued: set("-name", "-iname", "-type", "-path", "-maxdepth", "-mindepth", "-newer", "-size"), read: true},
+	}
+	gitSpec = map[string]spec{
+		"status":    {flags: set("--short", "--branch", "--porcelain"), short: "sb", noPos: true},
+		"log":       {flags: set("--oneline", "--stat", "--graph", "--decorate", "--all", "--format=", "--pretty=", "--since=", "--until=", "--author=", "--grep="), valued: set("-n"), shapes: regexp.MustCompile(`^-(n?[0-9]+)$`), rest: true},
+		"diff":      {flags: set("--stat", "--name-only", "--name-status", "--cached", "--staged", "--word-diff"), shapes: regexp.MustCompile(`^-U[0-9]*$`), rest: true},
+		"show":      {flags: set("--stat", "--name-only", "--name-status", "--word-diff"), shapes: regexp.MustCompile(`^-U[0-9]*$`), rest: true},
+		"branch":    {flags: set("--list", "--show-current", "-vv"), short: "arv", noPos: true},
+		"blame":     {short: "ws", rest: true},
+		"shortlog":  {flags: set("--summary", "--numbered"), short: "sne"},
+		"rev-parse": {flags: set("--short", "--abbrev-ref", "--show-toplevel", "--verify", "--is-inside-work-tree")},
+		"describe":  {flags: set("--tags", "--always", "--dirty")},
+		"ls-files":  {flags: set("--others", "--modified", "--cached", "--exclude-standard"), short: "moc", rest: true},
+		"grep":      {short: "inlwvFc", valued: set("-e"), rest: true},
+	}
+	goTest  = spec{flags: set("-v", "-race", "-short", "-cover", "-benchmem", "-json", "-failfast", "-run=", "-count=", "-timeout=", "-bench=", "-p=", "-cpu=", "-tags="), valued: set("-run", "-count", "-timeout", "-bench", "-p", "-cpu", "-tags")}
+	goBuild = spec{flags: set("-v", "-race", "-trimpath", "-tags="), valued: set("-tags")}
+	cargo   = spec{flags: set("--release", "--all-targets", "--workspace", "--all-features", "--no-default-features", "--lib", "--bins", "--tests", "--locked", "--offline", "--package=", "--features="),
+		valued: set("-p", "--package", "--features", "-j"), short: "qv", shapes: regexp.MustCompile(`^-j[0-9]+$`)}
+	makeSpec = spec{flags: set("--keep-going", "--silent", "--jobs="), short: "kns", shapes: regexp.MustCompile(`^-j[0-9]*$`), valued: set("--jobs")}
+	jsSpec   = spec{flags: set("--silent"), short: "s"}
+	pytest   = spec{flags: set("--lf", "--ff", "--tb="), short: "qvxs", valued: set("-k", "-m", "-n"), shapes: regexp.MustCompile(`^-n([0-9]+|auto)$`)}
+	envValue = regexp.MustCompile(`^[A-Za-z0-9_.@-]+$`)
 )
 
-// Rememberable: "allow for this chat" may be offered for this command. An
-// allow-list: plain words only (no $, quotes, \, pipes, ;, &, redirects, (),
-// {}, globs, newlines), harmless VAR=x prefixes only, a bare program name,
-// nothing privileged, and (program, subcommand) one of the common read, build
-// and test commands below with none of its forbidden options. Anything else
-// can still be allowed once.
-func Rememberable(cmd string) bool {
+// Rememberable: "allow for this chat" may be offered for this command (run
+// in folder). An allow-list throughout: plain words only (no $, quotes, \,
+// pipes, ;, &, redirects, (), {}, globs, newlines); harmless VAR=x prefixes
+// only; a bare program name; nothing privileged; (program, subcommand) one of
+// the common read, build and test commands below, each with only its own
+// options; runner arguments relative and inside (no leading / or ~, no ..);
+// read-only tools' paths inside home or the folder and not sensitive.
+// Anything else can still be allowed once.
+func (r Rules) Rememberable(cmd, folder string) bool {
 	if strings.TrimSpace(cmd) == "" || !plain.MatchString(cmd) || Privileged(cmd) || Hidden(cmd) {
 		return false
 	}
@@ -207,7 +228,8 @@ func Rememberable(cmd string) bool {
 	}
 	i := 0
 	for ; i < len(words) && strings.Contains(words[i], "=") && !strings.HasPrefix(words[i], "-"); i++ {
-		if name, _, _ := strings.Cut(words[i], "="); !safeEnv[name] {
+		name, val, _ := strings.Cut(words[i], "=")
+		if !safeEnv[name] || !envValue.MatchString(val) || strings.Contains(val, "..") {
 			return false // LD_PRELOAD, PATH, GIT_*, PAGER… change what runs
 		}
 	}
@@ -215,43 +237,113 @@ func Rememberable(cmd string) bool {
 		return false // a path (/tmp/x, ./x.sh) isn't the program the name says
 	}
 	prog, args := words[i], words[i+1:]
-	none := func(o opts, from []string) bool { return !slices.ContainsFunc(from, o.bad) }
-	sub := ""
-	if len(args) > 0 {
-		sub = args[0]
-	}
 	if (prog == "python" || prog == "python3") && len(args) >= 2 && args[0] == "-m" && args[1] == "pytest" {
 		prog, args = "pytest", args[2:]
 	}
-	if o, ok := readOnly[prog]; ok {
-		return none(o, args)
+	if s, ok := readSpec[prog]; ok {
+		return r.fits(s, args, folder, prog == "grep" || prog == "rg")
+	}
+	sub, rest := "", []string(nil)
+	if len(args) > 0 {
+		sub, rest = args[0], args[1:]
 	}
 	switch prog {
 	case "git":
-		if !gitSubs[sub] || !none(gitOpts, args) {
-			return false
+		if sub == "tag" {
+			return len(rest) == 0 || (len(rest) <= 2 && (rest[0] == "-l" || rest[0] == "--list") && r.fits(spec{}, rest[1:], folder, false))
 		}
-		if sub == "tag" && !(len(args) == 1 || (len(args) >= 2 && (args[1] == "-l" || args[1] == "--list"))) {
-			return false
-		}
-		return !slices.ContainsFunc(args, func(w string) bool {
-			name, _, eq := strings.Cut(w, "=")
-			return eq && strings.HasPrefix(w, "--") && !gitEq[name]
-		})
+		s, ok := gitSpec[sub]
+		return ok && r.fits(s, rest, folder, false)
 	case "go":
-		if !goSubs[sub] || !none(goOpts, args) || slices.ContainsFunc(args, func(w string) bool { return strings.Contains(w, "@") }) {
-			return false
+		switch sub {
+		case "test":
+			return r.fits(goTest, rest, folder, false)
+		case "build", "vet", "list":
+			return r.fits(goBuild, rest, folder, false)
+		case "mod":
+			return len(rest) == 1 && slices.Contains([]string{"tidy", "verify", "download", "graph"}, rest[0])
 		}
-		return sub != "mod" || (len(args) == 2 && goMod[args[1]])
 	case "cargo":
-		return cargoSubs[sub] && none(cargoOpts, args)
+		switch sub {
+		case "test", "bench", "run": // after --: the test binary's (or the project's program's) own arguments
+			s := cargo
+			s.rest = true
+			return r.fits(s, rest, folder, false)
+		case "build", "check", "clippy", "fmt", "doc", "tree":
+			return r.fits(cargo, rest, folder, false)
+		}
 	case "npm", "pnpm", "yarn", "bun":
-		ok := sub == "test" || sub == "lint" || ((sub == "run" || sub == "run-script") && len(args) >= 2 && !strings.HasPrefix(args[1], "-"))
-		return ok && none(jsOpts, args) && !slices.ContainsFunc(args, func(w string) bool { return w == "exec" || w == "x" || w == "dlx" })
+		switch {
+		case sub == "test" || sub == "lint":
+			return r.fits(jsSpec, rest, folder, false)
+		case (sub == "run" || sub == "run-script") && len(rest) > 0 && !strings.HasPrefix(rest[0], "-"):
+			return r.fits(jsSpec, rest, folder, false)
+		}
 	case "make":
-		return none(makeOpts, args) && !slices.ContainsFunc(args, func(w string) bool { return strings.Contains(w, "=") })
+		return !slices.ContainsFunc(args, func(w string) bool { return strings.Contains(w, "=") && !strings.HasPrefix(w, "--jobs=") }) &&
+			r.fits(makeSpec, args, folder, false)
+	case "pytest":
+		return r.fits(pytest, args, folder, false)
 	}
 	return false
+}
+
+// fits: every word of args is one of s's options (with its value) or a
+// positional word, and every value and positional is a safe path for s.
+func (r Rules) fits(s spec, args []string, folder string, contents bool) bool {
+	var pos []string
+	for j := 0; j < len(args); j++ {
+		w := args[j]
+		if w == "--" && s.rest {
+			pos = append(pos, args[j+1:]...)
+			break
+		}
+		if !strings.HasPrefix(w, "-") || w == "-" {
+			if s.noPos {
+				return false
+			}
+			pos = append(pos, w)
+			continue
+		}
+		switch {
+		case slices.Contains(s.valued, w):
+			if j+1 >= len(args) {
+				return false
+			}
+			j++
+			pos = append(pos, args[j])
+		case slices.Contains(s.flags, w):
+		case slices.ContainsFunc(s.flags, func(f string) bool { return strings.HasSuffix(f, "=") && strings.HasPrefix(w, f) }):
+			_, v, _ := strings.Cut(w, "=")
+			pos = append(pos, v)
+		case s.shapes != nil && s.shapes.MatchString(w):
+		case s.short != "" && !strings.HasPrefix(w, "--") && strings.Trim(w[1:], s.short) == "":
+		default:
+			return false // any other option (abbreviations, --x spellings included)
+		}
+	}
+	if s.grepR && len(pos) == 0 && slices.ContainsFunc(args, func(w string) bool {
+		return !strings.HasPrefix(w, "--") && strings.HasPrefix(w, "-") && strings.ContainsAny(w, "rR")
+	}) {
+		pos = append(pos, ".")
+	}
+	for _, p := range pos {
+		if p == "" || slices.Contains(strings.Split(p, "/"), "..") {
+			return false
+		}
+		if !s.read {
+			if strings.HasPrefix(p, "/") {
+				return false // runners take the project's own (relative) paths only
+			}
+			continue
+		}
+		real, err := ResolveNew(p, folder, r.Home)
+		given, err2 := abs(p, folder, r.Home)
+		if err != nil || err2 != nil || !r.within(real, folder) || r.sensitive([]string{real, filepath.Clean(given)}, true, contents) != "" {
+			return false
+		}
+	}
+	return true
 }
 
 var unicodeSpaces = regexp.MustCompile("[  -   　]")

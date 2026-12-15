@@ -39,7 +39,7 @@ func (r Rules) Card(tool string, input map[string]any, folder string, d Decision
 	case tool == "bash":
 		if c, ok := str("command"); ok {
 			det["kind"], det["command"], det["cwd"] = "command", c, folder
-			if !Rememberable(c) {
+			if !r.Rememberable(c, folder) {
 				det["note"] = d.Reason
 			}
 			shown = true
@@ -98,7 +98,7 @@ func (r Rules) Card(tool string, input map[string]any, folder string, d Decision
 			"note": "It sent nothing AnoShell can show, so it can only be denied."}}
 	}
 	opts := []string{"once", "deny"}
-	if c, _ := det["command"].(string); det["kind"] == "command" && Rememberable(c) {
+	if c, _ := det["command"].(string); det["kind"] == "command" && r.Rememberable(c, folder) {
 		opts = []string{"once", "chat", "deny"}
 	}
 	return Card{Options: opts, Detail: det}
@@ -262,7 +262,7 @@ func (p *Approvals) Answer(chatID, approvalID, ans, note string) error {
 		return fmt.Errorf("%q isn't offered for this approval", ans)
 	}
 	delete(p.waits, approvalID)
-	if ans == "chat" && w.tool == "bash" && Rememberable(w.command) {
+	if ans == "chat" && w.tool == "bash" { // offered only when Rememberable (Card)
 		if p.remembered == nil {
 			p.remembered = map[string][]string{}
 		}
