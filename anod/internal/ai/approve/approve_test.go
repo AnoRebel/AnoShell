@@ -154,9 +154,10 @@ func TestRules(t *testing.T) {
 		}
 	}
 	// "for this chat" is an allow-list: plain words, no interpreter or launcher
-	for _, cmd := range []string{"ls -la", "make test", "grep -r shell .", "ssh-add -l", "npm test", "go test ./...", "make -j4",
-		"cargo build --release", "CI=1 make check", "git status", "find . -name x.go", "go run ./cmd/x", "cargo run",
-		"RUST_LOG=debug cargo test", "uv run pytest", "tar -xzf a.tgz", "ssh-keygen -l -f k.pub"} {
+	for _, cmd := range []string{"npm test", "npm run build", "go test ./...", "go build ./...", "make -j4", "make check", "CI=1 make check",
+		"cargo build --release", "cargo test", "git status", "git log --oneline -5", "git diff HEAD~1", "find . -name x.go", "ls -la", "rg TODO",
+		"pytest -q", "make test", "grep -r shell .", "go run ./cmd/x", "cargo run", "RUST_LOG=debug cargo test", "python -m pytest -x",
+		"git log --format=%h --since=2.weeks", "git tag", "git tag -l", "go mod tidy", "bun run dev", "yarn lint", "echo hi", "jq . f.json"} {
 		if !Rememberable(cmd) {
 			t.Errorf("%q isn't rememberable", cmd)
 		}
@@ -170,8 +171,8 @@ func TestRules(t *testing.T) {
 		`perl -e 'system(reverse "di odus")'`, `python -c "import os;os.system(chr(115)+'udo id')"`, "echo odus | rev | xargs -I% % id",
 		"X=s; ${X}udo id", "printf -v c 'sud%s' o; $c id", "echo $HOME", "git log --oneline | head", "printf 'hi'", "timeout 5 make",
 		"nice make", "watch ls", "nohup x", "/bin/bash x", "X=1 bash x", "sed -n 1p f", "git -c core.pager=sh log", "ls > f", "ls *",
-		"cd ~ && ls", "ls\nrm x", "X=1", "eval x", "exec ls",
-		// round 3: env prefixes, paths, package runners, exec options, programs that run commands
+		"cd ~ && ls", "ls\nrm x", "X=1", "eval x", "exec ls", "ssh-add -l", "uv run pytest", "tar -xzf a.tgz", "ssh-keygen -l -f k.pub",
+		// round 3
 		"LD_PRELOAD=/tmp/x.so ls", "PATH=/tmp make", "GIT_SSH_COMMAND=x git fetch", "PAGER=sh git log", "EDITOR=x git commit",
 		"GOFLAGS=-toolexec=x go test", "NODE_OPTIONS=--require=x npm test", "RUSTFLAGS=x cargo build", "CC=x make", "PYTHONPATH=x pytest",
 		"/tmp/x", "./x.sh", "../bin/sh", "FOO=1 ./a", "CI=1 ./a", "bin/tool",
@@ -180,7 +181,20 @@ func TestRules(t *testing.T) {
 		"git log --output=f", "git --exec-path=/tmp status", "ssh -o ProxyCommand=x host", "ssh -oProxyCommand=x h", "ssh -o x h",
 		"rsync -e x a b", "rsync --rsh=x a b", "scp -S x a b", "tar --to-command=x -xf a", "tar --checkpoint-action=exec=x -cf a b",
 		"tar --use-compress-program=x -xf a", "tar -I x -xf a", "tar -Ix -xf a", "x --exec=y", "x -command y", "sftp -o x h",
-		"docker run x", "podman run x", "kubectl exec x", "vi f", "view f", "ex f", "ed f", "less f", "more f", "man ls", "nano f", "emacs f"} {
+		"docker run x", "podman run x", "kubectl exec x", "vi f", "view f", "ex f", "ed f", "less f", "more f", "man ls", "nano f", "emacs f",
+		// round 4
+		"npm -y exec foo", "pnpm -C x dlx foo", "rsync -avze x a b", "scp -Sx a b", "tar -xIf x a", "git -C /tmp/x status",
+		"git --git-dir=/tmp/x status", "git --work-tree=/tmp status", "make -C /tmp/x", "make -f /tmp/x", "make -Cx", "make --file=x",
+		"make SHELL=x", "make MAKEFLAGS=x", "make X=Y", "make -e", "make --eval=x", "cargo --manifest-path /tmp/x build",
+		"cargo build --manifest-path=/tmp/x", "cargo -Z x build", "cargo build --config x", "cargo -C /tmp build", "go test -exec x ./...",
+		"go test -exec=x", "go build -toolexec x", "go vet -vettool=x", "go build -overlay x", "go build -modfile x", "go build -C /tmp",
+		"go build -o /tmp/x", "go env -w X=1", "go install x@latest", "go run x@latest", "go mod edit -replace x", "go generate",
+		"pytest -p x", "pytest -c x", "pytest -o x=y", "pytest --rootdir=/tmp", "python -m pytest -p x", "xdg-open f", "at now", "tmux",
+		"nix run x", "git rebase -x id", "rg --pre x y", "rg --pre=x y", "rg -z y", "npm install foo", "npm i foo", "npm run", "npm --prefix /tmp test",
+		"npm test --script-shell=x", "bun test --preload x", "bun -r x test", "git branch -D x", "git branch -d x", "git branch -m x",
+		"git branch --delete x", "git tag v1", "git tag -d v1", "git commit -m x", "git push", "git checkout x", "git grep -O x",
+		"git log --ext-diff", "git show --output=x", "cat ~/.ssh/id", "find . -delete", "find . -fprint f", "find . -execdir x",
+		"date -s 1", "tree -o f", "file -C -m x", "cargo install x", "cargo +nightly build", "yarn add x", "bun x foo", "npm run -x"} {
 		if Rememberable(cmd) {
 			t.Errorf("%q is rememberable", cmd)
 		}

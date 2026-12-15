@@ -67,7 +67,7 @@ func (r Rules) Check(tool string, input map[string]any, folder string, remembere
 			return Decision{Ask, "This command builds part of itself as it runs ($(…), eval, decoding, piping into a shell…), so it always asks."}
 		}
 		if !Rememberable(cmd) {
-			return Decision{Ask, "This command uses shell features (quotes, $, pipes, redirects…) or starts another interpreter, so it asks every time and can't be allowed for the whole chat."}
+			return Decision{Ask, "Only common build/test/read commands can be remembered for this chat."}
 		}
 		if slices.Contains(remembered, cmd) {
 			return Decision{Allow, "Allowed for this chat."}
@@ -133,24 +133,7 @@ func Hidden(cmd string) bool {
 // plain: a command of plain words only: no $, quotes, backslashes, pipes,
 // ;, &, redirects, (), {}, globs or newlines; nothing the shell would turn
 // into something else.
-var plain = regexp.MustCompile(`^[A-Za-z0-9_./=:,@%+ -]+$`)
-
-// launchers run whatever their arguments say: never remembered, whatever follows.
-var launchers = map[string]bool{
-	"sh": true, "bash": true, "zsh": true, "fish": true, "dash": true, "ksh": true, "csh": true, "tcsh": true, "busybox": true,
-	"env": true, "xargs": true, "parallel": true, "eval": true, "exec": true, "command": true, "builtin": true, "source": true, ".": true,
-	"nohup": true, "setsid": true, "timeout": true, "nice": true, "ionice": true, "watch": true, "stdbuf": true, "flock": true,
-	"strace": true, "ltrace": true, "script": true, "chroot": true, "unshare": true, "nsenter": true, "systemd-run": true,
-	"python": true, "perl": true, "ruby": true, "node": true, "deno": true, "bun": true, "php": true, "lua": true, "tclsh": true,
-	"awk": true, "gawk": true, "mawk": true, "nawk": true, "sed": true,
-	"vi": true, "vim": true, "nvim": true, "view": true, "ex": true, "ed": true, "emacs": true, "nano": true,
-	"less": true, "more": true, "man": true,
-	"npx": true, "bunx": true, "uvx": true, "pnpx": true,
-	"docker": true, "podman": true, "kubectl": true,
-	"sudo": true, "doas": true, "pkexec": true, "su": true, "run0": true, "sudoedit": true,
-}
-
-var interp = regexp.MustCompile(`^(python|pypy|perl|ruby|node|php|lua)[0-9.]*$`)
+var plain = regexp.MustCompile(`^[A-Za-z0-9_./=:,@%+~ -]+$`) // ~ only inside a word (HEAD~1); a leading ~ is refused below
 
 // safeEnv: the only VAR=x prefixes a remembered command may have (none of
 // them changes which program runs or loads code into it).
@@ -159,60 +142,116 @@ var safeEnv = map[string]bool{
 	"RUST_BACKTRACE": true, "DEBUG": true, "TZ": true, "LANG": true, "LC_ALL": true, "NO_COLOR": true, "FORCE_COLOR": true,
 }
 
-// fetchRun: subcommands that fetch a package and run it.
-var fetchRun = map[string]bool{
-	"npm exec": true, "npm x": true, "pnpm dlx": true, "pnpm exec": true, "yarn dlx": true, "yarn exec": true,
-	"pipx run": true, "uv tool": true, "bun x": true,
+// opts says what the forbidden options of one program are: long names (as
+// "--name", matched before any "="; single-dash long names like go's
+// "-exec" too) and short letters (any single-dash cluster holding one).
+type opts struct {
+	long  []string
+	short string
 }
 
-// execOpt: options that make a program run another command.
-var execOpt = regexp.MustCompile(`exec=|-command|--upload-pack|--receive-pack|--ext-diff|--output|ProxyCommand|LocalCommand|--rsh|--to-command|--checkpoint-action|--use-compress-program|--config|--exec-path|--paginate|--pager|--editor`)
+func (o opts) bad(w string) bool {
+	if !strings.HasPrefix(w, "-") || w == "-" || w == "--" {
+		return false
+	}
+	name, _, _ := strings.Cut(w, "=")
+	for _, l := range o.long {
+		if name == l || (strings.HasSuffix(l, "*") && strings.HasPrefix(name, strings.TrimSuffix(l, "*"))) {
+			return true
+		}
+	}
+	if !strings.HasPrefix(w, "--") && o.short != "" {
+		return strings.ContainsAny(name[1:], o.short)
+	}
+	return false
+}
+
+// readOnly: tools that only read, any arguments but these options.
+var readOnly = map[string]opts{
+	"ls": {}, "cat": {}, "head": {}, "tail": {}, "wc": {}, "pwd": {}, "echo": {}, "which": {}, "stat": {}, "du": {}, "df": {},
+	"diff": {}, "true": {}, "uname": {}, "jq": {}, "grep": {},
+	"file":   {long: []string{"--compile"}, short: "C"},
+	"tree":   {long: []string{"-o"}},
+	"date":   {long: []string{"--set"}, short: "s"},
+	"rg":     {long: []string{"--pre", "--pre-glob", "--search-zip", "--hostname-bin"}, short: "z"},
+	"find":   {long: []string{"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint*", "-fls"}},
+	"pytest": {long: []string{"--rootdir", "--confcutdir", "--override-ini", "--config-file"}, short: "pco"},
+}
+
+var (
+	gitSubs   = map[string]bool{"status": true, "log": true, "diff": true, "show": true, "branch": true, "blame": true, "shortlog": true, "rev-parse": true, "describe": true, "ls-files": true, "grep": true, "tag": true}
+	gitOpts   = opts{long: []string{"-C", "-c", "--git-dir", "--work-tree", "--exec-path", "--config*", "--paginate", "--ext-diff", "--output", "--open-files-in-pager", "--delete", "--move", "--copy", "--force", "--set-upstream-to", "--edit-description"}, short: "CcpODdMm"}
+	gitEq     = map[string]bool{"--format": true, "--pretty": true, "--since": true, "--until": true, "--author": true, "--grep": true}
+	goSubs    = map[string]bool{"test": true, "build": true, "vet": true, "list": true, "version": true, "env": true, "fmt": true, "mod": true, "run": true}
+	goOpts    = opts{long: []string{"-exec", "--exec", "-toolexec", "--toolexec", "-vettool", "--vettool", "-overlay", "--overlay", "-modfile", "--modfile", "-C", "-o", "-w", "-u"}}
+	goMod     = map[string]bool{"tidy": true, "download": true, "verify": true, "graph": true}
+	cargoSubs = map[string]bool{"build": true, "check": true, "test": true, "clippy": true, "fmt": true, "doc": true, "tree": true, "run": true, "bench": true}
+	cargoOpts = opts{long: []string{"--manifest-path", "--config", "-Z", "-C"}, short: "ZC"}
+	jsOpts    = opts{long: []string{"--prefix", "-C", "--dir", "--cwd", "--config", "--script-shell", "--node-options", "--preload", "--require", "--userconfig", "--globalconfig"}, short: "Cr"}
+	makeOpts  = opts{long: []string{"--file", "--makefile", "--directory", "--eval", "--include-dir", "--environment-overrides"}, short: "CfeIE"}
+)
 
 // Rememberable: "allow for this chat" may be offered for this command. An
-// allow-list: plain words only, its program (after any VAR=x) not a shell,
-// interpreter or launcher, no find -exec/-ok/-delete, no git -c, nothing
-// privileged or self-building.
+// allow-list: plain words only (no $, quotes, \, pipes, ;, &, redirects, (),
+// {}, globs, newlines), harmless VAR=x prefixes only, a bare program name,
+// nothing privileged, and (program, subcommand) one of the common read, build
+// and test commands below with none of its forbidden options. Anything else
+// can still be allowed once.
 func Rememberable(cmd string) bool {
 	if strings.TrimSpace(cmd) == "" || !plain.MatchString(cmd) || Privileged(cmd) || Hidden(cmd) {
 		return false
 	}
 	words := strings.Fields(cmd)
+	if slices.ContainsFunc(words, func(w string) bool { return strings.HasPrefix(w, "~") || strings.Contains(w, "=~") }) {
+		return false // ~ that the shell would expand
+	}
 	i := 0
 	for ; i < len(words) && strings.Contains(words[i], "=") && !strings.HasPrefix(words[i], "-"); i++ {
 		if name, _, _ := strings.Cut(words[i], "="); !safeEnv[name] {
 			return false // LD_PRELOAD, PATH, GIT_*, PAGER… change what runs
 		}
 	}
-	if i == len(words) {
-		return false
-	}
-	prog := words[i]
-	if strings.Contains(prog, "/") || launchers[prog] || interp.MatchString(prog) {
+	if i == len(words) || strings.Contains(words[i], "/") {
 		return false // a path (/tmp/x, ./x.sh) isn't the program the name says
 	}
-	args := words[i+1:]
-	if len(args) > 0 && (fetchRun[prog+" "+args[0]]) {
-		return false
+	prog, args := words[i], words[i+1:]
+	none := func(o opts, from []string) bool { return !slices.ContainsFunc(from, o.bad) }
+	sub := ""
+	if len(args) > 0 {
+		sub = args[0]
 	}
-	for _, w := range args {
-		switch {
-		case execOpt.MatchString(w):
-			return false
-		case prog == "find" && (strings.HasPrefix(w, "-exec") || strings.HasPrefix(w, "-ok") || w == "-delete" || strings.HasPrefix(w, "-fprint")):
-			return false
-		case prog == "git" && (w == "-c" || w == "-p"):
-			return false
-		case prog == "tar" && (w == "-I" || strings.HasPrefix(w, "-I")):
-			return false
-		case prog == "rsync" && w == "-e":
-			return false
-		case prog == "scp" && w == "-S":
-			return false
-		case (prog == "ssh" || prog == "scp" || prog == "sftp") && w == "-o":
+	if (prog == "python" || prog == "python3") && len(args) >= 2 && args[0] == "-m" && args[1] == "pytest" {
+		prog, args = "pytest", args[2:]
+	}
+	if o, ok := readOnly[prog]; ok {
+		return none(o, args)
+	}
+	switch prog {
+	case "git":
+		if !gitSubs[sub] || !none(gitOpts, args) {
 			return false
 		}
+		if sub == "tag" && !(len(args) == 1 || (len(args) >= 2 && (args[1] == "-l" || args[1] == "--list"))) {
+			return false
+		}
+		return !slices.ContainsFunc(args, func(w string) bool {
+			name, _, eq := strings.Cut(w, "=")
+			return eq && strings.HasPrefix(w, "--") && !gitEq[name]
+		})
+	case "go":
+		if !goSubs[sub] || !none(goOpts, args) || slices.ContainsFunc(args, func(w string) bool { return strings.Contains(w, "@") }) {
+			return false
+		}
+		return sub != "mod" || (len(args) == 2 && goMod[args[1]])
+	case "cargo":
+		return cargoSubs[sub] && none(cargoOpts, args)
+	case "npm", "pnpm", "yarn", "bun":
+		ok := sub == "test" || sub == "lint" || ((sub == "run" || sub == "run-script") && len(args) >= 2 && !strings.HasPrefix(args[1], "-"))
+		return ok && none(jsOpts, args) && !slices.ContainsFunc(args, func(w string) bool { return w == "exec" || w == "x" || w == "dlx" })
+	case "make":
+		return none(makeOpts, args) && !slices.ContainsFunc(args, func(w string) bool { return strings.Contains(w, "=") })
 	}
-	return true
+	return false
 }
 
 var unicodeSpaces = regexp.MustCompile("[  -   　]")
