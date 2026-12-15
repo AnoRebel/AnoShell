@@ -24,6 +24,8 @@ type proc struct {
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
 	wmu     sync.Mutex // one record at a time on stdin
+	sigMu   sync.Mutex // signal vs reap
+	reaped  bool       // waited for (or about to be): its pid is no longer ours
 	mu      sync.Mutex
 	pending map[string]func(response)
 	n       int
@@ -79,6 +81,9 @@ func spawn(ctx context.Context, bin string, args []string, dir string,
 			}
 		}
 		p.signal(syscall.SIGKILL) // stdout gone (or a runaway line): nothing more to read
+		p.sigMu.Lock()            // no signal from here on: the pid may be reused once reaped
+		p.reaped = true
+		p.sigMu.Unlock()
 		p.err = cmd.Wait()
 		p.mu.Lock()
 		pend := p.pending
@@ -197,7 +202,9 @@ func (p *proc) callWait(cmd map[string]any, d time.Duration) (response, error) {
 }
 
 func (p *proc) signal(sig syscall.Signal) {
-	if p.cmd.Process != nil {
+	p.sigMu.Lock()
+	defer p.sigMu.Unlock()
+	if p.cmd.Process != nil && !p.reaped {
 		syscall.Kill(-p.cmd.Process.Pid, sig) // the group: pi and anything it started
 	}
 }
@@ -205,6 +212,11 @@ func (p *proc) signal(sig syscall.Signal) {
 // kill ends pi: stdin closed (pi's orderly shutdown) and SIGTERM to its group,
 // SIGKILL after 3 s; returns once it has been waited for.
 func (p *proc) kill() {
+	select {
+	case <-p.done:
+		return
+	default:
+	}
 	p.mu.Lock()
 	p.killed = true
 	p.mu.Unlock()

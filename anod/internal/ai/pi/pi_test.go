@@ -157,7 +157,7 @@ func TestChatSpawnsNoToolsStreamsAndStats(t *testing.T) {
 		t.Fatalf("starts %+v", starts)
 	}
 	argv := strings.Join(starts[0].Argv, " ")
-	if !strings.HasPrefix(argv, "--mode rpc --no-tools --session-dir "+r.e.SessionDir+" --session-id c1") ||
+	if !strings.HasPrefix(argv, "--mode rpc --no-tools --no-extensions --no-skills --no-context-files --session-dir "+r.e.SessionDir+" --session-id c1") ||
 		!strings.HasSuffix(argv, "--model opencode-go/glm-5.3-flash") || starts[0].Cwd != folder {
 		t.Fatalf("argv %q cwd %q", argv, starts[0].Cwd)
 	}
@@ -322,7 +322,7 @@ func TestModelsListedCachedAndPicked(t *testing.T) {
 	if strings.Join(only, ",") != "openai/chat-latest,openai/gpt-4.1" {
 		t.Errorf("filtered %v", only)
 	}
-	if starts, _ := r.readLog(); len(starts) != 1 || strings.Join(starts[0].Argv, " ") != "--no-tools --list-models" {
+	if starts, _ := r.readLog(); len(starts) != 1 || strings.Join(starts[0].Argv, " ") != "--no-tools --no-extensions --no-skills --no-context-files --list-models" {
 		t.Fatalf("not cached: %+v", starts)
 	}
 	r.e.Models(context.Background(), "", true)
@@ -337,6 +337,21 @@ func TestModelsListedCachedAndPicked(t *testing.T) {
 	}
 	if m, note := r.e.PickModel(context.Background(), ""); m != "" || note != "" {
 		t.Errorf("empty %q %q", m, note)
+	}
+	// ai.piChatExtensions on: listed again with extensions (their models), and
+	// chats start without the plain flags.
+	r.e.ChatExtensions = func() bool { return true }
+	r.e.Models(context.Background(), "", false)
+	starts, _ := r.readLog()
+	if len(starts) != 3 || strings.Join(starts[2].Argv, " ") != "--no-tools --list-models" {
+		t.Fatalf("extensions: %+v", starts)
+	}
+	r.start(t, "c1", "", "")
+	r.e.Send(context.Background(), "c1", "hi")
+	r.waitEnd(t, 1)
+	starts, _ = r.readLog()
+	if a := strings.Join(starts[3].Argv, " "); strings.Contains(a, "--no-extensions") || !strings.HasPrefix(a, "--mode rpc --no-tools --session-dir") {
+		t.Fatalf("chat argv with extensions %q", a)
 	}
 }
 
@@ -373,6 +388,20 @@ func TestForkSessionsAndMove(t *testing.T) {
 	if fh, _ := r.e.History(nc.ID); len(fh) != 2 {
 		t.Fatalf("fork history %+v", fh)
 	}
+	// From the second question: forked before it; it is kept (not its reply) and
+	// goes ahead of the fork's first prompt.
+	nc3, err := r.e.Branch("c1", h[:3])
+	if err != nil || len(nc3.Messages) != 3 || nc3.Messages[2].Content != "second question" {
+		t.Fatalf("user fork %+v %v", nc3, err)
+	}
+	r.start(t, nc3.ID, "", f1)
+	r.e.Send(context.Background(), nc3.ID, "and more")
+	r.waitEnd(t, 3)
+	if fh, _ := r.e.History(nc3.ID); len(fh) != 4 || fh[2].Content != "second question\n\nand more" {
+		t.Fatalf("user fork history %+v", fh)
+	}
+	r.e.Close(nc3.ID)
+	os.Remove(r.e.sessionsOf(nc3.ID)[0].Path)
 	ss, _ := r.e.Sessions()
 	var got []string
 	for _, s := range ss {
@@ -389,7 +418,7 @@ func TestForkSessionsAndMove(t *testing.T) {
 	r.e.Close("c1")
 	r.start(t, "c1", "", f2)
 	r.e.Send(context.Background(), "c1", "from the new folder")
-	r.waitEnd(t, 3)
+	r.waitEnd(t, 4)
 	starts, _ := r.readLog()
 	last := starts[len(starts)-1]
 	if last.Cwd != f2 || !slices.Contains(last.Argv, "--fork") || !slices.Contains(last.Argv, "c1") {
@@ -406,7 +435,7 @@ func TestForkSessionsAndMove(t *testing.T) {
 	r.e.Close("c1")
 	r.start(t, "c1", "", f1)
 	r.e.Send(context.Background(), "c1", "home again")
-	if s := r.waitEnd(t, 4); s != ai.StateIdle || len(r.of(ai.KindError)) != 0 {
+	if s := r.waitEnd(t, 5); s != ai.StateIdle || len(r.of(ai.KindError)) != 0 {
 		t.Fatalf("back: %q %+v", s, r.of(ai.KindError))
 	}
 	if h, _ := r.e.History("c1"); len(h) != 8 {
@@ -414,25 +443,70 @@ func TestForkSessionsAndMove(t *testing.T) {
 	}
 }
 
-func TestIdleTimeoutStopsPi(t *testing.T) {
+func TestHiddenPanelStopsPi(t *testing.T) {
 	r := newRig(t)
-	r.e.IdleTimeout = 150 * time.Millisecond
+	shown := true
+	var mu sync.Mutex
+	r.e.Shown = func() bool { mu.Lock(); defer mu.Unlock(); return shown }
 	r.start(t, "c1", "", "")
 	r.e.Send(context.Background(), "c1", "hi")
 	r.waitEnd(t, 1)
 	starts, _ := r.readLog()
+	if gone(starts[0].Pid) {
+		t.Fatal("pi stopped while the panel is shown")
+	}
+	mu.Lock()
+	shown = false
+	mu.Unlock()
+	r.e.Release() // the last panel was hidden
 	if !gone(starts[0].Pid) {
-		t.Fatal("pi still running after the idle timeout")
+		t.Fatal("pi kept after the panel was hidden")
 	}
-	r.e.mu.Lock()
-	idle := r.e.chats["c1"].idle
-	r.e.mu.Unlock()
-	if idle != nil {
-		t.Error("idle timer kept without a process")
-	}
+	// A turn that ends while hidden doesn't keep its pi.
 	r.e.Send(context.Background(), "c1", "hi again")
 	if s := r.waitEnd(t, 2); s != ai.StateIdle {
 		t.Fatal(s)
+	}
+	starts, _ = r.readLog()
+	deadline := time.Now().Add(5 * time.Second)
+	for !gone(starts[len(starts)-1].Pid) && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !gone(starts[len(starts)-1].Pid) {
+		t.Fatal("pi kept after a turn ended with no panel shown")
+	}
+}
+
+func TestForkCut(t *testing.T) {
+	u := func(s string) ai.Message { return ai.Message{Role: "user", Content: s} }
+	a := ai.Message{Role: "assistant", Content: "r"}
+	pi := []string{"one", "two", "three"}
+	text := func(i int) string { return pi[i] }
+	for _, c := range []struct {
+		upto  []ai.Message
+		cut   int
+		carry string
+	}{
+		{[]ai.Message{u("one"), a}, 1, ""},
+		{[]ai.Message{u("one"), a, u("/cmd"), a, u("two"), a}, 2, ""},  // /cmd never reached pi
+		{[]ai.Message{u("one"), a, u("two")}, 1, "two"},                // a user message: kept, not its reply
+		{[]ai.Message{u("one"), a, u("two"), a, u("three"), a}, 3, ""}, // nothing after: clone
+		{[]ai.Message{u("one"), a, u("refused")}, 1, "refused"},        // pi never got it
+		{[]ai.Message{u("x"), a}, 0, ""},
+	} {
+		cut, carry := forkCut(c.upto, text, len(pi))
+		got := ""
+		if carry != nil {
+			got = carry.Content
+		}
+		if cut != c.cut || got != c.carry {
+			t.Errorf("%v: cut %d carry %q", c.upto, cut, got)
+		}
+	}
+	// A forked chat's first prompt holds its carried message too.
+	pi = []string{"one", "two\n\nthree"}
+	if cut, _ := forkCut([]ai.Message{u("one"), a, u("three"), a}, text, 2); cut != 2 {
+		t.Errorf("carried prompt: cut %d", cut)
 	}
 }
 

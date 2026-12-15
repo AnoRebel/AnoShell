@@ -3,9 +3,14 @@
 // chat's session kept in AnoShell's pi session folder, one process per open
 // chat. Work mode (tools behind approval cards) is added by Task 5.
 //
-// Idle: no process until a chat's first send; the process is stopped when the
-// chat closes, its model or folder changes, anod exits, or after IdleTimeout
-// without a turn (that timer exists only while a process does).
+// Chat mode is plain unless ChatExtensions says otherwise: --no-extensions
+// --no-skills --no-context-files (the user's pi extensions, skills and context
+// files stay out, and so do models only an extension provides).
+//
+// Idle: no process until a chat's first send. A chat's pi stays between turns
+// only while an AI panel is shown (Shown); it is stopped when the chat closes,
+// its model or folder changes, anod exits, a turn ends with no panel shown, or
+// the last panel is hidden (Release). No timers.
 package pi
 
 import (
@@ -16,6 +21,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,30 +29,33 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"ano/anod/internal/ai"
 )
 
-// DefaultIdleTimeout stops an open chat's pi after this long without a turn.
-const DefaultIdleTimeout = 10 * time.Minute
-
 // modelsTTL: how long `pi --list-models` is reused (refresh skips it).
 const modelsTTL = 24 * time.Hour
 
 type Engine struct {
-	Emit        func(ai.Event)
-	Bin         string // pi executable; "" = "pi" on PATH, then ~/.local/bin/pi
-	SessionDir  string // AnoShell's pi sessions ($XDG_STATE_HOME/anoshell/ai/pi-sessions)
-	Home        string // a chat without a folder runs here
-	IdleTimeout time.Duration
-	Now         func() time.Time
+	Emit       func(ai.Event)
+	Bin        string // pi executable; "" = "pi" on PATH, then ~/.local/bin/pi
+	SessionDir string // AnoShell's pi sessions ($XDG_STATE_HOME/anoshell/ai/pi-sessions)
+	Home       string // a chat without a folder runs here
+	Now        func() time.Time
+	// Shown: is an AI panel on screen (Manager.Shown)? nil = always.
+	Shown func() bool
+	// ChatExtensions: ai.piChatExtensions, read at each start of pi. nil = false.
+	ChatExtensions func() bool
 
 	mu       sync.Mutex
 	ctx      context.Context
 	chats    map[string]*chat
 	models   []string
 	modelsAt time.Time
+	modelsX  bool              // the extensions setting the list was made with
+	carry    map[string]string // forked chat → its kept user message, sent with its first prompt
 }
 
 type chat struct {
@@ -54,7 +63,6 @@ type chat struct {
 	p                 *proc
 	limit             *int // the model's context window (pi's get_state)
 	t                 *turn
-	idle              *time.Timer
 }
 
 // turn is one prompt until pi settles. Only the process's reader goroutine
@@ -80,11 +88,17 @@ func (e *Engine) now() time.Time {
 	return time.Now()
 }
 
-func (e *Engine) idleTimeout() time.Duration {
-	if e.IdleTimeout > 0 {
-		return e.IdleTimeout
+func (e *Engine) shown() bool { return e.Shown == nil || e.Shown() }
+
+func (e *Engine) extensions() bool { return e.ChatExtensions != nil && e.ChatExtensions() }
+
+// plainArgs keeps chat mode free of the user's pi extensions, skills and
+// context files unless ai.piChatExtensions is on.
+func plainArgs(ext bool) []string {
+	if ext {
+		return nil
 	}
-	return DefaultIdleTimeout
+	return []string{"--no-extensions", "--no-skills", "--no-context-files"}
 }
 
 var errNoPi = errors.New(`pi isn't installed: AnoShell looks for "pi" on PATH and in ~/.local/bin. Install pi, log in with "pi auth", then send again`)
@@ -145,9 +159,9 @@ func (e *Engine) Send(_ context.Context, chatID, text string) error {
 		e.mu.Unlock()
 		return errors.New("a turn is still running")
 	}
-	if ch.idle != nil {
-		ch.idle.Stop()
-		ch.idle = nil
+	if c, ok := e.carry[chatID]; ok { // a fork from a user message: that message goes first
+		text = c + "\n\n" + text
+		delete(e.carry, chatID)
 	}
 	if ch.p == nil {
 		if err := e.spawnLocked(ch); err != nil {
@@ -193,7 +207,8 @@ func (e *Engine) spawnLocked(ch *chat) error {
 	if err := os.MkdirAll(e.SessionDir, 0o700); err != nil {
 		return err
 	}
-	args := append([]string{"--mode", "rpc", "--no-tools", "--session-dir", e.SessionDir}, e.sessionArgs(ch)...)
+	args := append([]string{"--mode", "rpc", "--no-tools"}, plainArgs(e.extensions())...)
+	args = append(append(args, "--session-dir", e.SessionDir), e.sessionArgs(ch)...)
 	if ch.model != "" {
 		args = append(args, "--model", ch.model)
 	}
@@ -237,9 +252,9 @@ func (e *Engine) sessionArgs(ch *chat) []string {
 	if newest := files[0]; samePath(newest.Cwd, ch.folder) {
 		return []string{"--session", newest.Path}
 	}
-	for _, f := range files[1:] { // an older copy in the target folder would make pi refuse the id
-		if samePath(f.Cwd, ch.folder) {
-			os.Rename(f.Path, f.Path+".old")
+	for _, f := range files[1:] { // an older copy in the target folder would make pi refuse the id;
+		if samePath(f.Cwd, ch.folder) { // the newest copy was forked from it and holds all of it
+			os.Remove(f.Path)
 		}
 	}
 	return []string{"--fork", files[0].Path, "--session-id", ch.id}
@@ -409,10 +424,6 @@ func (e *Engine) onExit(ch *chat, p *proc) {
 	var t *turn
 	if ch.p == p {
 		ch.p = nil
-		if ch.idle != nil {
-			ch.idle.Stop()
-			ch.idle = nil
-		}
 		t = ch.t
 	}
 	e.mu.Unlock()
@@ -436,13 +447,17 @@ func (e *Engine) endTurn(ch *chat, t *turn, errText string, stopped bool) {
 	}
 	t.ended = true
 	limit := ch.limit
+	var drop *proc
 	if ch.t == t {
 		ch.t = nil
-		if p := ch.p; p != nil {
-			ch.idle = time.AfterFunc(e.idleTimeout(), func() { e.idleStop(ch, p) })
+		if ch.p != nil && !e.shown() { // no panel on screen: no process kept (Idle rule)
+			drop, ch.p = ch.p, nil
 		}
 	}
 	e.mu.Unlock()
+	if drop != nil {
+		go drop.kill()
+	}
 	if errText != "" {
 		e.emitErr(ch.id, t.msgID, errText)
 	}
@@ -457,15 +472,21 @@ func (e *Engine) endTurn(ch *chat, t *turn, errText string, stopped bool) {
 	close(t.done)
 }
 
-func (e *Engine) idleStop(ch *chat, p *proc) {
+// Release stops every chat's pi that has no turn running (the last AI panel
+// was hidden).
+func (e *Engine) Release() {
 	e.mu.Lock()
-	if ch.p != p || ch.t != nil {
-		e.mu.Unlock()
-		return
+	var drop []*proc
+	for _, ch := range e.chats {
+		if ch.p != nil && ch.t == nil {
+			drop = append(drop, ch.p)
+			ch.p = nil
+		}
 	}
-	ch.p, ch.idle = nil, nil
 	e.mu.Unlock()
-	p.kill()
+	for _, p := range drop {
+		p.kill()
+	}
 }
 
 // stats maps pi's usage on the turn's last assistant message to ai.Stats.
@@ -522,13 +543,10 @@ func (e *Engine) Close(chatID string) error {
 	e.mu.Lock()
 	ch := e.chats[chatID]
 	delete(e.chats, chatID)
+	delete(e.carry, chatID)
 	var p *proc
 	if ch != nil {
 		p, ch.p = ch.p, nil
-		if ch.idle != nil {
-			ch.idle.Stop()
-			ch.idle = nil
-		}
 	}
 	e.mu.Unlock()
 	if p != nil {
@@ -542,12 +560,26 @@ func (e *Engine) Fork(string, string) (*ai.Chat, error) {
 	return nil, errors.New("pi forks through Branch")
 }
 
-// Branch forks the chat's pi session at the cut matching upto (the chat's
-// messages up to the one forked from): pi's fork at the next user message
-// (the new session holds everything before it), or pi's clone when there is
-// none. A short-lived pi does it; the new chat's id is the new session's.
-// A user message forked from keeps its reply: pi cuts before user messages.
+// Branch forks the chat's pi session where upto (the chat's messages up to
+// the one forked from) ends. The user messages in upto are matched in order,
+// by text, with pi's own (get_fork_messages), so messages pi never received
+// (pi missing, a refused prompt, an extension command) are skipped. pi forks
+// before a user message: the cut is pi's next user message after the last
+// matched one (clone when there is none). Forking from a user message keeps
+// that message but not its reply (as http does): pi forks before it, and the
+// message goes ahead of the fork's first prompt. A short-lived pi does it; the
+// new chat's id is the new session's.
 func (e *Engine) Branch(chatID string, upto []ai.Message) (*ai.Chat, error) {
+	e.mu.Lock()
+	var old *proc
+	if ch := e.chats[chatID]; ch != nil && ch.p != nil && ch.t == nil {
+		old, ch.p = ch.p, nil // its pi must not write the file pi forks from
+	}
+	ctx := e.ctx
+	e.mu.Unlock()
+	if old != nil {
+		old.kill()
+	}
 	files := e.sessionsOf(chatID)
 	if len(files) == 0 {
 		return nil, errors.New("this chat has nothing to fork yet")
@@ -557,19 +589,11 @@ func (e *Engine) Branch(chatID string, upto []ai.Message) (*ai.Chat, error) {
 	if err != nil {
 		return nil, err
 	}
-	k := 0
-	for _, m := range upto {
-		if m.Role == "user" {
-			k++
-		}
-	}
-	e.mu.Lock()
-	ctx := e.ctx
-	e.mu.Unlock()
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	p, err := spawn(ctx, bin, []string{"--mode", "rpc", "--no-tools", "--session-dir", e.SessionDir, "--session", src.Path}, src.Cwd,
+	args := append([]string{"--mode", "rpc", "--no-tools"}, plainArgs(e.extensions())...)
+	p, err := spawn(ctx, bin, append(args, "--session-dir", e.SessionDir, "--session", src.Path), src.Cwd,
 		func(p *proc, typ string, line []byte) { e.onEvent(&chat{}, p, typ, line) }, func(*proc) {})
 	if err != nil {
 		return nil, fmt.Errorf("pi didn't start: %s", scrub(err.Error()))
@@ -588,12 +612,14 @@ func (e *Engine) Branch(chatID string, upto []ai.Message) (*ai.Chat, error) {
 	var fm struct {
 		Messages []struct {
 			EntryID string `json:"entryId"`
+			Text    string `json:"text"`
 		} `json:"messages"`
 	}
 	json.Unmarshal(r.Data, &fm)
+	cut, carry := forkCut(upto, func(i int) string { return fm.Messages[i].Text }, len(fm.Messages))
 	cmd := map[string]any{"type": "clone"}
-	if k < len(fm.Messages) {
-		cmd = map[string]any{"type": "fork", "entryId": fm.Messages[k].EntryID}
+	if cut < len(fm.Messages) {
+		cmd = map[string]any{"type": "fork", "entryId": fm.Messages[cut].EntryID}
 	}
 	if r, err = p.callWait(cmd, 30*time.Second); err != nil {
 		return fail(err)
@@ -619,8 +645,47 @@ func (e *Engine) Branch(chatID string, upto []ai.Message) (*ai.Chat, error) {
 	if err != nil {
 		return nil, err
 	}
+	if carry != nil {
+		msgs = append(msgs, ai.Message{ID: newID(), Role: "user", Content: carry.Content, Time: carry.Time})
+		e.mu.Lock()
+		if e.carry == nil {
+			e.carry = map[string]string{}
+		}
+		e.carry[st.SessionID] = carry.Content
+		e.mu.Unlock()
+	}
 	return &ai.Chat{ChatMeta: ai.ChatMeta{ID: st.SessionID, Engine: "pi", Mode: "chat", Folder: info.Cwd, Model: info.Model},
 		Messages: msgs}, nil
+}
+
+// forkCut finds where to fork: the index of pi's user message to fork before
+// (n = none: clone), and the user message forked from when upto ends with one
+// (kept ahead of the fork's first prompt). text(i) is pi's i-th user message.
+// A pi message that is a forked chat's carried message joined with the next
+// prompt ("carried\n\nprompt") matches that prompt.
+func forkCut(upto []ai.Message, text func(int) string, n int) (cut int, carry *ai.Message) {
+	matches := func(i int, s string) bool { t := text(i); return t == s || strings.HasSuffix(t, "\n\n"+s) }
+	last := len(upto) - 1
+	for i, m := range upto {
+		if m.Role != "user" {
+			continue
+		}
+		for k := cut; k < n; k++ {
+			if matches(k, m.Content) {
+				if i == last {
+					m := m
+					return k, &m // fork before it; the message itself is carried
+				}
+				cut = k + 1
+				break
+			}
+		}
+	}
+	if last >= 0 && upto[last].Role == "user" { // pi never got it: keep it all the same
+		m := upto[last]
+		return cut, &m
+	}
+	return cut, nil
 }
 
 // History reads the chat's pi session (its active branch) for ai.open.
@@ -682,7 +747,7 @@ func (e *Engine) scan() ([]sessionInfo, error) {
 		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".jsonl") {
 			continue
 		}
-		info, _, err := readSession(filepath.Join(e.SessionDir, ent.Name()))
+		info, err := readHead(filepath.Join(e.SessionDir, ent.Name()))
 		if err != nil || info.ID == "" {
 			continue
 		}
@@ -708,6 +773,46 @@ type entry struct {
 	Provider string     `json:"provider"`
 	ModelID  string     `json:"modelId"`
 	Message  *piMessage `json:"message"`
+}
+
+// headBytes bounds what the session list reads of each file: the header, the
+// model and the first user message are at the start (a title is cut to 40
+// runes anyway). readSession reads the whole file, only for the chat opened.
+const headBytes = 256 << 10
+
+// readHead reads a session file's header, name, model and first user message
+// from its first headBytes.
+func readHead(path string) (sessionInfo, error) {
+	info := sessionInfo{Path: path}
+	f, err := os.Open(path)
+	if err != nil {
+		return info, err
+	}
+	defer f.Close()
+	if fi, err := f.Stat(); err == nil {
+		info.Mod = fi.ModTime()
+	}
+	r := bufio.NewReaderSize(io.LimitReader(f, headBytes), 64<<10)
+	for info.ID == "" || info.FirstUser == "" || info.Model == "" {
+		line, err := readLine(r)
+		var en entry
+		if len(line) > 0 && json.Unmarshal(line, &en) == nil {
+			switch {
+			case en.Type == "session":
+				info.ID, info.Cwd = en.ID, en.Cwd
+			case en.Type == "session_info":
+				info.Name = en.Name
+			case en.Type == "model_change":
+				info.Model = en.Provider + "/" + en.ModelID
+			case en.Message != nil && en.Message.Role == "user" && info.FirstUser == "":
+				info.FirstUser, _ = en.Message.texts()
+			}
+		}
+		if err != nil {
+			break
+		}
+	}
+	return info, nil
 }
 
 // readSession parses a pi session file: its header, name, model and the
@@ -792,9 +897,10 @@ func readSession(path string) (sessionInfo, []ai.Message, error) {
 // Models lists `pi --list-models` as "<provider>/<model>" (provider filters),
 // reused for 24 h unless refresh.
 func (e *Engine) Models(ctx context.Context, provider string, refresh bool) ([]string, error) {
+	ext := e.extensions() // extension-provided models only when chats load extensions
 	e.mu.Lock()
 	list := e.models
-	fresh := list != nil && e.now().Sub(e.modelsAt) < modelsTTL
+	fresh := list != nil && e.modelsX == ext && e.now().Sub(e.modelsAt) < modelsTTL
 	e.mu.Unlock()
 	if refresh || !fresh {
 		bin, err := e.bin()
@@ -803,20 +909,22 @@ func (e *Engine) Models(ctx context.Context, provider string, refresh bool) ([]s
 		}
 		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, bin, "--no-tools", "--list-models")
-		var errb tail
-		errb.max = 4 << 10
-		cmd.Stderr = &errb
-		out, err := cmd.Output()
-		if err != nil {
+		cmd := exec.CommandContext(ctx, bin, append(append([]string{"--no-tools"}, plainArgs(ext)...), "--list-models")...)
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
+		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) } // the group
+		cmd.WaitDelay = 2 * time.Second
+		var out, errb tail
+		out.max, errb.max = 4<<20, 4<<10 // a model table is a few KiB
+		cmd.Stdout, cmd.Stderr = &out, &errb
+		if err := cmd.Run(); err != nil {
 			if s := strings.TrimSpace(errb.String()); s != "" {
 				return nil, errors.New("pi --list-models: " + scrub(s))
 			}
 			return nil, fmt.Errorf("pi --list-models: %v", err)
 		}
-		list = parseModels(string(out))
+		list = parseModels(out.String())
 		e.mu.Lock()
-		e.models, e.modelsAt = list, e.now()
+		e.models, e.modelsAt, e.modelsX = list, e.now(), ext
 		e.mu.Unlock()
 	}
 	if provider == "" {

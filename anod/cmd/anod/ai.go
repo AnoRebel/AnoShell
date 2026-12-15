@@ -47,6 +47,11 @@ func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 		Emit:       m.Emit,
 		SessionDir: filepath.Join(xdgState(), "anoshell", "ai", "pi-sessions"),
 		Home:       home,
+		Shown:      m.Shown,
+		ChatExtensions: func() bool {
+			c, err := config.Effective()
+			return err == nil && config.Bool(c, "ai.piChatExtensions", false)
+		},
 	})
 	if err := m.Load(ctx); err != nil {
 		log.Printf("ai: %v", err)

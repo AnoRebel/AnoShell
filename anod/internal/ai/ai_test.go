@@ -317,7 +317,7 @@ func TestDetachTimerDeniesAfterTenMinutes(t *testing.T) {
 	if e.clock.armed() != 0 {
 		t.Fatal("timer armed while idle")
 	}
-	e.m.Attach(7)
+	e.m.Attach(7, true)
 	e.m.Send(meta.ID, "ask")
 	if e.clock.armed() != 0 {
 		t.Fatal("timer armed while a shell is attached")
@@ -331,7 +331,7 @@ func TestDetachTimerDeniesAfterTenMinutes(t *testing.T) {
 		t.Fatal("denied early")
 	}
 	// A reattach within the window keeps the card.
-	e.m.Attach(8)
+	e.m.Attach(8, true)
 	e.clock.Advance(5 * time.Minute)
 	if len(e.eng.answers) != 0 || e.clock.armed() != 0 {
 		t.Fatal("reattach didn't disarm")
@@ -353,11 +353,11 @@ func TestDetachTimerDeniesAfterTenMinutes(t *testing.T) {
 func TestReplayOnOpen(t *testing.T) {
 	e := setup(t, nil)
 	meta, _ := e.m.New(NewChat{})
-	e.m.Attach(1)
+	e.m.Attach(1, true)
 	e.m.Send(meta.ID, "ask")
 	// The shell reloads: a fresh ai.open replays the partial reply and the card.
 	e.m.Drop(1)
-	e.m.Attach(2)
+	e.m.Attach(2, true)
 	o, err := e.m.Open(meta.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -686,8 +686,16 @@ func TestAgentSessionsBranchAndMove(t *testing.T) {
 	if err != nil || fork.ID != "pi-session-2" || len(a.upto) != 2 || a.upto[1].Content != "echo: one" {
 		t.Fatalf("fork %+v %v upto %+v", fork, err, a.upto)
 	}
-	if fork2, _ := e.m.Fork(c.ID, o.Messages[1].ID); fork2.ID == "pi-session-2" {
-		t.Error("an id in use was kept")
+	if _, err := e.m.Fork(c.ID, o.Messages[1].ID); err == nil {
+		t.Error("a fork reused an open chat's id")
+	}
+	// ai.chats imported the fork's session before the fork returned: taken over.
+	e.m.mu.Lock()
+	delete(e.m.chats, "pi-session-2")
+	e.m.chats["pi-session-2"] = &chatState{entry: entry{ChatMeta: ChatMeta{ID: "pi-session-2", Engine: "pi", Title: "imported"}}}
+	e.m.mu.Unlock()
+	if f, err := e.m.Fork(c.ID, o.Messages[1].ID); err != nil || f.ID != "pi-session-2" || f.Title == "imported" {
+		t.Errorf("take-over %+v %v", f, err)
 	}
 	if err := e.m.Move(c.ID, t.TempDir()); err != nil {
 		t.Fatal(err)
@@ -695,5 +703,35 @@ func TestAgentSessionsBranchAndMove(t *testing.T) {
 	e.m.Send(c.ID, "three")
 	if n := len(a.started); n != 2 || a.started[0] != c.ID || a.started[1] != c.ID {
 		t.Errorf("engine not restarted after the move: %v", a.started)
+	}
+}
+
+type releaseEngine struct {
+	fakeEngine
+	released int
+}
+
+func (r *releaseEngine) Release() { r.mu.Lock(); r.released++; r.mu.Unlock() }
+
+func TestReleaseWhenNoPanelShown(t *testing.T) {
+	e := setup(t, nil)
+	r := &releaseEngine{fakeEngine: fakeEngine{emit: e.m.Emit}}
+	e.m.AddEngine("pi", r)
+	if e.m.Shown() {
+		t.Fatal("shown with nobody attached")
+	}
+	e.m.Attach(1, true)
+	e.m.Attach(2, true)
+	e.m.Attach(1, false) // one shell still shows it
+	if !e.m.Shown() || r.released != 0 {
+		t.Fatalf("shown %v released %d", e.m.Shown(), r.released)
+	}
+	e.m.Drop(2)
+	if e.m.Shown() || r.released != 1 {
+		t.Fatalf("after the last panel went: shown %v released %d", e.m.Shown(), r.released)
+	}
+	e.m.Attach(3, false) // a hidden attach doesn't release again
+	if r.released != 1 {
+		t.Fatal("released twice")
 	}
 }

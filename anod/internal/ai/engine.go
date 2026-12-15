@@ -75,9 +75,10 @@ type ModelPicker interface {
 // Brancher is implemented by engines whose history lives with the agent (pi).
 // ai.fork calls Branch instead of Fork, with the chat's messages up to and
 // including msgID as the Manager holds them, so the engine can find where to
-// cut its own history. The new chat's ID may be the agent's own session id: the
-// Manager keeps it when it is a safe id (agentID) not in use, else assigns one.
-// Messages are the new chat's history.
+// cut its own history. The new chat's ID is the agent's own session id and is
+// kept (an unsafe id, or one already used by another chat, fails the fork; an
+// unopened entry ai.chats imported for that session is taken over). Messages
+// are the new chat's history.
 type Brancher interface {
 	Branch(chatID string, upto []Message) (*Chat, error)
 }
@@ -87,4 +88,11 @@ type Brancher interface {
 // set, State ignored), so the Conversations list shows and reopens them.
 type Sessioner interface {
 	Sessions() ([]ChatMeta, error)
+}
+
+// Releaser is implemented by engines that keep processes between turns (pi).
+// The Manager calls Release when no connected shell shows an AI panel any
+// more: every process without a running turn is stopped (Idle rule).
+type Releaser interface {
+	Release()
 }

@@ -25,23 +25,31 @@ func TestLivePi(t *testing.T) {
 	defer r.e.Close("live0000000001")
 	r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "live0000000001", Mode: "chat", Model: os.Getenv("AI_LIVE_PI_MODEL"), Folder: dir}})
 	r.e.Send(context.Background(), "live0000000001", "Say hi in three words.")
-	t.Logf("ended %s", r.waitEnd(t, 1))
-	t.Logf("reply %q (thinking %d chars)", r.text(ai.KindDelta), len(r.text(ai.KindThinking)))
+	if s := r.waitEnd(t, 1); s != ai.StateIdle {
+		t.Errorf("ended %s, not idle", s)
+	}
+	reply := r.text(ai.KindDelta)
+	t.Logf("reply %q (thinking %d chars)", reply, len(r.text(ai.KindThinking)))
+	if reply == "" {
+		t.Error("no reply")
+	}
 	for _, ev := range r.of(ai.KindError) {
-		t.Logf("error %v", ev.Data)
+		t.Errorf("error %v", ev.Data)
 	}
 	for _, ev := range r.of(ai.KindStats) {
 		b, _ := json.Marshal(ev.Data)
 		t.Logf("stats %s", b)
 	}
 	h, err := r.e.History("live0000000001")
-	t.Logf("history %d messages %v", len(h), err)
-	if nc, err := r.e.Branch("live0000000001", h); err == nil {
-		t.Logf("fork %s: %d messages, folder ok %v", nc.ID, len(nc.Messages), nc.Folder == dir)
-	} else {
-		t.Logf("fork: %v", err)
+	if err != nil || len(h) != 2 {
+		t.Errorf("history %d messages %v", len(h), err)
 	}
-	if list, err := r.e.Models(context.Background(), "", false); err == nil {
+	if nc, err := r.e.Branch("live0000000001", h); err != nil || len(nc.Messages) != len(h) || nc.Folder != dir {
+		t.Errorf("fork %+v %v", nc, err)
+	}
+	if list, err := r.e.Models(context.Background(), "", false); err != nil || len(list) == 0 {
+		t.Errorf("models %d %v", len(list), err)
+	} else {
 		t.Logf("%d models", len(list))
 	}
 }

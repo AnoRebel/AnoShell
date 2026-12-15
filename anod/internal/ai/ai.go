@@ -95,6 +95,9 @@ type Manager struct {
 	chats        map[string]*chatState
 	engines      map[string]Engine
 	attached     map[uint64]bool
+	shownConns   map[uint64]bool // connections whose AI panel is on screen (ai.attach {shown})
+	outq         []Event         // Emit: events waiting to be broadcast, in seq order
+	draining     bool            // an Emit is broadcasting outq
 	stopTimer    func() bool
 	timerGen     int
 }
@@ -147,7 +150,7 @@ func (m *Manager) Load(ctx context.Context) error {
 	}
 	m.ctx = ctx
 	m.mu.Lock()
-	m.chats, m.attached = map[string]*chatState{}, map[uint64]bool{} // usable even if Load fails
+	m.chats, m.attached, m.shownConns = map[string]*chatState{}, map[uint64]bool{}, map[uint64]bool{} // usable even if Load fails
 	if m.engines == nil {
 		m.engines = map[string]Engine{}
 	}
@@ -298,8 +301,23 @@ func (m *Manager) Emit(ev Event) {
 	}
 	m.applyLocked(ev)
 	m.rearmLocked()
+	// Broadcast in seq order: one goroutine sends the queue; an Emit made
+	// meanwhile (another goroutine, or a listener from inside Broadcast) queues.
+	m.outq = append(m.outq, ev)
+	if m.draining {
+		m.mu.Unlock()
+		return
+	}
+	m.draining = true
+	for len(m.outq) > 0 {
+		next := m.outq[0]
+		m.outq = m.outq[1:]
+		m.mu.Unlock()
+		m.Broadcast("ai_event", next)
+		m.mu.Lock()
+	}
+	m.draining = false
 	m.mu.Unlock()
-	m.Broadcast("ai_event", ev)
 }
 
 func (m *Manager) applyLocked(ev Event) {
@@ -650,7 +668,16 @@ func (m *Manager) Fork(id, msgID string) (ChatMeta, error) {
 		nc.Messages = append([]Message{}, src.msgs[:i+1]...)
 	}
 	meta := nc.ChatMeta
-	if src.Engine == "http" || !agentID.MatchString(meta.ID) || m.chats[meta.ID] != nil {
+	if _, branched := e.(Brancher); branched {
+		// The id names the agent's session: never replaced. ai.chats may already have
+		// imported that new session; an unopened entry of this engine is taken over.
+		if !agentID.MatchString(meta.ID) {
+			return ChatMeta{}, fmt.Errorf("the engine's fork id %q isn't usable", meta.ID)
+		}
+		if old := m.chats[meta.ID]; old != nil && (old.Engine != src.Engine || old.loaded || old.started) {
+			return ChatMeta{}, errors.New("the fork's session id is already a chat")
+		}
+	} else {
 		meta.ID = newID() // http ids name chat files: never the engine's
 	}
 	if meta.Title == "" {
@@ -843,21 +870,63 @@ func (m *Manager) Models(engine, provider string, refresh bool) ([]string, error
 	return []string{}, nil
 }
 
-// Attach marks a shell connection as attached (ai.attach; repeat = heartbeat).
-func (m *Manager) Attach(conn uint64) {
+// Attach marks a shell connection as attached (ai.attach; repeat = update)
+// and whether its AI panel is shown. When no connection shows one any more,
+// Releaser engines let go of their idle processes.
+func (m *Manager) Attach(conn uint64, shown bool) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.attached[conn] = true
+	was := len(m.shownConns) > 0
+	if shown {
+		m.shownConns[conn] = true
+	} else {
+		delete(m.shownConns, conn)
+	}
 	m.rearmLocked()
+	m.mu.Unlock()
+	if was && !shown {
+		m.releaseIfHidden()
+	}
 }
 
 // Drop forgets a closed connection (wire to ipc.Server.OnDisconnect).
 func (m *Manager) Drop(conn uint64) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	was := m.shownConns[conn]
+	delete(m.shownConns, conn)
 	if m.attached[conn] {
 		delete(m.attached, conn)
 		m.rearmLocked()
+	}
+	m.mu.Unlock()
+	if was {
+		m.releaseIfHidden()
+	}
+}
+
+// Shown says whether any connected shell shows an AI panel (engines ask it
+// when a turn ends: hidden → no process kept).
+func (m *Manager) Shown() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.shownConns) > 0
+}
+
+func (m *Manager) releaseIfHidden() {
+	m.mu.Lock()
+	if len(m.shownConns) > 0 {
+		m.mu.Unlock()
+		return
+	}
+	var rs []Releaser
+	for _, e := range m.engines {
+		if r, ok := e.(Releaser); ok {
+			rs = append(rs, r)
+		}
+	}
+	m.mu.Unlock()
+	for _, r := range rs {
+		r.Release()
 	}
 }
 
@@ -1006,8 +1075,14 @@ func (m *Manager) Serve(srv *ipc.Server) {
 		}
 		return list, nil
 	})
-	srv.HandleConn("ai.attach", func(conn uint64, _ json.RawMessage) (any, error) {
-		m.Attach(conn)
+	srv.HandleConn("ai.attach", func(conn uint64, p json.RawMessage) (any, error) {
+		var r struct {
+			Shown bool `json:"shown"`
+		}
+		if len(p) > 0 && json.Unmarshal(p, &r) != nil {
+			return nil, ipc.Errorf(ipc.CodeBadInput, "ai.attach: params must be a JSON object")
+		}
+		m.Attach(conn, r.Shown)
 		return true, nil
 	})
 }

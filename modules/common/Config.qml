@@ -2051,6 +2051,7 @@ Singleton {
                 property var providers: []              // [{id, type: openai|anthropic|gemini, name, baseUrl}]
                 property var harnesses: []              // [{id, name, command, args[], envSecrets[]}]
                 property var piExtensions: []           // extension sources enabled for pi work mode
+                property bool piChatExtensions: false   // pi chat mode loads your pi extensions, skills, context files (and their models)
                 property bool showStats: false
                 property var tabs: []                   // open chat ids, in tab order
                 property real temperature: 0.5
