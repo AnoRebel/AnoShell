@@ -79,7 +79,7 @@ Item {
         const loaded = []
         for (let j = 0; j < slotRep.count; j++) {
             const s = slotRep.itemAt(j)
-            if (s) loaded.push({ id: s.pid, serial: s.serial, rect: _r(s), grip: _r(s.grip), size: _r(s.sizeGrip), menu: _r(s.menuButton) })
+            if (s) loaded.push({ id: s.pid, serial: s.serial, rect: _r(s), content: _r(s.contentItem), barBottom: s.barBottom, inset: s.inset, grip: _r(s.grip), size: _r(s.sizeGrip), menu: _r(s.menuButton) })
         }
         const tabRects = []
         for (let i = 0; i < tabRep.count; i++) tabRects.push(_r(tabRep.itemAt(i)))

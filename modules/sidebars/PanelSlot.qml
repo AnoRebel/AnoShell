@@ -36,6 +36,11 @@ Item {
     readonly property alias grip: gripArea
     readonly property alias sizeGrip: sizeArea
     readonly property alias menuButton: menuBtn
+    readonly property alias contentItem: loader
+    // Arranging, the content sits below the grip bar (4 + 30 + 4 px) instead of under it.
+    property real inset: editing ? 38 : 0
+    Behavior on inset { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+    readonly property real barBottom: 38
 
     visible: gateOn || editing
     Layout.fillWidth: true
@@ -43,11 +48,11 @@ Item {
     // Arranging, every panel is at least tall enough for its grip bar.
     readonly property real _least: editing ? 40 : 0
     Layout.minimumHeight: !visible ? 0 : !gateOn ? 44 : fills ? def.minH : _least
-    Layout.preferredHeight: !visible ? 0 : !gateOn ? 44 : Math.max(_least, sized ? size : fills ? def.minH : natural)
+    Layout.preferredHeight: !visible ? 0 : !gateOn ? 44 : Math.max(_least, (sized ? size : fills ? def.minH : natural) + (fills ? 0 : inset))
 
     Flickable {
         id: fl
-        anchors.fill: parent
+        anchors { fill: parent; topMargin: slot.inset }
         clip: slot.sized || slot.fills
         interactive: slot.sized && !slot.editing && contentHeight > height + 1
         contentHeight: slot.def.fill ? height : slot.natural
@@ -151,7 +156,7 @@ Item {
             property real h0: 0
             function _h(m) { return Math.max(slot.def.minH, Math.min(slot.def.maxH, h0 + sizeArea.mapToItem(null, m.x, m.y).y - y0)) }
             property bool moved: false
-            onPressed: m => { y0 = sizeArea.mapToItem(null, m.x, m.y).y; h0 = slot.height; moved = false }
+            onPressed: m => { y0 = sizeArea.mapToItem(null, m.x, m.y).y; h0 = slot.height - slot.inset; moved = false }
             onPositionChanged: m => {
                 if (!pressed) return
                 if (Math.abs(sizeArea.mapToItem(null, m.x, m.y).y - y0) > 2) moved = true

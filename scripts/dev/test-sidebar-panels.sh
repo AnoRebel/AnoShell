@@ -125,6 +125,8 @@ q sidebarRight open >/dev/null
 until_ok "right renders today's column (media hidden: nothing plays)" lj right \
     '[.loaded[] | select(.rect != null) | .id] == ["systemButtons","quickSliders","quickToggles","networkDetail","notifications","calendar","systemInfo"]'
 lj right '.tabRects == []' >/dev/null || fail "one tab: no tab strip"
+lj right '(.editing | not) and .shelfRect == null and .widthHandle == null and .newTab == null and (.dragging // "") == "" and ([.loaded[] | select(.grip != null or .size != null or .menu != null or .inset != 0)] | length) == 0' >/dev/null || fail "edit handles, shelf or inset present outside edit mode: $(lay right | jq -c "[.editing,.shelfRect,.widthHandle,.newTab,.dragging]")"
+echo "ok: outside edit mode no grip, size handle, menu, shelf, width handle, new-tab button or content inset is shown"
 shot right-default
 q sidebarRight close >/dev/null
 q sidebarLeft open >/dev/null
@@ -156,11 +158,17 @@ calibrate
 click $(ctr right '.pencil')
 until_ok "pencil turns edit mode on in both" bash -c "qs ipc --pid $QS call sidebarRight layout | jq -e .editing && qs ipc --pid $QS call sidebarLeft status | jq -e .open"
 until_ok "left in edit mode" lj left '.editing and .shelfRect != null'
+# Content sits below each panel's grip bar, never under it.
+for side in left right; do
+    until_ok "$side: content below the grip bar" lj "$side" '([.loaded[] | select(.rect != null and .content != null) | select(.content[1] < .rect[1] + .barBottom - 1)] | length) == 0 and ([.loaded[] | select(.rect != null and .content != null)] | length) > 0'
+done
+echo "ok: in edit mode every panel's content starts below its grip bar"
 shot arrange-both
 # Edit mode open and still (informational: the controls sidebar's System info gauges animate while it is open, as before).
 sleep 1.5; t0=$EPOCHREALTIME; sleep 3; echo "info: edit mode open and still, $(frames_since "$t0") frames in 3 s (both sidebars open)"
 click $(ctr right '.pencil')
 until_ok "Done ends edit mode" lj right '.editing | not'
+until_ok "after Done: no edit chrome, inset back to 0" lj right '(.editing | not) and .shelfRect == null and .widthHandle == null and .newTab == null and (.dragging // "") == "" and ([.loaded[] | select(.grip != null or .size != null or .menu != null or .inset != 0)] | length) == 0'
 q sidebarLeft close >/dev/null
 q sidebarRight arrange >/dev/null
 until_ok "arrange (IPC) opens both in edit mode" bash -c "qs ipc --pid $QS call sidebarLeft layout | jq -e .editing && qs ipc --pid $QS call sidebarLeft status | jq -e .open"
@@ -313,10 +321,10 @@ until_ok "back to regular" lj right '.widthClass == "regular"'
 pan0=$(jq -c .sidebar.panels "$CFG")
 # A panel's bottom handle: quick toggles taller, then past its minimum.
 read -r hx hy < <(ctr right '.loaded[] | select(.id == "quickToggles") | .size')
-h0=$(jl right '.loaded[] | select(.id == "quickToggles") | .rect[3]')
+h0=$(jl right '.loaded[] | select(.id == "quickToggles") | .rect[3] - .inset')  # the panel's own height: the slot is taller by the grip-bar inset
 drag "$hx" "$hy" "$hx" $((hy + 60))
 until_ok "quickToggles height written" bash -c "jq -e '.sidebar.panelSizes.quickToggles >= $((h0 + 50)) and .sidebar.panelSizes.quickToggles <= $((h0 + 70))' '$CFG'"
-until_ok "quickToggles shown at its new height" lj right ".loaded[] | select(.id == \"quickToggles\") | .rect[3] >= $((h0 + 50))"
+until_ok "quickToggles shown at its new height" lj right ".loaded[] | select(.id == \"quickToggles\") | .rect[3] - .inset >= $((h0 + 50))"
 read -r hx hy < <(ctr right '.loaded[] | select(.id == "quickToggles") | .size')
 drag "$hx" "$hy" "$hx" $((hy - 400))
 until_ok "quickToggles clamped to 60" bash -c "jq -e '.sidebar.panelSizes.quickToggles == 60' '$CFG'"
@@ -324,7 +332,7 @@ until_ok "quickToggles clamped to 60" bash -c "jq -e '.sidebar.panelSizes.quickT
 [[ "$(serials)" == "$s0" ]] || fail "a panel resize re-created panels"
 # A stored size out of range is clamped when shown.
 cfg set sidebar.panelSizes '{"quickToggles":60,"calendar":5000}' >/dev/null
-until_ok "calendar clamped to 420" lj right '.loaded[] | select(.id == "calendar") | .rect[3] == 420'
+until_ok "calendar clamped to 420" lj right '.loaded[] | select(.id == "calendar") | .rect[3] - .inset == 420'
 echo "ok: a panel's bottom handle sets its height within its limits; a stored size out of range is clamped"
 q sidebarRight close >/dev/null; q sidebarLeft close >/dev/null
 # Settings -> Sidebars: the same model as a list.

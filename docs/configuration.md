@@ -299,7 +299,7 @@ You can also rearrange the bar where it is, on any form and edge:
 
 The window title and the media title have a longest length. Right-click a
 group and pick **Resize modules**: a handle appears on their edge; drag it
-(window title 80–600 px, media 60–400 px). **Done resizing** hides the
+(window title 80–600 px, default 300; media 60–400 px, default 150). **Done resizing** hides the
 handles. The lengths are saved per bar in `moduleWidths`
 (`"moduleWidths": { "activeWindow": 240 }`). Handles show on horizontal bars
 only.
