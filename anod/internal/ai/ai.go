@@ -292,7 +292,7 @@ func busy(state string) bool { return state == StateWorking || state == StateWai
 // as "ai_event".
 func (m *Manager) Emit(ev Event) {
 	if s, ok := ev.Data.(string); ok && ev.Kind == KindError {
-		ev.Data = redactKeys(s)
+		ev.Data = RedactKeys(s)
 	}
 	m.mu.Lock()
 	if c := m.chats[ev.Chat]; c != nil {
@@ -406,10 +406,10 @@ func (m *Manager) applyLocked(ev Event) {
 	}
 }
 
-// redactKeys replaces every stored provider key (8+ chars) in s with
+// RedactKeys replaces every stored provider key (8+ chars) in s with
 // "[redacted]": engines scrub their errors, this is the last line before an
 // error is stored and broadcast.
-func redactKeys(s string) string {
+func RedactKeys(s string) string {
 	ents, _ := os.ReadDir(secrets.Dir())
 	for _, e := range ents {
 		n := e.Name()
@@ -604,7 +604,7 @@ func (m *Manager) Send(id, text string) error {
 	}
 	if err != nil {
 		m.Emit(Event{Chat: id, Kind: KindState, Data: StateIdle})
-		return errors.New(redactKeys(err.Error()))
+		return errors.New(RedactKeys(err.Error()))
 	}
 	return nil
 }

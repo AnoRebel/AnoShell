@@ -50,8 +50,11 @@ func (r Rules) Card(tool string, input map[string]any, folder string, d Decision
 		if ok && (isStr || input["content"] == nil) {
 			det["kind"], det["path"], det["content"] = "write", p, c
 			r.whereTo(det, p, folder)
+			if n, ok := input["replaces"].(int); ok { // an engine that doesn't show the old content (acp)
+				det["note"] = strings.TrimSpace(fmt.Sprintf("%s This replaces an existing file (%d bytes); its current content isn't shown.", noteOf(det), n))
+			}
 			if c == "" {
-				det["note"] = strings.TrimSpace(fmt.Sprint(det["note"], " Writes an empty file."))
+				det["note"] = strings.TrimSpace(noteOf(det) + " Writes an empty file.")
 			}
 			shown = true
 		}
@@ -103,6 +106,8 @@ func (r Rules) Card(tool string, input map[string]any, folder string, d Decision
 	}
 	return Card{Options: opts, Detail: det}
 }
+
+func noteOf(det map[string]any) string { s, _ := det["note"].(string); return s }
 
 // whereTo adds where a write or edit really lands to its card: cwd, real
 // (symlinks followed; for a new file its nearest existing folder plus the
