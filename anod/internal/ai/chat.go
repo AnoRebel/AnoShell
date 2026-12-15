@@ -76,3 +76,18 @@ type Event struct {
 	Data  any    `json:"data,omitempty"`
 	Seq   uint64 `json:"seq,omitempty"`
 }
+
+// Stats is the Data of a stats event (every engine): one turn. Every key is
+// always present; nil is what the engine or provider didn't report.
+type Stats struct {
+	Model        string   `json:"model"`
+	Thinking     *string  `json:"thinking"`
+	InTokens     *int     `json:"inTokens"`
+	OutTokens    *int     `json:"outTokens"`
+	CachedTokens *int     `json:"cachedTokens"`
+	TPS          *float64 `json:"tps"`
+	TTFTMs       *int64   `json:"ttftMs"`
+	Context      *int     `json:"context"`
+	ContextLimit *int     `json:"contextLimit"`
+	Cost         *float64 `json:"cost"`
+}

@@ -651,3 +651,49 @@ func TestEventSeqAndOpenSnapshot(t *testing.T) {
 		t.Fatalf("snapshot seq %d (events %d) %+v", o.Seq, want[a.ID], o.Messages)
 	}
 }
+
+// agentEngine keeps its own sessions and branches them (as pi does).
+type agentEngine struct {
+	fakeEngine
+	upto []Message
+}
+
+func (a *agentEngine) Sessions() ([]ChatMeta, error) {
+	return []ChatMeta{{ID: "s-1", Engine: "pi", Mode: "chat", Title: "from a terminal", State: StateWorking},
+		{ID: "../bad", Engine: "pi"}, {ID: "s-2", Engine: "http"}}, nil
+}
+func (a *agentEngine) Branch(id string, upto []Message) (*Chat, error) {
+	a.upto = upto
+	return &Chat{ChatMeta: ChatMeta{ID: "pi-session-2"}, Messages: []Message{{ID: "e1", Role: "user", Content: "x"}}}, nil
+}
+
+func TestAgentSessionsBranchAndMove(t *testing.T) {
+	e := setup(t, nil)
+	a := &agentEngine{fakeEngine: fakeEngine{emit: e.m.Emit}}
+	e.m.AddEngine("pi", a)
+	var got []string
+	for _, c := range e.m.Chats() {
+		got = append(got, c.ID+"/"+c.State)
+	}
+	if strings.Join(got, ",") != "s-1/idle" {
+		t.Fatalf("imported %v", got)
+	}
+	c, _ := e.m.New(NewChat{Engine: "pi"})
+	e.m.Send(c.ID, "one")
+	e.m.Send(c.ID, "two")
+	o, _ := e.m.Open(c.ID)
+	fork, err := e.m.Fork(c.ID, o.Messages[1].ID)
+	if err != nil || fork.ID != "pi-session-2" || len(a.upto) != 2 || a.upto[1].Content != "echo: one" {
+		t.Fatalf("fork %+v %v upto %+v", fork, err, a.upto)
+	}
+	if fork2, _ := e.m.Fork(c.ID, o.Messages[1].ID); fork2.ID == "pi-session-2" {
+		t.Error("an id in use was kept")
+	}
+	if err := e.m.Move(c.ID, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	e.m.Send(c.ID, "three")
+	if n := len(a.started); n != 2 || a.started[0] != c.ID || a.started[1] != c.ID {
+		t.Errorf("engine not restarted after the move: %v", a.started)
+	}
+}

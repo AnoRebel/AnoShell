@@ -71,3 +71,20 @@ type ModelLister interface {
 type ModelPicker interface {
 	PickModel(ctx context.Context, want string) (model, note string)
 }
+
+// Brancher is implemented by engines whose history lives with the agent (pi).
+// ai.fork calls Branch instead of Fork, with the chat's messages up to and
+// including msgID as the Manager holds them, so the engine can find where to
+// cut its own history. The new chat's ID may be the agent's own session id: the
+// Manager keeps it when it is a safe id (agentID) not in use, else assigns one.
+// Messages are the new chat's history.
+type Brancher interface {
+	Branch(chatID string, upto []Message) (*Chat, error)
+}
+
+// Sessioner is implemented by engines that keep sessions anod may not have in
+// its index (pi). ai.chats adds each one whose id it doesn't know yet (Engine
+// set, State ignored), so the Conversations list shows and reopens them.
+type Sessioner interface {
+	Sessions() ([]ChatMeta, error)
+}

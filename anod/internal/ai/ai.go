@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -107,6 +108,10 @@ type chatState struct {
 	stats   any
 	seq     uint64 // last Event.Seq of this chat (this anod run)
 }
+
+// agentID: an engine-supplied chat id the Manager accepts (never for http,
+// whose ids name chat files).
+var agentID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
 
 func newID() string {
 	b := make([]byte, 8)
@@ -400,8 +405,44 @@ func redactKeys(s string) string {
 	return s
 }
 
-// Chats lists the index, newest first.
+// importSessions adds the sessions Sessioner engines know and the index
+// doesn't (sessions are read without the lock).
+func (m *Manager) importSessions() {
+	m.mu.Lock()
+	var ss []Sessioner
+	for _, e := range m.engines {
+		if s, ok := e.(Sessioner); ok {
+			ss = append(ss, s)
+		}
+	}
+	m.mu.Unlock()
+	for _, s := range ss {
+		list, err := s.Sessions()
+		if err != nil {
+			m.Logf("ai: sessions: %v", err)
+		}
+		m.mu.Lock()
+		changed := false
+		for _, meta := range list {
+			if m.chats[meta.ID] != nil || !agentID.MatchString(meta.ID) || meta.Engine == "" || meta.Engine == "http" {
+				continue
+			}
+			meta.State = StateIdle
+			m.chats[meta.ID] = &chatState{entry: entry{ChatMeta: meta}}
+			changed = true
+		}
+		if changed {
+			if err := m.saveLocked(); err != nil {
+				m.Logf("ai: save index: %v", err)
+			}
+		}
+		m.mu.Unlock()
+	}
+}
+
+// Chats lists the index (with the engines' own sessions added), newest first.
 func (m *Manager) Chats() []ChatMeta {
+	m.importSessions()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]ChatMeta, 0, len(m.chats))
@@ -581,7 +622,20 @@ func (m *Manager) Fork(id, msgID string) (ChatMeta, error) {
 	if err != nil {
 		return ChatMeta{}, err
 	}
-	nc, err := e.Fork(id, msgID)
+	var nc *Chat
+	if b, ok := e.(Brancher); ok {
+		m.mu.Lock()
+		msgs := m.chats[id].msgs
+		i := slices.IndexFunc(msgs, func(msg Message) bool { return msg.ID == msgID })
+		upto := append([]Message{}, msgs[:i+1]...)
+		m.mu.Unlock()
+		if i < 0 {
+			return ChatMeta{}, errors.New("no such message")
+		}
+		nc, err = b.Branch(id, upto)
+	} else {
+		nc, err = e.Fork(id, msgID)
+	}
 	if err != nil {
 		return ChatMeta{}, err
 	}
@@ -596,7 +650,9 @@ func (m *Manager) Fork(id, msgID string) (ChatMeta, error) {
 		nc.Messages = append([]Message{}, src.msgs[:i+1]...)
 	}
 	meta := nc.ChatMeta
-	meta.ID = newID() // never an engine-supplied id: it names the chat file
+	if src.Engine == "http" || !agentID.MatchString(meta.ID) || m.chats[meta.ID] != nil {
+		meta.ID = newID() // http ids name chat files: never the engine's
+	}
 	if meta.Title == "" {
 		meta.Title = src.Title + " (fork)"
 	}
@@ -704,19 +760,32 @@ func (m *Manager) SetModel(id, model string) (ChatMeta, error) {
 	return meta, nil
 }
 
-// Move sets a chat's folder (the confirm card is the sidebar's; engines that
-// must fork a session to move will hook in here).
+// Move sets a chat's folder (the confirm card is the sidebar's). Like
+// SetModel, the engine lets go of the chat, so the next send starts it in the
+// new folder (pi forks its session there then). Refused while busy.
 func (m *Manager) Move(id, folder string) error {
 	dir, err := checkFolder(folder)
 	if err != nil {
 		return err
 	}
+	e, started, err := m.startedEngine(id)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	if busy(m.chats[id].State) {
+		m.mu.Unlock()
+		return errors.New("a turn is still running")
+	}
+	m.mu.Unlock()
+	if started && e != nil {
+		if err := e.Close(id); err != nil {
+			return err
+		}
+	}
 	m.mu.Lock()
 	c := m.chats[id]
-	if c == nil {
-		m.mu.Unlock()
-		return fmt.Errorf("no chat %q", id)
-	}
+	c.started = false
 	if busy(c.State) {
 		m.mu.Unlock()
 		return errors.New("a turn is still running")

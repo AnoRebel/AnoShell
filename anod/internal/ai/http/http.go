@@ -175,19 +175,8 @@ func (e *Engine) Close(chatID string) error {
 	return nil
 }
 
-// Stats is the stats event's Data; nil fields are what the provider didn't report.
-type Stats struct {
-	Model        string   `json:"model"`
-	Thinking     *string  `json:"thinking"`
-	InTokens     *int     `json:"inTokens"`
-	OutTokens    *int     `json:"outTokens"`
-	CachedTokens *int     `json:"cachedTokens"`
-	TPS          *float64 `json:"tps"`
-	TTFTMs       *int64   `json:"ttftMs"`
-	Context      *int     `json:"context"`
-	ContextLimit *int     `json:"contextLimit"`
-	Cost         *float64 `json:"cost"`
-}
+// Stats is the stats event's Data (ai.Stats).
+type Stats = ai.Stats
 
 // turn is one request/response; the API parsers feed it.
 type turn struct {
