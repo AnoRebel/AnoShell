@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"ano/anod/internal/ipc"
+	"ano/anod/internal/secrets"
 )
 
 // DetachTimeout: no shell attached this long → pending approvals are denied
@@ -59,6 +60,13 @@ type OpenResult struct {
 	Messages  []Message  `json:"messages"`
 	Approvals []Approval `json:"approvals"`
 	Stats     any        `json:"stats,omitempty"` // the latest stats event this anod run
+}
+
+// NewResult is ai.new's reply. ModelNote (when set) says which model the
+// engine picked instead of the requested/default one, and why.
+type NewResult struct {
+	ChatMeta
+	ModelNote string `json:"modelNote,omitempty"`
 }
 
 // NewChat is ai.new's request; empty fields take the defaults.
@@ -273,6 +281,9 @@ func busy(state string) bool { return state == StateWorking || state == StateWai
 // Emit records an engine event (history, approvals, state) and broadcasts it
 // as "ai_event".
 func (m *Manager) Emit(ev Event) {
+	if s, ok := ev.Data.(string); ok && ev.Kind == KindError {
+		ev.Data = redactKeys(s)
+	}
 	m.mu.Lock()
 	m.applyLocked(ev)
 	m.rearmLocked()
@@ -366,6 +377,23 @@ func (m *Manager) applyLocked(ev Event) {
 	}
 }
 
+// redactKeys replaces every stored provider key (8+ chars) in s with
+// "[redacted]": engines scrub their errors, this is the last line before an
+// error is stored and broadcast.
+func redactKeys(s string) string {
+	ents, _ := os.ReadDir(secrets.Dir())
+	for _, e := range ents {
+		n := e.Name()
+		if !strings.HasPrefix(n, "ai-") || strings.HasSuffix(n, ".json") {
+			continue
+		}
+		if k, err := secrets.Get(n); err == nil && len(k) >= 8 {
+			s = strings.ReplaceAll(s, k, "[redacted]")
+		}
+	}
+	return s
+}
+
 // Chats lists the index, newest first.
 func (m *Manager) Chats() []ChatMeta {
 	m.mu.Lock()
@@ -404,7 +432,7 @@ func checkFolder(dir string) (string, error) {
 }
 
 // New creates a chat (nothing starts until its first message).
-func (m *Manager) New(req NewChat) (ChatMeta, error) {
+func (m *Manager) New(req NewChat) (NewResult, error) {
 	d := m.Defaults()
 	pick := func(vals ...string) string {
 		for _, v := range vals {
@@ -417,27 +445,34 @@ func (m *Manager) New(req NewChat) (ChatMeta, error) {
 	meta := ChatMeta{ID: newID(), Title: "New chat", State: StateIdle,
 		Engine: pick(req.Engine, d.Engine, "http"), Mode: pick(req.Mode, d.Mode, "chat"), Model: pick(req.Model, d.Model)}
 	if meta.Mode != "chat" && meta.Mode != "work" {
-		return ChatMeta{}, errors.New("mode is chat or work")
+		return NewResult{}, errors.New("mode is chat or work")
 	}
 	if meta.Engine == "http" && meta.Mode == "work" {
-		return ChatMeta{}, errors.New("the http engine only chats; pick pi or an agent for work mode")
+		return NewResult{}, errors.New("the http engine only chats; pick pi or an agent for work mode")
 	}
 	if meta.Mode == "work" {
 		meta.Protection = pick(req.Protection, d.Protection, "net")
 		if meta.Protection != "net" && meta.Protection != "sandbox" {
-			return ChatMeta{}, errors.New("protection is net or sandbox")
+			return NewResult{}, errors.New("protection is net or sandbox")
 		}
 	}
 	folder, err := checkFolder(pick(req.Folder, m.Home))
 	if err != nil {
-		return ChatMeta{}, err
+		return NewResult{}, err
 	}
 	meta.Folder = folder
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.engines[meta.Engine] == nil {
-		return ChatMeta{}, fmt.Errorf("engine %q isn't available", meta.Engine)
+	e := m.engines[meta.Engine]
+	m.mu.Unlock()
+	if e == nil {
+		return NewResult{}, fmt.Errorf("engine %q isn't available", meta.Engine)
 	}
+	var note string
+	if p, ok := e.(ModelPicker); ok { // may fetch a model list: not under the lock
+		meta.Model, note = p.PickModel(m.ctx, meta.Model)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	meta.Updated = m.Clock.Now().Unix()
 	c := &chatState{entry: entry{ChatMeta: meta}, loaded: true}
 	if meta.Engine == "http" {
@@ -445,7 +480,7 @@ func (m *Manager) New(req NewChat) (ChatMeta, error) {
 	}
 	m.chats[meta.ID] = c
 	m.persistLocked(c, false)
-	return meta, nil
+	return NewResult{ChatMeta: meta, ModelNote: note}, nil
 }
 
 // engineFor loads the chat and starts its engine once.
@@ -504,8 +539,9 @@ func (m *Manager) Send(id, text string) error {
 	}
 	if err != nil {
 		m.Emit(Event{Chat: id, Kind: KindState, Data: StateIdle})
+		return errors.New(redactKeys(err.Error()))
 	}
-	return err
+	return nil
 }
 
 func (m *Manager) startedEngine(id string) (Engine, bool, error) {
@@ -546,6 +582,13 @@ func (m *Manager) Fork(id, msgID string) (ChatMeta, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	src := m.chats[id]
+	if nc.Messages == nil { // the engine keeps no history of its own: copy ours
+		i := slices.IndexFunc(src.msgs, func(msg Message) bool { return msg.ID == msgID })
+		if i < 0 {
+			return ChatMeta{}, errors.New("no such message")
+		}
+		nc.Messages = append([]Message{}, src.msgs[:i+1]...)
+	}
 	meta := nc.ChatMeta
 	meta.ID = newID() // never an engine-supplied id: it names the chat file
 	if meta.Title == "" {
@@ -667,7 +710,7 @@ func (m *Manager) Approve(id, approvalID, answer, note string) error {
 }
 
 // Models lists an engine's models ([] when it can't list).
-func (m *Manager) Models(engine, provider string) ([]string, error) {
+func (m *Manager) Models(engine, provider string, refresh bool) ([]string, error) {
 	m.mu.Lock()
 	e := m.engines[engine]
 	m.mu.Unlock()
@@ -675,7 +718,7 @@ func (m *Manager) Models(engine, provider string) ([]string, error) {
 		return nil, fmt.Errorf("engine %q isn't available", engine)
 	}
 	if ml, ok := e.(ModelLister); ok {
-		return ml.Models(m.ctx, provider)
+		return ml.Models(m.ctx, provider, refresh)
 	}
 	return []string{}, nil
 }
@@ -770,6 +813,7 @@ func (m *Manager) Serve(srv *ipc.Server) {
 		Provider   string `json:"provider"`
 		Key        string `json:"key"`
 		Engine     string `json:"engine"`
+		Refresh    bool   `json:"refresh"`
 	}
 	bad := func(err error) error { return ipc.Errorf(ipc.CodeBadInput, "%v", err) }
 	h := func(method string, needID bool, f func(r req) (any, error)) {
@@ -792,7 +836,7 @@ func (m *Manager) Serve(srv *ipc.Server) {
 		}
 		return o, nil
 	})
-	srv.Handle("ai.new", func(p json.RawMessage) (any, error) {
+	srv.HandleSlow("ai.new", func(p json.RawMessage) (any, error) { // the model check may fetch a list
 		var r NewChat
 		if len(p) > 0 && json.Unmarshal(p, &r) != nil {
 			return nil, ipc.Errorf(ipc.CodeBadInput, "ai.new: params must be a JSON object")
@@ -828,7 +872,7 @@ func (m *Manager) Serve(srv *ipc.Server) {
 		if len(p) > 0 && json.Unmarshal(p, &r) != nil {
 			return nil, ipc.Errorf(ipc.CodeBadInput, "ai.models: params must be a JSON object")
 		}
-		list, err := m.Models(r.Engine, r.Provider)
+		list, err := m.Models(r.Engine, r.Provider, r.Refresh)
 		if err != nil {
 			return nil, bad(err)
 		}

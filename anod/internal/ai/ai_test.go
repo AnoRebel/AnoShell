@@ -557,3 +557,29 @@ func TestHistoryHookFillsAgentChats(t *testing.T) {
 		t.Fatalf("%+v", o.Messages)
 	}
 }
+
+func TestErrorTextRedactsStoredKeys(t *testing.T) {
+	e := setup(t, nil)
+	const key = "sk-test-0123456789"
+	if err := SetKey("openai", key); err != nil {
+		t.Fatal(err)
+	}
+	SetKey("groq", "short") // under 8 chars: left alone (would redact ordinary words)
+	c, _ := e.m.New(NewChat{})
+	e.m.Emit(Event{Chat: c.ID, Kind: KindDelta, MsgID: "r1", Data: "partial"})
+	e.m.Emit(Event{Chat: c.ID, Kind: KindError, MsgID: "r1", Data: "401: bad key " + key + " short"})
+	e.m.Emit(Event{Chat: c.ID, Kind: KindError, Data: "again " + key})
+	o, _ := e.m.Open(c.ID)
+	b, _ := json.Marshal(o)
+	e.emu.Lock()
+	ev, _ := json.Marshal(e.events)
+	e.emu.Unlock()
+	for _, s := range []string{string(b), string(ev)} {
+		if strings.Contains(s, key) || !strings.Contains(s, "[redacted]") || !strings.Contains(s, "short") {
+			t.Fatalf("not redacted: %s", s)
+		}
+	}
+	if o.Messages[0].Content != "partial" || o.Messages[0].State != "error" {
+		t.Fatalf("%+v", o.Messages[0])
+	}
+}

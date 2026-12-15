@@ -18,7 +18,9 @@ import "context"
 //     while an approval is pending) when it ends; replies stream as delta/
 //     thinking events with a MsgID, then one "message" event carrying the
 //     final Message (same ID).
-//   - Errors: emit kind "error" (Data: text). With the reply's MsgID the message
+//   - Errors: emit kind "error" (Data: text). Error text must not contain
+//     credentials; scrub before emitting (no request headers, URL query or
+//     request body; the Manager also redacts stored keys as a last line). With the reply's MsgID the message
 //     keeps its partial text and gets State "error" + Error (stored, replayed);
 //     without a MsgID an interface message with State "error" is added.
 //     Then end the turn with a state event as usual.
@@ -34,7 +36,8 @@ import "context"
 //     "approval_done" only for one that ends unanswered (turn cancelled).
 //   - Stop cancels the turn and keeps what arrived (message State "stopped").
 //   - Fork returns a new chat holding the history up to msgID (ID may be
-//     empty: the Manager assigns one).
+//     empty: the Manager assigns one). Messages == nil asks the Manager to
+//     copy its own stored history up to msgID (http).
 //   - Close frees whatever the chat holds; a running turn is stopped.
 type Engine interface {
 	Start(ctx context.Context, c *Chat) error
@@ -56,7 +59,15 @@ type Historian interface {
 	History(chatID string) ([]Message, error)
 }
 
-// ModelLister is implemented by engines that can list models (http: per provider).
+// ModelLister is implemented by engines that can list models (http: per
+// provider; refresh skips the cache).
 type ModelLister interface {
-	Models(ctx context.Context, provider string) ([]string, error)
+	Models(ctx context.Context, provider string, refresh bool) ([]string, error)
+}
+
+// ModelPicker is implemented by engines that check a chat's model at ai.new
+// (http: an unusable ai.defaultModel falls back to the first usable model).
+// note says what was picked and why ("" when want was used as is).
+type ModelPicker interface {
+	PickModel(ctx context.Context, want string) (model, note string)
 }
