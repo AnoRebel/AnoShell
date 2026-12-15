@@ -727,7 +727,7 @@ func TestKeylessLANProvider(t *testing.T) {
 	f := newFake(t)
 	f.fixture = "openai.sse"
 	r := setup(t, Provider{ID: "ollama-lan", Type: "openai", BaseURL: f.srv.URL + "/v1"}, Provider{ID: "custom", Type: "openai", BaseURL: "https://llm.example/v1"},
-		Provider{ID: "lan", Type: "openai", BaseURL: "http://192.168.0.10:11434/v1"})
+		Provider{ID: "lan", Type: "openai", BaseURL: "http://192.0.2.10:11434/v1"})
 	for _, p := range r.e.Providers() {
 		if ((p.ID == "ollama-lan" || p.ID == "lan") && p.NeedsKey) || (p.ID == "custom" && !p.NeedsKey) {
 			t.Fatalf("%+v", p)
