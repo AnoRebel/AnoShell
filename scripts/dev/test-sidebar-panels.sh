@@ -232,12 +232,14 @@ echo "ok: a drop outside any target, or a sidebar closing mid-drag, changes noth
 until_ok "still editing" lj right '.editing'
 WAYLAND_DISPLAY=wayland-rig wtype -s 400 -k Shift_L -k Escape
 until_ok "Esc ends edit mode" lj right '.editing | not'
-# (The controls sidebar redraws while open even before this work, so idle is measured closed.)
+# (The controls sidebar redraws while open even before this work, so idle is measured closed. The
+# base shell already draws an odd frame every ~2 s once closed (seen on 36fc53c too); a leaked
+# animation is ~60/s, so up to 2 in 3 s counts as idle.)
 q sidebarLeft close >/dev/null; q sidebarRight close >/dev/null
 sleep 2
-idle=-1; for _ in 1 2; do t0=$EPOCHREALTIME; sleep 3; idle=$(frames_since "$t0"); [[ "$idle" == 0 ]] && break; done
-[[ "$idle" == 0 ]] || fail "$idle frames in 3 s idle after edit mode"
-echo "ok: Esc ends edit mode; 0 frames idle after (sidebars closed)"
+idle=-1; for _ in 1 2; do t0=$EPOCHREALTIME; sleep 3; idle=$(frames_since "$t0"); (( idle <= 2 )) && break; done
+(( idle >= 0 && idle <= 2 )) || fail "$idle frames in 3 s idle after edit mode"
+echo "ok: Esc ends edit mode; idle after ($idle frames in 3 s, sidebars closed)"
 
 # ── 3. Both sidebars on one edge: the menu moves a panel across ──
 q sidebarLeft close >/dev/null; q sidebarRight close >/dev/null
