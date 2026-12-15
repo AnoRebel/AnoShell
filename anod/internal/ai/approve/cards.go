@@ -56,6 +56,7 @@ func (r Rules) Card(tool string, input map[string]any, folder string, d Decision
 			if c == "" {
 				det["note"] = strings.TrimSpace(noteOf(det) + " Writes an empty file.")
 			}
+			engineNote(input, det)
 			shown = true
 		}
 	case tool == "edit":
@@ -63,6 +64,7 @@ func (r Rules) Card(tool string, input map[string]any, folder string, d Decision
 			if diff, ok := editDiff(input); ok {
 				det["kind"], det["path"], det["diff"] = "edit", p, diff
 				r.whereTo(det, p, folder)
+				engineNote(input, det)
 				shown = true
 			}
 		}
@@ -108,6 +110,16 @@ func (r Rules) Card(tool string, input map[string]any, folder string, d Decision
 }
 
 func noteOf(det map[string]any) string { s, _ := det["note"].(string); return s }
+
+// Note is an engine's line for a write or edit card, passed in the tool input
+// under "note" (its own type: an agent's JSON can never carry one).
+type Note string
+
+func engineNote(input map[string]any, det map[string]any) {
+	if n, ok := input["note"].(Note); ok && n != "" {
+		det["note"] = strings.TrimSpace(noteOf(det) + " " + string(n))
+	}
+}
 
 // whereTo adds where a write or edit really lands to its card: cwd, real
 // (symlinks followed; for a new file its nearest existing folder plus the

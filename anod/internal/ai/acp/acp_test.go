@@ -910,6 +910,49 @@ func TestWallAgentAndTerminals(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, "outside-ran")); err != nil {
 		t.Errorf("outside didn't run on the host: %q", r.lastMessage().Content)
 	}
+	// AnoShell's own writes for the agent: only inside the folder (and its state).
+	os.Symlink(home, filepath.Join(proj, "up"))
+	before := r.cards()
+	for i, p := range []string{home + "/notes-out.txt", proj + "/up/via-link.txt", proj + "/../x.txt"} {
+		r.send(t, "w", "write: "+p+" hi")
+		r.waitEnd(t, 3+i)
+		if m := r.lastMessage(); !strings.Contains(m.Content, "only inside the chat's folder") {
+			t.Errorf("write %s: %q", p, m.Content)
+		}
+	}
+	if n := r.cards(); n != before {
+		t.Errorf("%d cards for refused writes", n-before)
+	}
+	for _, f := range []string{"notes-out.txt", "via-link.txt", "x.txt"} {
+		if _, err := os.Stat(filepath.Join(home, f)); err == nil {
+			t.Errorf("%s written outside the folder", f)
+		}
+	}
+	r.send(t, "w", "write: "+proj+"/new/dir/in.txt hello")
+	a = r.card(t, 3)
+	if d := a.Detail.(map[string]any); !strings.Contains(fmt.Sprint(d["note"]), "outside its sandbox") {
+		t.Errorf("wall write card note: %v", d["note"])
+	}
+	r.e.Approve("w", a.ID, "once", "")
+	r.waitEnd(t, 6)
+	if b, _ := os.ReadFile(filepath.Join(proj, "new", "dir", "in.txt")); string(b) != "hello" {
+		t.Errorf("the folder write: %q %q", b, r.lastMessage().Content)
+	}
+}
+
+func TestWriteBeneath(t *testing.T) {
+	root, _ := filepath.EvalSymlinks(t.TempDir())
+	out := t.TempDir()
+	os.Symlink(out, filepath.Join(root, "link"))
+	if err := writeBeneath(root, filepath.Join(root, "a", "b.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeBeneath(root, filepath.Join(root, "link", "c.txt"), []byte("x"), 0o644); err == nil {
+		t.Error("wrote through a link out of the root")
+	}
+	if _, err := os.Stat(filepath.Join(out, "c.txt")); err == nil {
+		t.Error("c.txt landed outside")
+	}
 }
 
 // The wall fails closed for agents: no bwrap → an error, the agent never starts.

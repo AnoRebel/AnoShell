@@ -17,6 +17,7 @@ import (
 	"ano/anod/internal/ai"
 	"ano/anod/internal/ai/approve"
 	"ano/anod/internal/ai/sandbox"
+	"golang.org/x/sys/unix"
 )
 
 // What the agent may ask AnoShell to do (client methods of ACP v1). Every
@@ -296,6 +297,17 @@ func (e *Engine) writeFile(ch *chat, t *turn, folder string, raw json.RawMessage
 	if json.Unmarshal(raw, &p) != nil || !filepath.IsAbs(p.Path) || p.Content == nil {
 		return nil, &rpcError{Code: -32602, Message: "path must be an absolute path, and content is required"}
 	}
+	var roots []string // behind the wall: where AnoShell may write for the agent
+	e.mu.Lock()
+	wall := ch.wall
+	e.mu.Unlock()
+	if wall {
+		roots = e.writeRoots(ch)
+		if _, err := beneath(roots, p.Path, folder, e.Home); err != nil {
+			e.Emit(ai.Event{Chat: ch.id, Kind: ai.KindError, Data: ch.name + " asked AnoShell to write " + p.Path + "; in a sandboxed chat it may only write inside the chat's folder, so AnoShell said no."})
+			return nil, refused("In this sandboxed chat AnoShell writes only inside the chat's folder (" + folder + ").")
+		}
+	}
 	tool, input := "write", map[string]any{"path": p.Path, "content": *p.Content}
 	mode := fs.FileMode(0o644)
 	if fi, err := os.Stat(p.Path); err == nil && fi.Mode().IsRegular() {
@@ -311,8 +323,21 @@ func (e *Engine) writeFile(ch *chat, t *turn, folder string, raw json.RawMessage
 			}
 		}
 	}
+	if wall {
+		input["note"] = approve.Note("AnoShell writes this for the agent, outside its sandbox (a sandboxed chat may only write in its folder).")
+	}
 	if ok, reason := e.gate().Request(t.ctx, ch.id, tool, input, folder); !ok {
 		return nil, refused(reason)
+	}
+	if wall { // again at write time, and the kernel keeps the open beneath the folder (a link swapped in meanwhile can't lead out)
+		root, err := beneath(roots, p.Path, folder, e.Home)
+		if err != nil {
+			return nil, refused("In this sandboxed chat AnoShell writes only inside the chat's folder.")
+		}
+		if err := writeBeneath(root, p.Path, []byte(*p.Content), mode); err != nil {
+			return nil, refused(err.Error())
+		}
+		return map[string]any{}, nil
 	}
 	if err := os.MkdirAll(filepath.Dir(p.Path), 0o755); err != nil {
 		return nil, refused(err.Error())
@@ -321,6 +346,89 @@ func (e *Engine) writeFile(ch *chat, t *turn, folder string, raw json.RawMessage
 		return nil, refused(err.Error())
 	}
 	return map[string]any{}, nil
+}
+
+// writeRoots: the chat folder and the agent's writable state, links resolved.
+func (e *Engine) writeRoots(ch *chat) []string {
+	var state []string
+	if a, err := e.agent(ch.agent); err == nil {
+		state = a.State
+	}
+	var out []string
+	for _, r := range append([]string{ch.folder}, e.profile(ch, state...).Write...) {
+		if rr, err := filepath.EvalSymlinks(r); err == nil {
+			out = append(out, rr)
+		}
+	}
+	return out
+}
+
+// beneath: the root that path (links followed) lies in.
+func beneath(roots []string, path, folder, home string) (string, error) {
+	real, err := approve.ResolveNew(path, folder, home)
+	if err != nil {
+		return "", err
+	}
+	for _, r := range roots {
+		if real == r || strings.HasPrefix(real, r+"/") {
+			return r, nil
+		}
+	}
+	return "", errors.New("outside")
+}
+
+// writeBeneath writes path's resolved form under root with openat2
+// RESOLVE_BENEATH: no link or .. inside root can lead the write out of it.
+// Missing folders are made the same way.
+func writeBeneath(root, path string, data []byte, mode fs.FileMode) error {
+	real, err := approve.ResolveNew(path, root, root)
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(root, real)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return errors.New("not a file in the chat's folder")
+	}
+	rfd, err := unix.Open(root, unix.O_PATH|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(rfd)
+	how := func(flags uint64, m uint32) *unix.OpenHow {
+		return &unix.OpenHow{Flags: flags | unix.O_CLOEXEC, Mode: uint64(m), Resolve: unix.RESOLVE_BENEATH | unix.RESOLVE_NO_MAGICLINKS}
+	}
+	dir := filepath.Dir(rel)
+	if dir != "." {
+		parts := strings.Split(dir, "/")
+		for i := range parts {
+			sub := strings.Join(parts[:i+1], "/")
+			if fd, err := unix.Openat2(rfd, sub, how(unix.O_PATH|unix.O_DIRECTORY, 0)); err == nil {
+				unix.Close(fd)
+				continue
+			}
+			pfd := rfd
+			if i > 0 {
+				if pfd, err = unix.Openat2(rfd, strings.Join(parts[:i], "/"), how(unix.O_PATH|unix.O_DIRECTORY, 0)); err != nil {
+					return err
+				}
+			}
+			err := unix.Mkdirat(pfd, parts[i], 0o755)
+			if pfd != rfd {
+				unix.Close(pfd)
+			}
+			if err != nil && !errors.Is(err, unix.EEXIST) {
+				return err
+			}
+		}
+	}
+	fd, err := unix.Openat2(rfd, rel, how(unix.O_WRONLY|unix.O_CREAT|unix.O_TRUNC, uint32(mode.Perm())))
+	if err != nil {
+		return err
+	}
+	f := os.NewFile(uintptr(fd), real)
+	defer f.Close()
+	_, err = f.Write(data)
+	return err
 }
 
 // changed cuts the lines old and new share at the start and the end, leaving
