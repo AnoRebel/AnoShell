@@ -12,6 +12,7 @@ import "services"
 import "modules/reader"
 import "modules/search"
 import "modules/onboarding"
+import "modules/workspaceDisc"
 
 import QtQuick
 import Quickshell
