@@ -102,6 +102,7 @@ type rig struct {
 	events []ai.Event
 	now    time.Time
 	set    Settings
+	onEv   func(ai.Event) // called after recording each event (outside r.mu)
 }
 
 // setup: every XDG dir in a temp dir, a Manager with this engine as "http".
@@ -121,7 +122,15 @@ func setup(t *testing.T, providers ...Provider) *rig {
 	r := &rig{root: root, now: time.Unix(1_800_000_000, 0),
 		set: Settings{Providers: providers, Temperature: &temp, SystemPrompt: "Be brief."}}
 	r.m = &ai.Manager{Dir: filepath.Join(root, "state", "ai"), LegacyDir: filepath.Join(root, "none"), Home: root,
-		Broadcast: func(_ string, d any) { r.mu.Lock(); r.events = append(r.events, d.(ai.Event)); r.mu.Unlock() }}
+		Broadcast: func(_ string, d any) {
+			r.mu.Lock()
+			r.events = append(r.events, d.(ai.Event))
+			on := r.onEv
+			r.mu.Unlock()
+			if on != nil {
+				on(d.(ai.Event))
+			}
+		}}
 	r.e = &Engine{Emit: r.m.Emit, Key: ai.Key, CacheDir: filepath.Join(root, "xdg_cache_home", "anoshell", "ai"),
 		Settings: func() Settings { r.mu.Lock(); defer r.mu.Unlock(); return r.set },
 		Now: func() time.Time {
@@ -546,5 +555,43 @@ func TestPresets(t *testing.T) {
 	}
 	if fmt.Sprint(ids) != "[openai anthropic gemini openrouter groq mistral deepseek xai ollama lmstudio]" {
 		t.Fatal(ids)
+	}
+}
+
+// A send made the moment the idle event arrives must be taken (the engine
+// finished its bookkeeping before reporting idle).
+func TestSendRightOnIdle(t *testing.T) {
+	f := newFake(t)
+	f.fixture = "openai.sse"
+	r := setup(t, Provider{ID: "openai", BaseURL: f.srv.URL})
+	ai.SetKey("openai", testKey)
+	c, _ := r.m.New(ai.NewChat{Model: "openai/m-1"})
+	errc := make(chan error, 1)
+	var once sync.Once
+	r.mu.Lock()
+	r.onEv = func(ev ai.Event) {
+		if ev.Chat == c.ID && ev.Kind == ai.KindState && ev.Data == ai.StateIdle {
+			once.Do(func() { errc <- r.m.Send(c.ID, "second") })
+		}
+	}
+	r.mu.Unlock()
+	if err := r.m.Send(c.ID, "first"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-errc:
+		if err != nil {
+			t.Fatalf("send on idle refused: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no idle")
+	}
+	o := r.wait(t, c.ID)
+	if len(o.Messages) != 4 || o.Messages[3].Content != "Hello world" {
+		t.Fatalf("%+v", o.Messages)
+	}
+	_, body := f.last()
+	if !strings.Contains(body, "first") || !strings.Contains(body, "Hello world") || !strings.Contains(body, "second") {
+		t.Fatalf("history: %s", body)
 	}
 }

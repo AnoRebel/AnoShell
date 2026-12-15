@@ -94,9 +94,9 @@ func (e *Engine) Send(ctx context.Context, chatID, text string) error {
 	tctx, cancel := context.WithCancel(ctx)
 	ch.cancel, ch.done = cancel, make(chan struct{})
 	t := &turn{e: e, chat: chatID, msgID: newID(), model: ch.model, hist: append([]msg{}, ch.hist...)}
-	go func(done chan struct{}) {
-		defer close(done)
-		reply := t.run(tctx)
+	// end runs before the final state event: once the Manager shows the chat
+	// idle, the engine already takes the next Send.
+	t.end = func(reply string) {
 		cancel()
 		e.mu.Lock()
 		if reply != "" {
@@ -104,6 +104,10 @@ func (e *Engine) Send(ctx context.Context, chatID, text string) error {
 		}
 		ch.cancel, ch.done = nil, nil
 		e.mu.Unlock()
+	}
+	go func(done chan struct{}) {
+		defer close(done)
+		t.run(tctx)
 	}(ch.done)
 	return nil
 }
@@ -155,6 +159,7 @@ type turn struct {
 	chat, msgID  string
 	model        string
 	hist         []msg
+	end          func(reply string) // engine bookkeeping, before the final state
 	start, first time.Time
 	content      strings.Builder
 	thinking     strings.Builder
@@ -193,9 +198,9 @@ func (t *turn) think(s string) {
 
 func intp(v int) *int { return &v }
 
-// run streams one reply and emits its events; returns what to keep in the
-// history (the reply, partial when stopped or failed).
-func (t *turn) run(ctx context.Context) string {
+// run streams one reply and emits its events; the reply (partial when
+// stopped or failed) goes to t.end before the final state event.
+func (t *turn) run(ctx context.Context) {
 	t.emit(ai.KindState, ai.StateWorking)
 	t.start = t.e.now()
 	err := t.stream(ctx)
@@ -206,16 +211,18 @@ func (t *turn) run(ctx context.Context) string {
 		final.State = ai.StateStopped
 		t.emit(ai.KindMessage, final)
 		t.emitStats()
+		t.end(reply)
 		t.emit(ai.KindState, ai.StateStopped)
 	case err != nil:
 		t.emit(ai.KindError, err.Error())
+		t.end(reply)
 		t.e.Emit(ai.Event{Chat: t.chat, Kind: ai.KindState, Data: ai.StateIdle})
 	default:
 		t.emit(ai.KindMessage, final)
 		t.emitStats()
+		t.end(reply)
 		t.emit(ai.KindState, ai.StateIdle)
 	}
-	return reply
 }
 
 func (t *turn) emitStats() {
