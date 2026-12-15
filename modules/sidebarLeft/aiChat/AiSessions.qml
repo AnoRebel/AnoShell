@@ -14,7 +14,7 @@ Rectangle {
     radius: Appearance?.rounding.normal ?? 12
     color: Appearance?.colors.colLayer1 ?? "#2B2930"
     property string query: ""
-    onVisibleChanged: if (visible) { query = ""; search.text = ""; search.forceActiveFocus() }
+    Component.onCompleted: search.forceActiveFocus()   // loaded each time Conversations opens
 
     function _home(p) {
         const h = Quickshell.env("HOME") ?? ""

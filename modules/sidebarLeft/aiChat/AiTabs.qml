@@ -37,6 +37,13 @@ RowLayout {
                     required property int index
                     readonly property var chat: { Ai.openVersion; return Ai.open[modelData] ?? null }
                     readonly property bool active: Ai.current === modelData
+                    // The newest message anod has (the sidebar's own notes can't be forked from).
+                    readonly property string lastMid: {
+                        const c = chat
+                        if (!c || !c.count) return ""
+                        for (let i = c.rows.count - 1; i >= 0; i--) { const m = c.byId[c.rows.get(i).mid]; if (m && !m.local) return m.mid }
+                        return ""
+                    }
                     width: Math.min(180, Math.max(90, label.implicitWidth + 52))
                     height: 32
                     radius: Appearance?.rounding.small ?? 8
@@ -79,8 +86,7 @@ RowLayout {
                             if (m.button === Qt.RightButton) {
                                 root.view.openMenu([
                                     { label: "Rename", icon: "edit", run: () => root.renaming = tab.modelData },
-                                    { label: "Fork the whole chat", icon: "call_split", run: tab.chat && tab.chat.count && !tab.chat.busy ? () => {
-                                        const c = tab.chat; Ai.fork(c.rows.get(c.rows.count - 1).mid, c.cid) } : null },
+                                    { label: "Fork the whole chat", icon: "call_split", run: tab.lastMid && !tab.chat.busy ? () => Ai.fork(tab.lastMid, tab.chat.cid) : null },
                                     { label: "Close", icon: "close", run: () => Ai.closeTab(tab.modelData) }
                                 ], tab)
                                 return

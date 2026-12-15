@@ -21,16 +21,32 @@ Rectangle {
     readonly property var options: approval?.options ?? ["deny"]
     readonly property var d: approval?.detail ?? null
     readonly property string who: ({ http: "The model", pi: "pi", acp: "Your agent" })[engine] ?? "The agent"
+    // An argv list shows as one shell-quoted line (what would run), never comma-joined.
+    function shellQuote(a) {
+        const w = String(a)
+        return /^[A-Za-z0-9_@%+=:,.\/-]+$/.test(w) ? w : "'" + w.replace(/'/g, "'\\''") + "'"
+    }
+    // A list stored in a QML var reads back as a sequence, not an Array: test the shape.
+    function isList(v) { return v !== null && typeof v === "object" && typeof v.length === "number" }
+    readonly property string commandText: d?.command === undefined || d?.command === null ? ""
+        : root.isList(d.command) ? Array.from(d.command).map(root.shellQuote).join(" ") : String(d.command)
+    readonly property var known: ["title", "command", "path", "diff", "content", "text", "note"]
+    // Every other field (cwd, env names, tool, …) as "name: value" lines under the request.
+    readonly property string extras: {
+        if (!d || typeof d !== "object" || root.isList(d) || !(d.command || d.path || d.text)) return ""
+        return Object.keys(d).filter(k => root.known.indexOf(k) < 0 && d[k] !== null && d[k] !== undefined && d[k] !== "")
+            .map(k => `${k}: ${root.isList(d[k]) ? Array.from(d[k]).join(", ") : typeof d[k] === "object" ? JSON.stringify(d[k]) : String(d[k])}`).join("\n")
+    }
     readonly property string body: {
         if (d === null || d === undefined) return ""
         if (typeof d === "string") return d
-        if (d.command) return String(d.command)
+        if (root.commandText) return root.commandText
         if (d.path) return String(d.path) + (d.diff ? "\n\n" + String(d.diff) : d.content ? "\n\n" + String(d.content) : "")
         if (d.text) return String(d.text)
         return JSON.stringify(d, null, 2)
     }
     readonly property string title: d?.title ? String(d.title)
-        : d?.command ? `${who} wants to run a command`
+        : root.commandText ? `${who} wants to run a command`
         : d?.path && (d?.diff || d?.content) ? `${who} wants to change a file`
         : d?.path ? `${who} wants to read a file`
         : body ? `${who} wants to use a tool` : `${who} asked for something it can't show`
@@ -99,6 +115,15 @@ Rectangle {
                     selectionColor: Appearance?.colors.colPrimary ?? "#65558F"
                 }
             }
+        }
+        StyledText {
+            visible: root.extras !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.WrapAnywhere
+            text: root.extras
+            font.family: Appearance?.font.family.mono ?? "monospace"
+            font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
+            color: Appearance?.colors.colSubtext ?? "#999"
         }
         StyledText {
             visible: bodyText.implicitHeight + 16 > 260

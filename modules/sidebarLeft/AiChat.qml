@@ -48,7 +48,8 @@ Item {
     function submit() {
         const text = input.text
         if (!text.trim()) return
-        input.clear()
+        if (Ai.creating && !Ai.currentChat) return   // the first chat is still starting: keep the text
+        input.text = ""   // setting the text resets the undo history: Ctrl+Z can't bring back a /key
         Ai.input(text)
         list.toEnd()
     }
@@ -58,9 +59,9 @@ Item {
         return {
             header: header.summary, stats: stats.visible, stop: stopBtn.visible, send: sendBtn.visible && sendBtn.enabled,
             banner: banner.visible ? bannerText.text : "", placeholder: placeholder.visible,
-            sessions: sessions.visible ? sessions.rowsShown : null, cards: root.approvals.length, menu: root.menuOpen ? root.menuItems.map(i => i.label) : null,
-            tabs: tabs.titles, messageRows: list.count, interrupted: root.chat?.state === "interrupted", inputEnabled: input.enabled,
-            statsRows: stats.visible ? stats.rows.reduce((o, r) => { o[r[0]] = r[1]; return o }, {}) : null
+            sessions: sessions.item ? sessions.item.rowsShown : null, cards: root.approvals.length, cardTexts: list.footerItem ? list.footerItem.bodies() : [], menu: root.menuOpen ? root.menuItems.map(i => i.label) : null,
+            tabs: tabs.titles, messageRows: list.count, interrupted: root.chat?.state === "interrupted", inputEnabled: input.enabled, inputLength: input.length, canUndo: input.canUndo,
+            statsRows: stats.item ? stats.item.rows.reduce((o, r) => { o[r[0]] = r[1]; return o }, {}) : null
         }
     }
 
@@ -82,11 +83,12 @@ Item {
             view: root
         }
 
-        AiStats {
+        Loader {
             id: stats
             Layout.fillWidth: true
-            visible: Ai.available && Ai.showStats && root.chat !== null
-            chat: root.chat
+            active: Ai.available && Ai.showStats && root.chat !== null
+            visible: active
+            sourceComponent: AiStats { chat: root.chat }
         }
 
         // anod down, a problem with no chat to show it in, or "close a working chat?"
@@ -111,7 +113,7 @@ Item {
                         wrapMode: Text.Wrap
                         font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
                         text: !Ai.available ? "anod (AnoShell's background service) isn't running, so AI chat can't work right now. It reconnects on its own when anod starts."
-                            : Ai.closeAsk ? `"${Ai.open[Ai.closeAsk]?.meta.title ?? "This chat"}" is still working. Close it and stop the reply?`
+                            : Ai.closeAsk ? `"${Ai.open[Ai.closeAsk]?.meta.title ?? "This chat"}" is still working. ${Ai.askKind === "clear" ? "Stop the reply and start over?" : "Close it and stop the reply?"}`
                             : Ai.notice
                     }
                     ToolbarButton {
@@ -129,14 +131,14 @@ Item {
                         buttonText: "Keep it"
                         implicitHeight: 30
                         buttonRadius: Appearance?.rounding.small ?? 8
-                        onClicked: Ai.closeAsk = ""
+                        onClicked: Ai.answerAsk(false)
                     }
                     RippleButton {
-                        buttonText: "Stop and close"
+                        buttonText: Ai.askKind === "clear" ? "Stop and start over" : "Stop and close"
                         implicitHeight: 30
                         buttonRadius: Appearance?.rounding.small ?? 8
                         colBackground: Appearance?.colors.colErrorContainer ?? "#93000A"
-                        onClicked: { const id = Ai.closeAsk; Ai.closeAsk = ""; Ai.closeTab(id, true) }
+                        onClicked: Ai.answerAsk(true)
                     }
                 }
             }
@@ -161,7 +163,10 @@ Item {
                 onContentHeightChanged: if (follow) Qt.callLater(toEnd)
                 function toEnd() { follow = true; positionViewAtEnd() }
                 onModelChanged: Qt.callLater(toEnd)
-                ScrollBar.vertical: StyledScrollBar {}
+                ScrollBar.vertical: StyledScrollBar {
+                    // Dragging the bar is a move too: it stops following, and letting go at the end resumes.
+                    onPressedChanged: list.follow = !pressed && list.atYEnd
+                }
 
                 delegate: AiMessage {
                     required property string mid
@@ -171,6 +176,7 @@ Item {
                 }
                 footer: Column {
                     width: list.width
+                    function bodies() { const out = []; for (let i = 0; i < cards.count; i++) { const c = cards.itemAt(i); if (c) out.push({ title: c.title, body: c.body, extras: c.extras }) } return out }
                     topPadding: cards.count || interrupted.visible ? 6 : 0
                     spacing: 6
                     // anod restarted mid-turn: say so instead of leaving a reply hanging.
@@ -226,10 +232,12 @@ Item {
                 }
             }
 
-            AiSessions {
+            Loader {
                 id: sessions
                 anchors.fill: parent
-                visible: Ai.available && Ai.sessionsOpen
+                active: Ai.available && Ai.sessionsOpen
+                visible: active
+                sourceComponent: AiSessions {}
             }
         }
 
