@@ -19,6 +19,8 @@ Item {
     readonly property alias flick: flick
 
     clip: true
+    signal swipeMoved(real dx)
+    signal swipeEnded(real dx, real dy, real vx)
     signal pageRequested(int index)
     Connections {
         target: loader.item
@@ -38,6 +40,11 @@ Item {
             width: flick.width
             source: leaf.page ? Qt.resolvedUrl("../" + Chapters.pageFile(leaf.page)) : ""
             onLoaded: leaf._trim()
+        }
+        // In the Flickable, so it gets a vertical drag first; the book turns.
+        Swipe {
+            onMoved: dx => leaf.swipeMoved(dx)
+            onEnded: (dx, dy, vx) => leaf.swipeEnded(dx, dy, vx)
         }
     }
 

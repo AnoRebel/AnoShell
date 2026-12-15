@@ -151,7 +151,8 @@ echo "ok: still on the disc spread and with the pointer on a tab's edge ($n fram
 q settings bookChapter disc >/dev/null; settle "the disc for swiping" '.spreadId == "disc" and (.turning | not)'
 read -r lx ly lw lh rx ry rw rh < <(jq -r '.pages | flatten | map(floor) | join(" ")' <<<"$(st)")
 at0=$(e .current); foot=$(( ry + rh - 28 ))
-swipe $(( rx + rw * 4 / 5 )) $foot $(( rx + rw * 4 / 5 - rw * 2 / 5 )) $foot 12 0.04
+read -r hx hy < <(at heading)
+swipe $hx $hy $(( hx - rw * 2 / 5 )) $hy 12 0.04
 settle "a 40% swipe turns to the next page" ".current == $(( at0 + 1 )) and (.turning | not)"
 swipe $(( lx + lw / 5 )) $foot $(( lx + lw / 5 + rw * 15 / 100 )) $foot 18 0.08
 sleep 0.2; settle "a slow 15% swipe springs back" ".current == $(( at0 + 1 )) and (.turning | not)"
@@ -161,6 +162,9 @@ q settings bookChapter page:Appearance >/dev/null; settle "a long page" '.spread
 y0=$(e .scrollY); at1=$(e .current); mx=$(( rx + rw / 2 ))
 swipe $mx $(( ry + rh * 3 / 4 )) $(( mx + 10 )) $(( ry + rh / 4 )) 10 0.04
 settle "a vertical drag scrolls and doesn't turn" ".current == $at1 and (.turning | not) and .scrollY > $y0 + 50"
+# The paper under the swipe layer still takes clicks: the right page's corner turns.
+at3=$(e .current); click $(( rx + rw - 18 )) $(( ry + rh - 18 ))
+settle "a click on the corner, under the swipe layer, turns" ".current == $(( at3 + 1 )) and (.turning | not)"
 n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s after the swipes"
 echo "ok: swipes turn past a third and on a flick, spring back short, scroll when vertical; $n frames after"
 click "$fx" "$fy"
@@ -202,8 +206,13 @@ sleep 0.3
 q settings bookChapter notices >/dev/null
 sleep 0.15
 sj '.spreadId == "notices" and (.turning | not)' >/dev/null || fail "reduced motion still animates the turn: $(e 'del(.rows)')"
+at2=$(e .current)
+swipe $(( lx + lw / 5 )) $foot $(( lx + lw / 5 + 70 )) $foot 3 0
+sleep 0.3; sj ".current == $at2" >/dev/null || fail "reduced motion turned on a flick: $(e .current)"
+swipe $(( lx + lw / 5 )) $foot $(( lx + lw / 5 + lw / 2 )) $foot 8 0.04
+sleep 0.15; sj ".current == $(( at2 - 1 )) and (.turning | not)" >/dev/null || fail "reduced motion: a long swipe doesn't turn at once: $(e .current)"
 cfg set animations.reducedMotion false >/dev/null
-echo "ok: reduced motion turns at once"
+echo "ok: reduced motion turns at once, by key and by a long swipe (a flick doesn't)"
 
 # ── 9. Esc closes ──
 click "$fx" "$fy"

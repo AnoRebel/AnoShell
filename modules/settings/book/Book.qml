@@ -109,11 +109,14 @@ Item {
         }
         // The cards the right page shows (not those it left out).
         const cards = page ? page.children.filter(c => Array.isArray(c.configKeys) && !f.leaf._hidden.includes(c)).map(c => c.title) : [];
+        // A first card's heading (text, no control): somewhere a swipe on the right page starts.
+        const c0 = page ? page.children.find(c => Array.isArray(c.configKeys) && c.visible && !f.leaf._hidden.includes(c)) : null;
+        const cp = c0 ? c0.mapToItem(null, c0.width * 0.4, 18) : null;
         const s = Chapters.spreads[book.current];
         const fp = book.mapToItem(null, book.pageW * 0.5, 30);
         return { shut: book.shut, turning: book.turning, current: book.current, spreadId: s?.id ?? "", chapter: s?.chapter ?? -1,
             pages: f ? [f.leftPage, f.rightPage].map(pg => { const r = pg.mapToItem(null, 0, 0, pg.width, pg.height); return [r.x, r.y, r.width, r.height]; }) : [],
-            scrollY: f?.leaf?.flick.contentY ?? 0,
+            scrollY: f?.leaf?.flick.contentY ?? 0, heading: cp ? [cp.x, cp.y] : [],
             alive: book.alive, binding: BookStyle.binding, title: BookStyle.b.title, focus: [fp.x, fp.y], rows, cards,
             tabs: Array.from({ length: tabs.count }, (_, i) => { const t = tabs.itemAt(i); const r = t.mapToItem(null, 0, 0, t.width, t.height); return [r.x, r.y, r.width, r.height]; }),
             shownCard: f?.leaf?.shownCard?.title ?? "" };
@@ -126,34 +129,6 @@ Item {
             for (const k of c.children) stack.push(k);
         }
         return null;
-    }
-
-    // A swipe across the paper (touch, or a pointer dragging it): x only, so a
-    // vertical drag stays the page's; a control that claimed the drag first
-    // (keepMouseGrab: a slider) keeps it, the threshold being higher than its.
-    component Swipe: DragHandler {
-        id: sw
-        target: null
-        // A pointer can report itself as a touchpad (the rig's does).
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.TouchScreen
-        acceptedButtons: Qt.LeftButton
-        yAxis.enabled: false
-        dragThreshold: 24
-        grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType | PointerHandler.ApprovesTakeOverByAnything
-        enabled: !book.shut
-        property real lastDx: 0
-        property real lastDy: 0
-        property real lastVx: 0
-        readonly property real dx: sw.centroid.position.x - sw.centroid.pressPosition.x
-        onDxChanged: if (sw.active) {
-            sw.lastDx = sw.dx;
-            sw.lastDy = sw.centroid.position.y - sw.centroid.pressPosition.y;
-            sw.lastVx = sw.centroid.velocity.x / Math.max(0.1, book.fit);
-            book._swipeMove(sw.dx);
-        }
-        // A press on the paper gives the book the keys (as the click-catcher below does).
-        onGrabChanged: t => { if (t === PointerDevice.UngrabPassive) stage.forceActiveFocus() }
-        onActiveChanged: if (!sw.active) book._swipeEnd(sw.lastDx, sw.lastDy, sw.lastVx)
     }
 
     // Clicks on the book stay on it and give it the keys.
@@ -213,6 +188,8 @@ Item {
                     keys: sp.data.keys ?? "*"
                     bare: sp.data.chapter !== Chapters.chapters[Chapters.chapters.length - 1].n
                     // A page's link to another page (Home's Player card) turns to that page's spread.
+                    onSwipeMoved: dx => book._swipeMove(dx)
+                    onSwipeEnded: (dx, dy, vx) => book._swipeEnd(dx, dy, vx)
                     onPageRequested: idx => book.go(Chapters.spreadForKey("card:", SettingsRegistry.pages[idx]?.name ?? ""))
                 }
             }
@@ -412,6 +389,7 @@ Item {
             if (leaf.active) leaf.progress = Swipe.progress(dx, book._dir, book.pageW);
         }
         function _swipeEnd(dx, dy, vx) {
+            vx /= Math.max(0.1, book.fit);   // scene px/s to the page's
             const d = Swipe.decide(dx, dy, vx, book.pageW, stage.instant);
             if (!book._held) {
                 if (stage.instant && d === "turn-next") book.next();
@@ -678,29 +656,17 @@ Item {
                 }
             }
         }
-        // The swipe handlers. One lies over the paper, minus the right page's
-        // Flickable, and sees every press there first; the other sits inside
-        // that Flickable, so the Flickable still gets a vertical drag before it
-        // (a handler above it stops it scrolling).
-        Item {
-            id: swipeLayer
-            width: book.pageW * 2
-            height: book.pageH
-            z: 100
-            containmentMask: QtObject {
-                function contains(pt: point): bool {
-                    if (pt.x < 0 || pt.y < 0 || pt.x >= swipeLayer.width || pt.y >= swipeLayer.height) return false;
-                    const f = book.front.item?.leaf?.flick;
-                    if (!f) return true;
-                    const q = swipeLayer.mapToItem(f, pt.x, pt.y);
-                    return q.x < 0 || q.y < 0 || q.x >= f.width || q.y >= f.height;
-                }
-            }
-            Swipe {}
-        }
+        // Swipes on the paper no control took (a handler over the paper would
+        // take every press from what lies under it); the Leaf has its own inside
+        // the right page's Flickable.
         Swipe {
-            parent: book.front.item?.leaf?.flick.contentItem ?? null
-            enabled: parent !== null && !book.shut
+            enabled: !book.shut
+            onMoved: dx => book._swipeMove(dx)
+            onEnded: (dx, dy, vx) => book._swipeEnd(dx, dy, vx)
+            // Its passive grab keeps the press from the click-catcher under the
+            // book, so it gives the book the keys itself, on release (a focus
+            // change mid-press loses a switch its click).
+            onGrabChanged: t => { if (t === PointerDevice.UngrabPassive) stage.forceActiveFocus() }
         }
     }
 
