@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import qs.modules.common.functions
 import qs.modules.lock.dh
 import qs.services
 import "../../lockscreens/newspaper"
@@ -41,7 +42,8 @@ Item {
     Image {
         id: wall
         visible: false
-        source: root._still ? Wallpapers.fileUrl(root.wallpaper) : ""
+        // FileUtils, not the Wallpapers service (which would load its folder model for this).
+        source: root._still ? FileUtils.fileUrl(root.wallpaper) : ""
         asynchronous: true
         cache: true
         fillMode: Image.PreserveAspectCrop
