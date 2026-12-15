@@ -459,7 +459,10 @@ func (m *Manager) Fork(id, msgID string) (ChatMeta, error) {
 	if meta.Title == "" {
 		meta.Title = src.Title + " (fork)"
 	}
-	for _, f := range []struct{ dst *string; src string }{
+	for _, f := range []struct {
+		dst *string
+		src string
+	}{
 		{&meta.Engine, src.Engine}, {&meta.Mode, src.Mode}, {&meta.Model, src.Model},
 		{&meta.Folder, src.Folder}, {&meta.Protection, src.Protection},
 	} {

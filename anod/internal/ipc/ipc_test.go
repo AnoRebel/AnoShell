@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -200,3 +202,34 @@ func TestCallNotRunning(t *testing.T) {
 		t.Fatalf("Call on a missing socket = %v, want ErrNotRunning", err)
 	}
 }
+
+// Ruling 3: the server never logs request params (ai.* carry keys and private
+// text), whatever the request does: succeed, fail, unknown method, bad version,
+// bad JSON, slow method, or a subscriber dropped mid-write.
+func TestParamsNeverLogged(t *testing.T) {
+	var buf strings.Builder
+	var mu sync.Mutex
+	log.SetOutput(writerFunc(func(p []byte) (int, error) { mu.Lock(); defer mu.Unlock(); return buf.Write(p) }))
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	s, path := startServer(t)
+	const secret = "sk-SECRET-not-real"
+	s.Handle("ai.setKey", func(json.RawMessage) (any, error) { return true, nil })
+	s.Handle("ai.fail", func(json.RawMessage) (any, error) { return nil, errors.New("failed") })
+	s.HandleSlow("ai.slow", func(json.RawMessage) (any, error) { return true, nil })
+	p := map[string]string{"provider": "openai", "key": secret}
+	for _, m := range []string{"ai.setKey", "ai.fail", "ai.slow", "ai.nope"} {
+		Call(path, m, p)
+	}
+	rawLine(t, path, `{"v":0,"id":1,"method":"ai.setKey","params":{"key":"`+secret+`"}}`)
+	rawLine(t, path, `{"v":1,"id":1,"method":"ai.setKey","params":{"key":"`+secret+`"`)
+	s.Broadcast("ai_event", map[string]string{"data": secret})
+	mu.Lock()
+	defer mu.Unlock()
+	if strings.Contains(buf.String(), secret) {
+		t.Fatalf("params logged:\n%s", buf.String())
+	}
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
