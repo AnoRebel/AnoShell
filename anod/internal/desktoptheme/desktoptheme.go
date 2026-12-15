@@ -45,6 +45,8 @@ type Window struct {
 	Power     int     `json:"power"`
 	Inactive  string  `json:"inactive"` // the other windows' shadow, rrggbbaa
 	Dim       float64 `json:"dim"`
+	Offset    []int   `json:"offset"` // the shadow's offset [x, y] px
+	Sharp     bool    `json:"sharp"`  // a hard shadow (Hyprland)
 	Border    *struct {
 		Active        []string `json:"active"` // roles, a gradient
 		Angle         *int     `json:"angle"`
@@ -246,6 +248,10 @@ func (p *Package) WindowTheme(m map[string]any, pal map[string]string) *display.
 	} else {
 		t.Shadow = fixed(w.Shadow)
 	}
+	if len(w.Offset) == 2 {
+		t.Offset = w.Offset
+	}
+	t.Sharp = w.Sharp
 	if t.Dim < 0 || t.Dim > 1 {
 		t.Dim = 0
 	}

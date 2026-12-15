@@ -456,3 +456,50 @@ func TestHyprlandWarpOnlyWhatAnodSet(t *testing.T) {
 		t.Errorf("start after warp back on: %q", evals)
 	}
 }
+
+// Broadsheet's hard offset shadow (window offset/sharp): Hyprland's offset and sharp, niri's
+// offset, mango's shadow position; the snapshot takes them when Hyprland reports them as
+// vec2/bool and goes on without them when it doesn't (an older Hyprland).
+func TestWindowThemeOffsetShadow(t *testing.T) {
+	bs := &WindowTheme{ID: "broadsheet", Shadow: "000000a0", Range: 2, Power: 1, Inactive: "00000070", Offset: []int{7, 7}, Sharp: true}
+	if got := hyprTheme(bs); !strings.Contains(got, `range = 2, render_power = 1, color = "rgba(000000a0)", color_inactive = "rgba(00000070)", offset = { 7, 7 }, sharp = true }`) {
+		t.Errorf("hyprland offset: %q", got)
+	}
+	if got := hyprTheme(hudTheme); strings.Contains(got, "offset") || strings.Contains(got, "sharp") {
+		t.Errorf("hud has no offset: %q", got)
+	}
+	if got := niriTheme(bs); !strings.Contains(got, "        offset x=7 y=7\n") {
+		t.Errorf("niri offset: %q", got)
+	}
+	if got := MangoTheme(&Effects{Theme: bs, Themed: true}); !strings.Contains(got, "shadows_position_x=7\nshadows_position_y=7\n") {
+		t.Errorf("mango offset: %q", got)
+	}
+	if v, ok := hyprOptionLua([]byte(`{"option": "decoration:shadow:offset", "vec2": [0, 4], "set": true}`)); !ok || v != "{ 0, 4 }" {
+		t.Errorf("vec2: %q %v", v, ok)
+	}
+	dir := t.TempDir()
+	opts := hyprOpts()
+	opts["decoration:shadow:offset"] = `{"vec2": [0, 4]}`
+	opts["decoration:shadow:sharp"] = `{"int": 0}`
+	var evals []string
+	s := hyprRig(t, dir, opts, &evals, func() *Effects { return &Effects{Warp: true, Xray: true, Theme: bs, Themed: true} })
+	if err := s.RefreshEffects(); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(s.ThemeBase)
+	for _, w := range []string{"offset = { 0, 4 }", "sharp = 0", "range = 4"} {
+		if !strings.Contains(string(b), w) {
+			t.Errorf("snapshot: missing %q in\n%s", w, b)
+		}
+	}
+	// Not reported: left out of the snapshot, the rest kept.
+	dir = t.TempDir()
+	evals = nil
+	s = hyprRig(t, dir, hyprOpts(), &evals, func() *Effects { return &Effects{Warp: true, Xray: true, Theme: bs, Themed: true} })
+	if err := s.RefreshEffects(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(s.ThemeBase); !strings.Contains(string(b), "range = 4") || strings.Contains(string(b), "offset") {
+		t.Errorf("snapshot without offset:\n%s", b)
+	}
+}

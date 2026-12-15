@@ -23,6 +23,8 @@ type WindowTheme struct {
 	Range    int     // shadow size, px
 	Power    int     // Hyprland's render_power (1–4)
 	Inactive string  // the other windows' shadow
+	Offset   []int   // the shadow's offset [x, y] px (Broadsheet's hard shadow); nil: none
+	Sharp    bool    // Hyprland's shadow:sharp (no blur)
 	Dim      float64 // dim of unfocused windows (0..1)
 	Active   []string
 	Angle    int    // of the active border gradient, degrees
@@ -54,6 +56,12 @@ func hyprTheme(t *WindowTheme) string {
 		sh := fmt.Sprintf(`shadow = { enabled = true, range = %d, render_power = %d, color = "rgba(%s)"`, t.Range, t.Power, t.Shadow)
 		if t.Inactive != "" {
 			sh += `, color_inactive = "rgba(` + t.Inactive + `)"`
+		}
+		if len(t.Offset) == 2 {
+			sh += fmt.Sprintf(", offset = { %d, %d }", t.Offset[0], t.Offset[1])
+		}
+		if t.Sharp {
+			sh += ", sharp = true"
 		}
 		deco = append(deco, sh+" }")
 	}
@@ -91,6 +99,9 @@ func niriTheme(t *WindowTheme) string {
 		fmt.Fprintf(&b, "    shadow {\n        on\n        softness %d\n        color \"#%s\"\n", t.Range, t.Shadow)
 		if t.Inactive != "" {
 			fmt.Fprintf(&b, "        inactive-color \"#%s\"\n", t.Inactive)
+		}
+		if len(t.Offset) == 2 {
+			fmt.Fprintf(&b, "        offset x=%d y=%d\n", t.Offset[0], t.Offset[1])
 		}
 		b.WriteString("    }\n")
 	}
@@ -145,6 +156,9 @@ func MangoTheme(e *Effects) string {
 	}
 	if t.Shadow != "" {
 		fmt.Fprintf(&b, "shadows=1\nshadow_only_floating=0\nshadows_size=0\nshadows_blur=%d\nshadows_color=0x%s\n", t.Range, t.Shadow)
+		if len(t.Offset) == 2 {
+			fmt.Fprintf(&b, "shadows_position_x=%d\nshadows_position_y=%d\n", t.Offset[0], t.Offset[1])
+		}
 	}
 	if len(t.Active) > 0 {
 		b.WriteString("focus_color=0x" + t.Active[0] + "\n")
@@ -190,7 +204,12 @@ var hyprThemeOptions = []string{
 	"decoration:rounding", "decoration:shadow:enabled", "decoration:shadow:range", "decoration:shadow:render_power",
 	"decoration:shadow:color", "decoration:shadow:color_inactive", "decoration:dim_inactive", "decoration:dim_strength",
 	"general:col:active_border", "general:col:inactive_border",
+	"decoration:shadow:offset", "decoration:shadow:sharp",
 }
+
+// Options a Hyprland may not report in a form read here (vec2 before its JSON had one): left
+// out of the snapshot rather than failing it.
+var hyprOptionalOptions = map[string]bool{"decoration:shadow:offset": true, "decoration:shadow:sharp": true}
 
 // themeBase is what puts back what the compositor had before the theme
 // (s.ThemeBase): Hyprland and sway can only be told values, not "back to the
@@ -238,6 +257,9 @@ func (s *Service) hyprSnapshot() (string, error) {
 			return "", fmt.Errorf("getoption %s: %v", opt, err)
 		}
 		v, ok := hyprOptionLua(out)
+		if !ok && hyprOptionalOptions[opt] {
+			continue
+		}
 		if !ok {
 			return "", fmt.Errorf("getoption %s: %s", opt, out)
 		}
@@ -261,10 +283,11 @@ func (s *Service) hyprSnapshot() (string, error) {
 // hyprOptionLua turns `hyprctl -j getoption` into a Lua value.
 func hyprOptionLua(out []byte) (string, bool) {
 	var v struct {
-		Int      *int64   `json:"int"`
-		Float    *float64 `json:"float"`
-		Bool     *bool    `json:"bool"`
-		Gradient *string  `json:"gradient"`
+		Int      *int64    `json:"int"`
+		Float    *float64  `json:"float"`
+		Bool     *bool     `json:"bool"`
+		Gradient *string   `json:"gradient"`
+		Vec2     []float64 `json:"vec2"`
 	}
 	if json.Unmarshal(out, &v) != nil {
 		return "", false
@@ -276,6 +299,8 @@ func hyprOptionLua(out []byte) (string, bool) {
 		return num(*v.Float), true
 	case v.Bool != nil:
 		return strconv.FormatBool(*v.Bool), true
+	case len(v.Vec2) == 2:
+		return "{ " + num(v.Vec2[0]) + ", " + num(v.Vec2[1]) + " }", true
 	case v.Gradient != nil: // "aarrggbb aarrggbb 45deg"
 		f := strings.Fields(*v.Gradient)
 		if len(f) < 2 || !strings.HasSuffix(f[len(f)-1], "deg") {
