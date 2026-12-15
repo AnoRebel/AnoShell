@@ -90,7 +90,7 @@ st() { q screenshot editorState 2>/dev/null || echo '{}'; }
 sj() { jq -e "$1" <<<"$(st)"; }
 e() { jq -c "$1" <<<"$(st)"; }
 until_ok() { local what=$1; shift; for _ in $(seq 160); do "$@" >/dev/null 2>&1 && return 0; sleep 0.05; done
-    fail "$what (state: $(st | head -c 1200))"; }
+    fail "$what (state: $(e '.marks = [.marks[]? | .kind] | del(.buttons)' | head -c 1500))"; }
 frames_since() { awk -v t="$1" '$1 > t && /frame rendered/ { n++ } END { print n + 0 }' "$RIG/qs.log"; }
 idle_frames() { local t0 n=-1; sleep 1.5; for _ in 1 2; do t0=$EPOCHREALTIME; sleep 3; n=$(frames_since "$t0"); (( n <= 2 )) && break; done; echo "$n"; }
 shot() { [[ -z "${SHOTS:-}" ]] || { sleep 0.6; grim "$RIG/$1.png"; }; }
@@ -152,9 +152,9 @@ shot editor-marks
 
 # ── 3. Undo, redo ──
 n=$(nmarks)
-btn undo; until_ok "undo" sj ".marks | length == $((n - 1)) and .canRedo"
+btn undo; until_ok "undo" sj "(.marks | length) == $((n - 1)) and .canRedo"
 btn undo; until_ok "undo again" sj ".marks | length == $((n - 2))"
-btn redo; btn redo; until_ok "redo twice" sj ".marks | length == $n and (.canRedo | not)"
+btn redo; btn redo; until_ok "redo twice" sj "(.marks | length) == $n and (.canRedo | not)"
 echo "ok: undo and redo step through the marks"
 
 # ── 4. Crop, a filled box, Save: a new file by rename ──
@@ -208,7 +208,7 @@ echo "ok: Copy puts the shot (with its marks) on the clipboard as image/png"
 btn close
 until_ok "it asks" sj '.asking and .open'
 shot editor-ask
-btn keep; until_ok "keep editing" sj '(.asking | not) and .open and (.marks | length == 1)'
+btn keep; until_ok "keep editing" sj '(.asking | not) and .open and (.marks | length) == 1'
 btn close; until_ok "asks again" sj '.asking'
 btn discard; until_ok "discarded" sj '.open == false'
 [[ "$(md5sum < "$RIG/pics/ro.png")" == "$md0" ]] || fail "Discard changed the file"

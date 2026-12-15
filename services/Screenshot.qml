@@ -20,6 +20,7 @@ import qs.services
  *
  *   qs -c ano ipc call screenshot region|window|screen|ocr
  *   qs -c ano ipc call screenshot delayed screen 5
+ *   qs -c ano ipc call screenshot edit <path|last>
  *
  * ocr: a region read by tesseract (screenshot.ocrLanguages); the picture is
  * deleted and the text comes out of recognised() (the card copies it).
@@ -258,6 +259,120 @@ Singleton {
         }
     }
 
+    // ── The editor (modules/screenshot/editor) ─────────────────────────
+    // `edit(path)` (the card's Edit button, `screenshot edit <path|last>`)
+    // opens a shot in the editor screenshot.editor names: builtin, satty or
+    // swappy. The built-in editor is up while `session` is set: { file, dir,
+    // draft }: the image, the folder Save writes into (screenshot.saveDir for
+    // a temp shot, else its own) and whether it's a temp shot.
+    property var session: null
+    // The editor has changes nobody saved (another edit then waits).
+    property bool unsaved: false
+    property var editorView: null // the open editor (editorState)
+    // What the editor was left with, for the next shot.
+    property string tool: "arrow"
+    property color ink: "#ff3b30"
+    property int size: 1
+    property bool fill: false
+
+    function edit(path: string): string {
+        let file = String(path ?? "").trim()
+        if (file.startsWith("~/")) file = Quickshell.env("HOME") + file.slice(1)
+        if (root.session && root.unsaved) return "the editor has unsaved changes"
+        if (file === "last") {
+            if (root.lastFile) { root._edit(root.lastFile); return "ok" }
+            // The newest temp shot (a shell started after the capture).
+            root._job(["sh", "-c", 'ls -t -- "$1"/Screenshot_*.png 2>/dev/null | head -n 1', "sh", root.dir], (code, out) => {
+                if (out.trim()) root._edit(out.trim())
+                else Quickshell.execDetached(["notify-send", "-a", "AnoShell", "Screenshot", "No screenshot to edit yet"])
+            })
+            return "ok"
+        }
+        if (!file.startsWith("/")) return "give the image's full path, or last"
+        root._edit(file)
+        return "ok"
+    }
+    function _edit(file) {
+        const kind = Config.options?.screenshot?.editor ?? "builtin"
+        if (kind === "satty" || kind === "swappy") {
+            // Not installed: the built-in editor instead.
+            root._job({ command: ["sh", "-c", 'command -v "$E" >/dev/null || exit 127; if [ "$E" = satty ]; then setsid -f satty --filename "$F"; else setsid -f swappy -f "$F"; fi >/dev/null 2>&1'],
+                environment: ({ E: kind, F: file }) }, code => { if (code === 127) root._builtin(file) })
+            return
+        }
+        root._builtin(file)
+    }
+    function _builtin(file) {
+        if (!file.startsWith(root.dir + "/")) { root.session = { file: file, dir: root.dirOf(file), draft: false }; return }
+        // A temp shot goes into the screenshots folder, as the card's Save.
+        root._job({ command: ["bash", "-c", 'P=$(xdg-user-dir PICTURES 2>/dev/null); [ -z "$P" ] || [ "$P" = "$HOME" ] && P="$HOME/Pictures"; D="${SAVE:-$P/Screenshots}"; printf "%s" "${D/#\\~/$HOME}"'],
+            environment: ({ SAVE: Config.options?.screenshot?.saveDir ?? "" }) }, (code, out) => {
+            root.session = { file: file, dir: out.trim() || Quickshell.env("HOME") + "/Pictures/Screenshots", draft: true }
+        })
+    }
+    function closeEditor(): void { root.session = null; root.unsaved = false }
+
+    // Files, for the editor. Paths go in as arguments, never into the script.
+    // removeAfter: a render made only for the clipboard (wl-copy has read it).
+    function copyFile(file: string, removeAfter: bool): void {
+        Quickshell.execDetached({ command: ["bash", "-c", 'wl-copy -t image/png < "$F"; [ "$RM" != 1 ] || rm -f -- "$F"'], environment: ({ F: file, RM: removeAfter ? "1" : "" }) })
+    }
+    function exists(path: string, done): void { root._job(["test", "-e", path], code => done(code === 0)) }
+    function makeDir(path: string, done): void { root._job(["mkdir", "-p", "--", path], code => done(code === 0)) }
+    function removeFile(path: string): void { root._job(["rm", "-f", "--", path], null) }
+    // `from` onto `to`, in one rename (`to` is replaced whole or not at all).
+    function replaceWith(from: string, to: string, done): void { root._job(["mv", "-f", "--", from, to], code => done(code === 0)) }
+    // Renamed to dir/stem+ext unless that's taken (3).
+    function moveTo(from: string, dir: string, stem: string, ext: string, done): void {
+        root._job(["sh", "-c", 'to=$2/$3$4; [ -e "$to" ] && exit 3; mkdir -p -- "$2" && mv -n -- "$1" "$to" && printf %s "$to"', "sh", from, dir, stem, ext], done)
+    }
+    // To the trash (gio, else trash-cli); 4 when there's neither. A temp shot is just deleted.
+    function trash(path: string, done): void {
+        root._job(path.startsWith(root.dir + "/") ? ["rm", "-f", "--", path]
+            : ["sh", "-c", 'if command -v gio >/dev/null; then gio trash -- "$1"; elif command -v trash-put >/dev/null; then trash-put -- "$1"; else exit 4; fi', "sh", path], done)
+    }
+
+    function dirOf(path: string): string { const i = path.lastIndexOf("/"); return i > 0 ? path.slice(0, i) : "/" }
+    function nameOf(path: string): string { return path.slice(path.lastIndexOf("/") + 1) }
+    function extOf(path: string): string { const n = root.nameOf(path); const i = n.lastIndexOf("."); return i > 0 ? n.slice(i) : "" }
+    function stemOf(path: string): string { const n = root.nameOf(path); return n.slice(0, n.length - root.extOf(path).length) }
+    // A typed name as a file name without its extension: trimmed, slashes made
+    // dashes, the extension dropped if typed too, no leading dots. "" when empty.
+    function cleanStem(text: string, ext: string): string {
+        let s = String(text ?? "").replace(/[\/\x00-\x1f]/g, "-").trim()
+        if (ext && s.toLowerCase().endsWith(ext.toLowerCase())) s = s.slice(0, s.length - ext.length).trim()
+        return s.replace(/^\.+/, "").trim()
+    }
+    function pretty(path: string): string {
+        const home = Quickshell.env("HOME")
+        return path === home ? "~" : path.startsWith(home + "/") ? "~" + path.slice(home.length) : path
+    }
+
+    // A command run to its end; `done` gets its exit code and output.
+    function _job(command, done) {
+        const job = jobComp.createObject(root, { done: done })
+        job.exec(Array.isArray(command) ? { command: command } : command)
+    }
+    Component {
+        id: jobComp
+        Process {
+            id: job
+            property var done: null
+            stdout: StdioCollector { id: jobOut }
+            onExited: code => {
+                const d = job.done, text = jobOut.text
+                job.destroy()
+                if (d) d(code, text)
+            }
+        }
+    }
+
+    // The window and everything in it exist only while a shot is open.
+    LazyLoader {
+        active: root.session !== null
+        component: Loader { source: Qt.resolvedUrl("../modules/screenshot/editor/Editor.qml") }
+    }
+
     // Temp shots older than a day go (saved ones were moved out already).
     Component.onCompleted: Quickshell.execDetached(["find", root.dir, "-maxdepth", "1", "-name", "Screenshot_*.png", "-mmin", "+1440", "-delete"])
 
@@ -279,5 +394,9 @@ Singleton {
         function delayed(mode: string, seconds: int): void { root.capture(mode, seconds) }
         function cancel(): void { root.cancel() }
         function last(): string { return root.lastFile }
+        // An image in the editor (screenshot.editor); `last` the newest shot.
+        function edit(path: string): string { return root.edit(path) }
+        // The open editor, for tests: tool, marks, crop, buttons on screen.
+        function editorState(): string { return JSON.stringify(root.editorView ? root.editorView.state() : { open: false }) }
     }
 }

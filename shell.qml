@@ -13,6 +13,7 @@ import "modules/reader"
 import "modules/search"
 import "modules/onboarding"
 import "modules/workspaceDisc"
+import "modules/screenshot/editor"
 
 import QtQuick
 import Quickshell

@@ -10,7 +10,7 @@ import qs.services
 
 /**
  * The card after a screenshot (services/Screenshot.qml): a thumbnail with
- * Copy, Save, Edit (satty or swappy), Delete and Close. It leaves after
+ * Copy, Save, Edit (screenshot.editor), Delete and Close. It leaves after
  * screenshot.previewSeconds unless the pointer is on it; screenshot.onTimeout
  * then keeps the temp file, saves it or deletes it. Also shows the countdown
  * of a delayed capture. After text recognition (Screenshot.recognised) the
@@ -74,8 +74,9 @@ Scope {
             if (code === 0 && savedTo.text) root.file = savedTo.text // moved: Copy/Edit/Delete act on the saved file now
         }
     }
+    // In the editor screenshot.editor names (the built-in one, satty or swappy).
     function edit() {
-        Quickshell.execDetached({ command: ["bash", "-c", 'if command -v satty >/dev/null; then exec satty --filename "$F"; else exec swappy -f "$F"; fi'], environment: ({ F: root.file }) })
+        Screenshot.edit(root.file)
         root.close()
     }
     function remove() {
@@ -224,7 +225,7 @@ Scope {
                     spacing: 4
                     ToolbarButton { iconName: "content_copy"; iconSize: 18; toolTipText: "Copy"; onClicked: { if (root.text) { root.copyText(); root.note = "Copied" } else root.copy(true) } }
                     ToolbarButton { visible: !root.text; iconName: "save"; iconSize: 18; toolTipText: "Save to Pictures/Screenshots"; onClicked: root.save() }
-                    ToolbarButton { visible: !root.text; iconName: "edit"; iconSize: 18; toolTipText: "Edit (satty / swappy)"; onClicked: root.edit() }
+                    ToolbarButton { visible: !root.text; iconName: "edit"; iconSize: 18; toolTipText: "Edit"; onClicked: root.edit() }
                     ToolbarButton { visible: !root.text; iconName: "delete"; iconSize: 18; toolTipText: "Delete"; onClicked: root.remove() }
                     ToolbarButton { visible: !!root.text; iconName: "note_add"; iconSize: 18; toolTipText: "Add to note"; onClicked: root.addToNote() }
                     ToolbarButton { visible: !!root.text; iconName: "push_pin"; iconSize: 18; toolTipText: "Pin"; onClicked: root.pinText() }
