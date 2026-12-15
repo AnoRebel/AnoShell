@@ -83,22 +83,31 @@ export default function (pi: any) {
 	pi.on("tool_call", async (event: any, ctx: any) => {
 		const s = sock;
 		if (!s || s.destroyed) return { block: true, reason: "AnoShell's approvals aren't connected, so nothing runs" };
-		let input: unknown;
+		const signal: AbortSignal | undefined = ctx?.signal;
+		if (signal?.aborted) return { block: true, reason: "Stopped" }; // no card for a turn already stopped
+		let shown: string;
 		try {
-			input = JSON.parse(JSON.stringify(event.input ?? {}));
+			shown = JSON.stringify(event.input ?? {});
 		} catch {
 			return { block: true, reason: "AnoShell couldn't show this tool call, so it doesn't run" };
 		}
 		const id = String(++n);
 		const answer = new Promise<Decision>((res) => waiting.set(id, res));
-		const signal: AbortSignal | undefined = ctx?.signal;
 		const onAbort = () => settle(id, { allow: false, reason: "Stopped" });
-		if (signal?.aborted) onAbort();
 		signal?.addEventListener?.("abort", onAbort, { once: true });
-		s.write(JSON.stringify({ type: "tool_call", id, tool: String(event.toolName ?? ""), input }) + "\n");
+		s.write(JSON.stringify({ type: "tool_call", id, tool: String(event.toolName ?? ""), input: JSON.parse(shown) }) + "\n");
 		const d = await answer;
 		signal?.removeEventListener?.("abort", onAbort);
-		if (d.allow === true) return undefined;
-		return { block: true, reason: d.reason || "Denied in AnoShell" };
+		if (d.allow !== true) return { block: true, reason: d.reason || "Denied in AnoShell" };
+		// What runs must be what was shown: anything that changed the input while
+		// the card was up (an extension holding a reference) blocks it.
+		let now: string;
+		try {
+			now = JSON.stringify(event.input ?? {});
+		} catch {
+			now = "";
+		}
+		if (now !== shown) return { block: true, reason: "The tool call changed after it was shown in AnoShell, so it doesn't run" };
+		return undefined;
 	});
 }
