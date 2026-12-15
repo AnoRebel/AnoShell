@@ -26,6 +26,8 @@ func (anthropicAPI) request(model string, hist []msg, set Settings) (any, string
 
 func (anthropicAPI) retryBody(int, error, any) any { return nil }
 
+func (anthropicAPI) needsEnd() bool { return true } // message_stop
+
 func (anthropicAPI) event(t *turn, event string, data []byte) (bool, error) {
 	type usage struct {
 		Input      *int `json:"input_tokens"`

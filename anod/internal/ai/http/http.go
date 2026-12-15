@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"ano/anod/internal/ai"
@@ -35,6 +36,8 @@ type Engine struct {
 	Client   *nethttp.Client
 	CacheDir string           // $XDG_CACHE_HOME/anoshell/ai (model lists)
 	Now      func() time.Time // injectable for tests
+	// IdleTimeout ends a stream that sends nothing this long (default 2 min).
+	IdleTimeout time.Duration
 
 	mu    sync.Mutex
 	chats map[string]*chat
@@ -57,12 +60,45 @@ func (e *Engine) now() time.Time {
 	return time.Now()
 }
 
+// defaultClient waits at most 60 s for a reply to start.
+var defaultClient = func() *nethttp.Client {
+	tr := nethttp.DefaultTransport.(*nethttp.Transport).Clone()
+	tr.ResponseHeaderTimeout = 60 * time.Second
+	return &nethttp.Client{Transport: tr}
+}()
+
 func (e *Engine) client() *nethttp.Client {
 	if e.Client != nil {
 		return e.Client
 	}
-	return nethttp.DefaultClient
+	return defaultClient
 }
+
+var errRedirect = errors.New("redirect refused")
+
+// idleBody closes the body when nothing arrives for d (fired says it did).
+type idleBody struct {
+	io.ReadCloser
+	d     time.Duration
+	t     *time.Timer
+	fired atomic.Bool
+}
+
+func newIdleBody(r io.ReadCloser, d time.Duration) *idleBody {
+	b := &idleBody{ReadCloser: r, d: d}
+	b.t = time.AfterFunc(d, func() { b.fired.Store(true); r.Close() })
+	return b
+}
+
+func (b *idleBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if n > 0 && !b.fired.Load() {
+		b.t.Reset(b.d)
+	}
+	return n, err
+}
+
+func (b *idleBody) Close() error { b.t.Stop(); return b.ReadCloser.Close() }
 
 func (e *Engine) Start(_ context.Context, c *ai.Chat) error {
 	e.mu.Lock()
@@ -285,10 +321,23 @@ func (t *turn) stream(ctx context.Context) error {
 			}
 			return herr
 		}
-		defer resp.Body.Close()
-		err = readSSE(resp.Body, func(event string, data []byte) (bool, error) {
+		idle := t.e.IdleTimeout
+		if idle <= 0 {
+			idle = 2 * time.Minute
+		}
+		rb := newIdleBody(resp.Body, idle)
+		defer rb.Close()
+		done, err := readSSE(rb, func(event string, data []byte) (bool, error) {
 			return api.event(t, event, data)
 		})
+		switch {
+		case rb.fired.Load():
+			return fmt.Errorf("%s: the provider stopped sending (nothing for %v)", p.Name, idle)
+		case errors.Is(err, bufio.ErrTooLong):
+			err = errMalformed
+		case err == nil && !done && api.needsEnd():
+			err = errMalformed // the stream ended without its end marker
+		}
 		if err != nil {
 			return scrub(fmt.Errorf("%s: %w", p.Name, err), key)
 		}
@@ -303,6 +352,8 @@ type apiKind interface {
 	event(t *turn, event string, data []byte) (done bool, err error)
 	// retryBody: a request body to retry once with after a failed request (nil: don't).
 	retryBody(status int, err error, body any) any
+	// needsEnd: the stream has an end marker; ending without it is an error.
+	needsEnd() bool
 }
 
 func (e *Engine) settings() Settings {
@@ -342,7 +393,12 @@ func (e *Engine) do(ctx context.Context, p Provider, key, method, path string, b
 		return nil, fmt.Errorf("%s: bad base URL", p.Name)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	c := *e.client()
 	if key != "" {
+		if req.URL.Scheme != "https" && !isLocal(p.BaseURL) {
+			return nil, fmt.Errorf("%s: its base URL isn't https; AnoShell won't send your key over plain http", p.Name)
+		}
+		c.CheckRedirect = func(*nethttp.Request, []*nethttp.Request) error { return errRedirect }
 		switch p.Type {
 		case "anthropic":
 			req.Header.Set("x-api-key", key)
@@ -355,7 +411,10 @@ func (e *Engine) do(ctx context.Context, p Provider, key, method, path string, b
 	if p.Type == "anthropic" {
 		req.Header.Set("anthropic-version", "2023-06-01")
 	}
-	resp, err := e.client().Do(req)
+	resp, err := c.Do(req)
+	if errors.Is(err, errRedirect) {
+		return nil, fmt.Errorf("%s: the provider redirected the request; AnoShell doesn't follow redirects with your key (check the base URL)", p.Name)
+	}
 	if err != nil {
 		var uerr *url.Error
 		if errors.As(err, &uerr) { // url.Error carries the URL: drop it
@@ -412,8 +471,9 @@ func scrub(err error, key string) error {
 
 var errMalformed = errors.New("the reply broke off (malformed data from the provider)")
 
-// readSSE calls f per event (data lines joined) until f says done or the body ends.
-func readSSE(r io.Reader, f func(event string, data []byte) (bool, error)) error {
+// readSSE calls f per event (data lines joined) until f says done or the
+// body ends; done reports whether f said so.
+func readSSE(r io.Reader, f func(event string, data []byte) (bool, error)) (bool, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64<<10), 8<<20)
 	var event string
@@ -424,7 +484,7 @@ func readSSE(r io.Reader, f func(event string, data []byte) (bool, error)) error
 			if len(data) > 0 {
 				done, err := f(event, data)
 				if err != nil || done {
-					return err
+					return done, err
 				}
 			}
 			event, data = "", nil
@@ -443,13 +503,12 @@ func readSSE(r io.Reader, f func(event string, data []byte) (bool, error)) error
 		}
 	}
 	if err := sc.Err(); err != nil {
-		return err
+		return false, err
 	}
 	if len(data) > 0 {
-		_, err := f(event, data)
-		return err
+		return f(event, data)
 	}
-	return nil
+	return false, nil
 }
 
 // decode parses one event's JSON; failure is a malformed stream.

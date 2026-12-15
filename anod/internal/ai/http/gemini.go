@@ -31,6 +31,8 @@ func (geminiAPI) request(model string, hist []msg, set Settings) (any, string) {
 	return body, "/v1beta/models/" + url.PathEscape(model) + ":streamGenerateContent?alt=sse"
 }
 
+func (geminiAPI) needsEnd() bool { return false } // the body just ends
+
 // retryBody: models without thinking refuse thinkingConfig; retry once without it.
 func (geminiAPI) retryBody(status int, err error, body any) any {
 	b, _ := body.(map[string]any)

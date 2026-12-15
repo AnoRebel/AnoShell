@@ -34,6 +34,7 @@ type fake struct {
 	gone    chan struct{}
 	lists   map[string]string                          // path → model list JSON
 	gate    func(body string) (status int, msg string) // non-zero status: refuse this request
+	raw     []byte                                     // chat reply body instead of fixture
 }
 
 func (f *fake) hit(path string) int { f.mu.Lock(); defer f.mu.Unlock(); return f.hits[path] }
@@ -51,7 +52,7 @@ func (f *fake) serve(w nethttp.ResponseWriter, r *nethttp.Request) {
 	f.reqs = append(f.reqs, r.Clone(context.Background()))
 	f.bodies = append(f.bodies, string(b))
 	f.hits[r.URL.Path]++
-	status, errBody, fixture, hang := f.status, f.errBody, f.fixture, f.hang
+	status, errBody, fixture, hang, raw := f.status, f.errBody, f.fixture, f.hang, f.raw
 	list, isList := f.lists[r.URL.Path]
 	if f.gate != nil {
 		if st, msg := f.gate(string(b)); st != 0 {
@@ -72,9 +73,12 @@ func (f *fake) serve(w nethttp.ResponseWriter, r *nethttp.Request) {
 		io.WriteString(w, errBody)
 		return
 	}
-	data, err := os.ReadFile(filepath.Join("testdata", fixture))
-	if err != nil {
-		panic(err)
+	data := raw
+	if data == nil {
+		var err error
+		if data, err = os.ReadFile(filepath.Join("testdata", fixture)); err != nil {
+			panic(err)
+		}
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	if hang {
@@ -273,6 +277,9 @@ func TestErrorsKeepPartialAndEndIdle(t *testing.T) {
 		{"malformed line", "openai", "openai-malformed.sse", 0, "", "Hello ", "malformed"},
 		{"error event", "anthropic", "anthropic-overloaded.sse", 0, "", "Hello ", "Overloaded"},
 		{"error chunk", "openai", "openrouter-error.sse", 0, "", "Hello ", "Rate limit exceeded upstream"},
+		{"openai eof before [DONE]", "openai", "openai-eof.sse", 0, "", "Hello ", "broke off"},
+		{"anthropic eof before message_stop", "anthropic", "anthropic-eof.sse", 0, "", "Hello ", "broke off"},
+		{"stream_options named", "openai", "", 400, `{"error":{"message":"Unrecognized request argument supplied: stream_options"}}`, "", "400 Bad Request"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFake(t)
@@ -593,5 +600,71 @@ func TestSendRightOnIdle(t *testing.T) {
 	_, body := f.last()
 	if !strings.Contains(body, "first") || !strings.Contains(body, "Hello world") || !strings.Contains(body, "second") {
 		t.Fatalf("history: %s", body)
+	}
+}
+
+func TestStreamOptionsRetryOnlyWhenNamed(t *testing.T) {
+	for _, tc := range []struct {
+		msg   string
+		calls int
+	}{{"Extra inputs are not permitted: stream_options", 2}, {"model is required", 1}} {
+		f := newFake(t)
+		f.fixture = "openai.sse"
+		f.gate = func(body string) (int, string) {
+			if strings.Contains(body, "stream_options") {
+				return 422, `{"error":{"message":"` + tc.msg + `"}}`
+			}
+			return 0, ""
+		}
+		r := setup(t, Provider{ID: "openai", BaseURL: f.srv.URL})
+		ai.SetKey("openai", testKey)
+		r.turn(t, "", "openai/m-1", "hi")
+		if n := f.hit("/chat/completions"); n != tc.calls {
+			t.Fatalf("%q: %d requests", tc.msg, n)
+		}
+	}
+}
+
+func TestIdleStreamEndsAsError(t *testing.T) {
+	f := newFake(t)
+	f.fixture, f.hang = "openai-malformed.sse", true // "Hello ", then silence
+	r := setup(t, Provider{ID: "openai", BaseURL: f.srv.URL})
+	r.e.IdleTimeout = 200 * time.Millisecond
+	ai.SetKey("openai", testKey)
+	o := r.turn(t, "", "openai/m-1", "hi")
+	if m := o.Messages[1]; o.State != ai.StateIdle || m.State != "error" || m.Content != "Hello " || !strings.Contains(m.Error, "stopped sending") {
+		t.Fatalf("%s %+v", o.State, m)
+	}
+}
+
+func TestOverlongLineIsMalformed(t *testing.T) {
+	f := newFake(t)
+	f.raw = []byte(`data: {"choices":[{"delta":{"content":"Hello "}}]}` + "\n\ndata: " + strings.Repeat("x", 9<<20) + "\n\n")
+	r := setup(t, Provider{ID: "openai", BaseURL: f.srv.URL})
+	ai.SetKey("openai", testKey)
+	o := r.turn(t, "", "openai/m-1", "hi")
+	if m := o.Messages[1]; m.State != "error" || m.Content != "Hello " || !strings.Contains(m.Error, "broke off") {
+		t.Fatalf("%+v", m)
+	}
+}
+
+func TestKeyNeverFollowsRedirectsOrPlainHTTP(t *testing.T) {
+	other := newFake(t)
+	other.fixture = "openai.sse"
+	redir := httptest.NewServer(nethttp.RedirectHandler(other.srv.URL+"/chat/completions", nethttp.StatusTemporaryRedirect))
+	defer redir.Close()
+	r := setup(t, Provider{ID: "openai", BaseURL: redir.URL}, Provider{ID: "mistral", BaseURL: "http://192.0.2.1/v1"})
+	ai.SetKey("openai", testKey)
+	ai.SetKey("mistral", testKey)
+	o := r.turn(t, "", "openai/m-1", "hi")
+	if m := o.Messages[1]; !strings.Contains(m.Error, "redirected") || other.hit("/chat/completions") != 0 {
+		t.Fatalf("%+v", m)
+	}
+	o = r.turn(t, "", "mistral/m-1", "hi")
+	if m := o.Messages[1]; !strings.Contains(m.Error, "plain http") {
+		t.Fatalf("%+v", m)
+	}
+	if _, err := r.m.Models("http", "mistral", true); err == nil || !strings.Contains(err.Error(), "plain http") {
+		t.Fatal(err)
 	}
 }

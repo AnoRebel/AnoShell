@@ -39,10 +39,13 @@ func (openaiAPI) request(model string, hist []msg, set Settings) (any, string) {
 	return body, "/chat/completions"
 }
 
-// retryBody: some compatible servers refuse stream_options; retry once without it.
-func (openaiAPI) retryBody(status int, _ error, body any) any {
+func (openaiAPI) needsEnd() bool { return true } // data: [DONE]
+
+// retryBody: some compatible servers refuse stream_options; retry once
+// without it when the error names it.
+func (openaiAPI) retryBody(status int, err error, body any) any {
 	b, _ := body.(map[string]any)
-	if (status != 400 && status != 422) || b["stream_options"] == nil {
+	if (status != 400 && status != 422) || b["stream_options"] == nil || !strings.Contains(err.Error(), "stream_options") {
 		return nil
 	}
 	nb := maps.Clone(b)
