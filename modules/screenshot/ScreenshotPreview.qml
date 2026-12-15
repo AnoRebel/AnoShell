@@ -71,13 +71,28 @@ Scope {
         stdout: StdioCollector { id: savedTo }
         onExited: code => {
             root.note = code === 0 ? `Saved to ${savedTo.text.replace(Quickshell.env("HOME"), "~")}` : "Couldn't save"
-            if (code === 0 && savedTo.text) root.file = savedTo.text // moved: Copy/Edit/Delete act on the saved file now
+            if (code === 0 && savedTo.text) {
+                // Moved: Copy/Edit/Delete (and `screenshot edit last`) act on the saved file now.
+                if (Screenshot.lastFile === root.file) Screenshot.lastFile = savedTo.text
+                root.file = savedTo.text
+            }
         }
     }
     // In the editor screenshot.editor names (the built-in one, satty or swappy).
+    // Refused (the editor has unsaved changes): the card stays and says why.
     function edit() {
-        Screenshot.edit(root.file)
-        root.close()
+        const r = Screenshot.edit(root.file)
+        if (r === "ok") root.close()
+        else { root.note = r.charAt(0).toUpperCase() + r.slice(1); dismiss.restart() }
+    }
+    // Where the card is and what it says, for tests.
+    IpcHandler {
+        target: "screenshotCard"
+        function state(): string {
+            const p = editButton.mapToItem(null, editButton.width / 2, editButton.height / 2)
+            return JSON.stringify({ shown: root.shown, file: root.file, note: root.note, edge: root.edge,
+                window: [win.width, win.height], editButton: [p.x, p.y] })
+        }
     }
     function remove() {
         Quickshell.execDetached(["rm", "-f", "--", root.file])
@@ -225,7 +240,7 @@ Scope {
                     spacing: 4
                     ToolbarButton { iconName: "content_copy"; iconSize: 18; toolTipText: "Copy"; onClicked: { if (root.text) { root.copyText(); root.note = "Copied" } else root.copy(true) } }
                     ToolbarButton { visible: !root.text; iconName: "save"; iconSize: 18; toolTipText: "Save to Pictures/Screenshots"; onClicked: root.save() }
-                    ToolbarButton { visible: !root.text; iconName: "edit"; iconSize: 18; toolTipText: "Edit"; onClicked: root.edit() }
+                    ToolbarButton { id: editButton; visible: !root.text; iconName: "edit"; iconSize: 18; toolTipText: "Edit"; onClicked: root.edit() }
                     ToolbarButton { visible: !root.text; iconName: "delete"; iconSize: 18; toolTipText: "Delete"; onClicked: root.remove() }
                     ToolbarButton { visible: !!root.text; iconName: "note_add"; iconSize: 18; toolTipText: "Add to note"; onClicked: root.addToNote() }
                     ToolbarButton { visible: !!root.text; iconName: "push_pin"; iconSize: 18; toolTipText: "Pin"; onClicked: root.pinText() }

@@ -56,7 +56,8 @@ PanelWindow {
         readonly property string file: session ? session.file : ""
         readonly property string dir: session ? session.dir : ""
         readonly property bool draft: session ? session.draft : false
-        readonly property string ext: Screenshot.extOf(file) || ".png"
+        // Saved as what Qt can write; anything else (or no extension) as .png.
+        readonly property string ext: [".png", ".jpg", ".jpeg", ".bmp", ".webp"].includes(Screenshot.extOf(file).toLowerCase()) ? Screenshot.extOf(file) : ".png"
         readonly property string firstStem: Screenshot.stemOf(file)
         readonly property string stem: Screenshot.cleanStem(nameField.text, ext)
         // Something to save: marks, a crop or a new name.
@@ -151,6 +152,10 @@ PanelWindow {
             const s = Screenshot.session;
             if (!s)
                 return;
+            // A new shot while this one was closing: it stays open for it.
+            closeTimer.stop();
+            doneTimer.stop();
+            shown = 1;
             sheet.reset("file://" + s.file.split("/").map(encodeURIComponent).join("/"));
             nameField.text = Screenshot.stemOf(s.file);
             note = "";
@@ -393,8 +398,16 @@ PanelWindow {
             if (sheet.cropping)
                 pickTool(lastTool);
             if (!sheet.edited) {
-                Screenshot.copyFile(root.file, false);
-                say("Copied", false);
+                busy = true;
+                Screenshot.fileExists(root.file, here => {
+                    busy = false;
+                    if (!here) {
+                        say(`${Screenshot.nameOf(root.file)} was deleted or moved while it was open`, true);
+                        return;
+                    }
+                    Screenshot.copyFile(root.file, false);
+                    say("Copied", false);
+                });
                 return;
             }
             busy = true;
@@ -964,7 +977,7 @@ PanelWindow {
                     StyledText {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: root.ask === "forever" ? "There's no trash here (gio or trash-cli), so it can't be taken back."
+                        text: root.ask === "forever" ? "It couldn't go to the trash (gio or trash-cli), so deleting it can't be taken back."
                             : sheet.edited ? "What's drawn on it hasn't been saved yet." : "It hasn't been renamed to " + root.stem + root.ext + " yet."
                         color: Appearance.colors.colSubtext
                     }

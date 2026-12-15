@@ -226,6 +226,16 @@ ls -A "$RIG/pics" | grep -qv '^\(shot\|ro\).png$' && fail "something left behind
 echo "ok: a file deleted underneath: $(e .note); nothing written"
 btn close; until_ok "asks" sj '.asking'; btn discard; until_ok "closed" sj '.open == false'
 
+# ── 8b. An edit that arrives while the editor is closing stays open ──
+cp "$RIG/fixture.png" "$RIG/pics/a.png"; cp "$RIG/fixture.png" "$RIG/pics/b.png"
+open_editor "$RIG/pics/a.png"
+btn close; q screenshot edit "$RIG/pics/b.png" >/dev/null
+sleep 1.2
+sj ".open and .shown == 1 and .file == \"$RIG/pics/b.png\"" >/dev/null || fail "an edit during the close animation was dropped: $(e '{open, shown, file}')"
+echo "ok: screenshot edit during the close animation keeps the editor open on the new file"
+btn close; until_ok "closed" sj '.open == false'
+rm -f "$RIG/pics/a.png" "$RIG/pics/b.png"
+
 # ── 9. edit last: the newest temp shot; Save moves it into screenshot.saveDir ──
 TMP="$RIG/run/anoshell/screenshots"; mkdir -p "$TMP"
 cp "$RIG/fixture.png" "$TMP/Screenshot_2026-12-15_10.00.00.000.png"
@@ -241,14 +251,34 @@ echo "ok: edit last opens the newest temp shot; Save moves it (with its marks) i
 # ── 10. Delete goes to the trash ──
 cp "$RIG/fixture.png" "$RIG/pics/bin.png"
 open_editor "$RIG/pics/bin.png"
+# (a gio whose trash fails: trash-cli takes it)
+printf '#!/bin/sh\nexit 1\n' > "$RIG/bin/gio"; chmod +x "$RIG/bin/gio"
 btn delete; until_ok "asks once" sj '.askDelete'
 btn delete; until_ok "deleted and closed" sj '.open == false'
+rm -f "$RIG/bin/gio"
 [[ -e "$RIG/pics/bin.png" ]] && fail "Delete left the file"
 ls "$RIG/data/Trash/files/" 2>/dev/null | grep -q '^bin' || fail "bin.png isn't in the trash ($RIG/data/Trash/files: $(ls -A "$RIG/data/Trash/files" 2>&1))"
-echo "ok: Delete (asked twice) sends it to the trash"
+echo "ok: Delete (asked twice) sends it to the trash (trash-cli when gio's trash fails)"
 
 n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s with the editor closed"
 echo "ok: closed, $n frames in 3 s"
+
+# ── 10b. The card's Edit while the editor has unsaved marks: the card stays and says so ──
+cp "$RIG/fixture.png" "$RIG/pics/busy.png"
+open_editor "$RIG/pics/busy.png"
+btn pen; idrag 100 200 300 250; until_ok "a stroke" sj '.marks | length == 1'
+cs() { q screenshotCard state 2>/dev/null || echo '{}'; }
+q screenshot screen >/dev/null
+for _ in $(seq 100); do jq -e '.shown and (.file | length > 0)' <<<"$(cs)" >/dev/null 2>&1 && break; sleep 0.1; done
+jq -e '.shown' <<<"$(cs)" >/dev/null || fail "no card after a capture: $(cs)"
+sleep 0.8
+read -r cw chh bx by < <(jq -r '"\(.window[0]) \(.window[1]) \(.editButton[0] | floor) \(.editButton[1] | floor)"' <<<"$(cs)")
+click $((1280 - 16 - cw + bx)) $((800 - 16 - chh + by))
+for _ in $(seq 40); do jq -e '.note | test("unsaved")' <<<"$(cs)" >/dev/null 2>&1 && break; sleep 0.1; done
+jq -e '.shown and (.note | test("unsaved"))' <<<"$(cs)" >/dev/null || fail "the card's Edit with an unsaved editor: $(cs)"
+sj ".open and .file == \"$RIG/pics/busy.png\" and (.marks | length) == 1" >/dev/null || fail "the editor lost its shot: $(e '{open, file}')"
+echo "ok: the card's Edit while the editor has unsaved marks keeps the card, saying $(jq -c .note <<<"$(cs)")"
+btn close; until_ok "asks" sj '.asking'; btn discard; until_ok "closed" sj '.open == false'
 
 # ── 11. screenshot.editor = satty runs satty ──
 cfg set screenshot.editor '"satty"' >/dev/null

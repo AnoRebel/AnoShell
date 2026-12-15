@@ -316,8 +316,11 @@ Singleton {
 
     // Files, for the editor. Paths go in as arguments, never into the script.
     // removeAfter: a render made only for the clipboard (wl-copy has read it).
+    // The type from the extension (renders are PNG).
     function copyFile(file: string, removeAfter: bool): void {
-        Quickshell.execDetached({ command: ["bash", "-c", 'wl-copy -t image/png < "$F"; [ "$RM" != 1 ] || rm -f -- "$F"'], environment: ({ F: file, RM: removeAfter ? "1" : "" }) })
+        const ext = root.extOf(file).toLowerCase()
+        const type = ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : ext === ".webp" ? "image/webp" : ext === ".bmp" ? "image/bmp" : "image/png"
+        Quickshell.execDetached({ command: ["bash", "-c", 'wl-copy -t "$T" < "$F"; [ "$RM" != 1 ] || rm -f -- "$F"'], environment: ({ F: file, T: type, RM: removeAfter ? "1" : "" }) })
     }
     function fileExists(path: string, done): void { root._job(["test", "-e", path], code => done(code === 0)) }
     function makeDir(path: string, done): void { root._job(["mkdir", "-p", "--", path], code => done(code === 0)) }
@@ -328,10 +331,11 @@ Singleton {
     function moveTo(from: string, dir: string, stem: string, ext: string, done): void {
         root._job(["sh", "-c", 'to=$2/$3$4; [ -e "$to" ] && exit 3; mkdir -p -- "$2" && mv -n -- "$1" "$to" && printf %s "$to"', "sh", from, dir, stem, ext], done)
     }
-    // To the trash (gio, else trash-cli); 4 when there's neither. A temp shot is just deleted.
+    // To the trash (gio, else trash-cli); 4 when neither could (the editor then
+    // asks before deleting for good). A temp shot is just deleted.
     function trash(path: string, done): void {
         root._job(path.startsWith(root.dir + "/") ? ["rm", "-f", "--", path]
-            : ["sh", "-c", 'if command -v gio >/dev/null; then gio trash -- "$1"; elif command -v trash-put >/dev/null; then trash-put -- "$1"; else exit 4; fi', "sh", path], done)
+            : ["sh", "-c", 'command -v gio >/dev/null && gio trash -- "$1" 2>/dev/null && exit 0; command -v trash-put >/dev/null && trash-put -- "$1" && exit 0; exit 4', "sh", path], done)
     }
 
     function dirOf(path: string): string { const i = path.lastIndexOf("/"); return i > 0 ? path.slice(0, i) : "/" }
