@@ -295,6 +295,10 @@ sent. The engine itself has Go tests
   desktopTheme`) opens Settings on Appearance; the layer on both screens, booted and then idle (no
   redraws for 5 s), its player read once from `game.profile`, never the live lease; the theme
   clock, Keep this clock, widget dressing; the bundled packages (every part, fonts, previews);
+  Broadsheet: the layer gets the screen's wallpaper (a seeded ImageMagick plasma) and a `grim`
+  pixel check finds the halftone print over it and plain newsprint with none, each part's switch,
+  on and off byte-identical, its Pss against just before it (budget 30 MB; one shell's change is
+  noisy, the nested-rig rounds below are the real measure), the front page's dateline;
   broken and missing packages logged and counted as no theme; no QML warnings from the files it
   touches.
 - `scripts/dev/test-settings-book.sh`: the Style Book (`settings.style = book`): nothing loaded

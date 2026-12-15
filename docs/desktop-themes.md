@@ -2,9 +2,9 @@
 
 A desktop theme restyles the whole desktop as one thing: the windows, the bar, a layer over the
 wallpaper, the desktop clock, a screen grade, the lock screen and the power menu change together,
-and switch on with a short choreography. Three come with AnoShell, ported from
+and switch on with a short choreography. Four come with AnoShell, ported from
 [dhrruvsharma's quickshell config](https://github.com/dhrruvsharma/shell) (GPL-3.0): **HUD**,
-**Mainframe** and **Neon Noir**.
+**Mainframe**, **Neon Noir** and **Broadsheet**.
 
 ![HUD: a dot grid and corner brackets, the stage clock, chamfered cards and bar tags, and the focused window glowing in the accent](images/theme-hud.webp)
 
@@ -18,20 +18,22 @@ and switch on with a short choreography. Three come with AnoShell, ported from
 
 [Watch Neon Noir switching on (WebM)](images/theme-neon-noir.webm)
 
-| Part | HUD | Mainframe | Neon Noir |
-|---|---|---|---|
-| Windows | square, the focused window glows in the accent | square, a faint phosphor halo on the focused window | square, a two-colour neon edge, the others dimmed |
-| Bar | chamfered tags, mono type, diamond workspace pips | boxed monospace tags with a hairline, square pips | cut-corner neon tags, condensed display type |
-| Desktop layer | dot grid, corner brackets, your player level | scanlines and a console frame | noir shade, neon spill, haze, still rain, a katakana neon sign, your street cred |
-| Clock | stage clock with a day-progress meter | shell-prompt clock | glitching neon-sign clock |
-| Screen effect | vignette and accent edge light (strong: CRT scanlines) | fine scanlines and a phosphor tint (strong: heavier, tube vignette) | neon split-toning, noir vignette, edge aberration (strong: film grain) |
-| Colours | your palette's | your palette's | your wallpaper's accents pushed to neon |
-| Lock screen | Pause Menu (`arcade`) | Mainframe (`terminal`) | Black ICE (`cyberpunk`) |
-| Power menu | HUD (`hud`) | Mainframe (`terminal`) | Neon Noir (`neon`) |
-| Launcher face | the HUD wheel (`hud`), circuit branches | the film reel (`reel`), circuit branches | the neon sign (`neon`), circuit branches |
-| Widget dressing | chamfer frames, segment meters | console frames, ASCII meters | neon frames and tubes |
-| Corners | square windows and shell surfaces | same | same |
-| Fonts | JetBrains Mono | Iosevka | Fragile Bombers on the bar, Rubik in panels |
+![Broadsheet: the wallpaper printed in halftone on newsprint with the fold across the middle, the front-page clock top left and the byline clipping bottom right](images/theme-broadsheet.webp)
+
+| Part | HUD | Mainframe | Neon Noir | Broadsheet |
+|---|---|---|---|---|
+| Windows | square, the focused window glows in the accent | square, a faint phosphor halo on the focused window | square, a two-colour neon edge, the others dimmed | square, a hard black shadow offset down and right, an ink edge on the focused window |
+| Bar | chamfered tags, mono type, diamond workspace pips | boxed monospace tags with a hairline, square pips | cut-corner neon tags, condensed display type | tags ruled above (thin) and below (heavy), Old Standard type, square pips |
+| Desktop layer | dot grid, corner brackets, your player level | scanlines and a console frame | noir shade, neon spill, haze, still rain, a katakana neon sign, your street cred | your wallpaper printed in four-colour halftone on newsprint, the fold across the middle, your byline clipping (plain newsprint with no wallpaper) |
+| Clock | stage clock with a day-progress meter | shell-prompt clock | glitching neon-sign clock | a front page: edition, the time as the headline, the dateline, the year so far |
+| Screen effect | vignette and accent edge light (strong: CRT scanlines) | fine scanlines and a phosphor tint (strong: heavier, tube vignette) | neon split-toning, noir vignette, edge aberration (strong: film grain) | softened colour, grey paper highlights and grain (strong: black-and-white newsprint) |
+| Colours | your palette's | your palette's | your wallpaper's accents pushed to neon | your wallpaper's colour as the paper's spot colour, with ink or newsprint |
+| Lock screen | Pause Menu (`arcade`) | Mainframe (`terminal`) | Black ICE (`cyberpunk`) | Extra! Extra! (`newspaper`) |
+| Power menu | HUD (`hud`) | Mainframe (`terminal`) | Neon Noir (`neon`) | Broadsheet (`broadsheet`) |
+| Launcher face | the HUD wheel (`hud`), circuit branches | the film reel (`reel`), circuit branches | the neon sign (`neon`), circuit branches | none (your own) |
+| Widget dressing | chamfer frames, segment meters | console frames, ASCII meters | neon frames and tubes | newsprint clippings taped up, ruled meters, small capitals |
+| Corners | square windows and shell surfaces | same | same | same |
+| Fonts | JetBrains Mono | Iosevka | Fragile Bombers on the bar, Rubik in panels | Old Standard TT on the bar |
 
 ## Choosing one
 
@@ -43,7 +45,7 @@ can't do on your compositor (below). **Screen effect strength** is Subtle, Stron
 
 Or in **Settings → Atelier → Desktop themes**: **Turn on**, and **Turn off** on the theme that's
 on. Settings search finds the card from "desktop theme", "HUD", "neon", "mainframe",
-"cyberpunk" or "terminal look".
+"cyberpunk", "terminal look", "broadsheet" or "newspaper look".
 
 | Setting | Values |
 |---|---|
@@ -90,7 +92,8 @@ available on sway"). Details per compositor are in [compositors](compositors.md)
 
 Each theme's fonts come with the shell, under licences that allow it, mostly the lock screens'
 own copies: Orbitron and JetBrains Mono (HUD), Iosevka (Mainframe), Fragile Bombers (public
-domain), Rubik and the Black ICE lock screen's Noto Sans JP cut (Neon Noir). Two of his Neon Noir fonts can't be included:
+domain), Rubik and the Black ICE lock screen's Noto Sans JP cut (Neon Noir), Old Standard TT and
+Playfair Display, the Extra! Extra! lock screen's copies (Broadsheet). Two of his Neon Noir fonts can't be included:
 KogniGear (the clock digits, non-commercial licence) and Electroharmonix (the street name).
 Installed, they're used; otherwise Orbitron and Fragile Bombers stand in. `anos doctor` lists
 them as info (`fonts: desktop theme Neon Noir (neon-noir)`).
@@ -140,12 +143,12 @@ active theme's layer is created.
 | `preview` | a picture in the folder (`preview.webp`), shown in Settings and the Atelier |
 | `changes` | `[{ "icon", "text" }]`: what the theme changes, a line each, for the picker |
 | `fonts` | font files to load while the theme is on, relative to its folder (a bundled theme may reuse the shell's copies, `../../lockscreens/arcade/fonts/Orbitron.ttf`), so its `overrides` and `dressing` can name their families; a file that doesn't load is logged |
-| `layer` | the desktop layer's QML file (default `main.qml`): drawn on every screen while the theme and its `layer` part are on, on the Bottom layer: over any wallpaper (awww, swaybg, the shell's own) and under windows, the bar and the shell's desktop surfaces (pieces, the pet, desktop pins, which re-map above it whenever it maps). It gets `boot` (0 to 1 over 1.1 s as it appears, then 1), `now` (a date that changes on the minute), `pxScale` (1 on the desktop), `still` (false), `accent`, `accent2` (the toned accents) and `player` (`{ name, level, rank, xp }` from the game profile, fetched when it appears, when anod connects and after game events, never with the live lease; null without anod), each only if it declares it. It must sit still once booted: no running animations, timers or shader time. A layer that doesn't compile is logged and left out; the rest of the theme stays on |
+| `layer` | the desktop layer's QML file (default `main.qml`): drawn on every screen while the theme and its `layer` part are on, on the Bottom layer: over any wallpaper (awww, swaybg, the shell's own) and under windows, the bar and the shell's desktop surfaces (pieces, the pet, desktop pins, which re-map above it whenever it maps). It gets `boot` (0 to 1 over 1.1 s as it appears, then 1), `now` (a date that changes on the minute), `pxScale` (1 on the desktop), `still` (false), `accent`, `accent2` (the toned accents) and `player` (`{ name, level, rank, xp }` from the game profile, fetched when it appears, when anod connects and after game events, never with the live lease; null without anod) and `wallpaper` (the path of that screen's wallpaper, `""` with none, a solid colour; a video's path as it is, so a layer that samples it should check; read-only), each only if it declares it. A layer that reads the wallpaper loads it once at the screen's size (an `Image` with `sourceSize` and no animation) and draws again only when it changes. It must sit still once booted: no running animations, timers or shader time. A layer that doesn't compile is logged and left out; the rest of the theme stays on |
 | `clock` | `{ "face": "terminal" }` (a `clock-faces` face: zen, plain, terminal, cosmos, wavy) or `{ "file": "Clock.qml" }` (its own, in the folder; takes `now`), plus `"spot": { "x": 1, "y": 1, "w": 4, "h": 2 }` in piece cells (negative x/y count from the right/bottom; default 0, 0, 5 × 3). While the `clock` part is on, the `clock` and `clock-faces` pieces show it; on a screen with no clock piece (or with pieces off) the theme places it at its spot (the nearest free cell; not at all when your pieces leave no room), not draggable and not saved, with **Keep this clock** on hover, which adds a `clock-faces` piece there (switching pieces on; a theme's own clock file becomes a clock-faces face once the theme is off). Anything else is logged and there's no theme clock |
 | `lockscreen` | a lock screen package id; wins over `lock.screen` while the `lock` part is on |
 | `powermenu` | a power menu package id; wins over `session.powerMenu` while the `power` part is on |
 | `overrides` | settings the theme sets, grouped by part: `{ "corners": { "appearance.radius.levels.panels": 0 }, "fonts": { "appearance.fonts.levels.bar": "JetBrains Mono" }, "bar": { … } }`; a part switched off drops its group |
-| `tone` | how the theme's accents come from the palette |
+| `tone` | how the theme's accents come from the palette: `""`, `neon` or `print` (below, Window styling) |
 | `screenEffect` | `{ "template": "screen.frag.in", "subtle": "<what it does>", "strong": "<what it does>" }`: a GLSL screen shader (compositors with a screen shader: Hyprland) in the theme's folder. While the theme and its `effect` part are on and `desktopTheme.screenEffect` isn't `off`, it takes the place of your screen filter, which comes back after. `@ACCENT@` and `@ACCENT2@` (the toned accents, as `r, g, b`), `@STRENGTH@` (1.0, strong 1.8), `@STRONG@` and `@SCANLINES@` (0.0, strong 1.0) are filled in and the result is written to `~/.cache/anoshell/desktop-theme-<hash>.frag` (a template that can't be read, or a bake that fails, is logged and your filter stays on) |
 | `bar` | the bar dressing's hairline, as his bar looks have it: `{ "border": 1, "borderRole": "primary" \| "tertiary" \| "accent" \| "accent2" \| "secondary" \| "on_surface", "borderAlpha": 0.45 }`; absent, each dressing's own default |
 | `window` | window styling |
@@ -161,7 +164,8 @@ Overrides currently read: `appearance.radius.enable`, `appearance.radius.scale`,
 
 `""` (the plain bar, unchanged) | `chamfer` (HUD: top-left and bottom-right cut, diamond workspace pips) |
 `boxed` (Mainframe: a square tag with a hairline, square pips) | `neon` (Neon Noir: top-right cut,
-glow, bar pips). A theme sets it under `overrides.bar` (the `bar` part); you can set it by hand
+glow, bar pips) | `print` (Broadsheet: a thin rule above the tag and a heavy one below, square pips;
+Settings calls it Ruled). A theme sets it under `overrides.bar` (the `bar` part); you can set it by hand
 (Settings, Bar, Tag shape). Every module on the bar is a tag of its own, as in his themes (classic, left and
 pill bars; in the connected frame, the modules inside it). The hairline and the cut's mark take the
 theme's accents.
@@ -183,12 +187,12 @@ theme, is "none").
 
 | Field | Meaning |
 |---|---|
-| `frame` | the card of the media and system pieces: `chamfer` (HUD: top-left and bottom-right cut, an accent tick, its title with a `▸`), `console` (Terminal: a box with its title on a tab over the top edge) or `neon` (Neon Noir: top-right cut, lit line, a tab on the left edge); absent, your Look's card |
-| `bar` | the media piece's progress and the system piece's meters: `segments` (20 blocks), `ascii` (`[####····]`) or `neon` (a lit tube with a tip in the second accent); absent, the system piece keeps its rings |
+| `frame` | the card of the media and system pieces: `chamfer` (HUD: top-left and bottom-right cut, an accent tick, its title with a `▸`), `console` (Terminal: a box with its title on a tab over the top edge), `neon` (Neon Noir: top-right cut, lit line, a tab on the left edge) or `clipping` (Broadsheet: a sheet of newsprint cut out and taped up, its title a kicker under a heavy rule; its text is printer's ink and its accent the spot colour printed dark, whatever your scheme); absent, your Look's card |
+| `bar` | the media piece's progress and the system piece's meters: `segments` (20 blocks), `ascii` (`[####····]`), `neon` (a lit tube with a tip in the second accent) or `rule` (a ruled box filled in the accent, a tick every tenth); absent, the system piece keeps its rings |
 | `art` | the media piece's cover: `chamfer`, `square` (a hairline box) or `neon` (cut, with the frame twice more in each neon); the media piece then shows the cover and its own controls in the theme's style |
 | `font`, `display`, `mono`, `ui` | families: titles, meters and the lyrics' lines, the clock's digits (`display`), the numbers and `[prev]` buttons (`mono`), the labels (`ui`); each falls back to `font` |
 | `weight` | `light`, `normal`, `medium`, `demibold` or `bold` |
-| `labelCase`, `labelSpacing`, `labelRole` | the labels' case (`upper`, `lower`, `none`), letter spacing (px) and colour role (the palette's, plus `accent` and `accent2`) |
+| `labelCase`, `labelSpacing`, `labelRole` | the labels' case (`upper`, `lower`, `small` for small capitals, `none`), letter spacing (px) and colour role (the palette's, plus `accent` and `accent2`) |
 | `pad` | the frame's inner margin (px; default 16) |
 | `fillAlpha` | how opaque the frame's fill is, 0–1 (absent: the frame's own, chamfer .68, neon and console .8) |
 | `labels` | wording: `music` / `musicIdle` (the media piece's title and its empty state, also the lyrics'), `sysmon`, `cpu`, `ram`, `temp`, `disk`, `uptime` (the system piece, which shows CPU, memory, temperature and disk rows and the uptime while dressed) |
@@ -225,13 +229,16 @@ behind. The window rounding belongs to the **Corners** part.
 | `glow` + `glowAlpha` | the focused window's shadow: a colour role and a hex alpha; or `shadow`, a fixed `rrggbbaa` |
 | `range`, `power` | shadow size (px) and Hyprland's `render_power` |
 | `inactive` | the other windows' shadow, `rrggbbaa` |
+| `offset`, `sharp` | the shadow moved `[x, y]` px (Hyprland, niri, mango) and drawn hard, without blur (`sharp`, Hyprland): Broadsheet's clipping shadow |
 | `dim` | dim unfocused windows, 0–1 |
 | `border` | `active`: roles as a gradient at `angle` (default 45); `inactive`: a role with `inactiveAlpha` |
 
 Colour roles are the palette's (`primary`, `tertiary`, `background`,
 `surface_container_high`, … as in `colors.json`) plus `accent` and `accent2`,
 the theme's two accents after its `tone` (`""`: primary and tertiary as they
-are; `neon`: pushed to full-saturation neon, always two distinct hues). With
+are; `neon`: pushed to full-saturation neon, always two distinct hues; `print`: the primary's
+hue as a newspaper's spot colour, and the ink it's printed with, newsprint on a dark scheme and ink
+on a light one). With
 the **Colours** part off the accents are the palette's own. An unknown role
 is left out. On Hyprland and sway the values the compositor had before the
 theme went on are kept (`~/.local/state/anoshell/theme-base.<compositor>`) and
