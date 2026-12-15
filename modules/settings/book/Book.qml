@@ -114,8 +114,17 @@ Item {
         const cp = c0 ? c0.mapToItem(null, c0.width * 0.4, 18) : null;
         const s = Chapters.spreads[book.current];
         const fp = book.mapToItem(null, book.pageW * 0.5, 30);
+        // On the contents: each entry's centre and the spread it starts.
+        const entries = [];
+        for (const st = s?.id === "contents" && f ? [f] : []; st.length;) {
+            const c = st.pop();
+            if (c.modelData?.n !== undefined && c.start !== undefined) { const r = c.mapToItem(null, c.width / 2, c.height / 2); entries.push([r.x, r.y, c.start]); }
+            else for (const k of c.children) st.push(k);
+        }
+        const rp = ribbonArea.mapToItem(null, ribbonArea.width / 2, ribbonArea.height / 2);
         return { shut: book.shut, turning: book.turning, current: book.current, spreadId: s?.id ?? "", chapter: s?.chapter ?? -1,
             pages: f ? [f.leftPage, f.rightPage].map(pg => { const r = pg.mapToItem(null, 0, 0, pg.width, pg.height); return [r.x, r.y, r.width, r.height]; }) : [],
+            entries, ribbon: [rp.x, rp.y],
             scrollY: f?.leaf?.flick.contentY ?? 0, heading: cp ? [cp.x, cp.y] : [],
             alive: book.alive, binding: BookStyle.binding, title: BookStyle.b.title, focus: [fp.x, fp.y], rows, cards,
             tabs: Array.from({ length: tabs.count }, (_, i) => { const t = tabs.itemAt(i); const r = t.mapToItem(null, 0, 0, t.width, t.height); return [r.x, r.y, r.width, r.height]; }),
@@ -538,9 +547,12 @@ Item {
                 id: ribbonArea
                 anchors.fill: parent
                 anchors.topMargin: book.pageH * 0.75
+                anchors.leftMargin: -15    // a 41 px wide target for a finger
+                anchors.rightMargin: -15
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: book.go(0)
+                acceptedButtons: Qt.NoButton   // a tap, by touch or a click, is the TapHandler's
+                TapHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.TouchScreen; onTapped: book.go(0) }
             }
         }
 
@@ -626,7 +638,8 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: book.go(tab.start)
+                    acceptedButtons: Qt.NoButton
+                    TapHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.TouchScreen; onTapped: book.go(tab.start) }
                     StyledToolTip { text: tab.modelData.title }
                 }
             }
@@ -646,7 +659,8 @@ Item {
                 height: 56
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: corner.onRight ? book.next() : book.prev()
+                acceptedButtons: Qt.NoButton
+                TapHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.TouchScreen; onTapped: corner.onRight ? book.next() : book.prev() }
                 MaterialSymbol {
                     anchors.centerIn: parent
                     visible: corner.containsMouse

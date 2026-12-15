@@ -69,7 +69,8 @@ Spread {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: contents.book?.go(entry.start)
+            acceptedButtons: Qt.NoButton   // a tap, by touch or a click, is the TapHandler's
+            TapHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.TouchScreen; onTapped: contents.book?.go(entry.start) }
         }
     }
 }

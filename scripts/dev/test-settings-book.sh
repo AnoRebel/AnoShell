@@ -162,11 +162,17 @@ q settings bookChapter page:Appearance >/dev/null; settle "a long page" '.spread
 y0=$(e .scrollY); at1=$(e .current); mx=$(( rx + rw / 2 ))
 swipe $mx $(( ry + rh * 3 / 4 )) $(( mx + 10 )) $(( ry + rh / 4 )) 10 0.04
 settle "a vertical drag scrolls and doesn't turn" ".current == $at1 and (.turning | not) and .scrollY > $y0 + 50"
-# The paper under the swipe layer still takes clicks: the right page's corner turns.
+# The swipe handlers leave clicks to what they lie over: the right page's corner turns.
 at3=$(e .current); click $(( rx + rw - 18 )) $(( ry + rh - 18 ))
-settle "a click on the corner, under the swipe layer, turns" ".current == $(( at3 + 1 )) and (.turning | not)"
+settle "a click on the corner turns" ".current == $(( at3 + 1 )) and (.turning | not)"
+# Taps (a click here; TapHandlers take touch alike): a tab, the ribbon, a contents entry.
+read -r tx ty < <(jq -r '.tabs[2] | "\(.[0] + .[2] / 2 | floor) \(.[1] + .[3] / 2 | floor)"' <<<"$(st)")
+click "$tx" "$ty"; settle "a tap on tab III turns to chapter 3" '.chapter == 3 and (.turning | not)'
+click $(at ribbon); settle "a tap on the ribbon turns to the contents" '.spreadId == "contents" and (.turning | not)'
+read -r ex ey es < <(jq -r '.entries[4] | map(floor) | join(" ")' <<<"$(st)")
+click "$ex" "$ey"; settle "a tap on a contents entry turns to it" ".current == $es and (.turning | not)"
 n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s after the swipes"
-echo "ok: swipes turn past a third and on a flick, spring back short, scroll when vertical; $n frames after"
+echo "ok: swipes turn past a third and on a flick, spring back short, scroll when vertical; corner, tab, ribbon and entry taps; $n frames after"
 click "$fx" "$fy"
 
 # ── 5. A switch on a right page writes the same key ──
