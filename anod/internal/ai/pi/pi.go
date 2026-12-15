@@ -78,6 +78,7 @@ type Engine struct {
 type chat struct {
 	id, model, folder string
 	work              bool
+	wall              bool // work mode behind the security wall (sandbox): pi runs inside bwrap
 	p                 *proc
 	g                 *sockGate // work mode: p's gate socket
 	limit             *int      // the model's context window (pi's get_state)
@@ -147,9 +148,6 @@ func (e *Engine) bin() (string, error) {
 }
 
 func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
-	if c.Mode == "work" && c.Protection == "sandbox" { // never a silent fall back to the safety net
-		return errors.New("the sandbox isn't available yet, so this work chat can't run; start a work chat with the safety net instead")
-	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.chats == nil {
@@ -166,7 +164,7 @@ func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
 	if e.approvals != nil {
 		e.approvals.Forget(c.ID)
 	}
-	e.chats[c.ID] = &chat{id: c.ID, model: c.Model, folder: folder, work: c.Mode == "work"}
+	e.chats[c.ID] = &chat{id: c.ID, model: c.Model, folder: folder, work: c.Mode == "work", wall: c.Wall()}
 	return nil
 }
 
@@ -270,6 +268,14 @@ func (e *Engine) spawnLocked(ch *chat) error {
 	ctx := e.ctx
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if ch.work && ch.wall { // never a silent fall back to the safety net
+		argv, err := e.wall(ch, g, append([]string{bin}, args...))
+		if err != nil {
+			g.close()
+			return err
+		}
+		bin, args = argv[0], argv[1:]
 	}
 	p, err := spawn(ctx, bin, args, ch.folder, env,
 		func(p *proc, typ string, line []byte) { e.onEvent(ch, p, typ, line) },

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"ano/anod/internal/ai"
+	"ano/anod/internal/ai/sandbox"
 )
 
 // newWorkRig: the fake pi in work mode, our gate file at a temp path, the
@@ -259,10 +260,6 @@ func TestWorkFailsClosed(t *testing.T) {
 	if starts, _ := r.readLog(); len(starts) != 0 {
 		t.Error("pi started without the gate file")
 	}
-	err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "s1", Mode: "work", Protection: "sandbox"}})
-	if err == nil || !strings.Contains(err.Error(), "sandbox") {
-		t.Errorf("sandbox chat started: %v", err)
-	}
 }
 
 func TestWorkStopAndCloseDenyPending(t *testing.T) {
@@ -390,5 +387,148 @@ func TestPiSettingsWriteNote(t *testing.T) {
 	e.decorate("write", proj, det)
 	if det["note"] != nil {
 		t.Errorf("plain write: %v", det)
+	}
+}
+
+// newWallRig: the fake pi where the wall lets it be seen: its binary, its
+// fixtures and our gate file inside a scratch home, the chat in a project
+// folder there (its log too: home is read-only inside).
+func newWallRig(t *testing.T) *rig {
+	if err := sandbox.Available(); err != nil {
+		t.Skip(err)
+	}
+	r := newWorkRig(t)
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	proj := filepath.Join(home, "proj")
+	os.MkdirAll(filepath.Join(home, "bin"), 0o700)
+	os.MkdirAll(proj, 0o700)
+	cp := func(src, dst string, mode os.FileMode) {
+		b, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(dst, b, mode)
+	}
+	cp(os.Args[0], filepath.Join(home, "bin", "pi"), 0o755)
+	os.CopyFS(filepath.Join(home, "data"), os.DirFS("testdata"))
+	cp(r.e.Ext, filepath.Join(home, "anoshell-approvals.ts"), 0o644)
+	r.e.Bin, r.e.Home, r.e.Ext = filepath.Join(home, "bin", "pi"), home, filepath.Join(home, "anoshell-approvals.ts")
+	r.e.Extensions = nil
+	r.dir, r.log = proj, filepath.Join(proj, "pi.log")
+	t.Setenv("FAKE_PI_DATA", filepath.Join(home, "data"))
+	t.Setenv("FAKE_PI_LOG", r.log)
+	return r
+}
+
+func (r *rig) startWall(t *testing.T, id, folder string) {
+	t.Helper()
+	if err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: id, Mode: "work", Folder: folder, Protection: "wall"}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Behind the wall pi runs inside bwrap (its own pid namespace) and its gate
+// still reaches anod: the socket is bound in and the peer check accepts the
+// sandboxed pi (SO_PEERCRED gives anod its host pid, under bwrap's). A
+// command card offers "outside"; once runs it inside, outside runs it on
+// the host in the chat's folder and tells pi what came out.
+func TestWallGateAndOutside(t *testing.T) {
+	r := newWallRig(t)
+	r.startWall(t, "w1", r.dir)
+	r.send(t, "w1", "bash: echo hi")
+	a := r.card(t, 0)
+	if strings.Join(a.Options, ",") != "once,chat,deny,outside" {
+		t.Fatalf("wall card options %v", a.Options)
+	}
+	r.e.mu.Lock()
+	p := r.e.chats["w1"].p
+	r.e.mu.Unlock()
+	if filepath.Base(p.cmd.Path) != "bwrap" {
+		t.Fatalf("pi wasn't started by bwrap: %s", p.cmd.Path)
+	}
+	starts, _ := r.readLog()
+	if len(starts) != 1 || starts[0].Pid > 10 { // pid 2 or so: its own pid namespace
+		t.Fatalf("pi's pid inside: %+v", starts)
+	}
+	r.e.Approve("w1", a.ID, "once", "")
+	r.waitEnd(t, 1)
+	if got := r.lastReply(); got != "allowed" {
+		t.Fatalf("once: %q", got)
+	}
+	r.send(t, "w1", "bash: echo out-$((40+2)); pwd")
+	a = r.card(t, 1)
+	r.e.Approve("w1", a.ID, "outside", "")
+	r.waitEnd(t, 2)
+	got := r.lastReply()
+	if !strings.Contains(got, "outside the sandbox") || !strings.Contains(got, "Exit code 0.") || !strings.Contains(got, "out-42\n"+r.dir) {
+		t.Fatalf("outside: %q", got)
+	}
+	r.send(t, "w1", "bash: echo hi") // outside isn't remembered: a card again
+	a = r.card(t, 2)
+	r.e.Approve("w1", a.ID, "deny", "")
+	r.waitEnd(t, 3)
+	// Close takes the whole sandbox down: bwrap, its pid 1 and pi.
+	var tree []int
+	ents, _ := os.ReadDir("/proc")
+	for _, de := range ents {
+		var pid int
+		if _, err := fmt.Sscan(de.Name(), &pid); err == nil && under(pid, p.cmd.Process.Pid) {
+			tree = append(tree, pid)
+		}
+	}
+	if len(tree) < 2 {
+		t.Fatalf("the sandbox's processes: %v", tree)
+	}
+	r.e.Close("w1")
+	for _, pid := range append(tree, p.cmd.Process.Pid) {
+		if !gone(pid) {
+			t.Errorf("%d still running after Close", pid)
+		}
+	}
+}
+
+// under: pid runs under anc (its parent chain).
+func under(pid, anc int) bool {
+	for n := 0; pid > 1 && n < 64; n++ {
+		b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+		if err != nil {
+			return false
+		}
+		f := strings.Fields(string(b[strings.LastIndexByte(string(b), ')')+1:]))
+		if len(f) < 2 {
+			return false
+		}
+		fmt.Sscan(f[1], &pid)
+		if pid == anc {
+			return true
+		}
+	}
+	return false
+}
+
+// The wall fails closed: no bwrap, or home as the writable folder → the turn
+// ends with "The sandbox isn't available: …" and pi never starts.
+func TestWallRefuses(t *testing.T) {
+	r := newWallRig(t)
+	r.startWall(t, "w1", r.e.Home)
+	r.send(t, "w1", "bash: echo hi")
+	r.waitEnd(t, 1)
+	if e := r.text(ai.KindError); !strings.HasPrefix(e, sandbox.Unavailable) || !strings.Contains(e, "project folder") {
+		t.Errorf("home writable: %q", e)
+	}
+	t.Setenv("PATH", t.TempDir())
+	r.startWall(t, "w2", r.dir)
+	r.send(t, "w2", "bash: echo hi")
+	r.waitEnd(t, 2)
+	if e := r.text(ai.KindError); !strings.Contains(e, "bubblewrap (bwrap) isn't installed") {
+		t.Errorf("no bwrap: %q", e)
+	}
+	if starts, _ := r.readLog(); len(starts) != 0 {
+		t.Errorf("pi started: %+v", starts)
+	}
+	r.e.mu.Lock()
+	defer r.e.mu.Unlock()
+	if r.e.chats["w2"].p != nil || r.e.chats["w2"].g != nil {
+		t.Error("a process or socket was left")
 	}
 }

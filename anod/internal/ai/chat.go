@@ -32,9 +32,15 @@ type ChatMeta struct {
 	Mode       string `json:"mode"`
 	Model      string `json:"model"`
 	Folder     string `json:"folder"`
-	Protection string `json:"protection,omitempty"` // work mode only
+	Protection string `json:"protection,omitempty"` // work mode only: net (safety net) | wall (sandbox)
 	Updated    int64  `json:"updated"`              // unix seconds
 	State      string `json:"state"`
+}
+
+// Wall: a work chat behind the security wall (protection "wall"; "sandbox"
+// is its name from before it existed).
+func (m ChatMeta) Wall() bool {
+	return m.Mode == "work" && (m.Protection == "wall" || m.Protection == "sandbox")
 }
 
 // Message is one turn of a chat.

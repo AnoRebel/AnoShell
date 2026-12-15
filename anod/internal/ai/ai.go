@@ -542,8 +542,11 @@ func (m *Manager) New(req NewChat) (NewResult, error) {
 	}
 	if meta.Mode == "work" {
 		meta.Protection = pick(req.Protection, d.Protection, "net")
-		if meta.Protection != "net" && meta.Protection != "sandbox" {
-			return NewResult{}, errors.New("protection is net or sandbox")
+		if meta.Protection == "sandbox" {
+			meta.Protection = "wall"
+		}
+		if meta.Protection != "net" && meta.Protection != "wall" {
+			return NewResult{}, errors.New("protection is net (the safety net) or wall (the sandbox)")
 		}
 	}
 	folder, err := checkFolder(pick(req.Folder, m.Home))

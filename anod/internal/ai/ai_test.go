@@ -402,6 +402,12 @@ func TestNewValidates(t *testing.T) {
 	if err != nil || meta.Protection != "net" {
 		t.Fatalf("%+v %v", meta, err)
 	}
+	for in, want := range map[string]string{"wall": "wall", "sandbox": "wall", "net": "net", "box": ""} {
+		w, err := e.m.New(NewChat{Engine: "pi", Mode: "work", Protection: in})
+		if (want == "") != (err != nil) || (err == nil && (w.Protection != want || !w.Wall() != (want == "net"))) {
+			t.Errorf("protection %q: %+v %v", in, w, err)
+		}
+	}
 	f, err := e.m.Fork(meta.ID, "m1")
 	if err != nil || f.Engine != "pi" || f.ID == meta.ID {
 		t.Fatalf("fork %+v %v", f, err)

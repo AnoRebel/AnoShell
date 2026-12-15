@@ -33,6 +33,7 @@ import (
 
 	"ano/anod/internal/ai"
 	"ano/anod/internal/ai/approve"
+	"ano/anod/internal/ai/sandbox"
 )
 
 // DefaultLoadTimeout: how long work mode waits for the gate to load.
@@ -349,10 +350,12 @@ func (g *sockGate) read(e *Engine, ch *chat, c net.Conn) {
 }
 
 // decide asks Approvals about one tool call of ch's running turn; with no
-// turn running nothing is allowed.
+// turn running nothing is allowed. Behind the wall a command card may be
+// answered "run outside the sandbox (once)": anod runs it on the desktop and
+// the call is blocked inside, its reason carrying what ran and its output.
 func (e *Engine) decide(ch *chat, tool string, input map[string]any) (bool, string) {
 	e.mu.Lock()
-	t, folder := ch.t, ch.folder
+	t, folder, wall := ch.t, ch.folder, ch.wall
 	e.mu.Unlock()
 	if t == nil || t.ctx == nil {
 		return false, "No turn is running in AnoShell."
@@ -360,7 +363,45 @@ func (e *Engine) decide(ch *chat, tool string, input map[string]any) (bool, stri
 	if input == nil {
 		input = map[string]any{}
 	}
-	return e.gate().Request(t.ctx, ch.id, tool, input, folder)
+	o, reason := e.gate().Ask(t.ctx, ch.id, tool, input, folder, wall)
+	if o == approve.Outside {
+		cmd, _ := input["command"].(string) // the card was a command card: bash with its command
+		var limit time.Duration
+		if n, ok := input["timeout"].(float64); ok && n > 0 {
+			limit = time.Duration(n * float64(time.Second))
+		}
+		return false, sandbox.HostRun(t.ctx, cmd, folder, limit)
+	}
+	return o == approve.Allowed, reason
+}
+
+// wall is argv (pi and its arguments) inside the security wall: home
+// read-only, the chat folder and AnoShell's pi sessions writable, the
+// sensitive paths hidden except pi's own auth file (pi reads it to log in),
+// this chat's approval socket bound in. Our extension is bound at its real
+// path (pi reports that path and confirm compares it).
+func (e *Engine) wall(ch *chat, g *sockGate, argv []string) ([]string, error) {
+	hide := approve.DefaultSensitive
+	if e.Sensitive != nil {
+		hide = e.Sensitive()
+	}
+	prof := sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: []string{e.SessionDir}, Hide: hide,
+		Keep: []string{filepath.Join(piAgentDir(), "auth*")}, Bind: []string{g.path}}
+	for i := 1; i+1 < len(argv); i++ {
+		if argv[i] != "-e" {
+			continue
+		}
+		x := argv[i+1]
+		if x == e.Ext {
+			if r, err := filepath.EvalSymlinks(x); err == nil {
+				argv[i+1], x = r, r
+			}
+		}
+		if filepath.IsAbs(x) {
+			prof.Read = append(prof.Read, x)
+		}
+	}
+	return sandbox.Wrap(prof, argv)
 }
 
 // confirm waits for the gate to load in p: the hello on its socket and our
