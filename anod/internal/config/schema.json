@@ -492,6 +492,7 @@
   "screenTime.idleSeconds": "int",
   "screenTime.keepDays": "int",
   "screenshot.copyOnCapture": "bool",
+  "screenshot.editor": "string",
   "screenshot.freezeRegion": "bool",
   "screenshot.ocrLanguages": "var",
   "screenshot.onTimeout": "string",
