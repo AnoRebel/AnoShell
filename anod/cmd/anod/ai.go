@@ -2,17 +2,19 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"os"
 	"path/filepath"
 
 	"ano/anod/internal/ai"
+	aihttp "ano/anod/internal/ai/http"
 	"ano/anod/internal/config"
 	"ano/anod/internal/ipc"
 )
 
-// registerAI serves the AI sidebar (ai.*, internal/ai). No engine is
-// registered yet: the http, pi and acp engines add themselves here.
+// registerAI serves the AI sidebar (ai.*, internal/ai) with its engines
+// (http now; pi and acp add themselves here).
 func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 	home, _ := os.UserHomeDir()
 	m := &ai.Manager{
@@ -34,9 +36,37 @@ func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 			}
 		},
 	}
+	m.AddEngine("http", &aihttp.Engine{
+		Emit:     m.Emit,
+		Key:      ai.Key,
+		CacheDir: filepath.Join(xdgCache(), "anoshell", "ai"),
+		Settings: httpSettings,
+	})
 	if err := m.Load(ctx); err != nil {
 		log.Printf("ai: %v", err)
 	}
 	m.Serve(srv)
 	return m
+}
+
+// httpSettings reads ai.providers, ai.temperature and ai.systemPrompt (each turn).
+func httpSettings() aihttp.Settings {
+	c, err := config.Effective()
+	if err != nil {
+		c = map[string]any{}
+	}
+	s := aihttp.Settings{SystemPrompt: config.String(c, "ai.systemPrompt", "")}
+	if v, ok := config.Get(c, "ai.temperature"); ok {
+		if n, ok := v.(json.Number); ok {
+			if f, err := n.Float64(); err == nil {
+				s.Temperature = &f
+			}
+		}
+	}
+	if v, ok := config.Get(c, "ai.providers"); ok {
+		if b, err := json.Marshal(v); err == nil {
+			json.Unmarshal(b, &s.Providers) // a malformed list reads as none
+		}
+	}
+	return s
 }
