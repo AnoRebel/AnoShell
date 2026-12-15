@@ -87,7 +87,11 @@ bundled Hyprland and niri configs float it.
   cards from that Settings page, so a switch there is the same switch.
   `←`/`→` or `PgUp`/`PgDn` turn a page (or click a lower corner), `Home` goes
   to the contents (or the ribbon), `1`…`9` and `0` to chapters 1–10 (or the
-  tabs on the edge), `Esc` closes. `Ctrl+K` (or typing) searches as in the
+  tabs on the edge), `Esc` closes. On a touch screen (or dragging the
+  paper with a pointer), swipe sideways to turn: the page follows your finger
+  and turns past a third of its width or on a quick flick, else it falls
+  back; an up/down drag scrolls the page, and the tabs, ribbon, corners and
+  contents answer a tap. `Ctrl+K` (or typing) searches as in the
   pages and turns to the page holding the result. The book dresses itself
   for the desktop theme: an instruction manual under HUD, a man page under
   Mainframe, a neon zine under Neon Noir, the palette's own pages in a book
