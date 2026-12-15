@@ -125,8 +125,9 @@ PanelWindow {
     onSettledChanged: if (win.settled && grip.containsMouse && !grip.pressed) win.hoveredIndex = win.chamberAt(grip.hoverPos.x, grip.hoverPos.y)
 
     // ── Geometry, from the corner ──
-    // The centre's distance from the corner along each axis.
-    readonly property real centreDist: win.tucked ? -win.r - 2 : win.expanded ? win.r + win.pad : win.peek
+    // The centre's distance from the corner along each axis. Closed, `peek` px of the disc show
+    // out of the corner along the diagonal (the centre sits r − peek beyond it).
+    readonly property real centreDist: win.tucked ? -win.r - 2 : win.expanded ? win.r + win.pad : (win.peek - win.r) / Math.SQRT2
     function fromCorner(d, alongX) { return (alongX ? !win.onLeft : !win.onTop) ? (alongX ? win.width : win.height) - d : d }
     // Where the window sits on the screen: in its corner, inside what the bar/frame reserve.
     function origin() { return PanelRegistry.windowOrigin(win) }

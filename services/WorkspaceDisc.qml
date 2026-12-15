@@ -33,11 +33,12 @@ Singleton {
     readonly property int workSpaceAmount: root.clamp(root.opts.workSpaceAmount, 3, 10, 6)
     readonly property int minWorkSpaceAmount: root.clamp(root.opts.minWorkSpaceAmount, 1, 10, 1)
     readonly property int discRadius: root.clamp(root.opts.discRadius, 36, 96, 55)
-    readonly property int peekOffset: root.clamp(root.opts.peekOffset, 6, 48, 16)
+    readonly property int peekOffset: root.clamp(root.opts.peekOffset, 6, 48, 20)
     readonly property bool autoHide: root.opts.visibility === "auto"
     readonly property int hideAfter: root.clamp(root.opts.hideAfter, 1, 120, 4)
     readonly property bool revealOnSwitch: root.opts.revealOnSwitch ?? true
-    readonly property bool revealOnHover: root.opts.revealOnHover ?? true
+    // Hidden when idle with no way back would strand it: with both reveals off the corner still wakes it.
+    readonly property bool revealOnHover: (root.opts.revealOnHover ?? true) || !root.revealOnSwitch
     readonly property bool openOnSwitch: root.opts.openOnSwitch ?? false
 
     // Arrange mode (the rim resizes it): from Settings or `qs ipc call workspaceDisc arrange`.
@@ -51,10 +52,16 @@ Singleton {
         if (PanelGate.enabled("anoScreenCorners") && String(Config.options?.screenCorners?.actions?.[c] ?? "").length > 0) return "a hot corner"
         return ""
     }
+    readonly property var freeCorners: root.corners.filter(c => !root.takenBy(c))
     readonly property string blocked: {
         const by = root.takenBy(root.corner)
-        return by ? `Its ${root.cornerLabel(root.corner).toLowerCase()} corner is used by ${by}: the disc stays hidden until you pick a free corner.` : ""
+        if (!by) return ""
+        const here = `Its ${root.cornerLabel(root.corner).toLowerCase()} corner is used by ${by}`
+        return root.freeCorners.length > 0 ? `${here}: the disc stays hidden until you pick a free corner.`
+            : `${here}, and every other corner is taken too: clear a hot-corner action (set it to None on the Hot Corners card) or move the Corner Revolver to free one.`
     }
+    // A disc that steps aside leaves arrange mode.
+    onBlockedChanged: if (root.blocked) root.arranging = false
     function cornerLabel(c) { return ({ topLeft: "Top left", topRight: "Top right", bottomLeft: "Bottom left", bottomRight: "Bottom right" })[c] ?? c }
 
     // Moves it to a free corner (false: taken or unchanged, nothing written).

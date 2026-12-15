@@ -803,7 +803,7 @@
   "page": 3,
   "card": "",
   "label": "Peek",
-  "sublabel": "How much of the closed disc shows in its corner",
+  "sublabel": "How far the closed disc shows out of its corner",
   "keys": [
    "workspaceDisc.peekOffset"
   ]
@@ -821,7 +821,7 @@
   "page": 3,
   "card": "",
   "label": "Come back on a workspace switch",
-  "sublabel": "",
+  "sublabel": "One way back stays on, so a hidden disc can always return",
   "keys": [
    "workspaceDisc.revealOnSwitch"
   ]

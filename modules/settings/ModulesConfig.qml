@@ -278,6 +278,14 @@ ColumnLayout {
             current: Config.options?.revolver?.corner ?? "bottomLeft"
             onChose: v => Config.setNestedValue("revolver.corner", v)
         }
+        StyledText {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            visible: WorkspaceDisc.enabled
+            text: "The Workspace Disc gives way here: it never sits in the revolver's corner."
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
+        }
         ConfigSlider {
             label: "Dwell time"
             configKey: "revolver.dwellMs"
@@ -393,7 +401,7 @@ ColumnLayout {
         }
         ConfigSlider {
             label: "Peek"
-            sublabel: "How much of the closed disc shows in its corner"
+            sublabel: "How far the closed disc shows out of its corner"
             configKey: "workspaceDisc.peekOffset"
             from: 6; to: 48; stepSize: 1
             value: WorkspaceDisc.peekOffset
@@ -421,6 +429,8 @@ ColumnLayout {
         ConfigSwitch {
             visible: discCard.auto
             label: "Come back on a workspace switch"
+            sublabel: "One way back stays on, so a hidden disc can always return"
+            enabled: !checked || (discCard.o.revealOnHover ?? true)
             configKey: "workspaceDisc.revealOnSwitch"
             checked: WorkspaceDisc.revealOnSwitch
             onCheckedChanged: Config.setNestedValue("workspaceDisc.revealOnSwitch", checked)
@@ -428,6 +438,7 @@ ColumnLayout {
         ConfigSwitch {
             visible: discCard.auto
             label: "Come back when the pointer reaches the corner"
+            enabled: !checked || WorkspaceDisc.revealOnSwitch
             configKey: "workspaceDisc.revealOnHover"
             checked: WorkspaceDisc.revealOnHover
             onCheckedChanged: Config.setNestedValue("workspaceDisc.revealOnHover", checked)
@@ -487,6 +498,14 @@ ColumnLayout {
             visible: (Config.options?.revolver?.enable ?? false) && (Config.options?.screenCorners?.enable ?? false)
             iconName: "info"
             text: `The corner revolver replaces the ${({ topLeft: "top-left", topRight: "top-right", bottomLeft: "bottom-left", bottomRight: "bottom-right" })[Config.options?.revolver?.corner ?? "bottomLeft"] ?? "bottom-left"} corner's action below.`
+        }
+        StyledText {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            visible: WorkspaceDisc.enabled
+            text: "The Workspace Disc gives way here: it stays out of any corner with an action. Set a corner to None to leave it to the disc."
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
         }
 
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Appearance?.colors.colOutlineVariant ?? "#C4C7C5"; opacity: 0.15 }

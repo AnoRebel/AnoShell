@@ -122,8 +122,11 @@ read -r cx cy < <(xy .center)
 read -r wx wy < <(xy '.window')
 read -r ww wh < <(jq -r '.screens[0].window | "\(.[2]) \(.[3])"' <<<"$(lay)")
 CX=$((wx + ww)) CY=$((wy + wh))   # the corner it hangs from (above the rig's bottom bar)
-(( cx > CX - 24 && cy > CY - 24 && CX == 1280 )) || fail "the closed disc isn't a sliver in the bottom-right corner: centre $cx,$cy, corner $CX,$CY"
-echo "ok: a sliver peeks from the bottom-right corner (centre $cx,$cy, corner $CX,$CY)"
+# peekOffset (20 by default) px of it show out of the corner along the diagonal.
+r=$(d .radius); depth=$(jq -n "$r - ((($cx - $CX) | . * .) + (($cy - $CY) | . * .) | sqrt) | round")
+(( cx >= CX && cy >= CY && CX == 1280 && depth >= 18 && depth <= 22 )) || fail "the closed disc isn't a sliver in the bottom-right corner: centre $cx,$cy, corner $CX,$CY, showing $depth px"
+echo "ok: a sliver peeks from the bottom-right corner ($depth px out of the corner at $CX,$CY)"
+shot rest
 # Over the window, off the disc: nothing.
 pm move $((wx + 3)) $((wy + 3)); sleep 0.6; pm move $((wx + 5)) $((wy + 4)); sleep 0.6
 lj '(.screens[0].expanded | not) and .screens[0].hover == null' >/dev/null || fail "the window's corner off the disc took the pointer: $(d '[.expanded, .hover]')"
@@ -193,16 +196,19 @@ read -r cx cy < <(xy .center)
 echo "ok: dragged to the bottom-left corner, saved once"
 away
 # A corner taken later: the disc steps aside and says why; freed, it comes back.
+q workspaceDisc arrange >/dev/null
+until_ok "arranging" lj '.arranging'
 cfg set revolver.corner '"bottomLeft"' >/dev/null
-until_ok "refused under the Revolver" lj '(.screens | length) == 0 and (.blocked | test("Revolver"))'
+until_ok "refused under the Revolver" lj '(.screens | length) == 0 and (.blocked | test("pick a free corner")) and (.arranging | not)'
 cfg set revolver.enable false >/dev/null
 until_ok "back once the Revolver leaves" lj '(.screens | length) == 1 and .blocked == ""'
 cfg set screenCorners.enable true >/dev/null
-until_ok "refused under a hot corner" lj '(.screens | length) == 0 and (.blocked | test("hot corner"))'
+# The default actions fill all four corners: the note says how to free one, not "pick a free corner".
+until_ok "refused under a hot corner, none free" lj '(.screens | length) == 0 and (.blocked | test("Hot Corners card"))'
 cfg set screenCorners.actions.bottomLeft '""' >/dev/null
 until_ok "back once the hot corner has no action" lj '(.screens | length) == 1 and .blocked == ""'
 cfg set screenCorners.enable false >/dev/null
-echo "ok: a corner used by the Revolver or a hot corner is refused with a reason"
+echo "ok: a corner used by the Revolver or a hot corner is refused with a reason (arrange mode ends; with no corner free the note says how to free one)"
 
 # ── 4. Resizing: the rim in arrange mode ──
 until_ok "laid out" lj '.screens[0].center != null'
@@ -245,6 +251,11 @@ until_ok "tucked again" lj '.screens[0].tucked'
 pm move 2 $((CY - 3)); sleep 0.2; pm move 1 $((CY - 2))
 until_ok "the corner reveals it" lj '.screens[0].tucked | not'
 echo "ok: a switch and the corner bring it back"
+cfg set workspaceDisc.revealOnHover false >/dev/null; cfg set workspaceDisc.revealOnSwitch false >/dev/null
+away; until_ok "tucked" lj '.screens[0].tucked'
+read -r mw mh < <(jq -r '.screens[0].mask | "\(.[2]) \(.[3])"' <<<"$(lay)")
+(( mw > 0 && mh > 0 )) || fail "both reveals off left the tucked disc unreachable"
+echo "ok: with both reveals off the corner still brings it back"
 away
 stop_shell
 echo "PASS: workspace disc"

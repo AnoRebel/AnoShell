@@ -1825,7 +1825,7 @@ Singleton {
                 property int workSpaceAmount: 6 // 3–10 chambers when not expressive
                 property int minWorkSpaceAmount: 1 // 1–10
                 property int discRadius: 55 // 36–96 px; also the rim drag in arrange mode
-                property int peekOffset: 16 // 6–48 px of the closed disc showing
+                property int peekOffset: 20 // 6–48 px: how far the closed disc shows out of its corner
                 property string visibility: "always" // always | auto (tucks away after hideAfter s)
                 property int hideAfter: 4 // 1–120 s
                 property bool revealOnSwitch: true

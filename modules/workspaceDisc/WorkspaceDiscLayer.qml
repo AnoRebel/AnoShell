@@ -63,8 +63,10 @@ Scope {
                             readonly property bool lit: spot.modelData === discWin.target
                             readonly property bool taken: WorkspaceDisc.takenBy(spot.modelData) !== ""
                             readonly property real rr: discWin.r + 8
-                            x: (spot.modelData.endsWith("Left") ? discWin.peek : ghostWin.width - discWin.peek) - rr
-                            y: (spot.modelData.startsWith("top") ? discWin.peek : ghostWin.height - discWin.peek) - rr
+                            // Where it would sit open in that corner.
+                            readonly property real at: discWin.r + discWin.pad
+                            x: (spot.modelData.endsWith("Left") ? at : ghostWin.width - at) - rr
+                            y: (spot.modelData.startsWith("top") ? at : ghostWin.height - at) - rr
                             width: 2 * rr; height: 2 * rr; radius: rr
                             color: Qt.alpha(spot.taken ? Appearance.colors.colError : Appearance.colors.colPrimary, spot.lit ? 0.22 : 0.06)
                             border.width: 2
@@ -95,7 +97,7 @@ Scope {
         target: "workspaceDisc"
         // Where everything is, in screen coordinates (tests, the docs rig).
         function layout(): string {
-            return JSON.stringify({ blocked: WorkspaceDisc.blocked, screens: discs.instances.map(s => s.disc.snapshot()) })
+            return JSON.stringify({ blocked: WorkspaceDisc.blocked, arranging: WorkspaceDisc.arranging, screens: discs.instances.map(s => s.disc.snapshot()) })
         }
         // Arrange mode on/off: the disc stays open and its rim resizes it.
         function arrange(): void { WorkspaceDisc.arranging = !WorkspaceDisc.arranging }
