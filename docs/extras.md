@@ -276,7 +276,7 @@ window), or `qs -c ano ipc call screenshot region|window|screen`, and
 `screenshot delayed <mode> <seconds>` for a countdown. On Hyprland they use
 slurp and grim; on niri, niri's own screenshot actions. The image goes on the
 clipboard (`screenshot.copyOnCapture`) and a card shows it: Copy, Save (to
-`screenshot.saveDir`, or Pictures/Screenshots), Edit (satty, else swappy),
+`screenshot.saveDir`, or Pictures/Screenshots), Edit (the editor below),
 Delete, Close. It leaves after `screenshot.previewSeconds` (0 = stays) unless
 the pointer is on it; `screenshot.onTimeout` then keeps the temp file, saves
 it or deletes it. The card sits at `screenshot.previewEdge`.
@@ -285,6 +285,34 @@ With `screenshot.freezeRegion` on (Settings → Modules → Screenshots), a regi
 capture first takes each screen and shows it still while you drag, so the shot
 is the moment you pressed the key, not whatever moved meanwhile (Hyprland and
 other wlroots compositors; niri uses its own picker).
+
+### Marking up a shot
+
+![The screenshot editor with a few marks on a made-up window](images/screenshot-editor.webp)
+
+Edit on the card, or `qs -c ano ipc call screenshot edit <path>` (`edit last`
+for the newest shot), opens the shot over the whole screen. The tools along the
+bottom, each with its key: select and move (V), pen (P), highlighter (H), line
+(L), arrow (A), box (R), ellipse (O), text (T), numbered steps (N), pixelate (B)
+and crop (C). F fills boxes and ellipses and puts text on a label; 1, 2 and 3
+are the sizes; the dots are the colours. Shift keeps strokes straight, lines at
+15° steps and boxes square. Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, and
+Delete removes the mark you picked.
+
+Above the shot, its folder and name. Save (Enter or Ctrl+S) writes the marks
+and the crop into the file under the name typed; a shot from the card is saved
+into `screenshot.saveDir` (or Pictures/Screenshots). The editor writes the new
+picture to a hidden file beside the old one and only then puts it in its
+place, so the original is never left half-written. Copy (Ctrl+C) puts the
+picture as it is now on the clipboard. Delete asks once, then moves the file
+to the trash (`gio` or `trash-cli`; without either it asks before deleting it
+for good). Closing (Esc) with marks not saved asks whether to save them first;
+a file deleted or moved by something else while it's open is reported and not
+written back.
+
+`screenshot.editor` (Settings → Modules → Screenshots) picks the editor:
+`builtin`, `satty` or `swappy`. If the one you pick isn't installed, the
+built-in editor opens instead. Ported from dhrruvsharma's shell (GPL-3.0).
 
 ### Text recognition (OCR)
 

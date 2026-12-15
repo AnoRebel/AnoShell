@@ -260,5 +260,37 @@ grep -qx -- "--filename" "$RIG/satty.args" || fail "satty without --filename: $(
 sleep 0.5; sj '.open == false' >/dev/null || fail "the builtin editor opened too"
 echo "ok: screenshot.editor = satty runs satty --filename <file> and opens nothing else"
 
+# ── The docs picture (SHOTS=1): a made-up window, a few marks ──
+if [[ -n "${SHOTS:-}" ]]; then
+    cfg set screenshot.editor '"builtin"' >/dev/null
+    mkdir -p "$HOME/Pictures"
+    python3 - "$HOME/Pictures/settings-window.png" <<'EOF2'
+import sys
+from PIL import Image, ImageDraw, ImageFont
+im = Image.new("RGB", (900, 560), (236, 238, 242))
+d = ImageDraw.Draw(im)
+f = ImageFont.load_default(size=22); s = ImageFont.load_default(size=16)
+d.rectangle((0, 0, 899, 54), fill=(52, 58, 72)); d.text((24, 15), "Account settings", font=f, fill="white")
+for i, (k, v) in enumerate([("Name", "Sam Example"), ("E-mail", "sam@example.org"), ("Plan", "Free"), ("Region", "Europe")]):
+    y = 100 + i * 70
+    d.text((40, y), k, font=s, fill=(90, 96, 110)); d.rounded_rectangle((200, y - 8, 620, y + 30), 8, fill="white", outline=(200, 204, 212))
+    d.text((216, y), v, font=s, fill=(30, 34, 44))
+d.rounded_rectangle((200, 420, 360, 470), 10, fill=(58, 110, 230)); d.text((240, 434), "Save", font=s, fill="white")
+d.rounded_rectangle((380, 420, 540, 470), 10, fill=(220, 224, 232)); d.text((418, 434), "Cancel", font=s, fill=(30, 34, 44))
+im.save(sys.argv[1])
+EOF2
+    open_editor "$HOME/Pictures/settings-window.png"
+    btn pixelate; idrag 205 163 615 197
+    btn marker; idrag 205 254 615 254
+    btn rect; sj '.fill | not' >/dev/null || btn fill; idrag 190 410 370 480
+    btn arrow; idrag 700 330 366 440
+    btn counter; iclick 175 112; iclick 175 252; iclick 175 445
+    btn text; btn fill; iclick 650 300; type "Pick a plan first" -k Return
+    btn select; pm move 640 790; sleep 0.4
+    until_ok "the docs marks" sj '.marks | length == 8'
+    shot editor-docs
+    btn close; until_ok "asks" sj '.asking'; btn discard; until_ok "closed" sj '.open == false'
+fi
+
 stop_shell
 echo "PASS: screenshot editor"
