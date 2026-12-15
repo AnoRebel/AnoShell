@@ -202,8 +202,10 @@ type Engine struct {
 	// Sensitive and WriteGuard: see approve.Rules.
 	Sensitive  func() []string
 	WriteGuard []string
-	// InitTimeout bounds initialize and session/new|load (default 60 s).
-	InitTimeout time.Duration
+	// InitTimeout bounds initialize and session/new|load (default 60 s);
+	// StopTimeout how long Stop waits for the agent to answer the cancel
+	// before it is killed (default 10 s).
+	InitTimeout, StopTimeout time.Duration
 
 	mu        sync.Mutex
 	ctx       context.Context
@@ -433,18 +435,37 @@ func (e *Engine) run(ch *chat, t *turn, text string) {
 
 // transcript is the conversation so far, as text ahead of a new session's
 // first prompt.
+// maxSeed bounds the transcript: the latest messages that fit are kept.
+const maxSeed = 64 << 10
+
 func transcript(hist []ai.Message) string {
 	if len(hist) == 0 {
 		return ""
 	}
-	var b strings.Builder
-	b.WriteString("[AnoShell: this conversation started in an earlier session that you can't see. Here it is so far:]\n\n")
-	for _, m := range hist {
+	var parts []string
+	size := 0
+	for i := len(hist) - 1; i >= 0; i-- {
 		who := "User"
-		if m.Role == "assistant" {
+		if hist[i].Role == "assistant" {
 			who = "Assistant"
 		}
-		fmt.Fprintf(&b, "%s: %s\n\n", who, m.Content)
+		p := who + ": " + hist[i].Content + "\n\n"
+		if size+len(p) > maxSeed {
+			if len(parts) == 0 { // the last message alone is too long: its end
+				r := []rune(p)
+				p = who + ": …" + string(r[max(0, len(r)-maxSeed/4):])
+				parts = append(parts, p)
+			}
+			parts = append(parts, "(earlier messages omitted)\n\n")
+			break
+		}
+		size += len(p)
+		parts = append(parts, p)
+	}
+	var b strings.Builder
+	b.WriteString("[AnoShell: this conversation started in an earlier session that you can't see. Here it is so far:]\n\n")
+	for i := len(parts) - 1; i >= 0; i-- {
+		b.WriteString(parts[i])
 	}
 	b.WriteString("[End of the earlier conversation. The new message follows.]\n\n")
 	return b.String()
@@ -590,7 +611,7 @@ func (e *Engine) onNotify(ch *chat, c *conn, method string, params json.RawMessa
 		return
 	}
 	e.mu.Lock()
-	t, ok := ch.t, ch.c == c && !ch.loading && n.SessionID == ch.sid
+	t, ok := ch.t, ch.c == c && !ch.loading && n.SessionID != "" && n.SessionID == ch.sid
 	e.mu.Unlock()
 	if !ok || t == nil {
 		return
@@ -695,7 +716,7 @@ func toolData(d map[string]any, u update) {
 				d["path"] = it.Path
 			}
 		}
-		if s := strings.Join(out, "\n"); s != "" {
+		if s := ai.Scrub(ai.RedactKeys(strings.Join(out, "\n"))); s != "" {
 			if r := []rune(s); len(r) > 2000 {
 				s = "…" + string(r[len(r)-2000:])
 			}
@@ -740,6 +761,7 @@ func (e *Engine) endTurn(ch *chat, t *turn, errText, state string) {
 	e.flushLocked(ch, t, msgState)
 	t.ended = true
 	t.mu.Unlock()
+	e.killTerms(ch) // terminals end with the turn (the agent should have released them)
 	e.mu.Lock()
 	var drop *conn
 	if ch.t == t {
@@ -789,14 +811,19 @@ func (e *Engine) Stop(chatID string) error {
 	}
 	t, c, sid := ch.t, ch.c, ch.sid
 	e.mu.Unlock()
+	wait := e.StopTimeout
+	if wait == 0 {
+		wait = 10 * time.Second
+	}
+	timeout := time.After(wait) // runs even if the agent never reads its stdin
 	if c != nil && sid != "" {
-		c.notify("session/cancel", map[string]any{"sessionId": sid})
+		go c.notify("session/cancel", map[string]any{"sessionId": sid}) // a full pipe must not block Stop
 	}
 	t.cancel() // pending permission requests answer "cancelled"; cards withdrawn
 	e.killTerms(ch)
 	select {
 	case <-t.done:
-	case <-time.After(10 * time.Second):
+	case <-timeout:
 		if c != nil {
 			c.kill()
 		}
@@ -822,6 +849,7 @@ func (e *Engine) Close(chatID string) error {
 		e.killTerms(ch)
 	}
 	e.gate().Forget(chatID) // "allow for this chat" lasts while the chat is open
+	e.dropSession(chatID)
 	return nil
 }
 
@@ -876,6 +904,15 @@ func (e *Engine) session(chatID string) (session, bool) {
 	return s, ok
 }
 
+// dropSession forgets a closed chat's session (closing, a new agent or a
+// move: the next send starts a new session with the transcript).
+func (e *Engine) dropSession(chatID string) {
+	if _, ok := e.session(chatID); ok {
+		e.saveSession(chatID, session{})
+	}
+}
+
+// saveSession sets (or, with a zero session, removes) a chat's session.
 func (e *Engine) saveSession(chatID string, s session) {
 	if e.Dir == "" {
 		return
@@ -883,7 +920,11 @@ func (e *Engine) saveSession(chatID string, s session) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.loadSessionsLocked()
-	e.sessions[chatID] = s
+	if s.ID == "" {
+		delete(e.sessions, chatID)
+	} else {
+		e.sessions[chatID] = s
+	}
 	b, _ := json.Marshal(e.sessions)
 	if os.MkdirAll(e.Dir, 0o700) != nil {
 		return

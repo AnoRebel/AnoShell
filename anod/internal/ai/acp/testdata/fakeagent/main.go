@@ -16,6 +16,12 @@
 //	write: <path> <s>  fs/write_text_file → "wrote" or "error: <message>"
 //	term: <cmd> [args] terminal/create (command + args), wait, output, release → "exit <code>: <output>"
 //	termline: <line>   terminal/create with the whole line as the command, no args
+//	readrange: <line> <limit> <path>  fs/read_text_file with line and limit (any integers)
+//	termenv: <cmd>     terminal/create with env CI=1 and cwd /
+//	termkill           terminal/create "sleep 30", kill, wait, release, then output → "killed <signal>; after release: <error>"
+//	unknown            calls a method AnoShell doesn't have → "unknown: <error>"
+//	huge               writes one 33 MB line (AnoShell must stop it)
+//	deaf               ignores session/cancel and stops reading its stdin for 60 s
 //	slow               "tick " every 50 ms for 10 s unless cancelled (stopReason cancelled)
 //	plan               a plan update
 //	crash              a line on stderr (with a fake token), exit 3
@@ -32,6 +38,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -46,6 +53,8 @@ type msg struct {
 		Message string `json:"message"`
 	} `json:"error,omitempty"`
 }
+
+var deaf atomic.Bool
 
 var (
 	omu     sync.Mutex
@@ -125,6 +134,9 @@ func main() {
 		}
 		if err != nil {
 			return
+		}
+		for deaf.Load() {
+			time.Sleep(time.Second)
 		}
 	}
 }
@@ -315,6 +327,58 @@ func prompt(sid, text string, cancelled chan struct{}) string {
 			code = *ex.ExitCode
 		}
 		say(fmt.Sprintf("exit %d: %s", code, res.Output))
+	case "readrange":
+		var line, limit int64
+		var path string
+		fmt.Sscanf(arg, "%d %d %s", &line, &limit, &path)
+		r := call("fs/read_text_file", map[string]any{"sessionId": sid, "path": path, "line": line, "limit": limit})
+		if e := errText(r); e != "" {
+			say(e)
+			break
+		}
+		var res struct {
+			Content string `json:"content"`
+		}
+		json.Unmarshal(r.Result, &res)
+		say("read: " + res.Content)
+	case "termenv":
+		r := call("terminal/create", map[string]any{"sessionId": sid, "command": arg, "cwd": "/",
+			"env": []any{map[string]any{"name": "CI", "value": "1"}}})
+		say("termenv: " + errText(r))
+	case "termkill":
+		r := call("terminal/create", map[string]any{"sessionId": sid, "command": "sleep", "args": []string{"30"}})
+		if e := errText(r); e != "" {
+			say(e)
+			break
+		}
+		var tc struct {
+			TerminalID string `json:"terminalId"`
+		}
+		json.Unmarshal(r.Result, &tc)
+		id := map[string]any{"sessionId": sid, "terminalId": tc.TerminalID}
+		call("terminal/kill", id)
+		w := call("terminal/wait_for_exit", id)
+		var ex struct {
+			Signal *string `json:"signal"`
+		}
+		json.Unmarshal(w.Result, &ex)
+		call("terminal/release", id)
+		o := call("terminal/output", id)
+		sig := "none"
+		if ex.Signal != nil {
+			sig = *ex.Signal
+		}
+		say("killed " + sig + "; after release: " + errText(o))
+	case "unknown":
+		say("unknown: " + errText(call("fake/nothing", map[string]any{})))
+	case "huge":
+		omu.Lock()
+		os.Stdout.Write([]byte(`{"jsonrpc":"2.0","method":"session/update","params":{"x":"` + strings.Repeat("a", 33<<20) + `"}}` + "\n"))
+		omu.Unlock()
+		time.Sleep(5 * time.Second)
+	case "deaf":
+		deaf.Store(true)
+		time.Sleep(60 * time.Second)
 	case "slow":
 		for i := 0; i < 200; i++ {
 			select {

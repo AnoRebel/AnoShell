@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"ano/anod/internal/ai"
+	"ano/anod/internal/ai/approve"
 )
 
 // What the agent may ask AnoShell to do (client methods of ACP v1). Every
@@ -235,6 +236,9 @@ func (e *Engine) readFile(ch *chat, t *turn, folder string, raw json.RawMessage)
 	if json.Unmarshal(raw, &p) != nil || !filepath.IsAbs(p.Path) {
 		return nil, &rpcError{Code: -32602, Message: "path must be an absolute path"}
 	}
+	if (p.Line != nil && *p.Line < 1) || (p.Limit != nil && *p.Limit < 0) {
+		return nil, &rpcError{Code: -32602, Message: "line starts at 1 and limit can't be negative"}
+	}
 	if ok, reason := e.gate().Request(t.ctx, ch.id, "read", map[string]any{"path": p.Path}, folder); !ok {
 		return nil, refused(reason)
 	}
@@ -244,18 +248,27 @@ func (e *Engine) readFile(ch *chat, t *turn, folder string, raw json.RawMessage)
 	}
 	s := string(b)
 	if p.Line != nil || p.Limit != nil {
-		lines := strings.SplitAfter(s, "\n")
-		from := 0
-		if p.Line != nil && *p.Line > 1 {
-			from = min(*p.Line-1, len(lines))
-		}
-		to := len(lines)
-		if p.Limit != nil && *p.Limit >= 0 {
-			to = min(from+*p.Limit, len(lines))
-		}
-		s = strings.Join(lines[from:to], "")
+		s = lineRange(s, p.Line, p.Limit)
 	}
 	return map[string]any{"content": s}, nil
+}
+
+// lineRange: limit lines from line (1-based; nil = from the start / to the
+// end), clamped without arithmetic that could overflow.
+func lineRange(s string, line, limit *int) string {
+	lines := strings.SplitAfter(s, "\n")
+	from := 0
+	if line != nil && *line > 1 {
+		if *line-1 >= len(lines) {
+			return ""
+		}
+		from = *line - 1
+	}
+	to := len(lines)
+	if limit != nil && *limit < len(lines)-from {
+		to = from + max(*limit, 0)
+	}
+	return strings.Join(lines[from:to], "")
 }
 
 func readBounded(path string) ([]byte, error) {
@@ -286,9 +299,15 @@ func (e *Engine) writeFile(ch *chat, t *turn, folder string, raw json.RawMessage
 	mode := fs.FileMode(0o644)
 	if fi, err := os.Stat(p.Path); err == nil && fi.Mode().IsRegular() {
 		mode = fi.Mode().Perm()
-		if old, err := readBounded(p.Path); err == nil && utf8.Valid(old) {
-			o, n := changed(string(old), *p.Content)
-			tool, input = "edit", map[string]any{"path": p.Path, "oldText": o, "newText": n}
+		input["replaces"] = int(fi.Size())
+		// The old content goes on the card (a diff) only where a read would be
+		// allowed without asking: never a sensitive or outside file's content.
+		g := e.gate()
+		if g.Rules.Check("read", map[string]any{"path": p.Path}, folder, nil).Verdict == approve.Allow {
+			if old, err := readBounded(p.Path); err == nil && utf8.Valid(old) {
+				o, n := changed(string(old), *p.Content)
+				tool, input = "edit", map[string]any{"path": p.Path, "oldText": o, "newText": n}
+			}
 		}
 	}
 	if ok, reason := e.gate().Request(t.ctx, ch.id, tool, input, folder); !ok {
@@ -447,16 +466,16 @@ func (e *Engine) createTerm(ch *chat, t *turn, folder string, raw json.RawMessag
 		return nil, refused("couldn't run it: " + err.Error())
 	}
 	go func() {
-		err := cmd.Wait()
+		cmd.Wait()
 		tm.mu.Lock()
-		if st, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && st.Signaled() {
+		if cmd.ProcessState == nil {
+			code := -1
+			tm.code = &code
+		} else if st, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && st.Signaled() {
 			s := st.Signal().String()
 			tm.signal = &s
-		} else if cmd.ProcessState != nil {
+		} else {
 			code := cmd.ProcessState.ExitCode()
-			tm.code = &code
-		} else if err != nil {
-			code := -1
 			tm.code = &code
 		}
 		tm.mu.Unlock()
@@ -517,14 +536,15 @@ func (e *Engine) termCall(ch *chat, method string, raw json.RawMessage) (any, er
 	return map[string]any{}, nil
 }
 
-// killTerms ends every command the chat's agent started through AnoShell
-// (Stop, Close, the agent gone).
+// killTerms ends (and forgets) every command the chat's agent started
+// through AnoShell (turn end, Stop, Close, the agent gone).
 func (e *Engine) killTerms(ch *chat) {
 	e.mu.Lock()
 	var list []*term
 	for _, tm := range ch.terms {
 		list = append(list, tm)
 	}
+	ch.terms = nil
 	e.mu.Unlock()
 	for _, tm := range list {
 		tm.kill()

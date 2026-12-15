@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -53,6 +55,7 @@ func newRig(t *testing.T) *rig {
 		os.MkdirAll(d, 0o700)
 	}
 	os.Symlink("/usr/bin/echo", filepath.Join(bin, "echo"))
+	os.Symlink("/usr/bin/sleep", filepath.Join(bin, "sleep"))
 	t.Setenv("PATH", bin)
 	t.Setenv("FAKE_ACP_LOG", r.log)
 	t.Setenv("FAKE_ACP_DIR", filepath.Join(root, "sessions"))
@@ -587,7 +590,7 @@ func TestLoadSessionWhenOffered(t *testing.T) {
 	}
 	// A new engine (anod restarted) loads it from the sessions file.
 	old := r.e
-	old.Close("c")
+	old.Release()
 	r.e = &Engine{Home: old.Home, Dir: old.Dir, Emit: old.Emit, Configured: old.Configured, Shown: old.Shown, Secret: old.Secret}
 	r.start(t, "c", "chat")
 	r.send(t, "c", "history")
@@ -604,6 +607,11 @@ func TestLoadSessionWhenOffered(t *testing.T) {
 	r.waitEnd(t, 4)
 	if m := r.lastMessage(); m.Content != "history: 0" {
 		t.Fatalf("moved: %q", m.Content)
+	}
+	// Closing the chat forgets its session.
+	r.e.Close("c")
+	if b, _ := os.ReadFile(filepath.Join(r.e.Dir, "acp-sessions.json")); strings.Contains(string(b), `"c"`) {
+		t.Fatalf("closed chat's session kept: %s", b)
 	}
 }
 
@@ -674,5 +682,152 @@ func TestAgentsConfig(t *testing.T) {
 	}
 	if f, _ := r.e.Fork("c", "x"); f == nil || f.Messages != nil {
 		t.Fatal("Fork must ask the Manager to copy its history")
+	}
+}
+
+// An agent's read with any line/limit never panics anod (the clamp can't overflow).
+func TestReadBounds(t *testing.T) {
+	ip := func(n int) *int { return &n }
+	for _, c := range []struct {
+		line, limit *int
+		want        string
+	}{
+		{ip(2), ip(math.MaxInt), "b\nc"}, {ip(math.MaxInt), ip(1), ""}, {nil, ip(1), "a\n"},
+		{ip(2), ip(1), "b\n"}, {ip(3), nil, "c"}, {ip(1), ip(0), ""}, {ip(4), ip(math.MaxInt), ""},
+	} {
+		if got := lineRange("a\nb\nc", c.line, c.limit); got != c.want {
+			t.Fatalf("%v %v: %q", c.line, c.limit, got)
+		}
+	}
+	r := newRig(t)
+	f := filepath.Join(r.home, "notes.txt")
+	os.WriteFile(f, []byte("one\ntwo\n"), 0o600)
+	r.start(t, "w", "work")
+	steps := []struct{ send, want string }{
+		{fmt.Sprintf("readrange: 2 %d %s", int64(math.MaxInt64), f), "read: two\n"},
+		{fmt.Sprintf("readrange: %d 1 %s", int64(math.MaxInt64), f), "read: "},
+		{"readrange: 0 1 " + f, "error: line starts at 1"},
+		{"readrange: 1 -1 " + f, "error: line starts at 1"},
+		{fmt.Sprintf("readrange: %d %d %s", int64(math.MinInt64), int64(math.MinInt64), f), "error: line starts at 1"},
+	}
+	for i, st := range steps {
+		r.send(t, "w", st.send)
+		r.waitEnd(t, i+1)
+		if m := r.lastMessage(); !strings.HasPrefix(m.Content, st.want) {
+			t.Fatalf("%s: %q", st.send, m.Content)
+		}
+	}
+}
+
+func TestProtocolErrors(t *testing.T) {
+	r := newRig(t)
+	r.start(t, "c", "chat")
+	r.send(t, "c", "unknown")
+	r.waitEnd(t, 1)
+	if m := r.lastMessage(); m.Content != "unknown: error: method not found: fake/nothing" {
+		t.Fatalf("unknown method: %q", m.Content)
+	}
+	r.send(t, "c", "huge")
+	if st := r.waitEnd(t, 2); st != ai.StateInterrupted {
+		t.Fatalf("huge line: %q", st)
+	}
+	found := false
+	for _, ev := range r.evs() {
+		if ev.Kind == ai.KindError && strings.Contains(ev.Data.(string), "over 32 MB") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no error for the huge line: %+v", r.evs())
+	}
+	pids := r.pids(t)
+	if alive(pids[len(pids)-1]) {
+		t.Fatal("the agent that sent a huge line is still running")
+	}
+}
+
+func TestTerminalLifetime(t *testing.T) {
+	r := newRig(t)
+	r.start(t, "w", "work")
+	r.send(t, "w", "termkill")
+	a := r.card(t, 1)
+	if d := a.Detail.(map[string]any); d["command"] != "sleep 30" {
+		t.Fatalf("card: %+v", a)
+	}
+	r.e.Approve("w", a.ID, "once", "")
+	r.waitEnd(t, 1)
+	if m := r.lastMessage(); m.Content != "killed killed; after release: error: no such terminal" {
+		t.Fatalf("kill/release: %q", m.Content)
+	}
+	r.e.mu.Lock()
+	n := len(r.e.chats["w"].terms)
+	r.e.mu.Unlock()
+	if n != 0 {
+		t.Fatalf("%d terminals kept after the turn", n)
+	}
+	// The env and a cwd outside the folder are on the card.
+	r.send(t, "w", "termenv: ls")
+	a = r.card(t, 2)
+	if d := a.Detail.(map[string]any); d["command"] != "cd / && CI=1 ls" || !reflect.DeepEqual(a.Options, []string{"once", "deny"}) {
+		t.Fatalf("env card: %+v", a)
+	}
+	r.e.Approve("w", a.ID, "deny", "")
+	r.waitEnd(t, 2)
+}
+
+// A write over a file AnoShell wouldn't read silently never puts its content on the card.
+func TestWriteOverSensitiveHidesOld(t *testing.T) {
+	r := newRig(t)
+	os.MkdirAll(filepath.Join(r.home, ".ssh"), 0o700)
+	key := filepath.Join(r.home, ".ssh", "id_ed25519")
+	os.WriteFile(key, []byte("PRIVATE KEY BYTES"), 0o600)
+	r.start(t, "w", "work")
+	r.send(t, "w", "write: "+key+" new")
+	a := r.card(t, 1)
+	b, _ := json.Marshal(r.evs())
+	if strings.Contains(string(b), "PRIVATE KEY BYTES") {
+		t.Fatal("the old content of a sensitive file was broadcast")
+	}
+	d := a.Detail.(map[string]any)
+	if d["kind"] != "write" || !strings.Contains(d["note"].(string), "replaces an existing file (17 bytes)") || !strings.Contains(d["note"].(string), "~/.ssh") {
+		t.Fatalf("card: %+v", a)
+	}
+	r.e.Approve("w", a.ID, "deny", "")
+	r.waitEnd(t, 1)
+}
+
+func TestSeedCap(t *testing.T) {
+	var hist []ai.Message
+	for i := 0; i < 200; i++ {
+		hist = append(hist, ai.Message{Role: "user", Content: fmt.Sprintf("m%d %s", i, strings.Repeat("x", 1000))})
+	}
+	s := transcript(hist)
+	if len(s) > maxSeed+1000 || !strings.Contains(s, "(earlier messages omitted)") || !strings.Contains(s, "m199 ") || strings.Contains(s, "m0 ") {
+		t.Fatalf("len %d", len(s))
+	}
+	if s := transcript([]ai.Message{{Role: "user", Content: strings.Repeat("y", 3*maxSeed)}}); len(s) > maxSeed {
+		t.Fatalf("one long message: %d", len(s))
+	}
+}
+
+// Stop never hangs on an agent that ignores the cancel and stops reading.
+func TestStopDeafAgent(t *testing.T) {
+	r := newRig(t)
+	r.e.StopTimeout = 500 * time.Millisecond
+	r.start(t, "c", "chat")
+	r.send(t, "c", "deaf")
+	time.Sleep(200 * time.Millisecond)
+	t0 := time.Now()
+	r.e.Stop("c")
+	if d := time.Since(t0); d > 5*time.Second {
+		t.Fatalf("Stop took %v", d)
+	}
+	if st := r.waitEnd(t, 1); st != ai.StateStopped {
+		t.Fatalf("state %q", st)
+	}
+	t0 = time.Now()
+	r.e.Close("c")
+	if d := time.Since(t0); d > 5*time.Second {
+		t.Fatalf("Close took %v", d)
 	}
 }

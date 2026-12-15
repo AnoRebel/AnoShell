@@ -54,6 +54,8 @@ type conn struct {
 	next    int64
 	pending map[int64]chan wire
 	killed  bool
+	broken  string        // why AnoShell ended it (a bad message), shown instead of its stderr
+	slots   chan struct{} // bounds the agent's requests running at once
 	stderr  *tail
 	done    chan struct{} // closed once the process has been waited for
 	err     error
@@ -75,7 +77,8 @@ func start(ctx context.Context, argv []string, dir string, env []string, h handl
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
-	c := &conn{cmd: cmd, pending: map[int64]chan wire{}, stderr: &tail{max: 8 << 10}, done: make(chan struct{})}
+	c := &conn{cmd: cmd, pending: map[int64]chan wire{}, stderr: &tail{max: 8 << 10}, done: make(chan struct{}),
+		slots: make(chan struct{}, maxRequests)}
 	cmd.Stderr = c.stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -93,8 +96,11 @@ func start(ctx context.Context, argv []string, dir string, env []string, h handl
 		r := bufio.NewReaderSize(stdout, 64<<10)
 		for {
 			line, err := readLine(r)
-			if len(line) > 0 {
-				c.dispatch(line, h)
+			if len(line) > 0 && !c.safely(func() { c.dispatch(line, h) }) {
+				break
+			}
+			if errors.Is(err, errTooLong) {
+				c.setBroken("sent a message over 32 MB")
 			}
 			if err != nil {
 				break
@@ -125,12 +131,44 @@ func start(ctx context.Context, argv []string, dir string, env []string, h handl
 	return c, nil
 }
 
+// maxRequests: the agent's requests handled at once; more are refused.
+const maxRequests = 8
+
+var errTooLong = errors.New("message too long")
+
+// safely runs f; a panic (agent input AnoShell didn't expect) marks the
+// agent broken instead of taking anod down. false: it panicked.
+func (c *conn) safely(f func()) (ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			c.setBroken(fmt.Sprintf("sent something AnoShell couldn't handle (%v)", r))
+			ok = false
+		}
+	}()
+	f()
+	return true
+}
+
+func (c *conn) setBroken(why string) {
+	c.mu.Lock()
+	if c.broken == "" {
+		c.broken = why
+	}
+	c.mu.Unlock()
+}
+
+func (c *conn) brokenText() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.broken
+}
+
 func readLine(r *bufio.Reader) ([]byte, error) {
 	var buf []byte
 	for {
 		chunk, err := r.ReadSlice('\n')
 		if len(buf)+len(chunk) > maxLine {
-			return nil, errors.New("message too long")
+			return nil, errTooLong
 		}
 		buf = append(buf, chunk...)
 		if err == bufio.ErrBufferFull {
@@ -147,8 +185,24 @@ func (c *conn) dispatch(line []byte, h handlers) {
 	}
 	switch {
 	case m.Method != "" && len(m.ID) > 0:
+		select {
+		case c.slots <- struct{}{}:
+		default:
+			c.write(wire{ID: m.ID, Error: &rpcError{Code: -32000, Message: "too many requests at once"}})
+			return
+		}
 		go func() {
-			res, err := h.request(c, m.Method, m.Params)
+			defer func() { <-c.slots }()
+			var res any
+			var err error
+			func() {
+				defer func() { // never let a request take anod down
+					if r := recover(); r != nil {
+						err = &rpcError{Code: -32603, Message: "internal error"}
+					}
+				}()
+				res, err = h.request(c, m.Method, m.Params)
+			}()
 			out := wire{JSONRPC: "2.0", ID: m.ID}
 			if err != nil {
 				var re *rpcError
@@ -276,6 +330,9 @@ func (c *conn) wasKilled() bool {
 // scrubbed) or the exit status.
 func (c *conn) exitText(name string) string {
 	<-c.done
+	if b := c.brokenText(); b != "" {
+		return fmt.Sprintf("%s %s, so AnoShell stopped it", name, b)
+	}
 	if s := strings.TrimSpace(c.stderr.String()); s != "" {
 		lines := strings.Split(s, "\n")
 		if len(lines) > 6 {
