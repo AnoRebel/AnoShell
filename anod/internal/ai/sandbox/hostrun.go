@@ -11,6 +11,15 @@ import (
 	"time"
 )
 
+// Hint adds why an agent failed inside the wall when its error says it
+// couldn't write a read-only file (a login or setting it tried to update).
+func Hint(text string) string {
+	if !strings.Contains(strings.ToLower(text), "read-only file system") {
+		return text
+	}
+	return text + "\n(Inside the sandbox its settings and login files are read-only. If it was refreshing a login, log in again outside the sandbox, e.g. in a terminal or a safety-net chat, then retry.)"
+}
+
 // maxOut: how much of a host run's output the agent gets back (the end of it).
 const maxOut = 50 << 10
 

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"ano/anod/internal/ai"
+	"ano/anod/internal/ai/sandbox"
 )
 
 // proc is one `pi --mode rpc` process: JSONL commands on stdin, responses and
@@ -261,7 +262,7 @@ func (p *proc) exitText() string {
 		if len(lines) > 6 {
 			lines = lines[len(lines)-6:]
 		}
-		return "pi stopped: " + scrub(strings.Join(lines, "\n"))
+		return sandbox.Hint("pi stopped: " + scrub(strings.Join(lines, "\n")))
 	}
 	if p.err != nil {
 		return "pi stopped (" + p.err.Error() + ")"

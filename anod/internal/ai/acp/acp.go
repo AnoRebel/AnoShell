@@ -49,21 +49,29 @@ type Agent struct {
 	ID, Name string
 	Argv     []string // the program and its arguments (never run through a shell)
 	Env      []string // variable names whose values come from secrets/ai-env-<name, lower case>
-	State    []string // its own state ("~/x"): writable behind the security wall
+	// State: its own sessions, history and logs ("~/x"; "~/x/" is a folder,
+	// made when its parent exists), the only places it may write behind the
+	// security wall besides the chat folder. Its settings, hooks and logins
+	// stay read-only there. ai.harnesses: stateDirs.
+	State []string
 }
 
 // Presets are offered when their program is on PATH.
 var Presets = []Agent{
-	{ID: "claude-code", Name: "Claude Code", Argv: []string{"claude-code-acp"}, State: []string{"~/.claude", "~/.claude.json"}},
-	{ID: "gemini", Name: "Gemini CLI", Argv: []string{"gemini", "--experimental-acp"}, State: []string{"~/.gemini"}},
-	{ID: "codex", Name: "Codex", Argv: []string{"codex-acp"}, State: []string{"~/.codex"}},
-	{ID: "opencode", Name: "OpenCode", Argv: []string{"opencode", "acp"}, State: []string{"~/.local/share/opencode", "~/.local/state/opencode"}},
+	{ID: "claude-code", Name: "Claude Code", Argv: []string{"claude-code-acp"}, State: []string{"~/.claude/projects/",
+		"~/.claude/todos/", "~/.claude/shell-snapshots/", "~/.claude/statsig/", "~/.claude/logs/", "~/.claude/history.jsonl"}},
+	{ID: "gemini", Name: "Gemini CLI", Argv: []string{"gemini", "--experimental-acp"}, State: []string{"~/.gemini/tmp/", "~/.gemini/history"}},
+	{ID: "codex", Name: "Codex", Argv: []string{"codex-acp"}, State: []string{"~/.codex/sessions/", "~/.codex/log/", "~/.codex/history.jsonl"}},
+	// OpenCode keeps sessions and its logins in one SQLite file (opencode.db, with
+	// its -wal/-shm files beside it), so its data folder has to be writable.
+	{ID: "opencode", Name: "OpenCode", Argv: []string{"opencode", "acp"}, State: []string{"~/.local/share/opencode/", "~/.local/state/opencode/"}},
 }
 
 var idRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
 var envRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
 
-// ParseAgents reads ai.harnesses: [{id, name, command, args[], envSecrets[]}].
+// ParseAgents reads ai.harnesses: [{id, name, command, args[], envSecrets[],
+// stateDirs[]}] (stateDirs: "~/x" paths writable behind the security wall).
 // command is a list (argv) or a string split like a shell would split words
 // (quotes and backslashes, no expansion); args are appended. Entries without
 // a usable id or command are skipped, and so are later duplicates of an id.
@@ -105,6 +113,13 @@ func ParseAgents(v any) []Agent {
 		a := Agent{ID: id, Name: id, Argv: argv}
 		if n, _ := m["name"].(string); strings.TrimSpace(n) != "" {
 			a.Name = strings.TrimSpace(n)
+		}
+		if sd, ok := m["stateDirs"].([]any); ok {
+			for _, s := range sd {
+				if s, ok := s.(string); ok && strings.HasPrefix(s, "~/") && !strings.Contains(s, "..") {
+					a.State = append(a.State, s)
+				}
+			}
 		}
 		if es, ok := m["envSecrets"].([]any); ok {
 			for _, s := range es {
@@ -317,9 +332,14 @@ func (e *Engine) profile(ch *chat, state ...string) sandbox.Profile {
 	}
 	var write []string
 	for _, s := range state {
-		if strings.HasPrefix(s, "~/") {
-			write = append(write, filepath.Join(e.Home, s[2:]))
+		if !strings.HasPrefix(s, "~/") {
+			continue
 		}
+		w := filepath.Join(e.Home, s[2:])
+		if strings.HasSuffix(s, "/") && dirExists(filepath.Dir(w)) { // the agent is set up: its folder may not be yet
+			os.MkdirAll(w, 0o700)
+		}
+		write = append(write, w)
 	}
 	return sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: write, Hide: hide}
 }
@@ -982,4 +1002,9 @@ func (e *Engine) saveSession(chatID string, s session) {
 	if os.WriteFile(tmp, b, 0o600) == nil {
 		os.Rename(tmp, e.sessionsPath())
 	}
+}
+
+func dirExists(d string) bool {
+	fi, err := os.Stat(d)
+	return err == nil && fi.IsDir()
 }

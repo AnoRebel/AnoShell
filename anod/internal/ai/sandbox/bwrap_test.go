@@ -341,3 +341,9 @@ func TestHideWalks(t *testing.T) {
 		t.Errorf("a walk past its bound: %v", err)
 	}
 }
+
+func TestHint(t *testing.T) {
+	if Hint("x") != "x" || !strings.Contains(Hint("open auth.json: read-only file system"), "log in again outside the sandbox") {
+		t.Fatal(Hint("open auth.json: read-only file system"))
+	}
+}

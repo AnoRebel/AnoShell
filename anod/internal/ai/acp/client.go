@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"ano/anod/internal/ai"
+	"ano/anod/internal/ai/sandbox"
 )
 
 // rpcError is a JSON-RPC 2.0 error object.
@@ -347,7 +348,7 @@ func (c *conn) exitText(name string) string {
 		if len(lines) > 6 {
 			lines = lines[len(lines)-6:]
 		}
-		return fmt.Sprintf("%s stopped: %s", name, ai.Scrub(strings.Join(lines, "\n")))
+		return sandbox.Hint(fmt.Sprintf("%s stopped: %s", name, ai.Scrub(strings.Join(lines, "\n"))))
 	}
 	if c.err != nil {
 		return fmt.Sprintf("%s stopped (%v)", name, c.err)

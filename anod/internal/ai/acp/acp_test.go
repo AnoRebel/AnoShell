@@ -859,8 +859,10 @@ func TestWallAgentAndTerminals(t *testing.T) {
 	r := newRig(t)
 	home, _ := filepath.EvalSymlinks(r.home)
 	r.home, r.e.Home = home, home
-	proj, state := filepath.Join(home, "proj"), filepath.Join(home, ".fake")
-	for _, d := range []string{proj, state, filepath.Join(home, "bin"), filepath.Join(home, ".ssh")} {
+	proj, state := filepath.Join(home, "proj"), filepath.Join(home, ".fake", "sessions") // made by the engine
+	os.MkdirAll(filepath.Join(home, ".fake"), 0o700)
+	os.WriteFile(filepath.Join(home, ".fake", "settings.json"), []byte("{}"), 0o600)
+	for _, d := range []string{proj, filepath.Join(home, "bin"), filepath.Join(home, ".ssh")} {
 		os.MkdirAll(d, 0o700)
 	}
 	os.WriteFile(filepath.Join(home, ".ssh", "id_test"), []byte("FAKE KEY\n"), 0o600)
@@ -873,12 +875,12 @@ func TestWallAgentAndTerminals(t *testing.T) {
 	t.Setenv("FAKE_ACP_LOG", r.log)
 	t.Setenv("FAKE_ACP_DIR", state)
 	r.e.Configured = func() []Agent {
-		return []Agent{{ID: "fake", Name: "Fake", Argv: []string{agent}, State: []string{"~/.fake"}}}
+		return []Agent{{ID: "fake", Name: "Fake", Argv: []string{agent}, State: []string{"~/.fake/sessions/"}}}
 	}
 	if err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "w", Model: "fake", Mode: "work", Folder: proj, Protection: "wall"}}); err != nil {
 		t.Fatal(err)
 	}
-	line := "touch " + home + "/escaped; echo in > made; cat " + home + "/.ssh/id_test || echo nokey"
+	line := "touch " + home + "/escaped; echo in > made; cat " + home + "/.ssh/id_test || echo nokey; echo x > " + home + "/.fake/settings.json || echo settings-ro"
 	r.send(t, "w", "termline: "+line)
 	a := r.card(t, 1)
 	if strings.Join(a.Options, ",") != "once,deny,outside" {
@@ -889,7 +891,7 @@ func TestWallAgentAndTerminals(t *testing.T) {
 	}
 	r.e.Approve("w", a.ID, "once", "")
 	r.waitEnd(t, 1)
-	if m := r.lastMessage(); !strings.Contains(m.Content, "nokey") || strings.Contains(m.Content, "FAKE KEY") {
+	if m := r.lastMessage(); !strings.Contains(m.Content, "nokey") || strings.Contains(m.Content, "FAKE KEY") || !strings.Contains(m.Content, "settings-ro") {
 		t.Fatalf("inside: %q", m.Content)
 	}
 	if _, err := os.Stat(filepath.Join(home, "escaped")); err == nil {
@@ -931,5 +933,12 @@ func TestWallRefusesWithoutBwrap(t *testing.T) {
 	}
 	if p := r.pids(t); len(p) != 0 {
 		t.Errorf("the agent started: %v", p)
+	}
+}
+
+func TestParseStateDirs(t *testing.T) {
+	a := ParseAgents([]any{map[string]any{"id": "x", "command": "x", "stateDirs": []any{"~/.x/sessions/", "/etc", "~/../y", 3}}})
+	if len(a) != 1 || strings.Join(a[0].State, ",") != "~/.x/sessions/" {
+		t.Fatalf("%+v", a)
 	}
 }
