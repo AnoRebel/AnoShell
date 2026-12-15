@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Engines: `http` (chat only, default), `pi` (chat, work), `acp` (chat, work). Modes: `chat`, `work`. Protection (work only): `net` (safety net, default), `sandbox`.
+- Engines: `http` (chat only, default), `pi` (chat, work), `acp` (chat, work). Modes: `chat`, `work`. Protection (work only): `net` (safety net, default), `wall` (sandbox).
 - Config (`ai.*`): `defaultEngine` = "http", `defaultMode` = "chat", `defaultModel` = "<providerId>/<modelId>", `protection` = "net", `providers[]` {`id`,`type` ∈ openai|anthropic|gemini,`name`,`baseUrl`} — never a key, `harnesses[]` {`id`,`name`,`command`,`args[]`,`envSecrets[]`}, `piExtensions[]` (enabled extension sources, default []), `showStats` = false, `temperature`, `systemPrompt` kept. Old `ai.models`/`ai.extraModels` still parse, unused.
 - Keys: `$XDG_DATA_HOME/anoshell/secrets/ai-<providerId>` (0600), written by anod only; old keys file migrated once. anod never logs `ai.*` params. No key in config, URL, argv or env of a shell string.
 - Presets: OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, Ollama (no key), LM Studio (no key). Model lists fetched (`GET {base}/models`, Anthropic `GET /v1/models`, Gemini `GET /v1beta/models`), cached 24 h; typed ids allowed. No hard-coded model list.
@@ -108,7 +108,7 @@
 
 ### Task 7: Sandbox protection
 
-**Interfaces:** wraps the engines' spawn (pi: `spawn(ctx, bin, args, dir, env, …)` in `pi/rpc.go`; the gate socket under `$XDG_RUNTIME_DIR/ano/ai` must be bound into the sandbox); `pi.Start` refuses `protection: sandbox` until this lands. Host-run requests go through `Approvals.Request` as their own tool (generic card, once/deny, never remembered).
+**Interfaces (as built):** `ai.protection` = `net` | `wall` (old `sandbox` read as `wall`; `ChatMeta.Wall()`). Package `anod/internal/ai/sandbox`: `Profile{Home, Folder, Write, Read, Hide, Keep, Bind, Chdir}`, `p.Args()` (bwrap options; refuses a folder that is home or above it), `Wrap(p, argv)` (`Available()` first: bwrap on PATH and `bwrap --ro-bind / / true`; errors start with `sandbox.Unavailable` = "The sandbox isn't available: "), `HostRun(ctx, command, dir, timeout) string`. `approve.Approvals.Ask(ctx, chat, tool, input, folder, outside bool) (Denied|Allowed|Outside, reason)`: with outside, command cards add the option `outside` (never remembered, never Enter); `Request` = `Ask(…, false)`. pi: the whole work pi runs inside `Wrap` (gate socket bound in, our extension bound and passed at its real path, `SessionDir` writable, pi's `auth*` kept readable); an `outside` answer → `HostRun` and the call is blocked with the output as its reason (no extension change, no "run on the desktop" tool). ACP: the agent runs inside `Wrap` (preset `Agent.State` dirs writable) and so does each allowed terminal; `outside` runs the terminal unwrapped.
 
 **Files:** Create `anod/internal/ai/sandbox/{bwrap.go,hostrun.go}` + tests; modify pi/acp launchers to wrap when protection = sandbox; extension adds tool "run on the desktop" when `$ANOSHELL_AI_HOSTRUN` is set.
 
