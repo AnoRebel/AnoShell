@@ -228,3 +228,19 @@ func TestBundledNeonNoir(t *testing.T) {
 		t.Fatalf("neon-noir:\n got %+v\nwant %+v", got, want)
 	}
 }
+
+// The bundled Broadsheet package: a hard black offset shadow, the print tone's ink border
+// (the material-ocean vector of tone-vectors.json is dark: newsprint).
+func TestBundledBroadsheet(t *testing.T) {
+	p, err := Find("broadsheet", []string{"../../../desktop-themes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pal := map[string]string{"primary": "#a8c8ff", "tertiary": "#dcbce0", "background": "#111318", "outline": "#8e9099", "on_surface": "#e2e2e9"}
+	got := p.WindowTheme(cfg(t, `{"desktopTheme":{"id":"broadsheet"}}`), pal)
+	want := &display.WindowTheme{ID: "broadsheet", Shadow: "000000a0", Range: 2, Power: 1, Inactive: "00000070", Offset: []int{7, 7}, Sharp: true,
+		Active: []string{"ece6d6ff"}, Angle: 45, InactiveBorder: "8e9099aa", TitleBg: "111318", TitleFg: "e2e2e9"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("broadsheet:\n got %+v\nwant %+v", got, want)
+	}
+}

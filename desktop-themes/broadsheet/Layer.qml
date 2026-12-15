@@ -1,0 +1,150 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import qs.modules.lock.dh
+import qs.services
+import "../../lockscreens/newspaper"
+
+// Ported from dhrruvsharma's quickshell config (modules/desktoptheme/BroadsheetLayer.qml), GPL-3.0.
+// Broadsheet desktop theme: the wallpaper printed in the morning paper, in
+// four-colour halftone on newsprint with the fold across the middle
+// (desktop_press shader), and bottom right a clipping with the paper's name
+// and your byline (the game level as your job in the newsroom, XP as
+// circulation). Static once drawn: the press runs as it switches on, dots
+// growing out of blank paper.
+// AnoShell: the wallpaper is the layer contract's `wallpaper` (this screen's path), loaded
+// once at the screen's size; with none (a solid colour) or a video, plain newsprint. The
+// byline is the contract's player (left out without anod); the bars' room from the
+// compositor's reserved area. Press, Newsprint and NewsprintInk are the Extra! Extra! lock
+// screen's (lockscreens/newspaper), its fonts too.
+Item {
+    id: root
+
+    property real boot: 1
+    property date now: new Date()
+    property real pxScale: 1
+    property string wallpaper: ""
+    property var player: null
+
+    readonly property string user: root.player?.name || Quickshell.env("USER") || "desktop"
+    // A still to print: a video has none here (anod makes stills for the wallpaper, not for us).
+    readonly property bool _still: root.wallpaper !== "" && !/\.(mp4|mkv|webm|mov|avi|m4v|ogv)$/i.test(root.wallpaper)
+    readonly property bool printed: root._still && wall.status === Image.Ready
+
+    // The room the bars take on each edge: [left, top, right, bottom].
+    readonly property var _r: CompositorService.reservedOf(root.QsWindow.window?.screen?.name ?? "") ?? [0, 0, 0, 0]
+
+    // What it shows (rig tests).
+    function report() { return { printed: root.printed, paper: masthead.text, byline: byline.text } }
+
+    // The wallpaper, decoded once at the screen's size, never drawn itself: the press reads it.
+    Image {
+        id: wall
+        visible: false
+        source: root._still ? Wallpapers.fileUrl(root.wallpaper) : ""
+        asynchronous: true
+        cache: true
+        fillMode: Image.PreserveAspectCrop
+        sourceSize: Qt.size(Math.max(1, root.width), Math.max(1, root.height))
+    }
+    // Blank paper for the press when there's nothing to print (white: no ink). Off screen.
+    Rectangle {
+        id: blank
+        x: -1
+        y: -1
+        width: 1
+        height: 1
+        color: "white"
+        layer.enabled: true
+    }
+
+    ShaderEffect {
+        anchors.fill: parent
+        opacity: LockTheme.seg(root.boot, 0, 0.35)
+
+        property variant source: root.printed ? wall : blank
+        property real itemWidth: width
+        property real itemHeight: height
+        property real press: root.printed ? LockTheme.seg(root.boot, 0.1, 1) : 0
+        property real cell: Math.max(5, 3 / root.pxScale)
+        property real fold: 1
+        property color paperColor: Press.paper
+
+        fragmentShader: LockTheme.shader("desktop_press")
+    }
+
+    // The byline, cut out of the paper and taped up, bottom right.
+    Item {
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 42 + (root._r[2] ?? 0)
+        anchors.bottomMargin: 38 + (root._r[3] ?? 0)
+        width: col.implicitWidth + 32
+        height: col.implicitHeight + 24
+        opacity: LockTheme.seg(root.boot, 0.55, 1)
+
+        Newsprint {
+            id: cutting
+            anchors.fill: parent
+            seed: 7.7
+            age: 0.5
+            tape: 1
+            lift: 0.4
+            liftCorner: 2
+        }
+
+        Column {
+            id: col
+            anchors.centerIn: parent
+            spacing: 3
+
+            Text {
+                id: masthead
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Press.paperName(root.user)
+                font.family: Press.masthead
+                font.pixelSize: 22
+                font.weight: Font.Black
+                color: Press.ink
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 2
+                color: Press.ink
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: Press.ink
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                topPadding: 2
+                text: Press.volume(root.now) + "  ·  " + Press.number(root.now) + "  ·  " + Press.edition(root.now)
+                font.family: Press.body
+                font.pixelSize: 10
+                font.weight: Font.Bold
+                font.letterSpacing: 0.6
+                color: Press.ink
+            }
+
+            Text {
+                id: byline
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "By " + root.user + (root.player ? ", " + Press.career(root.player.level ?? 0) + "  —  circulation " + Press.count(root.player.xp ?? 0) : "")
+                font.family: Press.body
+                font.pixelSize: 12
+                font.italic: true
+                color: Press.inkSoft
+            }
+        }
+
+        NewsprintInk {
+            anchors.fill: parent
+            sheet: cutting
+        }
+    }
+}

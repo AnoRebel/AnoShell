@@ -1,0 +1,54 @@
+{
+  "name": "Broadsheet",
+  "tagline": "Newsprint desktop",
+  "icon": "newspaper",
+  "preview": "preview.webp",
+  "description": "The morning paper: your wallpaper printed in halftone on newsprint with the fold across the middle, windows cut out like clippings with hard offset shadows, ruled small-caps tags on the bar, the media and system pieces as clippings of newsprint taped up, and a front-page clock that knows which edition is on the street. With no wallpaper (a solid colour) it's plain newsprint. Your byline in the corner gives your job in the newsroom and your circulation from the game profile, which needs anod (left out without it). Old Standard TT is the bar's font while the Fonts part is on. Its fonts come with the shell, the Extra! Extra! lock screen's copies: Old Standard TT and Playfair Display (OFL). Ported from dhrruvsharma's quickshell config (GPL-3.0).",
+  "changes": [
+    { "icon": "crop_square", "text": "Square windows cut out like clippings, with hard offset shadows" },
+    { "icon": "view_week", "text": "Ruled small-caps tags in Old Standard on the bar" },
+    { "icon": "texture", "text": "Your wallpaper printed in halftone on newsprint" },
+    { "icon": "schedule", "text": "Front-page clock with the dateline and the edition" }
+  ],
+  "layer": "Layer.qml",
+  "clock": { "file": "Clock.qml", "spot": { "x": 0, "y": 0, "w": 4, "h": 2 } },
+  "lockscreen": "newspaper",
+  "powermenu": "broadsheet",
+  "tone": "print",
+  "fonts": [
+    "../../lockscreens/newspaper/fonts/OldStandard-Regular.ttf",
+    "../../lockscreens/newspaper/fonts/OldStandard-Bold.ttf",
+    "../../lockscreens/newspaper/fonts/OldStandard-Italic.ttf",
+    "../../lockscreens/newspaper/fonts/PlayfairDisplay-Black.otf"
+  ],
+  "overrides": {
+    "corners": {
+      "appearance.radius.levels.panels": 0,
+      "appearance.radius.levels.popups": 0,
+      "appearance.radius.levels.widgets": 0,
+      "appearance.radius.levels.bar": 0,
+      "appearance.radius.levels.dock": 0
+    },
+    "fonts": {
+      "appearance.fonts.levels.bar": "Old Standard TT"
+    },
+    "bar": { "bar.dressing": "print" }
+  },
+  "bar": { "border": 1, "borderRole": "accent2", "borderAlpha": 0.85 },
+  "window": { "rounding": 0, "shadow": "000000a0", "range": 2, "power": 1, "sharp": true, "offset": [7, 7], "inactive": "00000070",
+              "border": { "active": ["accent2"], "inactive": "outline", "inactiveAlpha": "aa" } },
+  "screenEffect": {
+    "template": "screen.frag.in",
+    "subtle": "Newsprint: softened colour, a grey paper tone in the highlights and a fine paper grain.",
+    "strong": "Yesterday's paper: black-and-white newsprint with inky shadows and a heavier grain."
+  },
+  "dressing": {
+    "frame": "clipping", "bar": "rule", "art": "square",
+    "font": "Old Standard TT", "display": "Playfair Display", "mono": "Old Standard TT",
+    "weight": "normal", "labelCase": "small", "labelSpacing": 1, "labelRole": "accent", "pad": 18,
+    "labels": { "music": "Now playing", "musicIdle": "Nothing on the wire", "sysmon": "The machine",
+                "cpu": "Press", "ram": "Memory", "temp": "Temperature", "disk": "Archive", "uptime": "In print for" }
+  },
+  "credits": { "author": "dhrruvsharma", "source": "https://github.com/dhrruvsharma/shell", "licence": "GPL-3.0", "port": "AnoShell",
+               "fonts": "Old Standard TT: Alexey Kryukov, OFL 1.1; Playfair Display: Claus Eggers Sørensen, OFL 1.1 (the Extra! Extra! lock screen's copies, licences in lockscreens/newspaper/fonts)" }
+}

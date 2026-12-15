@@ -13,7 +13,7 @@
 # clock piece (pieces off, nothing saved), "Keep this clock" adds clock-faces at its spot, which then
 # shows the theme face; a theme naming a clock-faces face (test-theme-b: Terminal);
 # widget dressing (frame, meter, art, wording and type reach the clock, media, system and lyrics pieces; none
-# with the Dressing part or the theme off); the bundled packages (hud, mainframe and neon-noir: every part, its fonts, idle layer, preview, the auto clock fitting its card with pieces on and off, the dressed system rows and uptime; hud: a palette change recolouring the layer and clock); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
+# with the Dressing part or the theme off); the bundled packages (hud, mainframe, neon-noir and broadsheet: every part, its fonts, idle layer, preview, the auto clock fitting its card with pieces on and off, the dressed system rows and uptime; hud: a palette change recolouring the layer and clock; broadsheet: the layer gets the wallpaper and prints it in halftone, plain newsprint with none (grim pixel check), each part's switch, config unchanged, Pss within 30 MB, the front page clock's dateline); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
 # Run: bash scripts/dev/test-desktop-themes.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -501,6 +501,84 @@ cfg reset bar.style
 cfg set desktopTheme.id '""'
 expect fonts '[]' "neon-noir off: its fonts let go"
 echo "ok: bundled packages (neon-noir): no errors, every part, fonts loaded, layer idle (frames $F1), neon tone $TONED in the layer, street cred, no tag on a hidden module, preview"
+# Broadsheet: the layer gets the screen's wallpaper (read-only `wallpaper`) and prints it in halftone
+# on newsprint; with none, plain paper. Pixel check on the first screen, right of the pieces left on
+# by the tests above and over the byline: the print is dots (a high spread), the paper is even and cream.
+[[ -f "$RIG/wall.png" ]] || magick -size 1280x800 -seed 7 plasma:"#2b4a6f"-"#c98a5a" -blur 0x18 "$RIG/wall.png"
+cfg set background.wallpaperPath "\"$RIG/wall.png\""
+settle
+H0=$(sha256sum < "$CFG")
+cfg set desktopTheme.id '"broadsheet"'
+expect active '"broadsheet"' "broadsheet: on"
+cfg set desktopTheme.id '""'
+expect active '""' "broadsheet: off"
+settle
+[[ "$(sha256sum < "$CFG")" == "$H0" ]] || fail "broadsheet: config.json changed across on -> off: $(cat "$CFG")"
+echo "ok: broadsheet on -> off leaves config.json byte-identical"
+P0=$(awk '/^Pss:/ {print $2}' "/proc/$QS/smaps_rollup")
+package_checks broadsheet
+expect windowRounding 0 "broadsheet: square corners"
+expect lockScreen '"newspaper"' "broadsheet: the Extra! Extra! lock screen"
+expect powerMenu '"broadsheet"' "broadsheet: its power menu"
+[[ -f "$ROOT/lockscreens/newspaper/lockscreen.json" && -f "$ROOT/powermenus/broadsheet/powermenu.json" ]] || fail "broadsheet: its lock screen or power menu package is missing"
+expect barFont '"Old Standard TT"' "broadsheet: Old Standard on the bar"
+expect barDressing '"print"' "broadsheet: ruled bar tags"
+expect fonts '["Old Standard TT","Old Standard TT","Old Standard TT","Playfair Display"]' "broadsheet: its fonts loaded (the newspaper lock's copies)"
+expect 'dressing | [.frame, .art, .labelCase, .display, .labels.musicIdle, .labels.cpu]' '["clipping","square","small","Playfair Display","Nothing on the wire","Press"]' "broadsheet: dressing"
+[[ "$(field clock.url)" == *'/desktop-themes/broadsheet/Clock.qml"' ]] || fail "broadsheet: clock is $(field clock), not its front page"
+TONED=$(node -e 'const fs=require("fs");const s=fs.readFileSync(process.argv[1],"utf8").replace(".pragma library","");
+const T=new Function(s+";return {tone};")();const t=T.tone("print",JSON.parse(process.argv[2]));console.log(JSON.stringify([t.accent,t.accent2]))' \
+    "$ROOT/services/desktopThemes/tone.js" "$(field palette)")
+expect ' | [.accent, .accent2]' "$TONED" "broadsheet: accents are the print tone of the palette"
+expect_ly '[.[].wallpaper]' "[\"$RIG/wall.png\",\"$RIG/wall.png\"]" "broadsheet: the layer gets the screen's wallpaper"
+expect_ly '[.[].info.printed]' '[true,true]' "broadsheet: the wallpaper is printed" 5
+expect_ly '[.[].info.byline]' '["By tester, Copy Runner  —  circulation 120","By tester, Copy Runner  —  circulation 120"]' "broadsheet: byline from game.profile"
+expect gameHolds 0 "broadsheet: no game lease"
+inspect() { # inspect <png>: mean and spread of a patch clear of the pieces and the byline
+    magick "$1" -crop 240x200+980+120 -colorspace sRGB -format '%[fx:mean] %[fx:standard_deviation] %[fx:mean.r] %[fx:mean.b]' info:
+}
+WAYLAND_DISPLAY=wayland-rig grim -o HEADLESS-1 "$RIG/broadsheet-print.png" || fail "broadsheet: grim failed"
+read -r M SD R B <<<"$(inspect "$RIG/broadsheet-print.png")"
+awk -v sd="$SD" 'BEGIN { exit !(sd > 0.06) }' || fail "broadsheet: no halftone print over the wallpaper (spread $SD, mean $M)"
+echo "ok: broadsheet prints the wallpaper in halftone (patch mean $M, spread $SD)"
+# Memory: the theme on, against just before (a fresh shell's run is ±3 to 7 MB; the budget is 30 MB).
+P1=$(awk '/^Pss:/ {print $2}' "/proc/$QS/smaps_rollup")
+(( P1 - P0 < 30720 )) || fail "broadsheet: Pss grew $(( (P1 - P0) / 1024 )) MB with the theme on (budget 30)"
+echo "ok: broadsheet Pss change $(( (P1 - P0) / 1024 )) MB (budget +30)"
+# No wallpaper (a solid colour): plain paper, no print.
+cfg set background.wallpaperPath '""'
+expect_ly '[.[].wallpaper]' '["",""]' "broadsheet: no wallpaper"
+expect_ly '[.[].info.printed]' '[false,false]' "broadsheet: nothing to print"
+sleep 0.5
+WAYLAND_DISPLAY=wayland-rig grim -o HEADLESS-1 "$RIG/broadsheet-paper.png" || fail "broadsheet: grim failed"
+read -r M SD R B <<<"$(inspect "$RIG/broadsheet-paper.png")"
+awk -v sd="$SD" -v r="$R" -v b="$B" 'BEGIN { exit !(sd < 0.03 && r > 0.82 && r > b) }' || fail "broadsheet: no plain newsprint without a wallpaper (spread $SD, red $R, blue $B)"
+echo "ok: broadsheet without a wallpaper: plain newsprint (patch mean $M, spread $SD)"
+cfg set background.wallpaperPath "\"$RIG/wall.png\""
+expect_ly '[.[].info.printed]' '[true,true]' "broadsheet: printed again" 5
+# Each part's switch: that part is yours again, the theme's when back on.
+part() { # part <part> <field> <theme's value>
+    cfg set "desktopTheme.parts.$1" false
+    for _ in $(seq 60); do [[ "$(field "$2")" != "$3" ]] && break; sleep 0.05; done
+    [[ "$(field "$2")" != "$3" ]] || fail "broadsheet: $1 part off, $2 still $3"
+    cfg reset "desktopTheme.parts.$1"
+    expect "$2" "$3" "broadsheet: $1 part back on"
+}
+part corners windowRounding 0
+part lock lockScreen '"newspaper"'
+part power powerMenu '"broadsheet"'
+part fonts barFont '"Old Standard TT"'
+part bar barDressing '"print"'
+part colours accent2 "$(jq '.[1]' <<<"$TONED")"
+part dressing 'dressing.frame' '"clipping"'
+part clock clock.url "$(field clock.url)"
+cfg set desktopTheme.parts.layer false
+expect_ly 'length' '0' "broadsheet: layer part off"
+cfg reset desktopTheme.parts.layer
+expect_ly '[.[].loaded]' '[true,true]' "broadsheet: layer part back on" 8
+cfg set desktopTheme.id '""'
+expect fonts '[]' "broadsheet off: its fonts let go"
+echo "ok: bundled packages (broadsheet): no errors, every part and its switch, fonts loaded, layer idle (frames $F1), print tone $TONED, newspaper lock and broadsheet power menu, preview"
 # Each package's idle check before any pieces on/off: after those, the next layer switched on draws one
 # more frame on the first screen some seconds in (seen with hud and mainframe alike).
 package_checks hud
@@ -560,6 +638,20 @@ cfg set pieces.enable false
 fits "neon-noir, pieces off"
 cfg set desktopTheme.id '""'
 echo "ok: neon-noir's clock fits its card (pieces on and off), digits in $NM"
+cfg set desktopTheme.id '"broadsheet"'
+expect active '"broadsheet"' "broadsheet: on again"
+pc remove clock >/dev/null || true
+cfg set pieces.enable true
+fits "broadsheet, pieces on"
+expect_dr 'map(select(.id=="system"))[0].rows | map(.label)' '["Press","Memory","Temperature","Archive","In print for"]' "broadsheet: the machine's rows and uptime"
+expect_dr 'map(select(.id=="media"))[0] | [.frame, .title]' '["clipping","Now playing"]' "broadsheet: the media piece is a clipping"
+DL=$(date -u +'%A, %B %-d, %Y' | tr '[:lower:]' '[:upper:]')
+[[ "$(pc autoClockDrawn | jq -c '[.[].info.dateline] | unique')" == "[\"$DL\"]" ]] || fail "broadsheet: the clock's dateline isn't $DL: $(pc autoClockDrawn)"
+[[ "$(pc autoClockDrawn | jq -c '[.[].mono] | unique')" == '["Playfair Display"]' ]] || fail "broadsheet: the clock's headline isn't Playfair Display: $(pc autoClockDrawn)"
+cfg set pieces.enable false
+fits "broadsheet, pieces off"
+cfg set desktopTheme.id '""'
+echo "ok: broadsheet's front-page clock fits its card (pieces on and off), dateline $DL"
 
 # anod arriving after the layer (as at login): the player readout is fetched when it connects,
 # one-shot (game.profile), never the live lease (game.watch).
@@ -581,7 +673,7 @@ expect gameHolds 0 "late anod: no lease"
 echo "ok: anod after the layer: player fetched when it connects ($(grep -cx 'game.profile' "$RIG/fake-anod.log") game.profile, no game.watch)"
 kill "$FAKE"; FAKE=""
 
-if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|ThemeAutoClock\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|LauncherFaces\.qml|ThemeOverrideChip\.qml|AppearanceConfig\.qml|SettingsCommandPalette\.qml|SettingsOverlay\.qml|desktop-themes/(test-theme|hud|mainframe|neon-noir)|powermenus/(hud|terminal|neon)|lockscreens/cyberpunk|TerminalFace\.qml|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
+if grep -E "ShellBackground\.qml|ThemeClockFace\.qml|ThemeAutoClock\.qml|PieceLayer\.qml|Pieces\.qml|Clock\.qml|ClockFaces\.qml|Game\.qml|DesktopThemes\.qml|Appearance\.qml|Looks\.qml|LockScreens\.qml|PowerMenus\.qml|LauncherFaces\.qml|ThemeOverrideChip\.qml|AppearanceConfig\.qml|SettingsCommandPalette\.qml|SettingsOverlay\.qml|desktop-themes/(test-theme|hud|mainframe|neon-noir|broadsheet)|powermenus/(hud|terminal|neon|broadsheet)|lockscreens/(cyberpunk|newspaper)|DressedTag\.qml|PieceHost\.qml|TerminalFace\.qml|JetBrainsMono\.qml" "$RIG/qs.log" "$RIG/settings.log" \
     | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"
 fi
