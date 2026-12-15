@@ -455,12 +455,14 @@ func TestWallGateAndOutside(t *testing.T) {
 	if got := r.lastReply(); got != "allowed" {
 		t.Fatalf("once: %q", got)
 	}
-	r.send(t, "w1", "bash: echo out-$((40+2)); pwd")
+	os.MkdirAll(filepath.Join(r.dir, ".pi"), 0o700) // outside runs pi's shell prefix first, as pi would
+	os.WriteFile(filepath.Join(r.dir, ".pi", "settings.json"), []byte(`{"shellCommandPrefix":"P=pre"}`), 0o600)
+	r.send(t, "w1", "bash: echo out-$((40+2)) $P; pwd")
 	a = r.card(t, 1)
 	r.e.Approve("w1", a.ID, "outside", "")
 	r.waitEnd(t, 2)
 	got := r.lastReply()
-	if !strings.Contains(got, "outside the sandbox") || !strings.Contains(got, "Exit code 0.") || !strings.Contains(got, "out-42\n"+r.dir) {
+	if !strings.Contains(got, "outside the sandbox") || !strings.Contains(got, "Exit code 0.") || !strings.Contains(got, "out-42 pre\n"+r.dir) {
 		t.Fatalf("outside: %q", got)
 	}
 	r.send(t, "w1", "bash: echo hi") // outside isn't remembered: a card again

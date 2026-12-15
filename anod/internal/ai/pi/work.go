@@ -108,6 +108,13 @@ func shellPrefix(tool, folder string, det map[string]any) {
 	if det["kind"] != "command" {
 		return
 	}
+	if prefix := piShellPrefix(folder); strings.TrimSpace(prefix) != "" {
+		det["shell prefix (pi runs it first)"] = prefix
+	}
+}
+
+// piShellPrefix is pi's shellCommandPrefix for a command run in folder.
+func piShellPrefix(folder string) string {
 	agent := piAgentDir()
 	prefix := ""
 	for _, f := range []string{filepath.Join(agent, "settings.json"), filepath.Join(folder, ".pi", "settings.json")} {
@@ -118,9 +125,7 @@ func shellPrefix(tool, folder string, det map[string]any) {
 			prefix = *s.Prefix
 		}
 	}
-	if strings.TrimSpace(prefix) != "" {
-		det["shell prefix (pi runs it first)"] = prefix
-	}
+	return prefix
 }
 
 // Approve answers a pending card (ai.Approver; the Manager checked it).
@@ -366,6 +371,9 @@ func (e *Engine) decide(ch *chat, tool string, input map[string]any) (bool, stri
 	o, reason := e.gate().Ask(t.ctx, ch.id, tool, input, folder, wall)
 	if o == approve.Outside {
 		cmd, _ := input["command"].(string) // the card was a command card: bash with its command
+		if prefix := piShellPrefix(folder); strings.TrimSpace(prefix) != "" {
+			cmd = prefix + "\n" + cmd // as pi would run it (the card shows the prefix)
+		}
 		var limit time.Duration
 		if n, ok := input["timeout"].(float64); ok && n > 0 {
 			limit = time.Duration(n * float64(time.Second))
@@ -381,11 +389,7 @@ func (e *Engine) decide(ch *chat, tool string, input map[string]any) (bool, stri
 // this chat's approval socket bound in. Our extension is bound at its real
 // path (pi reports that path and confirm compares it).
 func (e *Engine) wall(ch *chat, g *sockGate, argv []string) ([]string, error) {
-	hide := approve.DefaultSensitive
-	if e.Sensitive != nil {
-		hide = e.Sensitive()
-	}
-	prof := sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: []string{e.SessionDir}, Hide: hide,
+	prof := sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: []string{e.SessionDir}, Hide: approve.Rules{Sensitive: e.Sensitive}.SensitiveList(),
 		Keep: []string{filepath.Join(piAgentDir(), "auth*")}, Bind: []string{g.path}}
 	for i := 1; i+1 < len(argv); i++ {
 		if argv[i] != "-e" {

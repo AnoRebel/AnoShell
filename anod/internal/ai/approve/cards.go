@@ -141,7 +141,7 @@ func (r Rules) whereTo(det map[string]any, p, folder string) {
 	if !r.within(real, folder) {
 		notes = append(notes, "This is outside your home folder and this chat's folder.")
 	}
-	if hit := r.touches(append(r.sensitiveList(), r.WriteGuard...), []string{real, filepath.Clean(a)}, false, false); hit != "" {
+	if hit := r.touches(append(r.SensitiveList(), r.WriteGuard...), []string{real, filepath.Clean(a)}, false, false); hit != "" {
 		notes = append(notes, "This touches "+hit+".")
 	}
 	if len(notes) > 0 {
@@ -222,9 +222,11 @@ func (p *Approvals) Request(ctx context.Context, chatID, tool string, input map[
 	return o == Allowed, reason
 }
 
-// Outcomes of Ask.
+// Outcome is how Ask was answered.
+type Outcome int
+
 const (
-	Denied = iota
+	Denied Outcome = iota
 	Allowed
 	Outside // run it outside the sandbox, this once (the engine does that itself)
 )
@@ -232,7 +234,7 @@ const (
 // Ask is Request for a chat behind the security wall when outside is true:
 // a command card also offers "outside" (run it outside the sandbox, once;
 // never remembered, never the Enter default), answered with Outside.
-func (p *Approvals) Ask(ctx context.Context, chatID, tool string, input map[string]any, folder string, outside bool) (int, string) {
+func (p *Approvals) Ask(ctx context.Context, chatID, tool string, input map[string]any, folder string, outside bool) (Outcome, string) {
 	p.mu.Lock()
 	remembered := append([]string{}, p.remembered[chatID]...)
 	p.mu.Unlock()

@@ -450,8 +450,8 @@ func TestApprovalsOutside(t *testing.T) {
 	r := &rec{}
 	p := &Approvals{Rules: Rules{Home: home}, Emit: r.emit}
 	ctx := context.Background()
-	ask := func(tool string, input map[string]any, outside bool) chan int {
-		ch := make(chan int, 1)
+	ask := func(tool string, input map[string]any, outside bool) chan Outcome {
+		ch := make(chan Outcome, 1)
 		go func() {
 			o, _ := p.Ask(ctx, "c1", tool, input, home, outside)
 			ch <- o

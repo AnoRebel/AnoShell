@@ -326,10 +326,6 @@ func (e *Engine) PickModel(_ context.Context, want string) (string, string) {
 // profile is the security wall for ch: home read-only, its folder and the
 // agent's own state writable, the sensitive paths hidden.
 func (e *Engine) profile(ch *chat, state ...string) sandbox.Profile {
-	hide := approve.DefaultSensitive
-	if e.Sensitive != nil {
-		hide = e.Sensitive()
-	}
 	var write []string
 	for _, s := range state {
 		if !strings.HasPrefix(s, "~/") {
@@ -341,7 +337,7 @@ func (e *Engine) profile(ch *chat, state ...string) sandbox.Profile {
 		}
 		write = append(write, w)
 	}
-	return sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: write, Hide: hide}
+	return sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: write, Hide: approve.Rules{Sensitive: e.Sensitive}.SensitiveList()}
 }
 
 func (e *Engine) gate() *approve.Approvals {

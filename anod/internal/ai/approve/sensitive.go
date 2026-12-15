@@ -27,10 +27,12 @@ const walkLimit = 20000
 // (ls, grep, find), so a sensitive place under it counts too; contents: it
 // reads file contents (grep), so a sensitive file name under it counts too.
 func (r Rules) sensitive(forms []string, scan, contents bool) string {
-	return r.touches(r.sensitiveList(), forms, scan, contents)
+	return r.touches(r.SensitiveList(), forms, scan, contents)
 }
 
-func (r Rules) sensitiveList() []string {
+// SensitiveList is ai.sensitivePaths as the engine gives it (the defaults
+// when it gives none).
+func (r Rules) SensitiveList() []string {
 	if r.Sensitive != nil {
 		return r.Sensitive()
 	}
