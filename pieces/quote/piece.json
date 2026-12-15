@@ -1,0 +1,11 @@
+{
+  "id": "quote",
+  "name": "Quote",
+  "description": "A dad joke from icanhazdadjoke.com, fetched through anod (this piece contacts that site, at most once every 10 minutes); click for another. The last one stays when you're offline.",
+  "author": "dhrruvsharma, ported by AnoShell",
+  "version": "1.0.0",
+  "entry": "QuotePiece.qml",
+  "size": { "w": 4, "h": 2 },
+  "minSize": { "w": 2, "h": 1 },
+  "settings": []
+}
