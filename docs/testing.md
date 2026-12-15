@@ -357,6 +357,25 @@ sent. The engine itself has Go tests
   the launcher closed and with each style open ("ca" typed, 3 s after opening), all styles in
   turn per round, 13 rounds, medians compared (the table in [launcher](launcher.md#memory)).
 
+## AI sidebar
+
+- `scripts/dev/test-ai.sh` (headless sway, its own D-Bus session and HOME, `TZ=UTC`, a real anod
+  built from the tree on the rig's runtime dir): the only provider is
+  `scripts/dev/fixtures/fake-ai`, a small Go server on 127.0.0.1 that speaks the OpenAI style
+  (`slow` streams 60 words 150 ms apart, `boom` breaks off with an error, `think` sends reasoning
+  first; it logs each request's model and message count). It's a custom http provider on
+  loopback, so no key; the Ollama and LM Studio presets point at a closed port. Checks: anod down
+  is shown; a typed message opens a tab and streams; Stop keeps the partial reply "stopped"; an
+  error keeps the partial text; a model note; the model picker; Fork from here (the provider sees
+  the history up to that message); stats with "—" for what isn't reported; `/key` lands only in
+  anod's secrets file; closing a working tab asks; Conversations reopens a closed chat; tabs come
+  back after a shell restart; an anod restart mid-turn leaves the chat "interrupted"; an approval
+  card's layout and keys (`ANOSHELL_AI_TEST=1` lets `qs ipc … call ai testApproval '<json>'` put
+  one in the chat; anod refuses the answer, as nothing is pending); 0 frames with the sidebar
+  closed. `qs ipc … call ai state` prints the panel's state as JSON. Shots land in
+  `$RIG/shots/`.
+- anod: `go test ./internal/ai/...` (no network, no real keys).
+
 ## Safety rules
 
 - **Never engage a real session lock to test, and never type a wrong password
