@@ -735,3 +735,38 @@ func TestReleaseWhenNoPanelShown(t *testing.T) {
 		t.Fatal("released twice")
 	}
 }
+
+// An engine that keeps no history of its own (acp) gets a message file like
+// http: its chat's messages come back after anod restarts, and a fork copies them.
+func TestNonHistorianChatsKeepMessages(t *testing.T) {
+	e := setup(t, nil)
+	e.m.AddEngine("acp", e.eng)
+	meta, err := e.m.New(NewChat{Engine: "acp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.m.Send(meta.ID, "hi"); err != nil {
+		t.Fatal(err)
+	}
+	e.load(t, filepath.Dir(e.state))
+	e.m.AddEngine("acp", e.eng)
+	r, err := e.m.Open(meta.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Messages) != 2 || r.Messages[1].Content != "echo: hi" {
+		t.Fatalf("after restart: %+v", r.Messages)
+	}
+	fm, err := e.m.Fork(meta.ID, r.Messages[1].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fm.ID == "../evil" {
+		t.Fatal("a fork id from the engine was kept")
+	}
+	e.load(t, filepath.Dir(e.state))
+	e.m.AddEngine("acp", e.eng)
+	if r, err := e.m.Open(fm.ID); err != nil || len(r.Messages) != 1 || r.Messages[0].Content != "forked" {
+		t.Fatalf("fork after restart: %+v %v", r.Messages, err)
+	}
+}

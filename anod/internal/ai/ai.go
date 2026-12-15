@@ -540,7 +540,7 @@ func (m *Manager) New(req NewChat) (NewResult, error) {
 	defer m.mu.Unlock()
 	meta.Updated = m.Clock.Now().Unix()
 	c := &chatState{entry: entry{ChatMeta: meta}, loaded: true}
-	if meta.Engine == "http" {
+	if _, own := e.(Historian); !own { // anod keeps the history (http, acp)
 		c.File = filepath.Join(m.Dir, "chats", meta.ID+".json")
 	}
 	m.chats[meta.ID] = c
@@ -678,7 +678,7 @@ func (m *Manager) Fork(id, msgID string) (ChatMeta, error) {
 			return ChatMeta{}, errors.New("the fork's session id is already a chat")
 		}
 	} else {
-		meta.ID = newID() // http ids name chat files: never the engine's
+		meta.ID = newID() // ids name chat files: never the engine's
 	}
 	if meta.Title == "" {
 		meta.Title = src.Title + " (fork)"
@@ -696,7 +696,7 @@ func (m *Manager) Fork(id, msgID string) (ChatMeta, error) {
 	}
 	meta.State, meta.Updated = StateIdle, m.Clock.Now().Unix()
 	c := &chatState{entry: entry{ChatMeta: meta}, msgs: settled(nc.Messages, StateStopped), loaded: true}
-	if meta.Engine == "http" {
+	if _, own := m.engines[meta.Engine].(Historian); !own {
 		c.File = filepath.Join(m.Dir, "chats", meta.ID+".json")
 	}
 	m.chats[meta.ID] = c
