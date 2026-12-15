@@ -73,10 +73,11 @@ click() { pm move "$1" "$2"; sleep 0.15; pm move $(( $1 + 1 )) "$2"; sleep 0.1; 
 # swipe <x0> <y0> <x1> <y1> <steps> <pause>: press, move in steps (the two-spread limit watched
 # between them), let go. The rig pointer is a mouse; the book's handlers take mouse and touch alike.
 swipe() { local i; pm move "$1" "$2"; sleep 0.15; pm move $(( $1 + 1 )) "$2"; sleep 0.1; pm move "$1" "$2"; sleep 0.1; pm down; sleep 0.05
-    local last=$5; [[ "$6" == 0 ]] && last=$(( $5 - 1 ))
+    local last=$5; [[ "$6" == 0 || -n "${7:-}" ]] && last=$(( $5 - 1 ))
     for (( i = 1; i <= last; i++ )); do pm move $(( $1 + ($3 - $1) * i / $5 )) $(( $2 + ($4 - $2) * i / $5 ))
         [[ "$6" == 0 ]] || { sleep "$6"; (( $(jq '.alive // 0' <<<"$(st)") <= 2 )) || fail "more than two spreads alive during a swipe"; }; done
-    if [[ "$6" == 0 ]]; then   # a flick: the last move and the release at once, as a finger lets go
+    if [[ -n "${7:-}" ]]; then pm move "$3" "$4"; sleep "$7"; pm up   # $7: hold still this long, then let go
+    elif [[ "$6" == 0 ]]; then   # a flick: the last move and the release at once, as a finger lets go
         local n; n=$(grep -c '^ok' "$RIG/pointer.log" || true)
         printf 'move %s %s 1280 800\nup\n' "$3" "$4" >&7
         for _ in $(seq 100); do (( $(grep -c '^ok' "$RIG/pointer.log" || true) > n + 1 )) && break; sleep 0.01; done
@@ -161,8 +162,13 @@ swipe $hx $hy $(( hx - rw * 2 / 5 )) $hy 12 0.04
 settle "a 40% swipe turns to the next page" ".current == $(( at0 + 1 )) and (.turning | not)"
 swipe $(( lx + lw / 5 )) $foot $(( lx + lw / 5 + rw * 15 / 100 )) $foot 18 0.08
 sleep 0.2; settle "a slow 15% swipe springs back" ".current == $(( at0 + 1 )) and (.turning | not)"
+swipe $(( lx + lw / 5 )) $foot $(( lx + lw / 5 + 70 )) $foot 3 0 0.15
+sleep 0.2; settle "a flick held still 150 ms before letting go doesn't turn" ".current == $(( at0 + 1 )) and (.turning | not)"
 swipe $(( lx + lw / 5 )) $foot $(( lx + lw / 5 + 70 )) $foot 3 0
 settle "a fast short flick turns back" ".current == $at0 and (.turning | not)"
+read -r bx by < <(at body)
+swipe $bx $by $(( bx - rw * 2 / 5 )) $by 12 0.04
+settle "a 40% swipe from a card's body (no control) turns" ".current == $(( at0 + 1 )) and (.turning | not)"
 q settings bookChapter page:Appearance >/dev/null; settle "a long page" '.spreadId == "page:Appearance" and (.turning | not)'
 y0=$(e .scrollY); at1=$(e .current); mx=$(( rx + rw / 2 ))
 swipe $mx $(( ry + rh * 3 / 4 )) $(( mx + 10 )) $(( ry + rh / 4 )) 10 0.04
@@ -188,8 +194,8 @@ swipe "$kx" "$ky" $(( kx - 140 )) "$ky" 14 0.03; sleep 0.5
 sj ".current == $at4" >/dev/null || fail "a slider drag back turned the page: $(e .current)"
 find_spread '.field != null' || fail "no spread shows a text field in view"
 at5=$(e .current); read -r gx gy < <(at field.at)
-click "$gx" "$gy"; sleep 0.3; key zq; sleep 0.4
-sj ".current == $at5 and (.field.text | test(\"zq\"))" >/dev/null || fail "a click into a text field lost its keys: $(e .field)"
+click "$gx" "$gy"; sleep 0.3; key z; sleep 0.5; key q; sleep 0.4
+sj ".current == $at5 and .field.focused and (.field.text | test(\"zq\"))" >/dev/null || fail "a click into a text field lost its keys: $(e .field)"
 key -k BackSpace -k BackSpace; sleep 0.3
 echo "ok: a slider keeps its drag; a text field keeps the keys"
 n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s after the swipes"

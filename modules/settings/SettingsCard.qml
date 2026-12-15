@@ -52,6 +52,9 @@ Rectangle {
             Layout.fillWidth: true
             implicitHeight: headerRow.implicitHeight + 20
             cursorShape: root.collapsible ? Qt.PointingHandCursor : Qt.ArrowCursor
+            acceptedButtons: root.collapsible ? Qt.LeftButton : Qt.NoButton
+            // The Style Book may turn the page from a swipe that starts here.
+            readonly property bool swipeThrough: true
             onClicked: { if (root.collapsible) root.expanded = !root.expanded }
 
             RowLayout {

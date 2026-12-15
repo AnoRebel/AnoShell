@@ -41,7 +41,8 @@ DragHandler {
             const p = it.mapFromItem(null, scenePos.x, scenePos.y);
             const c = it.childAt(p.x, p.y);
             if (!c) return false;
-            if (c.enabled && (c.cursorPosition !== undefined
+            // `swipeThrough`: a big click target that is still paper (a card's header).
+            if (c.enabled && !c.swipeThrough && (c.cursorPosition !== undefined
                     || c.pressed !== undefined && c.acceptedButtons !== Qt.NoButton))
                 return true;
             it = c;
@@ -63,8 +64,7 @@ DragHandler {
     // A finger that stopped before letting go (80 ms) isn't flicking. The
     // release's ungrab, with its times, comes just after `active` drops.
     onActiveChanged: {
-        sw._still = 0;
-        if (sw.active) { sw._dx = 0; sw._vx = 0; }
+        if (sw.active) { sw._dx = 0; sw._vx = 0; sw._still = 0; }
         else Qt.callLater(() => sw.ended(sw._dx, sw._dy, sw._still > 80 ? 0 : sw._vx));
     }
 }

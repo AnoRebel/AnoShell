@@ -217,6 +217,7 @@ SettingsCard {
                         MouseArea {
                             anchors.fill: parent
                             hoverEnabled: true
+                            acceptedButtons: Qt.NoButton   // hover only (its tooltip)
                             StyledToolTip { text: `${swatch.modelData.replace(/_/g, " ")}\n${swatch.color}` }
                         }
                     }

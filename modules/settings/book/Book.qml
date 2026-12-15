@@ -122,6 +122,15 @@ Item {
             else for (const k of c.children) st.push(k);
         }
         const rp = ribbonArea.mapToItem(null, ribbonArea.width / 2, ribbonArea.height / 2);
+        // A first card's body, below its header, where a press is paper (no control).
+        let body = null;
+        if (c0 && !book.turning) {
+            const view = f.leaf.mapToItem(null, 0, 0, f.leaf.width, f.leaf.height);
+            for (let y = 70; y < c0.height - 8 && !body; y += 6) {
+                const q = c0.mapToItem(null, c0.width * 0.3, y);
+                if (q.y > view.y + 8 && q.y < view.y + view.height - 8 && !paperSwipe.onControl(q)) body = [q.x, q.y];
+            }
+        }
         // The first slider and text field in view on the right page (handle / middle), for drags and typing.
         let slider = null, field = null;
         if (page && !book.turning) {
@@ -135,14 +144,15 @@ Item {
                     if (inView(q)) slider = { at: [q.x, q.y], value: c.value };
                 } else if (!field && c.cursorPosition !== undefined && !c.readOnly && c.width > 30) {
                     const q = c.mapToItem(null, c.width / 2, c.height / 2);
-                    if (inView(q)) field = { at: [q.x, q.y], text: c.text, focused: c.activeFocus };
+                    if (inView(q)) field = { at: [q.x, q.y], text: c.text, focused: c.activeFocus, focus: c.focus,
+                        windowActive: stage.Window.active, focusItem: String(stage.Window.activeFocusItem) };
                 }
                 for (const k of c.children) st.push(k);
             }
         }
         return { shut: book.shut, turning: book.turning, current: book.current, spreadId: s?.id ?? "", chapter: s?.chapter ?? -1,
             pages: f ? [f.leftPage, f.rightPage].map(pg => { const r = pg.mapToItem(null, 0, 0, pg.width, pg.height); return [r.x, r.y, r.width, r.height]; }) : [],
-            entries, ribbon: [rp.x, rp.y], slider, field,
+            entries, ribbon: [rp.x, rp.y], slider, field, body,
             scrollY: f?.leaf?.flick.contentY ?? 0, heading: cp ? [cp.x, cp.y] : [],
             alive: book.alive, binding: BookStyle.binding, title: BookStyle.b.title, focus: [fp.x, fp.y], rows, cards,
             tabs: Array.from({ length: tabs.count }, (_, i) => { const t = tabs.itemAt(i); const r = t.mapToItem(null, 0, 0, t.width, t.height); return [r.x, r.y, r.width, r.height]; }),
@@ -697,6 +707,7 @@ Item {
         // take every press from what lies under it); the Leaf has its own inside
         // the right page's Flickable.
         Swipe {
+            id: paperSwipe
             enabled: !book.shut && !GlobalStates.settingsCommandPaletteOpen
             onMoved: dx => book._swipeMove(dx)
             onEnded: (dx, dy, vx) => book._swipeEnd(dx, dy, vx)

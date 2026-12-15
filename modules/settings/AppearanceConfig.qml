@@ -1106,6 +1106,7 @@ ColumnLayout {
                         MouseArea {
                             anchors.fill: parent
                             hoverEnabled: true
+                            acceptedButtons: Qt.NoButton   // hover only (its tooltip)
                             StyledToolTip { text: `${modelData.name}\n${modelData.color}` }
                         }
                     }

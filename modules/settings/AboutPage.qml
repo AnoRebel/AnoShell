@@ -62,6 +62,7 @@ ColumnLayout {
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
+            readonly property bool swipeThrough: true   // the whole card is a link: the Style Book still swipes from it
             onClicked: root.pageRequested(SettingsRegistry.pages.findIndex(p => p.name === "Player"))
         }
     }
