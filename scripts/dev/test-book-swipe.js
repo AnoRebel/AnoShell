@@ -1,0 +1,20 @@
+// Check for the Style Book's swipe decision (modules/settings/book/swipe.js). Run: node scripts/dev/test-book-swipe.js
+const fs = require("fs"), path = require("path");
+const src = fs.readFileSync(path.join(__dirname, "../../modules/settings/book/swipe.js"), "utf8").replace(".pragma library", "");
+const S = new Function(src + "; return { decide, progress };")();
+const a = (c, m) => { if (!c) throw new Error(m) };
+const W = 680;
+a(S.decide(-0.4 * W, 10, -200, W, false) === "turn-next", "40% left turns to the next page");
+a(S.decide(0.4 * W, -10, 200, W, false) === "turn-prev", "40% right turns back");
+a(S.decide(-0.15 * W, 0, -150, W, false) === "cancel", "15% slowly springs back");
+a(S.decide(-60, 4, -2400, W, false) === "turn-next", "a fast short flick turns");
+a(S.decide(60, 4, 2400, W, false) === "turn-prev", "a fast short flick back");
+a(S.decide(-60, 4, 2400, W, false) === "cancel", "a flick against the drag doesn't turn");
+a(S.decide(-8, 0, -3000, W, false) === "cancel", "a twitch isn't a flick");
+a(S.decide(-60, 4, -2400, W, true) === "cancel", "reduced motion: no flicks");
+a(S.decide(-0.4 * W, 0, 0, W, true) === "turn-next", "reduced motion: distance turns");
+a(S.decide(-100, 240, -100, W, false) === "scroll", "mostly vertical scrolls");
+a(S.decide(-300, 300.5, -3000, W, false) === "scroll", "vertical wins a tie-break by a hair");
+a(S.progress(-W * 0.75, 1, W) === 0.5 && S.progress(W, 1, W) === 0 && S.progress(-5 * W, 1, W) === 1, "progress next");
+a(S.progress(W * 0.75, -1, W) === 0.5, "progress prev");
+console.log("book swipe ok");
