@@ -1,201 +1,248 @@
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
 import qs.services
 import qs.modules.sidebarLeft.aiChat
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Quickshell
-import Quickshell.Io
-import "."
 
 /**
- * AI Chat view — the main chat UI in the left sidebar.
- * Supports slash commands (/model, /key, /clear, /temp, /save, /load, /prompt),
- * streaming responses, message list with auto-scroll, Enter to send, Shift+Enter for newline.
+ * The `ai` sidebar panel: chats from anod (services/Ai.qml) as tabs, a header
+ * (engine, mode, model, conversations, stats, new chat), the messages with
+ * pending approval cards, and the input. Enter sends, Shift+Enter is a new
+ * line, "/" lists the commands. While a chat waits on an approval, Enter
+ * allows once, Ctrl+Enter allows for the chat and Esc denies.
  */
 Item {
     id: root
+    property bool sidebarShown: false   // bound by PanelSlot: the sidebar holding this is open
+    property string widthClass: "regular"
+    readonly property bool shownNow: root.sidebarShown && root.visible
+    readonly property var chat: Ai.currentChat
+    readonly property bool busy: root.chat?.busy ?? false
+    readonly property var approvals: root.chat?.approvals ?? []
     property real padding: 4
-    property string commandPrefix: "/"
 
-    // Discover local/remote models the first time the chat is really on screen.
-    readonly property bool _shown: GlobalStates.sidebarLeftOpen && root.visible
-    on_ShownChanged: if (root._shown) Ai.ensureModels()
+    Component.onCompleted: Ai.register(root, true)
+    Component.onDestruction: Ai.register(root, false)
+    onFocusChanged: focus => { if (focus) input.forceActiveFocus() }
+    // Opening the sidebar on this panel puts the cursor in the message field.
+    onShownNowChanged: if (shownNow) Qt.callLater(() => input.forceActiveFocus())
 
-    onFocusChanged: focus => { if (focus) messageInputField.forceActiveFocus() }
-
-    Keys.onPressed: event => {
-        messageInputField.forceActiveFocus()
-        if (event.key === Qt.Key_PageUp) {
-            messageListView.contentY = Math.max(0, messageListView.contentY - messageListView.height / 2)
-            event.accepted = true
-        } else if (event.key === Qt.Key_PageDown) {
-            messageListView.contentY = Math.min(messageListView.contentHeight - messageListView.height / 2, messageListView.contentY + messageListView.height / 2)
-            event.accepted = true
-        }
-        if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_O) Ai.clearMessages()
+    // ── A small menu (new chat, models, a tab's actions) ──
+    property var menuItems: []      // [{ label, icon, run, checked? }]
+    property bool menuOpen: false
+    readonly property string _current: Ai.current
+    on_CurrentChanged: root.menuOpen = false
+    function openMenu(items, anchorItem) {
+        root.menuItems = items
+        const p = anchorItem.mapToItem(root, 0, anchorItem.height)
+        menu.x = Math.max(6, Math.min(root.width - menu.width - 6, p.x + anchorItem.width - menu.width))
+        menu.y = Math.max(6, Math.min(p.y + 4, root.height - menu.height - 6))
+        root.menuOpen = true
     }
 
-    property var allCommands: [
-        { name: "model", description: "Choose model" },
-        { name: "key", description: "Set API key" },
-        { name: "clear", description: "Clear chat" },
-        { name: "temp", description: "Set temperature (0–2)" },
-        { name: "prompt", description: "Set system prompt" },
-        { name: "save", description: "Save chat" },
-        { name: "load", description: "Load chat" },
-    ]
+    function openModels() { if (!Ai.models.length && !Ai.modelsLoading) Ai.loadModels(false); header.openModels() }
 
-    function handleInput(inputText) {
-        if (inputText.startsWith(root.commandPrefix)) {
-            const parts = inputText.split(" "); const cmd = parts[0].substring(1); const args = parts.slice(1)
-            switch (cmd) {
-                case "model": Ai.setModel(args[0] ?? ""); break
-                case "key": Ai.setApiKey(args.join(" ")); break
-                case "clear": Ai.clearMessages(); break
-                case "temp": Ai.setTemperature(args[0] ?? "0.5"); break
-                case "prompt": Ai.loadPrompt(args.join(" ")); break
-                case "save": Ai.saveChat(args.join(" ")); break
-                case "load": Ai.loadChat(args.join(" ")); break
-                default: Ai.addMessage("Unknown command: " + cmd, Ai.interfaceRole)
-            }
-        } else {
-            Ai.sendUserMessage(inputText)
+    function submit() {
+        const text = input.text
+        if (!text.trim()) return
+        input.clear()
+        Ai.input(text)
+        list.toEnd()
+    }
+
+    // For the rig test (`ai state`): what the panel shows.
+    function dump() {
+        return {
+            header: header.summary, stats: stats.visible, stop: stopBtn.visible, send: sendBtn.visible && sendBtn.enabled,
+            banner: banner.visible ? bannerText.text : "", placeholder: placeholder.visible,
+            sessions: sessions.visible ? sessions.rowsShown : null, cards: root.approvals.length, menu: root.menuOpen ? root.menuItems.map(i => i.label) : null,
+            tabs: tabs.titles, messageRows: list.count, inputEnabled: input.enabled,
+            statsRows: stats.visible ? stats.rows.reduce((o, r) => { o[r[0]] = r[1]; return o }, {}) : null
         }
-        messageListView.positionViewAtEnd()
     }
 
     ColumnLayout {
         anchors { fill: parent; margins: root.padding }
         spacing: root.padding
 
-        // Status bar
-        Rectangle {
+        AiTabs {
+            id: tabs
             Layout.fillWidth: true
-            implicitHeight: statusRow.implicitHeight + 8
+            visible: Ai.available && Ai.tabs.length > 0
+            view: root
+        }
+
+        AiHeader {
+            id: header
+            Layout.fillWidth: true
+            visible: Ai.available
+            view: root
+        }
+
+        AiStats {
+            id: stats
+            Layout.fillWidth: true
+            visible: Ai.available && Ai.showStats && root.chat !== null
+            chat: root.chat
+        }
+
+        // anod down, a problem with no chat to show it in, or "close a working chat?"
+        Rectangle {
+            id: banner
+            Layout.fillWidth: true
+            visible: !Ai.available || Ai.notice !== "" || Ai.closeAsk !== ""
+            implicitHeight: bannerCol.implicitHeight + 16
             radius: Appearance?.rounding.small ?? 8
-            color: Appearance?.colors.colLayer2 ?? "#2B2930"
-
-            RowLayout {
-                id: statusRow
-                anchors.centerIn: parent
-                spacing: 10
-
-                MaterialSymbol {
-                    iconSize: 16; color: Appearance?.colors.colSubtext ?? "#999"
-                    text: Ai.currentModelHasApiKey ? "key" : "key_off"
+            color: !Ai.available || Ai.notice ? (Appearance?.colors.colErrorContainer ?? "#93000A") : (Appearance?.colors.colSecondaryContainer ?? "#4A4458")
+            ColumnLayout {
+                id: bannerCol
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 8 }
+                spacing: 6
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    MaterialSymbol { text: !Ai.available ? "cloud_off" : Ai.closeAsk ? "help" : "error"; iconSize: 18 }
+                    StyledText {
+                        id: bannerText
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
+                        text: !Ai.available ? "anod (AnoShell's background service) isn't running, so AI chat can't work right now. It reconnects on its own when anod starts."
+                            : Ai.closeAsk ? `"${Ai.open[Ai.closeAsk]?.meta.title ?? "This chat"}" is still working. Close it and stop the reply?`
+                            : Ai.notice
+                    }
+                    ToolbarButton {
+                        visible: Ai.available && Ai.notice !== "" && Ai.closeAsk === ""
+                        iconName: "close"; iconSize: 16; implicitWidth: 28; implicitHeight: 28
+                        toolTipText: "Dismiss"
+                        onClicked: Ai.notice = ""
+                    }
                 }
-                StyledText {
-                    font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
-                    color: Appearance?.colors.colSubtext ?? "#999"
-                    text: Ai.getModel()?.name ?? "No model"
-                }
-                Rectangle { implicitWidth: 4; implicitHeight: 4; radius: 2; color: Appearance?.colors.colOutlineVariant ?? "#666" }
-                StyledText {
-                    font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
-                    color: Appearance?.colors.colSubtext ?? "#999"
-                    text: `T: ${Ai.temperature.toFixed(1)}`
-                }
-                Loader {
-                    active: Ai.tokenCount.total > 0
-                    visible: active
-                    sourceComponent: RowLayout {
-                        spacing: 4
-                        Rectangle { implicitWidth: 4; implicitHeight: 4; radius: 2; color: Appearance?.colors.colOutlineVariant ?? "#666" }
-                        MaterialSymbol { iconSize: 14; text: "token"; color: Appearance?.colors.colSubtext ?? "#999" }
-                        StyledText {
-                            font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
-                            color: Appearance?.colors.colSubtext ?? "#999"
-                            text: Ai.tokenCount.total
-                        }
+                RowLayout {
+                    visible: Ai.closeAsk !== ""
+                    Layout.alignment: Qt.AlignRight
+                    spacing: 6
+                    RippleButton {
+                        buttonText: "Keep it"
+                        implicitHeight: 30
+                        buttonRadius: Appearance?.rounding.small ?? 8
+                        onClicked: Ai.closeAsk = ""
+                    }
+                    RippleButton {
+                        buttonText: "Stop and close"
+                        implicitHeight: 30
+                        buttonRadius: Appearance?.rounding.small ?? 8
+                        colBackground: Appearance?.colors.colError ?? "#ffb4ab"
+                        onClicked: { const id = Ai.closeAsk; Ai.closeAsk = ""; Ai.closeTab(id, true) }
                     }
                 }
             }
         }
 
-        // Message list
+        // Messages, with the chat's pending approvals under them.
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            StyledFlickable {
-                id: messageListView
+            ListView {
+                id: list
                 anchors.fill: parent
-                contentHeight: messageColumn.implicitHeight
                 clip: true
+                spacing: 6
+                visible: Ai.available && root.chat !== null
+                model: root.chat?.rows ?? null
+                boundsBehavior: Flickable.StopAtBounds
+                // Follows a streaming reply while you're at the bottom.
+                property bool follow: true
+                onMovementEnded: follow = atYEnd
+                onContentHeightChanged: if (follow) Qt.callLater(toEnd)
+                function toEnd() { follow = true; positionViewAtEnd() }
+                onModelChanged: Qt.callLater(toEnd)
+                ScrollBar.vertical: StyledScrollBar {}
 
-                onContentHeightChanged: { if (atYEnd) Qt.callLater(positionViewAtEnd) }
-
-                function positionViewAtEnd() {
-                    contentY = Math.max(0, contentHeight - height)
+                delegate: AiMessage {
+                    required property string mid
+                    width: list.width
+                    messageData: root.chat?.byId[mid] ?? null
+                    chat: root.chat
                 }
-
-                ColumnLayout {
-                    id: messageColumn
-                    width: parent.width
+                footer: Column {
+                    width: list.width
+                    topPadding: cards.count ? 6 : 0
                     spacing: 6
-
-                    // Placeholder
-                    Item {
-                        visible: Ai.messageIDs.length === 0
-                        Layout.fillWidth: true
-                        Layout.topMargin: 60
-                        implicitHeight: placeholderCol.implicitHeight
-
-                        ColumnLayout {
-                            id: placeholderCol
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            spacing: 8
-                            MaterialSymbol { text: "neurology"; iconSize: 48; color: Appearance?.colors.colPrimary ?? "#65558F"; Layout.alignment: Qt.AlignHCenter }
-                            StyledText { text: "AI Chat"; font.pixelSize: Appearance?.font.pixelSize.huger ?? 22; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter }
-                            StyledText { text: "Type /key to set your API key\n/model to select a model"; font.pixelSize: Appearance?.font.pixelSize.small ?? 14; opacity: 0.5; horizontalAlignment: Text.AlignHCenter; Layout.alignment: Qt.AlignHCenter }
-                        }
-                    }
-
                     Repeater {
-                        model: Ai.messageIDs.filter(id => Ai.messageByID[id]?.visibleToUser ?? true)
-
-                        AiMessage {
+                        id: cards
+                        model: root.approvals
+                        AiApprovalCard {
                             required property var modelData
                             required property int index
-                            messageIndex: index
-                            messageData: Ai.messageByID[modelData]
-                            messageInputField: root
-                            Layout.fillWidth: true
+                            width: list.width
+                            approval: modelData
+                            engine: root.chat?.meta.engine ?? ""
+                            first: index === 0
                         }
                     }
                 }
             }
+            ScrollEdgeFade { target: list }
 
-            ScrollEdgeFade { target: messageListView }
+            // Nothing open yet.
+            ColumnLayout {
+                id: placeholder
+                visible: Ai.available && root.chat === null && !sessions.visible
+                anchors.centerIn: parent
+                width: parent.width - 24
+                spacing: 8
+                MaterialSymbol { text: "neurology"; iconSize: 48; color: Appearance?.colors.colPrimary ?? "#65558F"; Layout.alignment: Qt.AlignHCenter }
+                StyledText { text: "AI chat"; font.pixelSize: Appearance?.font.pixelSize.huger ?? 22; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter }
+                StyledText {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    opacity: 0.6
+                    font.pixelSize: Appearance?.font.pixelSize.small ?? 14
+                    text: Ai.creating ? "Starting a chat…" : "Type a message to start a chat, or open an earlier one from Conversations. \"/\" lists the commands."
+                }
+                RippleButton {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: Ai.chats.length > 0
+                    buttonText: "Conversations"
+                    implicitHeight: 32
+                    buttonRadius: Appearance?.rounding.small ?? 8
+                    onClicked: { Ai.sessionsOpen = true; Ai.refreshChats() }
+                }
+            }
+
+            AiSessions {
+                id: sessions
+                anchors.fill: parent
+                visible: Ai.available && Ai.sessionsOpen
+            }
         }
 
         // Command suggestions
-        Loader {
+        Flow {
             Layout.fillWidth: true
-            active: messageInputField.text.startsWith(root.commandPrefix) && messageInputField.text.length > 0 && messageInputField.text.length < 20
-            visible: active
-            sourceComponent: Flow {
-                spacing: 4
-                Repeater {
-                    model: root.allCommands.filter(cmd => cmd.name.startsWith(messageInputField.text.substring(1)))
-                    RippleButton {
-                        required property var modelData
-                        buttonText: `/${modelData.name}`
-                        buttonRadius: Appearance?.rounding.verysmall ?? 4
-                        implicitHeight: 26
-                        colBackground: Appearance?.colors.colSecondaryContainer ?? "#E8DEF8"
-                        onClicked: { messageInputField.text = `/${modelData.name} `; messageInputField.cursorPosition = messageInputField.text.length; messageInputField.forceActiveFocus() }
-                        StyledToolTip { text: modelData.description }
-                    }
+            visible: input.text.startsWith("/") && input.text.indexOf(" ") < 0
+            spacing: 4
+            Repeater {
+                model: parent.visible ? Ai.commands.filter(c => c.name.startsWith(input.text.substring(1))) : []
+                RippleButton {
+                    required property var modelData
+                    buttonText: `/${modelData.name}`
+                    buttonRadius: Appearance?.rounding.verysmall ?? 4
+                    implicitHeight: 26
+                    colBackground: Appearance?.colors.colSecondaryContainer ?? "#E8DEF8"
+                    onClicked: { input.text = `/${modelData.name} `; input.cursorPosition = input.text.length; input.forceActiveFocus() }
+                    StyledToolTip { text: modelData.description }
                 }
             }
         }
 
-        // Input area
+        // Input
         Rectangle {
             Layout.fillWidth: true
             radius: Appearance?.rounding.normal ?? 12
@@ -208,51 +255,107 @@ Item {
                 spacing: 0
 
                 StyledTextArea {
-                    id: messageInputField
+                    id: input
                     Layout.fillWidth: true
+                    enabled: Ai.available
                     wrapMode: TextArea.Wrap
                     padding: 10
-                    placeholderText: `Message the model... "${root.commandPrefix}" for commands`
+                    placeholderText: root.approvals.length ? "Enter: allow once · Ctrl+Enter: for this chat · Esc: deny"
+                        : root.busy ? "Working… (Stop to cut it short)" : "Message… \"/\" for commands"
                     background: null
 
                     Keys.onPressed: event => {
-                        if ((event.key === Qt.Key_Enter || event.key === Qt.Key_Return)) {
-                            if (event.modifiers & Qt.ShiftModifier) {
-                                messageInputField.insert(messageInputField.cursorPosition, "\n")
-                                event.accepted = true
-                            } else {
-                                const text = messageInputField.text
-                                messageInputField.clear()
-                                root.handleInput(text)
-                                event.accepted = true
-                            }
+                        const enter = event.key === Qt.Key_Enter || event.key === Qt.Key_Return
+                        // A pending approval takes the keys while the field is empty.
+                        if (root.approvals.length && input.text === "" && (enter || event.key === Qt.Key_Escape)) {
+                            const a = root.approvals[0]
+                            if (event.key === Qt.Key_Escape) Ai.approve(a.id, "deny")
+                            else if (event.modifiers & Qt.ControlModifier) { if (a.options.indexOf("chat") >= 0) Ai.approve(a.id, "chat") }
+                            else if (a.options.indexOf("once") >= 0) Ai.approve(a.id, "once")
+                            event.accepted = true
+                            return
                         }
+                        if (!enter) {
+                            if (event.key === Qt.Key_PageUp) { list.flick(0, 1500); event.accepted = true }
+                            else if (event.key === Qt.Key_PageDown) { list.flick(0, -1500); event.accepted = true }
+                            return
+                        }
+                        if (event.modifiers & Qt.ShiftModifier) input.insert(input.cursorPosition, "\n")
+                        else root.submit()
+                        event.accepted = true
                     }
                 }
 
                 RippleButton {
+                    id: stopBtn
+                    visible: root.busy
                     Layout.alignment: Qt.AlignTop
                     Layout.rightMargin: 5
                     implicitWidth: 40; implicitHeight: 40
                     buttonRadius: Appearance?.rounding.small ?? 8
-                    enabled: messageInputField.text.length > 0
+                    colBackground: Appearance?.colors.colErrorContainer ?? "#93000A"
+                    onClicked: Ai.stop()
+                    contentItem: MaterialSymbol { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; iconSize: 22; text: "stop"; fill: 1 }
+                    StyledToolTip { text: "Stop (keeps what arrived)" }
+                }
+                RippleButton {
+                    id: sendBtn
+                    visible: !root.busy
+                    Layout.alignment: Qt.AlignTop
+                    Layout.rightMargin: 5
+                    implicitWidth: 40; implicitHeight: 40
+                    buttonRadius: Appearance?.rounding.small ?? 8
+                    enabled: Ai.available && input.text.length > 0
                     toggled: enabled
-
+                    onClicked: root.submit()
                     contentItem: MaterialSymbol {
-                        anchors.centerIn: parent
-                        horizontalAlignment: Text.AlignHCenter
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                         iconSize: 22
-                        color: parent.parent.enabled ? Appearance?.m3colors.m3onPrimary ?? "white" : Appearance?.colors.colOnLayer2Disabled ?? "#666"
+                        color: sendBtn.enabled ? Appearance?.m3colors.m3onPrimary ?? "white" : Appearance?.colors.colOnLayer2Disabled ?? "#666"
                         text: "arrow_upward"
                     }
+                }
+            }
+        }
+    }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: parent.parent.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: {
-                            const text = messageInputField.text
-                            messageInputField.clear()
-                            root.handleInput(text)
+    // Click outside the menu closes it.
+    MouseArea { anchors.fill: parent; visible: root.menuOpen; onClicked: root.menuOpen = false }
+    Rectangle {
+        id: menu
+        visible: root.menuOpen
+        z: 10
+        width: Math.min(280, root.width - 12)
+        height: Math.min(menuCol.implicitHeight + 8, root.height * 0.6)
+        radius: Appearance?.rounding.normal ?? 12
+        color: Appearance?.colors.colLayer2 ?? "#2B2930"
+        border.width: 1
+        border.color: Appearance?.colors.colOutlineVariant ?? "#49454F"
+        Flickable {
+            anchors { fill: parent; margins: 4 }
+            clip: true
+            contentHeight: menuCol.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: menuCol
+                width: parent.width
+                Repeater {
+                    model: root.menuItems
+                    RippleButton {
+                        required property var modelData
+                        width: menuCol.width
+                        implicitHeight: 34
+                        enabled: !!modelData.run
+                        buttonRadius: Appearance?.rounding.small ?? 6
+                        onClicked: { root.menuOpen = false; const run = modelData.run; Qt.callLater(run) }
+                        contentItem: RowLayout {
+                            spacing: 8
+                            MaterialSymbol { text: modelData.icon ?? ""; iconSize: 18; Layout.leftMargin: 6; fill: modelData.checked ? 1 : 0 }
+                            StyledText {
+                                text: modelData.label; Layout.fillWidth: true; elide: Text.ElideMiddle
+                                opacity: modelData.run ? 1 : 0.6
+                                font.weight: modelData.checked ? Font.DemiBold : Font.Normal
+                            }
                         }
                     }
                 }

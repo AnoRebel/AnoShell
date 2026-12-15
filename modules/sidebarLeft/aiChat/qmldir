@@ -2,3 +2,8 @@ module qs.modules.sidebarLeft.aiChat
 AiMessageControlButton 1.0 AiMessageControlButton.qml
 AiMessage 1.0 AiMessage.qml
 MessageTextBlock 1.0 MessageTextBlock.qml
+AiTabs 1.0 AiTabs.qml
+AiHeader 1.0 AiHeader.qml
+AiStats 1.0 AiStats.qml
+AiSessions 1.0 AiSessions.qml
+AiApprovalCard 1.0 AiApprovalCard.qml
