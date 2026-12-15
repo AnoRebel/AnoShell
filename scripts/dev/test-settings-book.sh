@@ -70,6 +70,12 @@ pm() { local n; n=$(grep -c '^ok' "$RIG/pointer.log" || true)
     for _ in $(seq 100); do (( $(grep -c '^ok' "$RIG/pointer.log" || true) > n )) && return 0; sleep 0.01; done
     fail "the rig pointer didn't take '$*'"; }
 click() { pm move "$1" "$2"; sleep 0.15; pm move $(( $1 + 1 )) "$2"; sleep 0.1; pm down; sleep 0.05; pm up; sleep 0.25; }
+# swipe <x0> <y0> <x1> <y1> <steps> <pause>: press, move in steps (the two-spread limit watched
+# between them), let go. The rig pointer is a mouse; the book's handlers take mouse and touch alike.
+swipe() { local i; pm move "$1" "$2"; sleep 0.15; pm move $(( $1 + 1 )) "$2"; sleep 0.1; pm move "$1" "$2"; sleep 0.1; pm down; sleep 0.05
+    for (( i = 1; i <= $5; i++ )); do pm move $(( $1 + ($3 - $1) * i / $5 )) $(( $2 + ($4 - $2) * i / $5 ))
+        [[ "$6" == 0 ]] || { sleep "$6"; (( $(jq '.alive // 0' <<<"$(st)") <= 2 )) || fail "more than two spreads alive during a swipe"; }; done
+    pm up; sleep 0.1; }
 key() { wtype -s 120 "$@"; sleep 0.1; }
 at() { jq -r ".$1 | \"\\(.[0] | floor) \\(.[1] | floor)\"" <<<"$(st)"; }
 # Turn and wait for the turn to settle; the two-spread limit is watched all the while.
@@ -140,6 +146,24 @@ n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s with the poin
 pm move "$fx" "$fy"; sleep 0.3
 q settings bookChapter 1 >/dev/null; settle "back to chapter 1" '.chapter == 1 and (.turning | not)'
 echo "ok: still on the disc spread and with the pointer on a tab's edge ($n frames)"
+
+# ── 4b. Swipes: follow, turn past a third or on a flick, spring back, scroll ──
+q settings bookChapter disc >/dev/null; settle "the disc for swiping" '.spreadId == "disc" and (.turning | not)'
+read -r lx ly lw lh rx ry rw rh < <(jq -r '.pages | flatten | map(floor) | join(" ")' <<<"$(st)")
+at0=$(e .current); foot=$(( ry + rh - 28 ))
+swipe $(( rx + rw * 4 / 5 )) $foot $(( rx + rw * 4 / 5 - rw * 2 / 5 )) $foot 12 0.04
+settle "a 40% swipe turns to the next page" ".current == $(( at0 + 1 )) and (.turning | not)"
+swipe $(( lx + lw / 5 )) $foot $(( lx + lw / 5 + rw * 15 / 100 )) $foot 18 0.08
+sleep 0.2; settle "a slow 15% swipe springs back" ".current == $(( at0 + 1 )) and (.turning | not)"
+swipe $(( lx + lw / 5 )) $foot $(( lx + lw / 5 + 70 )) $foot 3 0
+settle "a fast short flick turns back" ".current == $at0 and (.turning | not)"
+q settings bookChapter page:Appearance >/dev/null; settle "a long page" '.spreadId == "page:Appearance" and (.turning | not)'
+y0=$(e .scrollY); at1=$(e .current); mx=$(( rx + rw / 2 ))
+swipe $mx $(( ry + rh * 3 / 4 )) $(( mx + 10 )) $(( ry + rh / 4 )) 10 0.04
+settle "a vertical drag scrolls and doesn't turn" ".current == $at1 and (.turning | not) and .scrollY > $y0 + 50"
+n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s after the swipes"
+echo "ok: swipes turn past a third and on a flick, spring back short, scroll when vertical; $n frames after"
+click "$fx" "$fy"
 
 # ── 5. A switch on a right page writes the same key ──
 [[ "$(q settings bookChapter bar)" == ok ]] || fail "settings bookChapter bar refused"

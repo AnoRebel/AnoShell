@@ -6,6 +6,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.settings
 import "chapters.js" as Chapters
+import "swipe.js" as Swipe
 
 // The Style Book (settings.style = book): Settings as a book. Boards, a block
 // of pages with the spread that's open on it, the leaf that turns when you go
@@ -111,6 +112,8 @@ Item {
         const s = Chapters.spreads[book.current];
         const fp = book.mapToItem(null, book.pageW * 0.5, 30);
         return { shut: book.shut, turning: book.turning, current: book.current, spreadId: s?.id ?? "", chapter: s?.chapter ?? -1,
+            pages: f ? [f.leftPage, f.rightPage].map(pg => { const r = pg.mapToItem(null, 0, 0, pg.width, pg.height); return [r.x, r.y, r.width, r.height]; }) : [],
+            scrollY: f?.leaf?.flick.contentY ?? 0,
             alive: book.alive, binding: BookStyle.binding, title: BookStyle.b.title, focus: [fp.x, fp.y], rows, cards,
             tabs: Array.from({ length: tabs.count }, (_, i) => { const t = tabs.itemAt(i); const r = t.mapToItem(null, 0, 0, t.width, t.height); return [r.x, r.y, r.width, r.height]; }),
             shownCard: f?.leaf?.shownCard?.title ?? "" };
@@ -123,6 +126,34 @@ Item {
             for (const k of c.children) stack.push(k);
         }
         return null;
+    }
+
+    // A swipe across the paper (touch, or a pointer dragging it): x only, so a
+    // vertical drag stays the page's; a control that claimed the drag first
+    // (keepMouseGrab: a slider) keeps it, the threshold being higher than its.
+    component Swipe: DragHandler {
+        id: sw
+        target: null
+        // A pointer can report itself as a touchpad (the rig's does).
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.TouchScreen
+        acceptedButtons: Qt.LeftButton
+        yAxis.enabled: false
+        dragThreshold: 24
+        grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType | PointerHandler.ApprovesTakeOverByAnything
+        enabled: !book.shut
+        property real lastDx: 0
+        property real lastDy: 0
+        property real lastVx: 0
+        readonly property real dx: sw.centroid.position.x - sw.centroid.pressPosition.x
+        onDxChanged: if (sw.active) {
+            sw.lastDx = sw.dx;
+            sw.lastDy = sw.centroid.position.y - sw.centroid.pressPosition.y;
+            sw.lastVx = sw.centroid.velocity.x / Math.max(0.1, book.fit);
+            book._swipeMove(sw.dx);
+        }
+        // A press on the paper gives the book the keys (as the click-catcher below does).
+        onGrabChanged: t => { if (t === PointerDevice.UngrabPassive) stage.forceActiveFocus() }
+        onActiveChanged: if (!sw.active) book._swipeEnd(sw.lastDx, sw.lastDy, sw.lastVx)
     }
 
     // Clicks on the book stay on it and give it the keys.
@@ -145,7 +176,7 @@ Item {
         property int current: 0
         property bool shut: true
         property real openness: 0
-        readonly property bool turning: turnAnim.running || coverAnim.running || book._target >= 0
+        readonly property bool turning: turnAnim.running || settleAnim.running || coverAnim.running || book._target >= 0
         readonly property int turnDuration: AnimationConfig.scaledDuration(720)
         readonly property int coverDuration: AnimationConfig.scaledDuration(820)
 
@@ -237,6 +268,8 @@ Item {
             leaf.backItem = dir > 0 ? book.spare.item.leftPage : book.spare.item.rightPage;
             leaf.progress = 0;
             leaf.active = true;
+            // Held by a swipe: the leaf follows the finger until it's let go.
+            if (book._held) { leaf.progress = Swipe.progress(book._swipeDx, dir, book.pageW); return; }
             // A longer jump riffles past the pages between, a little quicker.
             const leaves = Math.abs(book._target - book.current);
             riffle.leaves = Math.min(3, leaves - 1);
@@ -262,6 +295,8 @@ Item {
         function openAt(i) {
             coverAnim.stop();
             turnAnim.stop();
+            settleAnim.stop();
+            book._held = false;
             book._target = -1;
             book._queued = -1;
             book.spare.sourceComponent = undefined;
@@ -276,6 +311,8 @@ Item {
             coverOpen.stop();
             if (book.shut || coverAnim.running && coverAnim.closing) return;
             turnAnim.stop();
+            settleAnim.stop();
+            book._held = false;
             book._target = -1;
             book._queued = -1;
             book.spare.sourceComponent = undefined;
@@ -349,6 +386,61 @@ Item {
                 // The next turn a tick later, once the old spread is gone (never three alive).
             if (book._queued >= 0) { const q = book._queued; book._queued = -1; Qt.callLater(() => book.go(q)); }
             }
+        }
+
+        // ── Swipes (touch, or a mouse dragging the paper) ───────────────────
+        // A horizontal drag lifts the page it starts towards and the leaf follows;
+        // let go past a third of the page or on a flick and it turns over, else it
+        // springs back (swipe.js decides). A mostly vertical drag never gets here:
+        // the handler watches x only and can't take a drag the right page's
+        // Flickable (or a control) already has. Reduced motion: no following, the
+        // turn happens on release.
+        property bool _held: false
+        property real _swipeDx: 0
+        function _swipeMove(dx) {
+            book._swipeDx = dx;
+            if (stage.instant || book.shut || coverAnim.running) return;
+            if (!book._held) {
+                const dir = dx < 0 ? 1 : -1;
+                const t = book.current + dir;
+                if (Math.abs(dx) < 6 || book.turning || t < 0 || t >= book.count) return;
+                book._held = true;
+                book._target = t;
+                book._dir = dir;
+                book._fill(book.spare, t);
+            }
+            if (leaf.active) leaf.progress = Swipe.progress(dx, book._dir, book.pageW);
+        }
+        function _swipeEnd(dx, dy, vx) {
+            const d = Swipe.decide(dx, dy, vx, book.pageW, stage.instant);
+            if (!book._held) {
+                if (stage.instant && d === "turn-next") book.next();
+                else if (stage.instant && d === "turn-prev") book.prev();
+                return;
+            }
+            book._held = false;
+            const turn = d === (book._dir > 0 ? "turn-next" : "turn-prev");
+            // Still being built: a turn runs from _turnIn as a key's would; a cancel drops it.
+            if (!leaf.active) { if (!turn) book._dropTurn(); return; }
+            settleAnim.to = turn ? 1 : 0;
+            settleAnim.duration = Math.max(90, Math.round((turn ? book.turnDuration : AnimationConfig.scaledDuration(360))
+                * (turn ? 1 - leaf.progress : leaf.progress)));
+            settleAnim.restart();
+        }
+        function _dropTurn() {
+            leaf.active = false;
+            leaf.frontItem = null;
+            leaf.backItem = null;
+            book.spare.sourceComponent = undefined;
+            book.spare.index = -1;
+            book._target = -1;
+            if (book._queued >= 0) { const q = book._queued; book._queued = -1; Qt.callLater(() => book.go(q)); }
+        }
+        NumberAnimation {
+            id: settleAnim
+            target: leaf; property: "progress"
+            easing.type: Easing.OutCubic
+            onFinished: settleAnim.to === 1 ? book._turned() : book._dropTurn()
         }
 
         NumberAnimation {
@@ -585,6 +677,30 @@ Item {
                     color: BookStyle.inkSoft
                 }
             }
+        }
+        // The swipe handlers. One lies over the paper, minus the right page's
+        // Flickable, and sees every press there first; the other sits inside
+        // that Flickable, so the Flickable still gets a vertical drag before it
+        // (a handler above it stops it scrolling).
+        Item {
+            id: swipeLayer
+            width: book.pageW * 2
+            height: book.pageH
+            z: 100
+            containmentMask: QtObject {
+                function contains(pt: point): bool {
+                    if (pt.x < 0 || pt.y < 0 || pt.x >= swipeLayer.width || pt.y >= swipeLayer.height) return false;
+                    const f = book.front.item?.leaf?.flick;
+                    if (!f) return true;
+                    const q = swipeLayer.mapToItem(f, pt.x, pt.y);
+                    return q.x < 0 || q.y < 0 || q.x >= f.width || q.y >= f.height;
+                }
+            }
+            Swipe {}
+        }
+        Swipe {
+            parent: book.front.item?.leaf?.flick.contentItem ?? null
+            enabled: parent !== null && !book.shut
         }
     }
 
