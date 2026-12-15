@@ -30,6 +30,7 @@ Item {
     StyledText {
         anchors { fill: parent; margins: 14; bottomMargin: 30 }
         text: root.text !== "" ? root.text : (root.offline || !Anod.available ? "No joke yet: anod isn't answering." : "…")
+        textFormat: Text.PlainText // a fetched joke is never markup
         wrapMode: Text.WordWrap
         verticalAlignment: Text.AlignVCenter
         font.pixelSize: 22
