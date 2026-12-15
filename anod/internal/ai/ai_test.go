@@ -629,3 +629,25 @@ func TestSetModelRestartsEngineWithHistory(t *testing.T) {
 		t.Errorf("model not saved: %q", o.Model)
 	}
 }
+
+func TestEventSeqAndOpenSnapshot(t *testing.T) {
+	e := setup(t, nil)
+	a, _ := e.m.New(NewChat{})
+	b, _ := e.m.New(NewChat{})
+	e.m.Send(a.ID, "hang") // state, user message, state, delta
+	e.m.Send(b.ID, "hi")
+	o, _ := e.m.Open(a.ID)
+	e.m.Emit(Event{Chat: a.ID, Kind: KindDelta, MsgID: "r1", Data: " more"})
+	e.emu.Lock()
+	defer e.emu.Unlock()
+	want := map[string]uint64{}
+	for _, ev := range e.events {
+		want[ev.Chat]++
+		if ev.Seq != want[ev.Chat] {
+			t.Fatalf("event %+v: seq %d, want %d", ev, ev.Seq, want[ev.Chat])
+		}
+	}
+	if o.Seq != want[a.ID]-1 || o.Messages[1].Content != "partial" {
+		t.Fatalf("snapshot seq %d (events %d) %+v", o.Seq, want[a.ID], o.Messages)
+	}
+}

@@ -135,19 +135,12 @@ Singleton {
             c.approvals = r.approvals ?? []
             c.stats = r.stats ?? null
             root._noteChat(c.meta)
-            // Events that came while ai.open was on its way: some are in the snapshot, some
-            // after it. All but text are idempotent; a delta is applied only to a reply still
-            // streaming whose text doesn't already end with it.
+            // Events that came while ai.open was on its way: anod numbers each chat's
+            // events (seq); the snapshot holds every one up to r.seq, so only later ones apply.
+            c.seq = r.seq ?? 0
             const q = c._queue
             c._queue = []
-            for (const ev of q) {
-                if (ev.kind === "delta" || ev.kind === "thinking") {
-                    const m = c.byId[ev.msgId]
-                    const have = m ? (ev.kind === "delta" ? m.content : m.thinking) : ""
-                    if (m && (m.state !== "streaming" || have.endsWith(String(ev.data ?? "")))) continue
-                }
-                root._onEvent(ev)
-            }
+            for (const ev of q) root._onEvent(ev)
         })
         return c
     }
@@ -376,6 +369,7 @@ Singleton {
         }
         if (c?._loading) { c._queue = c._queue.concat([ev]); return }
         if (!c || !c.loaded) return
+        if ((ev.seq ?? 0) > 0 && ev.seq <= c.seq) return   // already in the ai.open snapshot
         const d = ev.data
         if (ev.kind !== "delta" && ev.kind !== "thinking") root._flush()   // keep the order
         switch (ev.kind) {

@@ -60,6 +60,7 @@ type OpenResult struct {
 	Messages  []Message  `json:"messages"`
 	Approvals []Approval `json:"approvals"`
 	Stats     any        `json:"stats,omitempty"` // the latest stats event this anod run
+	Seq       uint64     `json:"seq"`             // events with seq <= this are in the snapshot
 }
 
 // NewResult is ai.new's reply. ModelNote (when set) says which model the
@@ -104,6 +105,7 @@ type chatState struct {
 	started bool
 	pending []Approval
 	stats   any
+	seq     uint64 // last Event.Seq of this chat (this anod run)
 }
 
 func newID() string {
@@ -285,6 +287,10 @@ func (m *Manager) Emit(ev Event) {
 		ev.Data = redactKeys(s)
 	}
 	m.mu.Lock()
+	if c := m.chats[ev.Chat]; c != nil {
+		c.seq++
+		ev.Seq = c.seq
+	}
 	m.applyLocked(ev)
 	m.rearmLocked()
 	m.mu.Unlock()
@@ -417,7 +423,7 @@ func (m *Manager) Open(id string) (OpenResult, error) {
 		return OpenResult{}, err
 	}
 	return OpenResult{ChatMeta: c.ChatMeta, Messages: append([]Message{}, c.msgs...),
-		Approvals: append([]Approval{}, c.pending...), Stats: c.stats}, nil
+		Approvals: append([]Approval{}, c.pending...), Stats: c.stats, Seq: c.seq}, nil
 }
 
 func checkFolder(dir string) (string, error) {

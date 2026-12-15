@@ -13,6 +13,7 @@ QtObject {
     property bool loaded: false
     property bool _loading: false
     property var _queue: []                  // events that came while ai.open was on its way
+    property real seq: 0                     // anod's event seq the ai.open snapshot holds (events <= it are in it)
     property string loadError: ""
     property var byId: ({})
     property ListModel rows: ListModel {}

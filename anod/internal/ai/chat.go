@@ -65,10 +65,14 @@ type Approval struct {
 	Detail  any      `json:"detail,omitempty"`
 }
 
-// Event is what engines emit and the shell receives as "ai_event".
+// Event is what engines emit and the shell receives as "ai_event". Seq is set
+// by the Manager: per chat, +1 for every event (engines leave it 0). ai.open's
+// snapshot carries the seq it has applied up to, so a client drops events with
+// seq <= that one (they're in the snapshot). Seq restarts with anod.
 type Event struct {
 	Chat  string `json:"chat"`
 	Kind  string `json:"kind"`
 	MsgID string `json:"msgId,omitempty"`
 	Data  any    `json:"data,omitempty"`
+	Seq   uint64 `json:"seq,omitempty"`
 }
