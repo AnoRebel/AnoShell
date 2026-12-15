@@ -197,7 +197,10 @@ func TestApprovalsRequestAnswer(t *testing.T) {
 	}
 	ask := func(cmd string) chan res {
 		ch := make(chan res, 1)
-		go func() { ok, why := p.Request(ctx, "c1", "bash", map[string]any{"command": cmd}, home); ch <- res{ok, why} }()
+		go func() {
+			ok, why := p.Request(ctx, "c1", "bash", map[string]any{"command": cmd}, home)
+			ch <- res{ok, why}
+		}()
 		return ch
 	}
 	// a read in home: no card
@@ -236,7 +239,10 @@ func TestApprovalsRequestAnswer(t *testing.T) {
 		<-ch
 	}
 	other := make(chan bool, 1)
-	go func() { ok, _ := p.Request(ctx, "c2", "bash", map[string]any{"command": "make test"}, home); other <- ok }()
+	go func() {
+		ok, _ := p.Request(ctx, "c2", "bash", map[string]any{"command": "make test"}, home)
+		other <- ok
+	}()
 	a = r.approval(t)
 	p.Answer("c2", a.ID, "deny", "")
 	if <-other {
@@ -266,7 +272,10 @@ func TestApprovalsRequestAnswer(t *testing.T) {
 	// ctx ends (turn stopped, 10-min detach stopping it, agent gone): denied, card withdrawn
 	cctx, cancel := context.WithCancel(ctx)
 	ch2 := make(chan bool, 1)
-	go func() { ok, _ := p.Request(cctx, "c1", "write", map[string]any{"path": "x", "content": "y"}, home); ch2 <- ok }()
+	go func() {
+		ok, _ := p.Request(cctx, "c1", "write", map[string]any{"path": "x", "content": "y"}, home)
+		ch2 <- ok
+	}()
 	a = r.approval(t)
 	cancel()
 	if <-ch2 {
