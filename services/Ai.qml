@@ -35,7 +35,8 @@ Singleton {
     readonly property bool showStats: Config.options?.ai?.showStats ?? false
     property bool creating: false       // an ai.new is in flight
     property string notice: ""          // a problem with no chat to show it in ("" = none)
-    property string closeAsk: ""        // a working chat whose tab close waits for a yes
+    property string closeAsk: ""        // a working chat whose tab close (or /clear) waits for a yes
+    property string askKind: "close"    // what closeAsk will do: close | clear
     property bool sessionsOpen: false
     property var models: []             // ai.models (http): "<provider>/<model>"
     property bool modelsLoading: false
@@ -47,6 +48,8 @@ Singleton {
     property bool _attached: false
     property bool _indexed: false       // ai.chats fetched this connection
 
+    // anod's provider presets (http.ProviderPresets), for /key's check.
+    readonly property var presetIds: ["openai", "anthropic", "gemini", "openrouter", "groq", "mistral", "deepseek", "xai", "opencode-go", "opencode-go-anthropic", "ollama", "lmstudio"]
     readonly property var commands: [
         { name: "model", description: "Model for this chat (no name: list)" },
         { name: "key", description: "Save a provider's key: /key <provider> <key>" },
@@ -67,6 +70,7 @@ Singleton {
             // anod went away: what we hold may be stale (a restart marks busy chats
             // interrupted), so the tabs load again from anod when it is back.
             root._attached = false; root._indexed = false
+            root.scratchChat = null
             const old = Object.values(root.open)
             root.open = ({}); root.openVersion++
             for (const c of old) c.destroy()
@@ -82,7 +86,7 @@ Singleton {
     function _attach() {
         if (!root._wantAttach || root._attached) return
         root._attached = true
-        Anod.call("ai.attach", {})
+        Anod.call("ai.attach", {}, (r, e) => { if (e) root._attached = false })
     }
     // Opens every tab (once per connection). Without a panel shown, only busy ones.
     function _restore() {
@@ -131,6 +135,19 @@ Singleton {
             c.approvals = r.approvals ?? []
             c.stats = r.stats ?? null
             root._noteChat(c.meta)
+            // Events that came while ai.open was on its way: some are in the snapshot, some
+            // after it. All but text are idempotent; a delta is applied only to a reply still
+            // streaming whose text doesn't already end with it.
+            const q = c._queue
+            c._queue = []
+            for (const ev of q) {
+                if (ev.kind === "delta" || ev.kind === "thinking") {
+                    const m = c.byId[ev.msgId]
+                    const have = m ? (ev.kind === "delta" ? m.content : m.thinking) : ""
+                    if (m && (m.state !== "streaming" || have.endsWith(String(ev.data ?? "")))) continue
+                }
+                root._onEvent(ev)
+            }
         })
         return c
     }
@@ -203,10 +220,23 @@ Singleton {
         Anod.call("ai.close", { id: id })
         if (c) { const o = Object.assign({}, root.open); delete o[id]; root.open = o; root.openVersion++; c.destroy() }
     }
+    // _clear(c): a new chat with the same engine, mode and model in c's place.
+    function _clear(c) {
+        const m = c?.meta
+        root.newChat(m ? { engine: m.engine, mode: m.mode, model: m.model, folder: m.mode === "work" ? m.folder : undefined } : {}, null, c?.cid)
+    }
+    // answerAsk(yes): the answer to closeAsk.
+    function answerAsk(yes) {
+        const id = root.closeAsk, kind = root.askKind
+        root.closeAsk = ""; root.askKind = "close"
+        if (!yes || !id) return
+        if (kind === "clear") root._clear(root.open[id])
+        else root.closeTab(id, true)
+    }
     // closeTab(id): asks first when a turn is running (closeAsk); force skips that.
     function closeTab(id, force) {
         const c = root.open[id]
-        if (!force && c?.busy) { root.closeAsk = id; return }
+        if (!force && c?.busy) { root.closeAsk = id; root.askKind = "close"; return }
         if (root.closeAsk === id) root.closeAsk = ""
         Anod.call("ai.close", { id: id })
         root._dropTab(id)
@@ -228,10 +258,44 @@ Singleton {
         })
     }
 
+    // ask(text): the Scratchpad's "??" question, in a chat of its own (not a tab; listed in
+    // Conversations as "Scratchpad"). Its reply is scratchAnswer; the return value says what happened.
+    property var scratchChat: null
+    readonly property var scratchAnswer: {
+        const c = root.scratchChat
+        if (!c || !c.count) return null
+        for (let i = c.rows.count - 1; i >= 0; i--) {
+            const m = c.byId[c.rows.get(i).mid]
+            if (m?.role === "assistant") return m
+            if (m?.role === "user") return null   // asked, no reply yet
+        }
+        return null
+    }
+    property bool _scratchStarting: false
+    function ask(text) {
+        if (!root.available) return "anod isn't running"
+        if (root._scratchStarting || root.scratchChat?.busy) return "The AI is still answering"
+        if (root.scratchChat) { root._sendTo(root.scratchChat, text); return "Asking…" }
+        root._scratchStarting = true
+        Anod.call("ai.new", {}, (r, e) => {
+            root._scratchStarting = false
+            if (e) { root.notice = e.message ?? "couldn't start a chat"; return }
+            const c = root._chat(root._metaOf(r))
+            c.loaded = true
+            root.scratchChat = c
+            root._noteChat(c.meta)
+            root.rename(c.cid, "Scratchpad")
+            if (r.modelNote) root._local(c, r.modelNote, "note")
+            root._sendTo(c, text)
+        }, 60000)
+        return "Asking…"
+    }
+
     // send(text): to the current chat (a new one when there is none).
     function send(text) {
         if (!String(text ?? "").trim()) return
         const c = root.currentChat
+        if (!c && root.creating) { root.notice = "Starting a chat… send it again in a moment."; return }
         if (!c) { root.newChat({}, nc => root._sendTo(nc, text)); return }
         root._sendTo(c, text)
     }
@@ -302,18 +366,30 @@ Singleton {
             const row = root.chats.find(m => m.id === ev.chat)
             if (row) root._noteChat(Object.assign({}, row, { state: ev.data }))
             if (c) c.meta = Object.assign({}, c.meta, { state: ev.data })
-            if (c && !c.loaded && (ev.data === "working" || ev.data === "waiting")) root._load(ev.chat)
+            // A tab working from another shell (or after a reload) opens so its reply shows.
+            if ((!c || !c.loaded) && (ev.data === "working" || ev.data === "waiting") && root.tabs.indexOf(ev.chat) >= 0) root._load(ev.chat)
         }
+        if (ev.kind === "meta" && ev.data?.id) {
+            root._noteChat(root._metaOf(ev.data))
+            if (c) c.meta = root._metaOf(ev.data)
+            return
+        }
+        if (c?._loading) { c._queue = c._queue.concat([ev]); return }
         if (!c || !c.loaded) return
         const d = ev.data
+        if (ev.kind !== "delta" && ev.kind !== "thinking") root._flush()   // keep the order
         switch (ev.kind) {
         case "delta":
         case "thinking": {
+            // Coalesced: a fast stream sends hundreds of deltas a second; the text is set
+            // at most every 50 ms (the timer runs only while deltas arrive).
             let m = c.byId[ev.msgId]
             if (!m) m = root._upsert(c, { id: ev.msgId, role: "assistant", state: "streaming", model: c.meta.model })
-            if (ev.kind === "delta") m.content += d ?? ""
-            else m.thinking += d ?? ""
-            break
+            const k = `${ev.chat}\n${ev.msgId}`
+            const p = root._pend[k] ?? (root._pend[k] = { m: m, content: "", thinking: "" })
+            p[ev.kind === "delta" ? "content" : "thinking"] += d ?? ""
+            if (!flushTimer.running) flushTimer.start()
+            return
         }
         case "message": root._upsert(c, Object.assign({}, d, { id: d?.id || ev.msgId })); break
         case "tool":
@@ -345,6 +421,18 @@ Singleton {
             break
         }
     }
+    property var _pend: ({})   // "<chat>\n<msgId>" → { m, content, thinking } not yet shown
+    function _flush() {
+        const p = root._pend
+        root._pend = {}
+        for (const k in p) {
+            try {
+                if (p[k].content) p[k].m.content += p[k].content
+                if (p[k].thinking) p[k].m.thinking += p[k].thinking
+            } catch (e) {}   // its chat was closed meanwhile
+        }
+    }
+    Timer { id: flushTimer; interval: 50; onTriggered: root._flush() }
     function _upsert(c, m) {
         let o = c.byId[m.id]
         const fields = { role: m.role ?? "assistant", content: m.content ?? "", thinking: m.thinking ?? "", model: m.model ?? "",
@@ -389,13 +477,15 @@ Singleton {
             // to anod and nowhere else: not kept here, not logged, not shown.
             const provider = args.length >= 2 ? args[0] : String(c?.meta.model ?? "").split("/")[0]
             const key = args.length >= 2 ? args.slice(1).join(" ") : (args[0] ?? "")
-            if (!provider || !key) { say("Use `/key <provider> <key>` (e.g. `/key openai sk-…`)."); break }
+            // One word that names a provider is a mistyped "/key <provider> <key>", not a key.
+            const known = root.presetIds.concat((Config.options?.ai?.providers ?? []).map(p => p.id), [provider])
+            if (!provider || !key || (args.length === 1 && known.indexOf(key) >= 0)) { say("Use `/key <provider> <key>` (e.g. `/key openai sk-…`)."); break }
             Anod.call("ai.setKey", { provider: provider, key: key }, (r, e) => say(e ? `Key not saved: ${e.message}` : "Key saved"))
             break
         }
         case "clear": {
-            const m = c?.meta
-            root.newChat(m ? { engine: m.engine, mode: m.mode, model: m.model, folder: m.mode === "work" ? m.folder : undefined } : {}, null, c?.cid)
+            if (c?.busy) { root.closeAsk = c.cid; root.askKind = "clear"; break }
+            root._clear(c)
             break
         }
         case "temp": {
@@ -457,10 +547,11 @@ Singleton {
         const v = root._views.find(x => x.visible) ?? null
         return {
             available: root.available, shown: root.shown, attached: root._attached, creating: root.creating, notice: root.notice,
-            closeAsk: root.closeAsk, sessionsOpen: root.sessionsOpen, showStats: root.showStats,
+            closeAsk: root.closeAsk, askKind: root.askKind, sessionsOpen: root.sessionsOpen, showStats: root.showStats,
             tabs: root.tabs.map(id => { const x = root.open[id]; return { id: id, loaded: x?.loaded ?? false, title: x?.meta.title ?? "", state: x?.state ?? "", model: x?.meta.model ?? "" } }),
             current: root.current, meta: c?.meta ?? null, messages: msgs, approvals: c?.approvals ?? [], stats: c?.stats ?? null, totals: c?.totals ?? null,
-            chats: root.chats.length, models: root.models, ui: v ? v.dump() : null
+            chats: root.chats.length, models: root.models, ui: v ? v.dump() : null,
+            scratch: root.scratchAnswer ? { state: root.scratchAnswer.state, content: root.scratchAnswer.content, chat: root.scratchChat?.cid ?? "" } : null
         }
     }
     IpcHandler {
@@ -475,7 +566,7 @@ Singleton {
             if (c && index >= 0 && index < c.rows.count) root.fork(c.rows.get(index).mid)
         }
         function closeTab(index: int): void { root.closeTab(root.tabs[index] ?? "") }
-        function answerClose(yes: bool): void { const id = root.closeAsk; root.closeAsk = ""; if (yes && id) root.closeTab(id, true) }
+        function answerClose(yes: bool): void { root.answerAsk(yes) }
         function sessions(on: bool): void { root.sessionsOpen = on; if (on) root.refreshChats() }
         function openChat(id: string): void { root.openChat(id) }
         function moveTab(from: int, to: int): void { root.moveTab(from, to) }
