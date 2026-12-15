@@ -125,6 +125,12 @@ delta to end. Usage that is all zero (an abort) gives nulls.
 - `--fork <path> --session-id <id>` copies every entry into a new file whose
   header has the current directory as `cwd` and the source as `parentSession`.
   pi refuses if a session with that id already exists for that directory.
+- anod's fork: `get_fork_messages` lists `{entryId,text}`; anod matches the
+  chat's user messages to that list in order, by text (messages pi never got
+  are skipped), and forks before pi's next user message, or clones when none
+  is left. Forking from a user message forks before it; anod keeps the
+  message in the new chat and sends it ahead of the fork's first prompt
+  (joined with a blank line), so the reply isn't carried (as with http).
 - RPC `fork` and `clone` write the new file right away. The new session id is
   pi's UUIDv7 (`01a27a72-…`); the file goes to `--session-dir`, with
   `parentSession` set.
@@ -161,8 +167,12 @@ The user's own pi extensions, skills and context files load in chat mode too,
 because `--no-tools` turns off tools only. In the spike they injected a
 "coding assistant" system prompt, a workspace note, skill-check text in the
 model's thinking, and many `setStatus` / `setWidget` records. One extension
-also provides the `claude-bridge` models. Passing `--no-extensions`
-`--no-skills` `--no-context-files` would keep chat mode plain, but it would
-also hide models that come from extensions, so the engine follows the spec
-(`--no-tools` only). The first reply took about 6 s on this machine, mostly
-pi starting up with those extensions.
+also provides the `claude-bridge` models. The first reply took about 6 s on
+this machine, mostly pi starting up with those extensions.
+
+Decision (fix round 1): chat mode is plain by default. anod passes
+`--no-extensions --no-skills --no-context-files` to chat-mode pi and to
+`--list-models` (the plain list here: openai and opencode-go, 76 rows; no
+claude-bridge). `ai.piChatExtensions: true` drops the three flags, so the
+user's extensions, skills, context files and extension models come back.
+Work mode (Task 5) decides its own argv.
