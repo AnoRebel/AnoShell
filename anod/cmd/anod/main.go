@@ -766,6 +766,7 @@ func main() {
 	}
 	registerAtelier(srv, hb)
 	registerQuote(srv)
+	aiMgr := registerAI(ctx, srv)
 
 	// Settings → Home → Errors: the running shell's QML warnings and errors
 	// from Quickshell's log ({pid?}: the asking shell's own process id).
@@ -1182,6 +1183,7 @@ func main() {
 		return true, nil
 	})
 	srv.OnDisconnect = func(conn uint64) {
+		aiMgr.Drop(conn)
 		statsHub.Drop(conn)
 		gm.drop(conn)
 		evs.Drop(conn)

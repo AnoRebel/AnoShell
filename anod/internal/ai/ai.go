@@ -129,6 +129,12 @@ func (m *Manager) Load(ctx context.Context) error {
 		m.Defaults = func() Defaults { return Defaults{} }
 	}
 	m.ctx = ctx
+	m.mu.Lock()
+	m.chats, m.attached = map[string]*chatState{}, map[uint64]bool{} // usable even if Load fails
+	if m.engines == nil {
+		m.engines = map[string]Engine{}
+	}
+	m.mu.Unlock()
 	idx, err := m.loadIndex()
 	if err != nil { // keep the broken file for the user, start a fresh index
 		m.Logf("ai: %v; moved aside to index.json.bad", err)
@@ -155,10 +161,6 @@ func (m *Manager) Load(ctx context.Context) error {
 	defer m.mu.Unlock()
 	m.keysMigrated = idx.KeysMigrated
 	m.chats = map[string]*chatState{}
-	m.attached = map[uint64]bool{}
-	if m.engines == nil {
-		m.engines = map[string]Engine{}
-	}
 	for _, e := range idx.Chats {
 		m.chats[e.ID] = &chatState{entry: e}
 	}
