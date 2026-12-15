@@ -40,7 +40,7 @@ var features = []feature{
 	{"launcher calculator", "search.plugins.calculator.enable", []string{"qalc"}},
 	{"launcher package search", "search.plugins.packages.enable", []string{"paru|yay"}},
 	{"translator (else AI fallback)", "", []string{"trans"}},
-	{"AI sidebar pi engine (optional; anod also finds ~/.local/bin/pi; log in with pi auth)", "", []string{"pi"}},
+	{"AI sidebar pi engine, chat and work (optional; anod also finds ~/.local/bin/pi; log in with pi auth)", "", []string{"pi"}},
 	{"screen recording", "", []string{"gpu-screen-recorder|wl-screenrec|wf-recorder"}},
 	{"recording extras (finish thumbnail, discard to trash, system + mic mix)", "", []string{"ffmpeg", "gio", "pactl"}},
 	{"screenshots (Hyprland and other wlroots; niri uses its own)", "", []string{"grim", "slurp"}},
@@ -235,6 +235,13 @@ func runChecks() []check {
 		add("ok", "power menu: busctl", "found")
 	} else {
 		add("warn", "power menu: busctl", "not found: hibernate can't be offered in power menu packages")
+	}
+
+	// pi work mode in the AI sidebar needs AnoShell's approval extension (it ships with the shell).
+	if gate := filepath.Join(config.ShellDir(), "ai", "pi", "anoshell-approvals.ts"); fileExists(gate) {
+		add("ok", "AI sidebar: pi work mode approvals", "%s", gate)
+	} else {
+		add("warn", "AI sidebar: pi work mode approvals", "%s is missing: pi work chats refuse to run (chat mode still works)", gate)
 	}
 
 	// Fonts of the lock screens, desktop themes and launcher faces ported from dhrruvsharma that their
