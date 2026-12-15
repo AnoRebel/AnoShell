@@ -3,7 +3,6 @@ package ai
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 
@@ -80,9 +79,11 @@ func oldKeyFiles() []string {
 	}
 }
 
-// migrateKeys copies keys from the first old keys file found into per-preset
-// secrets, never overwriting one already set. The old file is left alone.
-func migrateKeys() error {
+// migrateKeys copies keys from the old keys files into per-preset secrets,
+// never overwriting one already set (so the first file wins a key both have).
+// The old files are left alone. A read error is returned (retried next start);
+// a malformed file is logged and skipped (not retried).
+func migrateKeys(logf func(string, ...any)) error {
 	for _, f := range oldKeyFiles() {
 		b, err := os.ReadFile(f)
 		if errors.Is(err, os.ErrNotExist) {
@@ -93,7 +94,8 @@ func migrateKeys() error {
 		}
 		var old map[string]any
 		if err := json.Unmarshal(b, &old); err != nil {
-			return fmt.Errorf("%s: not a JSON object", filepath.Base(f))
+			logf("ai: old keys file %s isn't a JSON object; skipped", filepath.Base(f))
+			continue
 		}
 		for oldID, v := range old {
 			key, _ := v.(string)
@@ -108,7 +110,6 @@ func migrateKeys() error {
 				return err
 			}
 		}
-		return nil
 	}
 	return nil
 }

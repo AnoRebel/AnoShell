@@ -81,6 +81,24 @@ func (f *fakeEngine) Send(_ context.Context, id, text string) error {
 	f.sentText = append(f.sentText, text)
 	f.mu.Unlock()
 	f.emit(Event{Chat: id, Kind: KindState, Data: StateWorking})
+	switch text {
+	case "fail":
+		f.emit(Event{Chat: id, Kind: KindDelta, MsgID: "r1", Data: "half an ans"})
+		f.emit(Event{Chat: id, Kind: KindError, MsgID: "r1", Data: "429 rate limited"})
+		f.emit(Event{Chat: id, Kind: KindError, Data: "provider unreachable"})
+		f.emit(Event{Chat: id, Kind: KindState, Data: StateIdle})
+		return nil
+	case "tool":
+		f.emit(Event{Chat: id, Kind: KindTool, MsgID: "t1", Data: map[string]any{"name": "read", "status": "running"}})
+		f.emit(Event{Chat: id, Kind: KindTool, MsgID: "t1", Data: map[string]any{"name": "read", "status": "done"}})
+		f.emit(Event{Chat: id, Kind: KindPlan, MsgID: "p1", Data: []string{"step 1"}})
+		f.emit(Event{Chat: id, Kind: KindStats, Data: map[string]int{"in": 3}})
+		f.emit(Event{Chat: id, Kind: KindState, Data: StateIdle})
+		return nil
+	case "hang":
+		f.emit(Event{Chat: id, Kind: KindDelta, MsgID: "r1", Data: "partial"})
+		return nil
+	}
 	if text == "ask" {
 		f.emit(Event{Chat: id, Kind: KindDelta, MsgID: "r1", Data: "let me run "})
 		f.emit(Event{Chat: id, Kind: KindApproval, Data: Approval{ID: "a1", Options: []string{"once", "chat", "deny"},
@@ -108,7 +126,14 @@ func (f *fakeEngine) Approve(id, aid, answer, note string) error {
 	return nil
 }
 func (f *fakeEngine) Fork(id, msgID string) (*Chat, error) {
-	return &Chat{Messages: []Message{{ID: "m1", Role: "user", Content: "forked"}}}, nil
+	return &Chat{ChatMeta: ChatMeta{ID: "../evil"}, Messages: []Message{{ID: "m1", Role: "user", Content: "forked"}}}, nil
+}
+
+// historyEngine is a fakeEngine whose chats live with the "agent".
+type historyEngine struct{ fakeEngine }
+
+func (h *historyEngine) History(string) ([]Message, error) {
+	return []Message{{ID: "h1", Role: "user", Content: "from the agent"}, {ID: "h2", Role: "assistant", State: "streaming"}}, nil
 }
 func (f *fakeEngine) Close(string) error { return nil }
 
@@ -378,5 +403,157 @@ func TestNewValidates(t *testing.T) {
 	f, err := e.m.Fork(meta.ID, "m1")
 	if err != nil || f.Engine != "pi" || f.ID == meta.ID {
 		t.Fatalf("fork %+v %v", f, err)
+	}
+}
+
+func TestCloseMidTurnLeavesNoStreaming(t *testing.T) {
+	e := setup(t, nil)
+	a, _ := e.m.New(NewChat{})
+	b, _ := e.m.New(NewChat{})
+	e.m.Send(a.ID, "hang") // still streaming
+	if err := e.m.Close(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Another message landing while one streams writes the file too.
+	e.m.Send(b.ID, "hang")
+	e.m.Emit(Event{Chat: b.ID, Kind: KindMessage, MsgID: "x", Data: Message{Role: "interface", Content: "note"}})
+	e.load(t, e.m.Home)
+	for _, id := range []string{a.ID, b.ID} {
+		o, err := e.m.Open(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, msg := range o.Messages {
+			if msg.State == "streaming" {
+				t.Errorf("%s: streaming message after reload: %+v", id, msg)
+			}
+		}
+		if o.Messages[1].Content != "partial" || o.Messages[1].State != StateStopped {
+			t.Errorf("%s: partial = %+v", id, o.Messages[1])
+		}
+	}
+}
+
+func TestErrorKeepsPartialAndSurvivesReload(t *testing.T) {
+	e := setup(t, nil)
+	c, _ := e.m.New(NewChat{})
+	if err := e.m.Send(c.ID, "fail"); err != nil {
+		t.Fatal(err)
+	}
+	e.load(t, e.m.Home)
+	o, _ := e.m.Open(c.ID)
+	if len(o.Messages) != 3 || o.State != StateIdle {
+		t.Fatalf("%+v", o)
+	}
+	if m := o.Messages[1]; m.Content != "half an ans" || m.State != "error" || m.Error != "429 rate limited" {
+		t.Errorf("partial: %+v", m)
+	}
+	if m := o.Messages[2]; m.Role != "interface" || m.State != "error" || m.Content != "provider unreachable" {
+		t.Errorf("chat error: %+v", m)
+	}
+}
+
+func TestToolPlanStoredStatsInMemory(t *testing.T) {
+	e := setup(t, nil)
+	c, _ := e.m.New(NewChat{})
+	e.m.Send(c.ID, "tool")
+	o, _ := e.m.Open(c.ID)
+	if len(o.Messages) != 3 || o.Messages[1].Role != "tool" || o.Messages[1].Kind != "tool" ||
+		o.Messages[1].Data.(map[string]any)["status"] != "done" || o.Messages[2].Kind != "plan" {
+		t.Fatalf("%+v", o.Messages)
+	}
+	if o.Stats == nil {
+		t.Error("stats not returned")
+	}
+	e.load(t, e.m.Home)
+	o, _ = e.m.Open(c.ID)
+	if len(o.Messages) != 3 || o.Messages[1].Kind != "tool" || o.Stats != nil {
+		t.Fatalf("after reload: %+v", o)
+	}
+}
+
+func TestSendClaimsTurnForkRules(t *testing.T) {
+	e := setup(t, nil)
+	c, _ := e.m.New(NewChat{})
+	e.m.Send(c.ID, "hang")
+	if err := e.m.Send(c.ID, "again"); err == nil {
+		t.Error("second turn started")
+	}
+	if _, err := e.m.Fork(c.ID, "m1"); err == nil {
+		t.Error("fork of a busy chat")
+	}
+	e.m.Stop(c.ID)
+	f, err := e.m.Fork(c.ID, "m1")
+	if err != nil || f.ID == "../evil" || strings.Contains(f.ID, "/") {
+		t.Fatalf("fork %+v %v", f, err)
+	}
+	if _, err := os.Stat(filepath.Join(e.state, "chats", f.ID+".json")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestCorruptIndexMovedAsideAndRebuilt(t *testing.T) {
+	e := setup(t, nil)
+	c, _ := e.m.New(NewChat{})
+	e.m.Send(c.ID, "hi")
+	idx := filepath.Join(e.state, "index.json")
+	os.WriteFile(idx+".bad-1", []byte("older"), 0o600)
+	os.WriteFile(idx, []byte("{not json"), 0o600)
+	e.load(t, e.m.Home)
+	if b, _ := os.ReadFile(idx + ".bad-1"); string(b) != "older" {
+		t.Error("older .bad file overwritten")
+	}
+	bads, _ := filepath.Glob(idx + ".bad-*")
+	if len(bads) != 2 {
+		t.Errorf("bad files: %v", bads)
+	}
+	list := e.m.Chats()
+	if len(list) != 1 || list[0].ID != c.ID {
+		t.Fatalf("orphan not recovered: %+v", list)
+	}
+	if o, _ := e.m.Open(c.ID); len(o.Messages) != 2 {
+		t.Errorf("messages %+v", o.Messages)
+	}
+}
+
+func TestMalformedKeysFileMigratesOnceAndBothFilesRead(t *testing.T) {
+	e := setup(t, func(e *env) {
+		dir := filepath.Join(os.Getenv("XDG_DATA_HOME"), "anoshell", "secrets")
+		os.MkdirAll(dir, 0o700)
+		os.WriteFile(filepath.Join(dir, "ai-keys.json"), []byte(`{"openai":"first"}`), 0o600)
+		old := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "quickshell", "ano")
+		os.MkdirAll(old, 0o700)
+		os.WriteFile(filepath.Join(old, "api_keys.json"), []byte(`{"openai":"second","anthropic":"a-fake"}`), 0o600)
+	})
+	if k, _ := Key("openai"); k != "first" {
+		t.Errorf("openai = %q", k)
+	}
+	if k, _ := Key("anthropic"); k != "a-fake" {
+		t.Errorf("anthropic = %q", k)
+	}
+	// Malformed: migration still marked done.
+	e2 := setup(t, func(e *env) {
+		dir := filepath.Join(os.Getenv("XDG_DATA_HOME"), "anoshell", "secrets")
+		os.MkdirAll(dir, 0o700)
+		os.WriteFile(filepath.Join(dir, "ai-keys.json"), []byte(`not json`), 0o600)
+	})
+	b, _ := os.ReadFile(filepath.Join(e2.state, "index.json"))
+	if !strings.Contains(string(b), `"keysMigrated": true`) {
+		t.Errorf("index: %s", b)
+	}
+	_ = e
+}
+
+func TestHistoryHookFillsAgentChats(t *testing.T) {
+	e := setup(t, nil)
+	h := &historyEngine{fakeEngine{emit: e.m.Emit}}
+	e.m.AddEngine("pi", h)
+	c, _ := e.m.New(NewChat{Engine: "pi"})
+	e.m.mu.Lock()
+	e.m.chats[c.ID].loaded = false // as after a restart
+	e.m.mu.Unlock()
+	o, _ := e.m.Open(c.ID)
+	if len(o.Messages) != 2 || o.Messages[0].Content != "from the agent" || o.Messages[1].State != StateStopped {
+		t.Fatalf("%+v", o.Messages)
 	}
 }

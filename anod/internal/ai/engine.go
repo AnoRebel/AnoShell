@@ -18,6 +18,17 @@ import "context"
 //     while an approval is pending) when it ends; replies stream as delta/
 //     thinking events with a MsgID, then one "message" event carrying the
 //     final Message (same ID).
+//   - Errors: emit kind "error" (Data: text). With the reply's MsgID the message
+//     keeps its partial text and gets State "error" + Error (stored, replayed);
+//     without a MsgID an interface message with State "error" is added.
+//     Then end the turn with a state event as usual.
+//   - Tool calls and plans: emit kind "tool"/"plan" with a MsgID (repeat the
+//     same MsgID to update one); each is stored as a role "tool" message
+//     (Message.Kind = "tool"|"plan", Message.Data = the payload) and replayed
+//     by ai.open. Stats: kind "stats" is broadcast and the latest per chat is
+//     kept in memory (this anod run) and returned by ai.open; not saved.
+//   - Order: events from one goroutine arrive in order; Broadcast order across
+//     concurrent Emit calls is not guaranteed.
 //   - Approvals: emit kind "approval" with an Approval value. The Manager
 //     emits "approval_done" when it delivers an answer; the engine emits
 //     "approval_done" only for one that ends unanswered (turn cancelled).
@@ -36,6 +47,13 @@ type Engine interface {
 // Approver is implemented by engines that ask before acting (pi, acp work mode).
 type Approver interface {
 	Approve(chatID, approvalID, answer, note string) error
+}
+
+// Historian is implemented by engines whose chats have no message file in
+// anod (pi, acp: the session lives with the agent). The Manager calls History
+// when such a chat is first opened or started this run, to fill its messages.
+type Historian interface {
+	History(chatID string) ([]Message, error)
 }
 
 // ModelLister is implemented by engines that can list models (http: per provider).

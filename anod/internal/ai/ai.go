@@ -58,6 +58,7 @@ type OpenResult struct {
 	ChatMeta
 	Messages  []Message  `json:"messages"`
 	Approvals []Approval `json:"approvals"`
+	Stats     any        `json:"stats,omitempty"` // the latest stats event this anod run
 }
 
 // NewChat is ai.new's request; empty fields take the defaults.
@@ -94,6 +95,7 @@ type chatState struct {
 	loaded  bool
 	started bool
 	pending []Approval
+	stats   any
 }
 
 func newID() string {
@@ -136,14 +138,21 @@ func (m *Manager) Load(ctx context.Context) error {
 	}
 	m.mu.Unlock()
 	idx, err := m.loadIndex()
-	if err != nil { // keep the broken file for the user, start a fresh index
-		m.Logf("ai: %v; moved aside to index.json.bad", err)
-		if err := os.Rename(m.indexPath(), m.indexPath()+".bad"); err != nil {
+	changed := false
+	var bad *json.SyntaxError
+	var badType *json.UnmarshalTypeError
+	if errors.As(err, &bad) || errors.As(err, &badType) { // keep the broken file, start a fresh index
+		aside := fmt.Sprintf("%s.bad-%d", m.indexPath(), m.Clock.Now().Unix())
+		m.Logf("ai: %v; moved aside to %s", err, filepath.Base(aside))
+		if err := os.Rename(m.indexPath(), aside); err != nil {
 			return err
 		}
-		idx = indexFile{Version: 1}
+		idx, changed = indexFile{Version: 1}, true
+	} else if err != nil {
+		return err
 	}
-	changed := m.importLegacy(&idx)
+	changed = m.importOrphans(&idx) || changed
+	changed = m.importLegacy(&idx) || changed
 	for i := range idx.Chats {
 		if s := idx.Chats[i].State; s == StateWorking || s == StateWaiting {
 			idx.Chats[i].State = StateInterrupted
@@ -151,7 +160,7 @@ func (m *Manager) Load(ctx context.Context) error {
 		}
 	}
 	if !idx.KeysMigrated {
-		if err := migrateKeys(); err != nil {
+		if err := migrateKeys(m.Logf); err != nil {
 			m.Logf("ai: old keys not migrated: %v", err)
 		} else {
 			idx.KeysMigrated, changed = true, true
@@ -181,7 +190,7 @@ func (m *Manager) saveLocked() error {
 
 func (m *Manager) persistLocked(c *chatState, msgs bool) {
 	if msgs && c.File != "" && c.loaded {
-		if err := saveMessages(c.File, c.Legacy, c.msgs); err != nil {
+		if err := saveMessages(c.File, c.Legacy, settled(c.msgs, StateStopped)); err != nil {
 			m.Logf("ai: save chat %s: %v", c.ID, err)
 		}
 	}
@@ -201,11 +210,62 @@ func (m *Manager) chatLocked(id string) (*chatState, error) {
 			if err != nil {
 				return nil, err
 			}
-			c.msgs = msgs
+			c.msgs = settled(msgs, StateStopped) // a turn anod didn't see end
 		}
 		c.loaded = true
 	}
 	return c, nil
+}
+
+// settled returns msgs with every "streaming" message marked to (a copy when
+// one is changed): nothing streams once a turn has ended or anod restarted.
+func settled(msgs []Message, to string) []Message {
+	out := msgs
+	for i := range msgs {
+		if msgs[i].State == "streaming" {
+			if &out[0] == &msgs[0] {
+				out = append([]Message(nil), msgs...)
+			}
+			out[i].State = to
+		}
+	}
+	return out
+}
+
+// endTurnLocked: the turn is over (state not busy): drop pending approvals,
+// settle streaming messages ("" after idle, "stopped" otherwise).
+func (c *chatState) endTurnLocked() {
+	c.pending = nil
+	to := StateStopped
+	if c.State == StateIdle {
+		to = ""
+	}
+	c.msgs = settled(c.msgs, to)
+}
+
+// loadHistory asks a History engine for a chat without a message file.
+func (m *Manager) loadHistory(id string) {
+	m.mu.Lock()
+	c := m.chats[id]
+	if c == nil || c.loaded || c.File != "" {
+		m.mu.Unlock()
+		return
+	}
+	h, ok := m.engines[c.Engine].(Historian)
+	m.mu.Unlock()
+	if !ok {
+		return
+	}
+	msgs, err := h.History(id)
+	if err != nil {
+		m.Logf("ai: history of %s: %v", id, err)
+		return
+	}
+	m.mu.Lock()
+	if !c.loaded {
+		c.msgs, c.loaded = settled(msgs, StateStopped), true
+	}
+	m.mu.Unlock()
 }
 
 func busy(state string) bool { return state == StateWorking || state == StateWaiting }
@@ -260,6 +320,26 @@ func (m *Manager) applyLocked(ev Event) {
 		*msgAt(msg.ID) = msg
 		c.Updated = now
 		m.persistLocked(c, true)
+	case KindTool, KindPlan:
+		id := ev.MsgID
+		if id == "" {
+			id = newID()
+		}
+		msg := msgAt(id)
+		msg.Role, msg.Kind, msg.Data, msg.State = "tool", ev.Kind, ev.Data, ""
+		m.persistLocked(c, true)
+	case KindStats:
+		c.stats = ev.Data
+	case KindError:
+		s, _ := ev.Data.(string)
+		if ev.MsgID == "" {
+			c.msgs = append(c.msgs, Message{ID: newID(), Role: "interface", Content: s, State: "error", Time: now})
+		} else {
+			msg := msgAt(ev.MsgID)
+			msg.State, msg.Error = "error", s
+		}
+		c.Updated = now
+		m.persistLocked(c, true)
 	case KindApproval:
 		a, ok := ev.Data.(Approval)
 		if !ok {
@@ -278,13 +358,8 @@ func (m *Manager) applyLocked(ev Event) {
 			return
 		}
 		c.State = s
-		if !busy(s) { // the turn is over: nothing streams any more
-			c.pending = nil
-			for i := range c.msgs {
-				if c.msgs[i].State == "streaming" {
-					c.msgs[i].State = map[bool]string{true: StateStopped, false: ""}[s == StateStopped]
-				}
-			}
+		if !busy(s) {
+			c.endTurnLocked()
 		}
 		c.Updated = now
 		m.persistLocked(c, !busy(s))
@@ -306,6 +381,7 @@ func (m *Manager) Chats() []ChatMeta {
 // Open returns a chat with its history and pending approvals (the replay a
 // reattached sidebar draws from).
 func (m *Manager) Open(id string) (OpenResult, error) {
+	m.loadHistory(id)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c, err := m.chatLocked(id)
@@ -313,7 +389,7 @@ func (m *Manager) Open(id string) (OpenResult, error) {
 		return OpenResult{}, err
 	}
 	return OpenResult{ChatMeta: c.ChatMeta, Messages: append([]Message{}, c.msgs...),
-		Approvals: append([]Approval{}, c.pending...)}, nil
+		Approvals: append([]Approval{}, c.pending...), Stats: c.stats}, nil
 }
 
 func checkFolder(dir string) (string, error) {
@@ -374,6 +450,7 @@ func (m *Manager) New(req NewChat) (ChatMeta, error) {
 
 // engineFor loads the chat and starts its engine once.
 func (m *Manager) engineFor(id string) (Engine, error) {
+	m.loadHistory(id)
 	m.mu.Lock()
 	c, err := m.chatLocked(id)
 	if err != nil {
@@ -408,18 +485,27 @@ func (m *Manager) Send(id, text string) error {
 	}
 	m.mu.Lock()
 	c := m.chats[id]
-	if c != nil && busy(c.State) {
+	if c == nil {
+		m.mu.Unlock()
+		return fmt.Errorf("no chat %q", id)
+	}
+	if busy(c.State) {
 		m.mu.Unlock()
 		return errors.New("a turn is still running")
 	}
+	c.State = StateWorking // claimed under the lock: a second sender is refused
 	m.mu.Unlock()
+	m.Emit(Event{Chat: id, Kind: KindState, Data: StateWorking})
 	e, err := m.engineFor(id)
-	if err != nil {
-		return err
+	if err == nil {
+		msg := Message{ID: newID(), Role: "user", Content: text, Time: m.Clock.Now().Unix()}
+		m.Emit(Event{Chat: id, Kind: KindMessage, MsgID: msg.ID, Data: msg})
+		err = e.Send(m.ctx, id, text)
 	}
-	msg := Message{ID: newID(), Role: "user", Content: text, Time: m.Clock.Now().Unix()}
-	m.Emit(Event{Chat: id, Kind: KindMessage, MsgID: msg.ID, Data: msg})
-	return e.Send(m.ctx, id, text)
+	if err != nil {
+		m.Emit(Event{Chat: id, Kind: KindState, Data: StateIdle})
+	}
+	return err
 }
 
 func (m *Manager) startedEngine(id string) (Engine, bool, error) {
@@ -443,6 +529,12 @@ func (m *Manager) Stop(id string) error {
 
 // Fork opens a new chat with the history up to msgID.
 func (m *Manager) Fork(id, msgID string) (ChatMeta, error) {
+	m.mu.Lock()
+	if c := m.chats[id]; c != nil && busy(c.State) {
+		m.mu.Unlock()
+		return ChatMeta{}, errors.New("a turn is still running")
+	}
+	m.mu.Unlock()
 	e, err := m.engineFor(id)
 	if err != nil {
 		return ChatMeta{}, err
@@ -455,9 +547,7 @@ func (m *Manager) Fork(id, msgID string) (ChatMeta, error) {
 	defer m.mu.Unlock()
 	src := m.chats[id]
 	meta := nc.ChatMeta
-	if meta.ID == "" || m.chats[meta.ID] != nil {
-		meta.ID = newID()
-	}
+	meta.ID = newID() // never an engine-supplied id: it names the chat file
 	if meta.Title == "" {
 		meta.Title = src.Title + " (fork)"
 	}
@@ -473,7 +563,7 @@ func (m *Manager) Fork(id, msgID string) (ChatMeta, error) {
 		}
 	}
 	meta.State, meta.Updated = StateIdle, m.Clock.Now().Unix()
-	c := &chatState{entry: entry{ChatMeta: meta}, msgs: nc.Messages, loaded: true}
+	c := &chatState{entry: entry{ChatMeta: meta}, msgs: settled(nc.Messages, StateStopped), loaded: true}
 	if meta.Engine == "http" {
 		c.File = filepath.Join(m.Dir, "chats", meta.ID+".json")
 	}
@@ -497,14 +587,12 @@ func (m *Manager) Close(id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c := m.chats[id]
-	if c.loaded {
-		m.persistLocked(c, true)
-	}
-	c.started, c.loaded, c.msgs, c.pending = false, false, nil, nil
 	if busy(c.State) {
 		c.State = StateStopped
-		m.persistLocked(c, false)
 	}
+	c.endTurnLocked()
+	m.persistLocked(c, c.loaded)
+	c.started, c.loaded, c.msgs, c.stats = false, false, nil, nil
 	m.rearmLocked()
 	return nil
 }
@@ -697,7 +785,13 @@ func (m *Manager) Serve(srv *ipc.Server) {
 		})
 	}
 	h("ai.chats", false, func(req) (any, error) { return m.Chats(), nil })
-	h("ai.open", true, func(r req) (any, error) { return m.Open(r.ID) })
+	h("ai.open", true, func(r req) (any, error) {
+		o, err := m.Open(r.ID)
+		if err != nil {
+			return nil, bad(err)
+		}
+		return o, nil
+	})
 	srv.Handle("ai.new", func(p json.RawMessage) (any, error) {
 		var r NewChat
 		if len(p) > 0 && json.Unmarshal(p, &r) != nil {
@@ -709,23 +803,36 @@ func (m *Manager) Serve(srv *ipc.Server) {
 		}
 		return meta, nil
 	})
-	h("ai.send", true, func(r req) (any, error) { return nil, m.Send(r.ID, r.Text) })
-	h("ai.stop", true, func(r req) (any, error) { return nil, m.Stop(r.ID) })
-	h("ai.fork", true, func(r req) (any, error) { return m.Fork(r.ID, r.MsgID) })
-	h("ai.close", true, func(r req) (any, error) { return nil, m.Close(r.ID) })
-	h("ai.rename", true, func(r req) (any, error) { return nil, m.Rename(r.ID, r.Title) })
-	h("ai.move", true, func(r req) (any, error) { return nil, m.Move(r.ID, r.Folder) })
-	h("ai.approve", true, func(r req) (any, error) { return nil, m.Approve(r.ID, r.ApprovalID, r.Answer, r.Note) })
-	h("ai.setKey", false, func(r req) (any, error) {
-		if err := SetKey(r.Provider, r.Key); err != nil {
+	ok := func(err error) (any, error) {
+		if err != nil {
 			return nil, bad(err)
 		}
 		return true, nil
+	}
+	h("ai.send", true, func(r req) (any, error) { return ok(m.Send(r.ID, r.Text)) })
+	h("ai.stop", true, func(r req) (any, error) { return ok(m.Stop(r.ID)) })
+	h("ai.fork", true, func(r req) (any, error) {
+		meta, err := m.Fork(r.ID, r.MsgID)
+		if err != nil {
+			return nil, bad(err)
+		}
+		return meta, nil
 	})
+	h("ai.close", true, func(r req) (any, error) { return ok(m.Close(r.ID)) })
+	h("ai.rename", true, func(r req) (any, error) { return ok(m.Rename(r.ID, r.Title)) })
+	h("ai.move", true, func(r req) (any, error) { return ok(m.Move(r.ID, r.Folder)) })
+	h("ai.approve", true, func(r req) (any, error) { return ok(m.Approve(r.ID, r.ApprovalID, r.Answer, r.Note)) })
+	h("ai.setKey", false, func(r req) (any, error) { return ok(SetKey(r.Provider, r.Key)) })
 	srv.HandleSlow("ai.models", func(p json.RawMessage) (any, error) {
 		var r req
-		json.Unmarshal(p, &r)
-		return m.Models(r.Engine, r.Provider)
+		if len(p) > 0 && json.Unmarshal(p, &r) != nil {
+			return nil, ipc.Errorf(ipc.CodeBadInput, "ai.models: params must be a JSON object")
+		}
+		list, err := m.Models(r.Engine, r.Provider)
+		if err != nil {
+			return nil, bad(err)
+		}
+		return list, nil
 	})
 	srv.HandleConn("ai.attach", func(conn uint64, _ json.RawMessage) (any, error) {
 		m.Attach(conn)

@@ -11,16 +11,16 @@ const (
 
 // Event kinds (Event.Kind).
 const (
-	KindDelta        = "delta"    // Data: string, appended to message MsgID's content
-	KindThinking     = "thinking" // Data: string, appended to message MsgID's thinking
-	KindMessage      = "message"  // Data: Message (final, replaces MsgID)
-	KindTool         = "tool"
-	KindPlan         = "plan"
+	KindDelta        = "delta"         // Data: string, appended to message MsgID's content
+	KindThinking     = "thinking"      // Data: string, appended to message MsgID's thinking
+	KindMessage      = "message"       // Data: Message (final, replaces MsgID)
+	KindTool         = "tool"          // Data: engine-defined; stored as a role "tool" message (MsgID upserts)
+	KindPlan         = "plan"          // same as tool, Message.Kind "plan"
 	KindApproval     = "approval"      // Data: Approval
 	KindApprovalDone = "approval_done" // Data: {"id","answer"}
-	KindStats        = "stats"
-	KindError        = "error" // Data: string
-	KindState        = "state" // Data: one of the states above
+	KindStats        = "stats"         // Data: engine-defined; latest kept in memory, returned by ai.open
+	KindError        = "error"         // Data: string; MsgID → that message gets State "error", else an interface message
+	KindState        = "state"         // Data: one of the states above
 )
 
 // ChatMeta is one row of the chat index (ai.chats).
@@ -44,6 +44,9 @@ type Message struct {
 	Thinking string `json:"thinking,omitempty"`
 	Model    string `json:"model,omitempty"`
 	State    string `json:"state,omitempty"` // "" | streaming | stopped | error
+	Error    string `json:"error,omitempty"` // with State "error": what went wrong (content keeps the partial text)
+	Kind     string `json:"kind,omitempty"`  // role "tool": tool | plan
+	Data     any    `json:"data,omitempty"`  // role "tool": the engine's tool/plan payload
 	Time     int64  `json:"time,omitempty"`
 }
 

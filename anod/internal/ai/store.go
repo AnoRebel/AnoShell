@@ -155,3 +155,25 @@ func (s *Manager) importLegacy(idx *indexFile) bool {
 	}
 	return changed
 }
+
+// importOrphans lists chats/<id>.json files the index lost (a corrupt index).
+func (s *Manager) importOrphans(idx *indexFile) bool {
+	files, _ := filepath.Glob(filepath.Join(s.Dir, "chats", "*.json"))
+	known := map[string]bool{}
+	for _, e := range idx.Chats {
+		known[e.File] = true
+	}
+	changed := false
+	for _, f := range files {
+		fi, err := os.Stat(f)
+		if known[f] || err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		idx.Chats = append(idx.Chats, entry{ChatMeta: ChatMeta{
+			ID: strings.TrimSuffix(filepath.Base(f), ".json"), Title: "Recovered chat", Engine: "http", Mode: "chat",
+			Folder: s.Home, Updated: fi.ModTime().Unix(), State: StateIdle,
+		}, File: f})
+		changed = true
+	}
+	return changed
+}
