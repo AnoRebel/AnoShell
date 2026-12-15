@@ -297,6 +297,12 @@ sent. The engine itself has Go tests
   clock, Keep this clock, widget dressing; the bundled packages (every part, fonts, previews);
   broken and missing packages logged and counted as no theme; no QML warnings from the files it
   touches.
+- `scripts/dev/test-settings-book.sh`: the Style Book (`settings.style = book`): nothing loaded
+  until Settings opens; keys turn the pages (→ ← PgDn Home 1–9/0, Esc closes) with never more
+  than two spreads alive, even on a jump; a chapter's page shows only its cards; 0 frames open
+  and still; a switch on a right page writes its key; Ctrl+K turns to the bar chapter; the
+  binding follows HUD, Mainframe and Neon Noir; reduced motion turns at once; `settings book`
+  opens it once. `scripts/dev/test-book-chapters.js` checks its contents and search lookup.
 - `scripts/dev/test-desktop-theme-effect.sh` and `scripts/dev/test-desktop-layer-stack.sh`
   (nested Hyprland, through `lib-nested-ws.sh`): the baked screen effect replaces your screen
   filter and gives it back; the layer stays above the wallpaper and under the shell's desktop

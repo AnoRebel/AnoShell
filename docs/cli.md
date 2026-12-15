@@ -22,6 +22,7 @@ installed next to anod by `anod/install.sh` (see [Installation](installation.md)
 ```sh
 anos ipc show                       # list the shell's IPC targets
 anos ipc call settings open         # open Settings
+anos ipc call settings bookChapter bar   # Settings as the Style Book, on the bar chapter
 anos emit theme_mode_changed themeMode=light   # try a hook
 ```
 

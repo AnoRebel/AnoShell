@@ -52,7 +52,7 @@ bundled Hyprland and niri configs float it.
 | Dock | `dock` |
 | Sidebars | `sidebar` |
 | AnoSpot | `anoSpot` |
-| Appearance | `appearance`, `background`, `animations`, `settings.softenWallpaper` |
+| Appearance | `appearance`, `background`, `animations`, `settings.softenWallpaper`, `settings.style` |
 | Overview | `overview` |
 | Services | `ai`, `autostart`, `gameMode`, `performance`, `powerProfiles`, `network`, `vpn`, `nightLight`, `lyrics`, `calendar`, `resources`, `light`, `shell`, `weather` |
 | Displays | `cursor`, `icons` |
@@ -76,6 +76,29 @@ bundled Hyprland and niri configs float it.
 
   ![Settings search: "make the bar smaller"](images/settings-search.webp)
 - `Ctrl+1` … `Ctrl+9` jump to a page; `Esc` closes.
+- **The Style Book** is another way to open the same settings, as a book
+  you leaf through (`settings.style`: Pages or Book, on Home's Quick settings
+  and in Appearance → Settings style). It opens on its cover; the contents
+  list eleven chapters: How things open, The bar, The workspace disc,
+  Windows & corners, Theme & colour, The desktop, Notices, The sidebars, The
+  launcher, The player, and Everything else (every page the chapters don't
+  show whole). Each spread has a plate on the left (a live preview, such as
+  the bar you can drag modules on, or a figure) and, on the right, the very
+  cards from that Settings page, so a switch there is the same switch.
+  `←`/`→` or `PgUp`/`PgDn` turn a page (or click a lower corner), `Home` goes
+  to the contents (or the ribbon), `1`…`9` and `0` to chapters 1–10 (or the
+  tabs on the edge), `Esc` closes. `Ctrl+K` (or typing) searches as in the
+  pages and turns to the page holding the result. The book dresses itself
+  for the desktop theme: an instruction manual under HUD, a man page under
+  Mainframe, a neon zine under Neon Noir, the palette's own pages in a book
+  face (EB Garamond, Playfair Display) without one. Reduced motion turns the
+  pages at once. Its mechanics (cover, page turn, riffle, thumb index,
+  ribbon) are ported from dhrruvsharma's customizer book (GPL-3.0).
+  `anos ipc call settings book` opens it once whatever the style;
+  `settings bookChapter <id|number>` opens it on a chapter (`bar`, `3`).
+
+  ![The Style Book's contents](images/settings-book-contents.webp)
+  ![The Theme & colour chapter, bound as HUD's instruction manual](images/settings-book-hud.webp)
 - `Ctrl+Z` undoes the last change made while Settings is open, resets
   included (up to 50), and a toast names the key. A key that was at its
   default goes back out of your file. A text field with focus undoes its own
