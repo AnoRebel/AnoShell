@@ -49,7 +49,8 @@ Singleton {
             if (days > 0) formatted += `${days}d`
             if (hours > 0) formatted += `${formatted ? ", " : ""}${hours}h`
             if (minutes > 0 || !formatted) formatted += `${formatted ? ", " : ""}${minutes}m`
-            root.uptime = formatted
+            // ANOSHELL_DEMO=1 (rig pictures only): a made-up uptime instead of this machine's.
+            root.uptime = Quickshell.env("ANOSHELL_DEMO") === "1" ? "2d, 3h" : formatted
         }
     }
 }

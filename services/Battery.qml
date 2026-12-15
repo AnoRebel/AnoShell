@@ -33,7 +33,8 @@ Singleton {
     // some firmware) is no reading: keep the last real one, so it can't
     // trigger the critical warning or automatic suspend.
     property real _lastGood: 1
-    readonly property real _raw: UPower.displayDevice?.percentage ?? 1
+    // ANOSHELL_DEMO=1 (rig pictures only): a fixed reading instead of this machine's battery.
+    readonly property real _raw: Quickshell.env("ANOSHELL_DEMO") === "1" ? 0.82 : (UPower.displayDevice?.percentage ?? 1)
     readonly property bool _bogus: _raw <= 0 && chargeState === UPowerDeviceState.Unknown
     on_RawChanged: if (!_bogus) _lastGood = _raw
     Component.onCompleted: if (!_bogus) _lastGood = _raw

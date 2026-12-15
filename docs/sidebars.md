@@ -44,6 +44,11 @@ sidebars open and show handles.
 Settings → Sidebars → **Sidebar Panels** is the same arrangement as a list
 (tabs, order, "Move to…" menus, the shelf).
 
+Screen time, Pomodoro, To-do and Notepad are in the controls tab from the start but show only
+while their feature is on (Settings → Sidebars → Productivity); turning one on brings its panel
+out of the shelf if an earlier layout had put it there. In edit mode a panel that is off shows as
+a placeholder you can move or shelve.
+
 Defaults reproduce the layout from before the panels were movable: the
 controls on the right, AI and Translator on the left. The first start builds
 `sidebar.panels` from the old `sidebar.right.enabledWidgets` once.

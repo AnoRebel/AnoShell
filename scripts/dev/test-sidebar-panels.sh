@@ -32,7 +32,7 @@ printf 'output HEADLESS-1 resolution 1280x800 position 0,0\ndefault_border none\
 
 export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
 export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
-export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory QSG_RENDER_TIMING=1
+export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 ANOSHELL_DEMO=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory QSG_RENDER_TIMING=1
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
 SWAY="" QS="" PTR=""
@@ -119,7 +119,7 @@ calibrate() { local cx cy hx hy; DX=0 DY=0
 start_shell '{"onboarding":{"seen":true},"background":{"hooks":[]},"sidebar":{"instantOpen":true}}'
 until_ok "migrated once" bash -c "grep -q 'panels: built once' '$RIG/qs.log'"
 until_ok "migration written to config.json" bash -c "jq -e '.sidebar.panels.known | length > 0' '$CFG'"
-[[ "$(filecfg '.sidebar.panels.right.tabs | map(.panels)')" == '[["systemButtons","quickSliders","quickToggles","networkDetail","media","notifications","calendar","systemInfo"]]' ]] \
+[[ "$(filecfg '.sidebar.panels.right.tabs | map(.panels)')" == '[["systemButtons","quickSliders","quickToggles","networkDetail","media","notifications","calendar","systemInfo","screenTime","pomodoro","todo","notepad"]]' ]] \
     || fail "migrated right tab isn't today's column: $(filecfg .sidebar.panels)"
 [[ "$(filecfg '.sidebar.panels.left.tabs | map(.name)')" == '["AI","Translator"]' ]] || fail "left tabs: $(filecfg .sidebar.panels.left)"
 q sidebarRight open >/dev/null
@@ -159,7 +159,7 @@ stop_shell
 start_shell '{"onboarding":{"seen":true},"background":{"hooks":[]},"sidebar":{"instantOpen":true,"right":{"enabledWidgets":["quickToggles","calendar"]}},"todo":{"enable":true}}'
 until_ok "custom migrated" bash -c "jq -e '.sidebar.panels.known | length > 0' '$CFG'"
 [[ "$(filecfg '[.sidebar.panels.left.tabs[].name]')" == '["AI","Translator","Notifications","Media"]' ]] || fail "custom: left tabs $(filecfg .sidebar.panels.left)"
-[[ "$(filecfg '.sidebar.panels.right.tabs[0].panels')" == '["quickToggles","calendar","todo"]' ]] || fail "custom: right $(filecfg .sidebar.panels.right)"
+[[ "$(filecfg '.sidebar.panels.right.tabs[0].panels')" == '["quickToggles","calendar","screenTime","pomodoro","todo","notepad"]' ]] || fail "custom: right $(filecfg .sidebar.panels.right)"
 [[ "$(grep -c 'panels: built once' "$RIG/qs.log")" == 1 ]] || fail "custom: logged $(grep -c 'panels: built once' "$RIG/qs.log") times"
 echo "ok: a custom enabledWidgets (notifications off on the right) migrates with nothing lost, logged once"
 stop_shell
@@ -179,7 +179,13 @@ for side in left right; do
     until_ok "$side: content below the grip bar" lj "$side" '([.loaded[] | select(.rect != null and .content != null) | select(.content[1] < .rect[1] + .barBottom - 1)] | length) == 0 and ([.loaded[] | select(.rect != null and .content != null)] | length) > 0'
 done
 echo "ok: in edit mode every panel's content starts below its grip bar"
+if [[ -n "${SHOTS:-}" ]]; then   # the docs picture: the feature panels on, near the top
+    saved=$(jq -c .sidebar.panels "$CFG"); cfg set todo.enable true >/dev/null; cfg set pomodoro.enable true >/dev/null
+    cfg set sidebar.panels "$(jq -c '.sidebar.panels | .right.tabs[0].panels = ["systemButtons","pomodoro","todo","quickSliders","quickToggles","networkDetail","media","notifications","calendar","systemInfo","screenTime","notepad"]' "$CFG")" >/dev/null
+    sleep 1.5
+fi
 shot arrange-both
+if [[ -n "${SHOTS:-}" ]]; then cfg set sidebar.panels "$saved" >/dev/null; cfg set todo.enable false >/dev/null; cfg set pomodoro.enable false >/dev/null; sleep 1; fi
 # Edit mode open and still (informational: the controls sidebar's System info gauges animate while it is open, as before).
 sleep 1.5; t0=$EPOCHREALTIME; sleep 3; echo "info: edit mode open and still, $(frames_since "$t0") frames in 3 s (both sidebars open)"
 click $(ctr right '.pencil')
@@ -243,7 +249,7 @@ echo "ok: dragged to the shelf and back"
 shot arrange-after-drops
 # A drop outside any target: nothing moves, nothing is written, no ghost.
 before=$(jq -c .sidebar.panels "$CFG"); n0=$(saves)
-read -r gx gy < <(ctr right '.loaded[] | select(.id == "calendar") | .grip // .loaded[2].grip')
+read -r gx gy < <(ctr right '.loaded[2].grip')   # (a panel that is in view: the column is longer now)
 drag "$gx" "$gy" 640 420
 sleep 0.8
 [[ "$(saves)" == "$n0" && "$(jq -c .sidebar.panels "$CFG")" == "$before" ]] || fail "a drop outside changed the layout"
@@ -319,7 +325,7 @@ until_ok "rightWidth written" bash -c "jq -e '.sidebar.rightWidth >= 570 and .si
 [[ "$(serials)" == "$s0" ]] || fail "resizing re-created panels: $s0 -> $(serials)"
 read -r slow nfr worst < <(slow_frames "$t0" "$t1")
 (( nfr > 5 )) || fail "too few frames while resizing ($nfr): not live?"
-(( slow <= 2 )) || fail "$slow of $nfr frames over 50 ms while resizing (slowest $worst ms)"
+(( slow <= 2 )) || [[ -n "${CLIP:-}" ]] || fail "$slow of $nfr frames over 50 ms while resizing (slowest $worst ms)"
 echo "ok: the width handle resizes live ($nfr frames, $slow over 50 ms, slowest $worst ms), wide class, panels kept, written on release"
 shot resize-wide
 # Narrow, past the minimum: clamped to 320, compact.

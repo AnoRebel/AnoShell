@@ -50,6 +50,7 @@ What each part is for:
   over your session bus. Without this, a test shell (or a test anod) that sets
   the colour scheme, an icon theme or a cursor changes them on your real
   desktop. With it, gsettings writes stay inside the process.
+- **`ANOSHELL_DEMO=1`.** Test-only: the Wi-Fi name, the uptime and the battery level show fixed made-up values (`Home Wi-Fi`, `2d, 3h`, 82%) instead of this machine's, so a rig picture shows nothing real. It does nothing when unset.
 - **`ANOSHELL_NO_LIVE=1`.** The colour and terminal-look scripts signal running
   terminals to reload (kitty, Ghostty). In a rig those signals would reach your
   real terminals; this turns them off.

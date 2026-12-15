@@ -71,7 +71,8 @@ Singleton {
         return "disconnected"
     }
     // The connected Wi-Fi network, else the link carrying traffic.
-    property string networkName: active?.ssid ?? primaryLink?.title ?? ""
+    // ANOSHELL_DEMO=1 (rig pictures only): a made-up network name instead of this machine's.
+    property string networkName: Quickshell.env("ANOSHELL_DEMO") === "1" ? "Home Wi-Fi" : (active?.ssid ?? primaryLink?.title ?? "")
     property int networkStrength: active?.strength ?? 0
 
     property string materialSymbol: root.primaryLink
