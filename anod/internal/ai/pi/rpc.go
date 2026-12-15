@@ -25,6 +25,7 @@ import (
 type proc struct {
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
+	stdout  io.Closer  // closed on kill: a setsid'd descendant may hold the pipe open
 	wmu     sync.Mutex // one record at a time on stdin
 	sigMu   sync.Mutex // signal vs reap
 	reaped  bool       // waited for (or about to be): its pid is no longer ours
@@ -60,6 +61,7 @@ func spawn(ctx context.Context, bin string, args []string, dir string, env []str
 		cmd.Env = append(os.Environ(), env...)
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
+	cmd.WaitDelay = 2 * time.Second // a descendant holding stderr can't stall Wait
 	p := &proc{cmd: cmd, pending: map[string]func(response){}, stderr: &tail{max: 8 << 10}, done: make(chan struct{})}
 	cmd.Stderr = p.stderr
 	stdin, err := cmd.StdinPipe()
@@ -74,6 +76,7 @@ func spawn(ctx context.Context, bin string, args []string, dir string, env []str
 		return nil, err
 	}
 	p.stdin = stdin
+	p.stdout = stdout
 	go func() {
 		r := bufio.NewReaderSize(stdout, 64<<10)
 		for {
@@ -233,6 +236,12 @@ func (p *proc) kill() {
 	case <-time.After(3 * time.Second):
 	}
 	p.signal(syscall.SIGKILL)
+	select {
+	case <-p.done:
+		return
+	case <-time.After(2 * time.Second):
+	}
+	p.stdout.Close() // unblock the reader even if a descendant kept stdout open
 	<-p.done
 }
 

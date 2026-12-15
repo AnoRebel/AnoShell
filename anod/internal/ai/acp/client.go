@@ -47,6 +47,7 @@ const maxLine = 32 << 20
 type conn struct {
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
+	stdout  io.Closer  // closed on kill: a setsid'd descendant may hold the pipe open
 	wmu     sync.Mutex // one message at a time on stdin
 	sigMu   sync.Mutex
 	reaped  bool
@@ -77,6 +78,7 @@ func start(ctx context.Context, argv []string, dir string, env []string, h handl
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
+	cmd.WaitDelay = 2 * time.Second // a descendant holding stderr can't stall Wait
 	c := &conn{cmd: cmd, pending: map[int64]chan wire{}, stderr: &tail{max: 8 << 10}, done: make(chan struct{}),
 		slots: make(chan struct{}, maxRequests)}
 	cmd.Stderr = c.stderr
@@ -92,6 +94,7 @@ func start(ctx context.Context, argv []string, dir string, env []string, h handl
 		return nil, err
 	}
 	c.stdin = stdin
+	c.stdout = stdout
 	go func() {
 		r := bufio.NewReaderSize(stdout, 64<<10)
 		for {
@@ -317,6 +320,12 @@ func (c *conn) kill() {
 	case <-time.After(3 * time.Second):
 	}
 	c.signal(syscall.SIGKILL)
+	select {
+	case <-c.done:
+		return
+	case <-time.After(2 * time.Second):
+	}
+	c.stdout.Close() // unblock the reader even if a descendant kept stdout open
 	<-c.done
 }
 
