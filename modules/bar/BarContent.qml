@@ -114,6 +114,7 @@ Item {
         if (item.hasOwnProperty("barSection")) item.barSection = section
         if (item.hasOwnProperty("vertical")) item.vertical = Qt.binding(() => root.isVertical)
         if (item.hasOwnProperty("barWidth") && BarEdit.WIDTHS[id]) item.barWidth = Qt.binding(() => root.widthOf(id))
+        if (item.hasOwnProperty("barEditing")) item.barEditing = Qt.binding(() => root.editing && !root.isVertical)
     }
 
     // ═══════════════════════════════════════════════════════════════════

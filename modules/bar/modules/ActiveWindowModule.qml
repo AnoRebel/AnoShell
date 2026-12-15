@@ -17,7 +17,9 @@ Item {
     property real barSqueeze: 0
     // Its longest length along a horizontal bar (bars[i].moduleWidths, set by its handle in edit mode).
     property real barWidth: 300
-    readonly property real _natural: Math.min(title.implicitWidth, barWidth)
+    // Edit mode: shown at its full length, so its handle moves with the pointer.
+    property bool barEditing: false
+    readonly property real _natural: barEditing ? barWidth : Math.min(title.implicitWidth, barWidth)
     readonly property real barFlex: vertical ? 0 : _natural
     implicitWidth: vertical ? title.implicitHeight + 8 : Math.max(0, _natural - barSqueeze)
     implicitHeight: vertical ? Math.min(title.implicitWidth, 160) : Appearance.sizes.barHeight

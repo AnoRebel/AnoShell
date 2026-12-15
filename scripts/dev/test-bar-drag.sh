@@ -221,7 +221,8 @@ until_ok "clamped to its minimum" bash -c "jq -e '.bars[0].moduleWidths.activeWi
 read -r hx hy < <(pt '.groups[].modules[] | select(.id == "activeWindow") | .handle')
 drag "$hx" "$hy" $((hx + 700)) "$hy"
 until_ok "clamped to its maximum" bash -c "jq -e '.bars[0].moduleWidths.activeWindow == 600' '$CFG'"
-until_ok "shown at its maximum" lj '.groups[].modules[] | select(.id == "activeWindow") | .rect[2] >= 590'
+# At its maximum the title would run under the centre group: it gives way, a spacing short of it.
+until_ok "the title stops short of the centre group" lj '(.groups[] | select(.id == "c") | .rect[0]) as $c | (.groups[].modules[] | select(.id == "activeWindow") | .rect[0] + .rect[2]) <= $c - 8 and (.groups[].modules[] | select(.id == "activeWindow") | .rect[2]) > 450'
 [[ "$(saves)" == 0 ]] || fail "resizing moved groups"
 q bar done >/dev/null
 until_ok "done hides the handles" lj '[.groups[].modules[] | .handle] | all(. == null)'
