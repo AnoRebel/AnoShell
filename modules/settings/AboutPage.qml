@@ -73,7 +73,7 @@ ColumnLayout {
         icon: "bolt"
         title: "Quick settings"
         subtitle: "The things you change most; everything else is a page away or a search away (Ctrl+K)"
-        configKeys: ["appearance.colors.darkMode", "appearance.lookTextures", "appearance.radius.enable", "appearance.fonts.scale"]
+        configKeys: ["appearance.colors.darkMode", "appearance.lookTextures", "appearance.radius.enable", "appearance.fonts.scale", "settings.style"]
         collapsible: false
 
         ConfigRow {
@@ -107,6 +107,16 @@ ColumnLayout {
             value: Config.options?.appearance?.fonts?.scale ?? 1
             onValueChanged: Config.setNestedValue("appearance.fonts.scale", Math.round(value * 20) / 20)
             valueText: `${Math.round(value * 100)}%`
+        }
+        ConfigRow {
+            label: "Settings style"
+            configKey: "settings.style"
+            sublabel: "Pages: this window. Book: the Style Book, a book of chapters dressed by your desktop theme (←/→ turn, 1–9 chapters, Ctrl+K finds a setting)"
+            ChoiceRow {
+                model: [{ value: "pages", label: "Pages", icon: "view_sidebar" }, { value: "book", label: "Book", icon: "menu_book" }]
+                current: Config.options?.settings?.style ?? "pages"
+                onChose: value => Config.setNestedValue("settings.style", value)
+            }
         }
         RowLayout {
             Layout.fillWidth: true

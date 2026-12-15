@@ -18,7 +18,7 @@ ColumnLayout {
     SettingsPageHeader {
         title: "Appearance"
         subtitle: "Look, theme and colours, bezel, animations, wallpaper rotation"
-        configRoots: ["appearance", "background", "animations", "settings.softenWallpaper", "terminal", "niri", "desktopTheme"]
+        configRoots: ["appearance", "background", "animations", "settings.softenWallpaper", "settings.style", "terminal", "niri", "desktopTheme"]
     }
 
     // Track the originally-selected theme so hover-preview can revert
@@ -1458,6 +1458,25 @@ ColumnLayout {
             value: Config.options?.appearance?.shadows?.opacity ?? 1.0
             onValueChanged: Config.setNestedValue("appearance.shadows.opacity", value)
             valueText: `${value.toFixed(2)}×`
+        }
+    }
+
+    // ═══ Settings style ═══
+    SettingsCard {
+        icon: "menu_book"
+        title: "Settings style"
+        subtitle: "How Settings opens: its pages, or the Style Book"
+        configKeys: ["settings.style"]
+
+        ConfigRow {
+            label: "Settings style"
+            configKey: "settings.style"
+            sublabel: "Pages: this window. Book: the Style Book, a book of chapters dressed by your desktop theme (←/→ turn, 1–9 chapters, Ctrl+K finds a setting)"
+            ChoiceRow {
+                model: [{ value: "pages", label: "Pages", icon: "view_sidebar" }, { value: "book", label: "Book", icon: "menu_book" }]
+                current: Config.options?.settings?.style ?? "pages"
+                onChose: value => Config.setNestedValue("settings.style", value)
+            }
         }
     }
 

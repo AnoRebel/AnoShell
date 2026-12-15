@@ -8,7 +8,8 @@
    "appearance.colors.darkMode",
    "appearance.lookTextures",
    "appearance.radius.enable",
-   "appearance.fonts.scale"
+   "appearance.fonts.scale",
+   "settings.style"
   ]
  },
  {
@@ -36,6 +37,15 @@
   "sublabel": "",
   "keys": [
    "appearance.fonts.scale"
+  ]
+ },
+ {
+  "page": 0,
+  "card": "",
+  "label": "Settings style",
+  "sublabel": "Pages: this window. Book: the Style Book, a book of chapters dressed by your desktop theme (←/→ turn, 1–9 chapters, Ctrl+K finds a setting)",
+  "keys": [
+   "settings.style"
   ]
  },
  {
@@ -3684,6 +3694,24 @@
   "sublabel": "Scales how dark the shadow is",
   "keys": [
    "appearance.shadows.opacity"
+  ]
+ },
+ {
+  "page": 8,
+  "card": "Settings style",
+  "label": "Settings style",
+  "sublabel": "How Settings opens: its pages, or the Style Book",
+  "keys": [
+   "settings.style"
+  ]
+ },
+ {
+  "page": 8,
+  "card": "",
+  "label": "Settings style",
+  "sublabel": "Pages: this window. Book: the Style Book, a book of chapters dressed by your desktop theme (←/→ turn, 1–9 chapters, Ctrl+K finds a setting)",
+  "keys": [
+   "settings.style"
   ]
  },
  {
