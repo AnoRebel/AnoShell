@@ -30,7 +30,10 @@ Item {
     readonly property string user: root.player?.name || Quickshell.env("USER") || "desktop"
     // A still to print: a video has none here (anod makes stills for the wallpaper, not for us).
     readonly property bool _still: root.wallpaper !== "" && !/\.(mp4|mkv|webm|mov|avi|m4v|ogv)$/i.test(root.wallpaper)
-    readonly property bool printed: root._still && wall.status === Image.Ready
+    readonly property bool printed: root._still && root._has
+    // A print is ready; it stays while the next wallpaper loads (no blank paper in between).
+    property bool _has: false
+    readonly property size _half: Qt.size(Math.ceil(root.width / 2), Math.ceil(root.height / 2))
 
     // The room the bars take on each edge: [left, top, right, bottom].
     readonly property var _r: CompositorService.reservedOf(root.QsWindow.window?.screen?.name ?? "") ?? [0, 0, 0, 0]
@@ -38,16 +41,41 @@ Item {
     // What it shows (rig tests).
     function report() { return { printed: root.printed, paper: masthead.text, byline: byline.text } }
 
-    // The wallpaper, decoded once at the screen's size, never drawn itself: the press reads it.
-    Image {
-        id: wall
+    // The wallpaper as a screen shows it (cropped to the screen's shape, not stretched), at half
+    // the screen's size: a halftone cell is 5 px or more, so the press can't tell. Never drawn
+    // itself; `plate` keeps a still copy that the press reads, taken once each time it loads.
+    Item {
+        id: frame
+        width: root.width
+        height: root.height
+        clip: true
+        Image {
+            id: wall
+            anchors.fill: parent
+            // FileUtils, not the Wallpapers service (which would load its folder model for this).
+            source: root._still && root.width > 0 ? FileUtils.fileUrl(root.wallpaper) : ""
+            asynchronous: true
+            // Not in the shared pixmap cache: the print holds the copy that matters.
+            cache: false
+            fillMode: Image.PreserveAspectCrop
+            sourceSize: root._half
+            onStatusChanged: {
+                if (status === Image.Ready) {
+                    plate.scheduleUpdate()
+                    root._has = true
+                } else if (status === Image.Null || status === Image.Error) {
+                    root._has = false
+                }
+            }
+        }
+    }
+    ShaderEffectSource {
+        id: plate
         visible: false
-        // FileUtils, not the Wallpapers service (which would load its folder model for this).
-        source: root._still ? FileUtils.fileUrl(root.wallpaper) : ""
-        asynchronous: true
-        cache: true
-        fillMode: Image.PreserveAspectCrop
-        sourceSize: Qt.size(Math.max(1, root.width), Math.max(1, root.height))
+        sourceItem: frame
+        hideSource: true
+        live: false
+        textureSize: root._half
     }
     // Blank paper for the press when there's nothing to print (white: no ink). Off screen.
     Rectangle {
@@ -64,7 +92,7 @@ Item {
         anchors.fill: parent
         opacity: LockTheme.seg(root.boot, 0, 0.35)
 
-        property variant source: root.printed ? wall : blank
+        property variant source: root.printed ? plate : blank
         property real itemWidth: width
         property real itemHeight: height
         property real press: root.printed ? LockTheme.seg(root.boot, 0.1, 1) : 0

@@ -556,6 +556,23 @@ awk -v sd="$SD" -v r="$R" -v b="$B" 'BEGIN { exit !(sd < 0.03 && r > 0.82 && r >
 echo "ok: broadsheet without a wallpaper: plain newsprint (patch mean $M, spread $SD)"
 cfg set background.wallpaperPath "\"$RIG/wall.png\""
 expect_ly '[.[].info.printed]' '[true,true]' "broadsheet: printed again" 5
+# Cropped to the screen's shape, not stretched: a 16:9 wallpaper with a black disc in the middle,
+# on the 16:10 rig, prints the disc round. The print stays while the new wallpaper loads (no paper in between).
+[[ -f "$RIG/disc.png" ]] || magick -size 1600x900 xc:white -fill black -draw "circle 800,450 800,150" "$RIG/disc.png"
+PE=$(qs ipc --pid "$QS" call config get pieces.enable)
+cfg set pieces.enable false
+cfg set background.wallpaperPath "\"$RIG/disc.png\""
+for _ in $(seq 20); do [[ "$(lyq '[.[].info.printed]')" == '[true,true]' ]] || fail "broadsheet: blank paper while the next wallpaper loaded"; sleep 0.02; done
+sleep 1.5
+WAYLAND_DISPLAY=wayland-rig grim -o HEADLESS-1 "$RIG/broadsheet-disc.png" || fail "broadsheet: grim failed"
+# Its width across the middle rows, its height down the middle columns (clear of the clock clipping).
+disc() { magick "$RIG/broadsheet-disc.png" -crop "$1" +repage -colorspace gray -blur 0x8 -threshold 40% -negate -format '%@' info:; }
+DW=$(disc 760x200+260+300 | sed -E 's/x.*//'); DH=$(disc 200x660+540+70 | sed -E 's/^[0-9]+x([0-9]+).*/\1/'); BOX="${DW}x${DH}"
+awk -v w="$DW" -v h="$DH" 'BEGIN { r = w / h; exit !(r > 0.96 && r < 1.04 && h > 480 && h < 590) }' || fail "broadsheet: the disc prints $BOX, not round (stretched?)"
+echo "ok: broadsheet crops a 16:9 wallpaper to the 16:10 screen (disc $BOX), and keeps the print while the next loads"
+cfg set background.wallpaperPath "\"$RIG/wall.png\""
+cfg set pieces.enable "$PE"
+expect_ly '[.[].info.printed]' '[true,true]' "broadsheet: the fixture printed again" 5
 # Each part's switch: that part is yours again, the theme's when back on.
 part() { # part <part> <field> <theme's value>
     cfg set "desktopTheme.parts.$1" false
