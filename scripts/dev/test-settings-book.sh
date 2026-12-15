@@ -194,9 +194,13 @@ swipe "$kx" "$ky" $(( kx - 140 )) "$ky" 14 0.03; sleep 0.5
 sj ".current == $at4" >/dev/null || fail "a slider drag back turned the page: $(e .current)"
 find_spread '.field != null' || fail "no spread shows a text field in view"
 at5=$(e .current); read -r gx gy < <(at field.at)
-click "$gx" "$gy"; sleep 0.3; key z; sleep 0.5; key q; sleep 0.4
-sj ".current == $at5 and .field.focused and (.field.text | test(\"zq\"))" >/dev/null || fail "a click into a text field lost its keys: $(e .field)"
-key -k BackSpace -k BackSpace; sleep 0.3
+click "$gx" "$gy"; sleep 0.3
+# One wtype for both keys, half a second apart (each wtype is a new virtual keyboard: sway sends the
+# window a keyboard leave when it quits, and Qt doesn't give focus back to the field on the next enter).
+wtype -s 120 z -s 500 q -s 300 & wt=$!   # (the first -s lets the new keyboard's enter land first)
+sleep 0.8; mid_state=$(st); wait $wt
+jq -e ".field.focused" <<<"$mid_state" >/dev/null || fail "the field lost its focus between keys: $(jq -c .field <<<"$mid_state")"
+sj ".current == $at5 and (.field.text | test(\"zq\"))" >/dev/null || fail "a click into a text field lost its keys: $(e .field)"
 echo "ok: a slider keeps its drag; a text field keeps the keys"
 n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s after the swipes"
 echo "ok: swipes turn past a third and on a flick, spring back short, scroll when vertical; corner, tab, ribbon and entry taps; $n frames after"
