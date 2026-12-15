@@ -1,0 +1,8 @@
+data: {"id":"c1","choices":[{"index":0,"delta":{"content":"Hello "}}]}
+
+data: {"id":"c1","choices":[{"index":0,"delta":{"content":"wor
+
+data: {"id":"c1","choices":[{"index":0,"delta":{"content":"never seen"}}]}
+
+data: [DONE]
+

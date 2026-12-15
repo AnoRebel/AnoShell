@@ -9,28 +9,6 @@ import (
 	"ano/anod/internal/secrets"
 )
 
-// Preset is a provider offered when adding one (base URL pre-filled).
-type Preset struct {
-	ID      string `json:"id"`
-	Type    string `json:"type"` // openai (compatible) | anthropic | gemini
-	Name    string `json:"name"`
-	BaseURL string `json:"baseUrl"`
-	NoKey   bool   `json:"noKey,omitempty"` // local servers
-}
-
-var Presets = []Preset{
-	{"openai", "openai", "OpenAI", "https://api.openai.com/v1", false},
-	{"anthropic", "anthropic", "Anthropic", "https://api.anthropic.com", false},
-	{"gemini", "gemini", "Gemini", "https://generativelanguage.googleapis.com", false},
-	{"openrouter", "openai", "OpenRouter", "https://openrouter.ai/api/v1", false},
-	{"groq", "openai", "Groq", "https://api.groq.com/openai/v1", false},
-	{"mistral", "openai", "Mistral", "https://api.mistral.ai/v1", false},
-	{"deepseek", "openai", "DeepSeek", "https://api.deepseek.com/v1", false},
-	{"xai", "openai", "xAI", "https://api.x.ai/v1", false},
-	{"ollama", "openai", "Ollama", "http://localhost:11434/v1", true},
-	{"lmstudio", "openai", "LM Studio", "http://localhost:1234/v1", true},
-}
-
 // oldKeyIDs maps the old client's key_id (services/Ai.qml) to a preset id.
 var oldKeyIDs = map[string]string{
 	"openai": "openai", "anthropic": "anthropic", "google_gemini": "gemini",
