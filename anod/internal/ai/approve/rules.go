@@ -175,7 +175,6 @@ var (
 		"du":    {short: "shac", valued: set("-d"), read: true},
 		"df":    {short: "hT", read: true},
 		"diff":  {short: "urqN", read: true},
-		"jq":    {short: "rcSMesn", read: true},
 		"echo":  {short: "n", read: true},
 		"pwd":   {read: true, noPos: true},
 		"true":  {read: true},
@@ -204,7 +203,7 @@ var (
 	goBuild = spec{flags: set("-v", "-race", "-trimpath", "-tags="), valued: set("-tags")}
 	cargo   = spec{flags: set("--release", "--all-targets", "--workspace", "--all-features", "--no-default-features", "--lib", "--bins", "--tests", "--locked", "--offline", "--package=", "--features="),
 		valued: set("-p", "--package", "--features", "-j"), short: "qv", shapes: regexp.MustCompile(`^-j[0-9]+$`)}
-	makeSpec = spec{flags: set("--keep-going", "--silent", "--jobs="), short: "kns", shapes: regexp.MustCompile(`^-j[0-9]*$`), valued: set("--jobs")}
+	makeSpec = spec{flags: set("--keep-going", "--silent", "--jobs="), short: "kns", shapes: regexp.MustCompile(`^-j[0-9]*$`)}
 	jsSpec   = spec{flags: set("--silent"), short: "s"}
 	pytest   = spec{flags: set("--lf", "--ff", "--tb="), short: "qvxs", valued: set("-k", "-m", "-n"), shapes: regexp.MustCompile(`^-n([0-9]+|auto)$`)}
 	envValue = regexp.MustCompile(`^[A-Za-z0-9_.@-]+$`)
@@ -274,6 +273,8 @@ func (r Rules) Rememberable(cmd, folder string) bool {
 		}
 	case "npm", "pnpm", "yarn", "bun":
 		switch {
+		case prog == "bun" && (sub == "run" || sub == "run-script"):
+			return false // bun run falls back to any program on PATH
 		case sub == "test" || sub == "lint":
 			return r.fits(jsSpec, rest, folder, false)
 		case (sub == "run" || sub == "run-script") && len(rest) > 0 && !strings.HasPrefix(rest[0], "-"):
@@ -295,7 +296,12 @@ func (r Rules) fits(s spec, args []string, folder string, contents bool) bool {
 	for j := 0; j < len(args); j++ {
 		w := args[j]
 		if w == "--" && s.rest {
-			pos = append(pos, args[j+1:]...)
+			for _, a := range args[j+1:] {
+				pos = append(pos, a)
+				if _, v, ok := strings.Cut(a, "="); ok {
+					pos = append(pos, v) // --logfile=/x after "--" is still a path
+				}
+			}
 			break
 		}
 		if !strings.HasPrefix(w, "-") || w == "-" {
@@ -322,9 +328,23 @@ func (r Rules) fits(s spec, args []string, folder string, contents bool) bool {
 			return false // any other option (abbreviations, --x spellings included)
 		}
 	}
-	if s.grepR && len(pos) == 0 && slices.ContainsFunc(args, func(w string) bool {
+	if s.grepR && slices.ContainsFunc(args, func(w string) bool {
 		return !strings.HasPrefix(w, "--") && strings.HasPrefix(w, "-") && strings.ContainsAny(w, "rR")
 	}) {
+		// recursive grep must name its folder: the pattern (or -e) is not one
+		plain, withE := 0, false
+		for j := 0; j < len(args); j++ {
+			switch w := args[j]; {
+			case slices.Contains(s.valued, w):
+				withE = withE || w == "-e"
+				j++
+			case !strings.HasPrefix(w, "-"):
+				plain++
+			}
+		}
+		if (withE && plain < 1) || (!withE && plain < 2) {
+			return false
+		}
 		pos = append(pos, ".")
 	}
 	for _, p := range pos {

@@ -157,8 +157,8 @@ func TestRules(t *testing.T) {
 	for _, cmd := range []string{"npm test", "npm run build", "go test ./...", "go build ./...", "make -j4", "make check", "CI=1 make check",
 		"cargo build --release", "cargo test", "git status", "git log --oneline -5", "git diff HEAD~1", "find . -name x.go", "ls -la", "rg TODO",
 		"pytest -q", "make test", "grep -r shell .", "cargo run", "RUST_LOG=debug cargo test", "python -m pytest -x", "go test -race -run TestX ./pkg/...",
-		"cargo test -- --nocapture", "git log --format=%h --since=2.weeks", "git tag", "git tag -l", "go mod tidy", "bun run dev", "yarn lint", "echo hi",
-		"jq . w.txt", "cat w.txt", "ls -la " + home + "/proj", "head -5 " + home + "/notes.txt", "go test -count=1 -v ./...", "make -j 4 all", "git status -sb",
+		"cargo test -- --nocapture", "git log --format=%h --since=2.weeks", "git tag", "git tag -l", "go mod tidy", "yarn lint", "echo hi",
+		"cat w.txt", "ls -la " + home + "/proj", "head -5 " + home + "/notes.txt", "go test -count=1 -v ./...", "make -j 4 all", "git status -sb",
 		"pytest -n auto tests", "cargo build -p x --features y", "rg -i -g x.go TODO src"} {
 		if !r.Rememberable(cmd, work) {
 			t.Errorf("%q isn't rememberable", cmd)
@@ -205,7 +205,10 @@ func TestRules(t *testing.T) {
 		"git branch --edit-desc", "git branch x", "LANG=../../tmp/x ls", "LANG=x/y ls", "cat /etc/passwd", "cat " + home + "/.ssh/id_ed25519",
 		"ls " + home + "/.ssh", "ls " + home, "cat ../outside/secret", "grep -r x " + home, "go test ../...", "make ../x", "npm test --prefix x",
 		"npm test -- x", "go mod tidy -go=1.21", "git log -p", "git diff --output=x", "git log --exec x", "cargo clippy -- -C linker=x",
-		"cargo build -Z x", "rg --hidden x", "rg --pre=x y", "find . -fls x", "find / -name x", "head -c 5 /etc/shadow"} {
+		"cargo build -Z x", "rg --hidden x", "rg --pre=x y", "find . -fls x", "find / -name x", "head -c 5 /etc/shadow",
+		// round 6 (controller): value smuggling, bun run, recursive grep without a path, "=" after --, jq env
+		"make --jobs -f/tmp/mk", "make --jobs -C/x", "bun run uname", "bun run npx x", "bun run dev", "grep -r hunter2", "grep -rl BEGIN",
+		"grep -R -e KEY", "cargo test -- --logfile=/home/u/.bashrc", "cargo run -- --out=/etc/x", "jq -n env", "jq . w.txt"} {
 		if r.Rememberable(cmd, work) {
 			t.Errorf("%q is rememberable", cmd)
 		}
