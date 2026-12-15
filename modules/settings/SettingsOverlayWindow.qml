@@ -16,8 +16,11 @@ import "."
  */
 PanelWindow {
     id: settingsPanel
-    // Mapped until the card's exit animation ends (closing used to unmap at once).
-    visible: GlobalStates.settingsOpen || settingsCard.opacity > 0.01
+    // settings.style = book (or `settings book` once): the Style Book instead of the card.
+    readonly property bool bookMode: GlobalStates.settingsBook
+    // Mapped until the card's exit animation ends (closing used to unmap at once),
+    // or the book has shut.
+    visible: GlobalStates.settingsOpen || (bookMode ? (bookLoader.item?.showing ?? false) : settingsCard.opacity > 0.01)
 
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "quickshell:settings"
@@ -25,7 +28,13 @@ PanelWindow {
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     // Non-modal: no scrim, input only on the card (clicks elsewhere reach
     // your windows), keyboard focus when you interact with it.
-    mask: Region { x: settingsCard.x; y: settingsCard.y; width: settingsCard.width; height: settingsCard.height }  // geometry: an item region keeps the scale-in size
+    mask: Region {  // geometry: an item region keeps the scale-in size
+        x: settingsPanel._book ? settingsPanel._book.area.x : settingsCard.x
+        y: settingsPanel._book ? settingsPanel._book.area.y : settingsCard.y
+        width: settingsPanel._book ? settingsPanel._book.area.width : settingsCard.width
+        height: settingsPanel._book ? settingsPanel._book.area.height : settingsCard.height
+    }
+    readonly property Item _book: settingsPanel.bookMode ? bookLoader.item : null
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
 
@@ -36,6 +45,7 @@ PanelWindow {
         id: settingsCard
         surface: "settings"
         anchors.centerIn: parent
+        visible: !settingsPanel.bookMode
         width: Math.min(900, parent.width * 0.85)
         height: Math.min(700, parent.height * 0.85)
         radius: Appearance?.rounding.windowRounding ?? 20
@@ -212,14 +222,17 @@ PanelWindow {
         // ── Ctrl+K command palette ──────────────────────────────
         // Anchored over the settings card so the scrim covers the
         // whole panel without bleeding outside it.
+        // Over the book in book mode: it turns to the setting itself.
         SettingsCommandPalette {
+            parent: settingsPanel._book ? settingsPanel._book.paletteHost : settingsCard
             anchors.fill: parent
             currentPage: GlobalStates.settingsPage
             pageCount: SettingsRegistry.pages.length
-            flickable: pageFlickable
-            activePageItem: pageLoader.item
-            focusReturn: keyHandler
+            flickable: settingsPanel._book ? null : pageFlickable
+            activePageItem: settingsPanel._book ? null : pageLoader.item
+            focusReturn: settingsPanel._book ?? keyHandler
             onPageRequested: idx => GlobalStates.settingsPage = idx
+            onEntryChosen: (key, idx) => settingsPanel._book?.reveal(key, idx)
         }
     }
 
@@ -249,8 +262,22 @@ PanelWindow {
         onPageRequested: idx => GlobalStates.settingsPage = idx
         onCloseRequested: GlobalStates.settingsOpen = false
         onUndone: key => undoToast.show(key ? `Undone: ${key}` : "Nothing to undo")
+
+        // The Style Book, inside the key handler so the keys it leaves (Ctrl+K,
+        // Ctrl+Z, typing to search) reach Settings' own handling.
+        Loader {
+            id: bookLoader
+            anchors.fill: parent
+            active: settingsPanel.bookMode
+            source: Qt.resolvedUrl("book/Book.qml")
+        }
     }
     SettingsToast { id: undoToast }
+    // `settings bookState` (the rig test): which style, the book's place and what's on its page.
+    function bookState(): var {
+        return Object.assign({ loaded: true, mode: settingsPanel.bookMode ? "book" : "pages", open: GlobalStates.settingsOpen,
+            shown: settingsPanel.visible, alive: 0 }, settingsPanel._book?.state() ?? {})
+    }
     // Changes made while Settings is open can be undone (Ctrl+Z).
     // (_held makes it count once, however the change signals arrive.)
     readonly property bool _undoOpen: GlobalStates.settingsOpen

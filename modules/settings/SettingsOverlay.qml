@@ -9,6 +9,7 @@ import qs.modules.common.widgets
 import qs.services
 import qs.modules.settings
 import "."
+import "book/chapters.js" as BookChapters
 /**
  * Settings overlay — floating panel over the shell (window + pages live in
  * SettingsOverlayWindow.qml). This always-loaded part only owns the IPC
@@ -87,6 +88,23 @@ Scope {
         function reveal(key: string): void {
             GlobalStates.settingsOpen = true
             GlobalStates.settingsReveal = key
+        }
+        // The Style Book, this once (settings.style = book makes it the way Settings opens).
+        function book(): void {
+            GlobalStates.settingsBookOnce = true
+            GlobalStates.settingsOpen = true
+        }
+        // The book on a chapter: its id ("bar"), its number ("2") or a spread's id ("contents").
+        function bookChapter(chapter: string): string {
+            if (BookChapters.resolve(chapter) < 0) return `no chapter "${chapter}"`
+            if (!GlobalStates.settingsBook) GlobalStates.settingsBookOnce = true
+            GlobalStates.settingsBookAt = chapter
+            GlobalStates.settingsOpen = true
+            return "ok"
+        }
+        function bookState(): string {
+            const w = windowLoader.active ? windowLoader.item?.item : null
+            return JSON.stringify(w ? w.bookState() : { loaded: false, open: GlobalStates.settingsOpen })
         }
         function status(): string {
             return JSON.stringify({ open: GlobalStates.settingsOpen, page: SettingsRegistry.pages[GlobalStates.settingsPage]?.name ?? "" })

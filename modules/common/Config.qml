@@ -1139,6 +1139,8 @@ Singleton {
                 // While the Settings overlay is open, blur (shell engine) or dim
                 // (awww) the wallpaper a little; windows, bar and pieces stay sharp.
                 property bool softenWallpaper: true
+                // How Settings opens: "pages" (the rail of pages) or "book" (the Style Book).
+                property string style: "pages"
             }
 
             // First-run welcome: shown once on a fresh config (Settings → Home runs it again).

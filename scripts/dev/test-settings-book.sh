@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# Rig test for the Style Book (modules/settings/book, settings.style = book): a headless sway with
+# its own shell, XDG dirs, D-Bus session and HOME; a real pointer on the rig's seat
+# (scripts/dev/fixtures/rig-pointer.c, never ydotool); keys with wtype under the rig's
+# WAYLAND_DISPLAY only (docs/testing.md).
+# Checks: pages by default and no book until it's asked for; style = book opens the book; keys turn
+# pages (→ ←, Home the contents, 1–9/0 chapters), Esc closes; at most two spreads alive, even on a
+# jump; a switch on a right page writes the same key as its Settings page; 0 frames open and still;
+# reduced motion turns at once; the binding follows HUD / Mainframe / Neon Noir; Ctrl+K "bar height"
+# turns to the bar chapter; `settings book` / `settings bookChapter`; back to pages.
+# Run: bash scripts/dev/test-settings-book.sh   (RIG=<dir> keeps the rig's files; SHOTS=1 pictures)
+set -euo pipefail
+[[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
+RIG_BUS_PID=""
+if [[ "$(ps -o comm= -p "$PPID")" == dbus-run-sessio* ]]; then
+    for p in $(pgrep -x -P "$PPID" dbus-daemon || true); do
+        [[ "$(ps -o args= -p "$p")" == *rig-session-bus.conf* ]] && RIG_BUS_PID=$p
+    done
+fi
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+RIG="${RIG:-$(mktemp -d)}"
+RIG="$(cd "$RIG" && pwd)"
+mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell,state,data,cache,run,home}
+chmod 700 "$RIG/run"
+ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
+CFG="$RIG/cfg/anoshell/config.json"
+printf 'output HEADLESS-1 resolution 1280x800 position 0,0\ndefault_border none\n' > "$RIG/sway.conf"
+
+export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
+export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
+export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory QSG_RENDER_TIMING=1
+unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
+
+SWAY="" QS="" PTR=""
+cleanup() { for p in $QS $PTR $SWAY; do kill "$p" 2>/dev/null || true; done
+    [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true
+}
+trap cleanup EXIT
+fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; grep -v "frame rendered\|polishAndSync\|time in renderer\|syncAndRender\|^[0-9.]* *$" "$RIG/qs.log" 2>/dev/null | tail -n 30; exit 1; }
+
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman setsid sway -c "$RIG/sway.conf" -d >"$RIG/sway.log" 2>&1 &
+SWAY=$!
+for _ in $(seq 100); do [[ -S "$RIG/run/wayland-1" ]] && break; sleep 0.1; done
+[[ -S "$RIG/run/wayland-1" ]] || fail "sway didn't start"
+ln -sf "$RIG/run/wayland-1" "$RIG/run/wayland-rig"
+for _ in $(seq 50); do RIG_SWAYSOCK=$(ls "$RIG"/run/sway-ipc.*.sock 2>/dev/null | head -1); [[ -n "$RIG_SWAYSOCK" ]] && break; sleep 0.1; done
+[[ -n "$RIG_SWAYSOCK" ]] || fail "no rig sway IPC socket"
+cc -o "$RIG/rig-pointer" "$ROOT/scripts/dev/fixtures/rig-pointer.c" $(pkg-config --cflags --libs wayland-client) \
+    || fail "couldn't build the rig pointer (needs cc and wayland's client headers)"
+rm -f "$RIG/pointer.fifo"; mkfifo "$RIG/pointer.fifo"
+"$RIG/rig-pointer" < "$RIG/pointer.fifo" > "$RIG/pointer.log" 2>&1 &
+PTR=$!
+exec 7>"$RIG/pointer.fifo"
+for _ in $(seq 50); do grep -q ready "$RIG/pointer.log" && break; sleep 0.1; done
+grep -q ready "$RIG/pointer.log" || fail "the rig pointer didn't start: $(cat "$RIG/pointer.log")"
+
+stamp() { local l; while IFS= read -r l; do printf '%s %s\n' "$EPOCHREALTIME" "$l"; done; }
+q() { qs ipc --pid "$QS" call "$@"; }
+cfg() { q config "$@"; }
+st() { q settings bookState 2>/dev/null || echo '{}'; }
+sj() { jq -e "$1" <<<"$(st)"; }
+e() { jq -c "$1" <<<"$(st)"; }
+until_ok() { local what=$1; shift; for _ in $(seq 160); do "$@" >/dev/null 2>&1 && return 0; sleep 0.05; done
+    fail "$what (state: $(e 'del(.rows)' | head -c 1500))"; }
+frames_since() { awk -v t="$1" '$1 > t && /frame rendered/ { n++ } END { print n + 0 }' "$RIG/qs.log"; }
+idle_frames() { local t0 n=-1; sleep 1.5; for _ in 1 2; do t0=$EPOCHREALTIME; sleep 3; n=$(frames_since "$t0"); (( n <= 2 )) && break; done; echo "$n"; }
+shot() { [[ -z "${SHOTS:-}" ]] || { sleep 0.8; grim "$RIG/$1.png"; }; }
+pm() { local n; n=$(grep -c '^ok' "$RIG/pointer.log" || true)
+    case $1 in move) echo "move $2 $3 1280 800" >&7 ;; *) echo "$1" >&7 ;; esac
+    for _ in $(seq 100); do (( $(grep -c '^ok' "$RIG/pointer.log" || true) > n )) && return 0; sleep 0.01; done
+    fail "the rig pointer didn't take '$*'"; }
+click() { pm move "$1" "$2"; sleep 0.15; pm move $(( $1 + 1 )) "$2"; sleep 0.1; pm down; sleep 0.05; pm up; sleep 0.25; }
+key() { wtype -s 120 "$@"; sleep 0.1; }
+at() { jq -r ".$1 | \"\\(.[0] | floor) \\(.[1] | floor)\"" <<<"$(st)"; }
+# Turn and wait for the turn to settle; the two-spread limit is watched all the while.
+settle() { local what=$1; shift; local s
+    for _ in $(seq 160); do s=$(st)
+        (( $(jq '.alive // 0' <<<"$s") <= 2 )) || fail "$(jq .alive <<<"$s") spreads alive ($what)"
+        jq -e "$1" <<<"$s" >/dev/null 2>&1 && return 0; sleep 0.04; done
+    fail "$what (state: $(e 'del(.rows)'))"; }
+start_shell() { # start_shell <config json>
+    printf '%s\n' "$1" > "$CFG"
+    : > "$RIG/qs.log"
+    SWAYSOCK="$RIG_SWAYSOCK" XDG_CURRENT_DESKTOP=sway setsid qs -c ano > >(stamp >> "$RIG/qs.log") 2>&1 &
+    QS=$!
+    for _ in $(seq 200); do q config get settings.style >/dev/null 2>&1 && break; sleep 0.1; done
+    q config get settings.style >/dev/null 2>&1 || fail "the shell didn't answer IPC"
+    grep -qx "XDG_CONFIG_HOME=$RIG/cfg" <(tr '\0' '\n' < "/proc/$QS/environ") || fail "the rig shell doesn't have the rig's XDG_CONFIG_HOME"
+}
+warnings() { grep -E "modules/settings/book|SettingsOverlay|CommandPalette" "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined' || true; }
+
+BASE='"onboarding":{"seen":true},"background":{"hooks":[]},"animations":{"reducedMotion":false}'
+start_shell "{$BASE}"
+
+# ── 1. Pages by default; no book until asked ──
+[[ "$(cfg get settings.style)" == '"pages"' ]] || fail "settings.style isn't pages by default: $(cfg get settings.style)"
+cfg set settings.style '"book"' >/dev/null
+sleep 0.5
+sj '.loaded == false' >/dev/null || fail "Settings' window exists before it was opened: $(st)"
+echo "ok: pages by default; nothing loaded while closed"
+
+# ── 2. style = book opens the book, on its contents ──
+q settings open >/dev/null
+settle "the book opens" '.mode == "book" and .open and (.shut | not) and (.turning | not) and .spreadId == "contents"'
+shot book-contents
+read -r fx fy < <(at focus)
+click "$fx" "$fy"
+echo "ok: style = book opens the book ($(e '{current, spreadId, alive}'))"
+
+# ── 3. Keys turn the pages; at most two spreads alive ──
+key -k Right;  settle "→ turns a page" '.current == 1 and (.turning | not)'
+key -k Left;   settle "← turns back" '.current == 0 and (.turning | not)'
+key -k Next;   settle "PgDn turns a page" '.current == 1 and (.turning | not)'
+key 3;         settle "3: the disc chapter" '.chapter == 3 and .spreadId == "disc" and (.turning | not)'
+key -k Home;   settle "Home: the contents" '.current == 0 and (.turning | not)'
+key 0;         settle "0: chapter 10" '.chapter == 10 and (.turning | not)'
+key 1;         settle "1: back to chapter 1 (a jump)" '.chapter == 1 and (.turning | not)'
+sj '.alive <= 2' >/dev/null || fail "more than two spreads alive at rest: $(e .alive)"
+echo "ok: → ← PgDn 1–9/0 Home turn the pages, never more than two spreads"
+
+# ── 4. 0 frames open and still ──
+n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s with the book open and still"
+echo "ok: open and still, $n frames in 3 s"
+
+# ── 5. A switch on a right page writes the same key ──
+[[ "$(q settings bookChapter bar)" == ok ]] || fail "settings bookChapter bar refused"
+settle "the bar chapter" '.spreadId == "bar" and (.turning | not) and (.rows["bar.showBackground"] != null)'
+shot book-bar
+before=$(cfg get bar.showBackground)
+read -r sx sy < <(at 'rows["bar.showBackground"]')
+click "$sx" "$sy"
+for _ in $(seq 40); do [[ "$(cfg get bar.showBackground)" != "$before" ]] && break; sleep 0.05; done
+[[ "$(cfg get bar.showBackground)" != "$before" ]] || fail "the book's Show background switch didn't write bar.showBackground ($before)"
+click "$sx" "$sy"
+echo "ok: the bar chapter's switch writes bar.showBackground"
+
+# ── 6. Ctrl+K "bar height" turns to the bar chapter ──
+q settings bookChapter disc >/dev/null; settle "to the disc" '.spreadId == "disc" and (.turning | not)'
+q settings palette "bar height" >/dev/null
+sleep 0.6
+key -k Return
+settle "Ctrl+K bar height turns to the bar" '.spreadId == "bar" and (.turning | not) and .open'
+sj '.shownCard == "Layout & Sizing"' >/dev/null || fail "the bar page isn't on its Layout & Sizing card: $(e .shownCard)"
+echo "ok: Ctrl+K 'bar height' turns to the bar chapter, on its card"
+
+# ── 7. The binding follows the desktop theme ──
+for t in hud mainframe neon-noir ""; do
+    cfg set desktopTheme.id "\"$t\"" >/dev/null
+    until_ok "the book bound for '$t'" sj ".binding == \"$t\""
+    [[ "$t" == hud ]] && shot book-hud
+done
+echo "ok: the binding follows HUD, Mainframe, Neon Noir and none"
+
+# ── 8. Reduced motion turns at once ──
+cfg set animations.reducedMotion true >/dev/null
+sleep 0.3
+q settings bookChapter notices >/dev/null
+sleep 0.15
+sj '.spreadId == "notices" and (.turning | not)' >/dev/null || fail "reduced motion still animates the turn: $(e 'del(.rows)')"
+cfg set animations.reducedMotion false >/dev/null
+echo "ok: reduced motion turns at once"
+
+# ── 9. Esc closes ──
+click "$fx" "$fy"
+key -k Escape
+settle "Esc closes the book" '(.open | not) and .shut and (.shown | not)'
+echo "ok: Esc closes"
+
+# ── 10. `settings book` with style = pages; back to pages ──
+cfg set settings.style '"pages"' >/dev/null
+q settings open >/dev/null
+settle "pages again" '.mode == "pages" and .open and .alive == 0'
+q settings close >/dev/null
+settle "closed" '.open | not'
+q settings book >/dev/null
+settle "settings book opens the book once" '.mode == "book" and .open and (.shut | not) and (.turning | not)'
+q settings close >/dev/null
+settle "the book closes" '(.open | not) and .shut'
+q settings open >/dev/null
+settle "pages after the one-off book" '.mode == "pages" and .open'
+q settings close >/dev/null
+echo "ok: settings book opens the book once; pages otherwise"
+
+w=$(warnings); [[ -z "$w" ]] || { echo "$w"; fail "QML warnings above"; }
+echo "PASS: settings book"

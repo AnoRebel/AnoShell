@@ -1,0 +1,12 @@
+module qs.modules.settings.book
+singleton BookStyle 1.0 BookStyle.qml
+Book 1.0 Book.qml
+Contents 1.0 Contents.qml
+Cover 1.0 Cover.qml
+Leaf 1.0 Leaf.qml
+PageTurn 1.0 PageTurn.qml
+Paper 1.0 Paper.qml
+Plate 1.0 Plate.qml
+Riffle 1.0 Riffle.qml
+Rule 1.0 Rule.qml
+Spread 1.0 Spread.qml

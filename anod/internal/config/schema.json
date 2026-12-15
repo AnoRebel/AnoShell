@@ -522,6 +522,7 @@
   "session.powerMenu": "string",
   "settings.showAdvanced": "bool",
   "settings.softenWallpaper": "bool",
+  "settings.style": "string",
   "sharePicker.enable": "bool",
   "shell.hugePages": "bool",
   "shell.preferred": "string",

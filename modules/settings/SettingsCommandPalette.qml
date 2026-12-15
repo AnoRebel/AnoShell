@@ -37,6 +37,9 @@ Loader {
     property var activePageItem: null
 
     signal pageRequested(int index)
+    // A setting was picked (or revealed): its key and page, for a host that turns
+    // to it itself (the Style Book) rather than through flickable/activePageItem.
+    signal entryChosen(string key, int pageIndex)
     signal closed()
 
     // Where the keyboard goes back to when it closes (the host's
@@ -263,6 +266,7 @@ Loader {
         const entry = SettingsRegistry.results[idx];
         if (entry.advanced) GlobalStates.settingsRevealAdvanced = true;
         root.pageRequested(entry.pageIndex);
+        root.entryChosen(entry.key, entry.pageIndex);
         // Scroll-to-card after the page Loader swaps in the new page.
         // We use a one-shot Timer because activePageItem is bound through
         // the host shell, and the new page may not exist yet on this tick.
@@ -301,6 +305,7 @@ Loader {
         const page = SettingsRegistry._resolvePage(key);
         if (!page) return;
         root.pageRequested(page.index);
+        root.entryChosen(key, page.index);
         scrollPendingTimer.targetKey = key;
         scrollPendingTimer.tries = 0;
         scrollPendingTimer.lastY = -1;

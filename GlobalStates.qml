@@ -71,6 +71,12 @@ Singleton {
     property bool settingsRevealAdvanced: false
     // What advanced Settings cards follow: your choice, or a palette jump.
     readonly property bool settingsShowAdvanced: (Config.options.settings?.showAdvanced ?? false) || settingsRevealAdvanced
+    // Settings opens as the Style Book: settings.style = book, or this once (`settings book`; cleared
+    // when the book has shut).
+    property bool settingsBookOnce: false
+    // A chapter (or spread) for the book to open or turn to (`settings bookChapter`), taken by the book.
+    property string settingsBookAt: ""
+    readonly property bool settingsBook: (Config.options.settings?.style ?? "pages") === "book" || settingsBookOnce
     // Hidden with the palette up: reopening it would find the palette open but
     // the keyboard on the page keys (its field only takes focus when created).
     onSettingsOpenChanged: if (!settingsOpen) { settingsRevealAdvanced = false; settingsCommandPaletteOpen = false }
