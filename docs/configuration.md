@@ -194,6 +194,8 @@ limits.
 
 ### Workspace disc
 
+![The workspace disc open in a corner, listing a chamber's window](images/workspace-disc.webp)
+
 `workspaceDisc` (Settings → Modules → Workspace Disc, off by default) puts a
 cylinder of workspaces in a screen corner: a sliver at rest, it opens on hover,
 a click on a chamber switches, and an occupied chamber lists its windows
@@ -292,6 +294,8 @@ You can also rearrange the bar where it is, on any form and edge:
 - Dropping off the bar puts everything back; nothing is saved. Popouts close
   while you drag.
 - A group that loses its last module goes away.
+
+[Watch a module and a group dragged along the bar (WebM)](images/bar-drag.webm)
 
 The window title and the media title have a longest length. Right-click a
 group and pick **Resize modules**: a handle appears on their edge; drag it

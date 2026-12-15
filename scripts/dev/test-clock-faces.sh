@@ -109,7 +109,7 @@ python3 -I "$ROOT/scripts/dev/fixtures/fake-quote.py" "$RIG/fake-quote.port" "$R
 FAKE=$!
 for _ in $(seq 50); do [[ -s "$RIG/fake-quote.port" ]] && break; sleep 0.1; done
 PORT=$(cat "$RIG/fake-quote.port")
-seed "Why do programmers prefer dark mode? Because light attracts bugs. (cached, a minute old)" 60
+seed "Why do programmers prefer dark mode? Because light attracts bugs." 60
 mkdir -p "$RIG/run/ano"
 ANOSHELL_QUOTE_URL="http://127.0.0.1:$PORT/" setsid "$RIG/anod" >"$RIG/anod.log" 2>&1 &
 ANOD=$!
@@ -123,6 +123,7 @@ mark=$EPOCHREALTIME
 qplace; sleep 4
 [[ "$(hits)" == 0 ]] || fail "quote: a fresh cache still asked the site ($(cat "$RIG/fake-quote.log"))"
 w=$(warned "$mark"); [[ -z "$w" ]] || fail "quote: QML warnings: $w"
+n=$(idle_frames 3); [[ "$n" == 0 ]] || fail "quote: $n frames in 3 s while idle"
 shot quote-cached
 echo "ok: quote: a one-minute-old cache is shown with no request ($RIG/previews/quote-cached.png)"
 qclear; seed "Stale joke, an hour old" 3600

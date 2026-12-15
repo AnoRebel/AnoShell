@@ -14,7 +14,7 @@ backend is picked from the session at start.
   by the installer, so a coding agent can find settings, fix problems and add
   pieces or themes the safe way ([coding agents](docs/installation.md#coding-agents)).
 - **Panels and the pill:** bars in several forms with attachable groups, the
-  AnoSpot pill (faces, transients, any edge), sidebars, dock, launcher,
+  AnoSpot pill (faces, transients, any edge), sidebars (either edge, movable panels: [sidebars](docs/sidebars.md)), dock, launcher,
   overview, and four panel families; with the connected frame they fuse into
   one curved surface ([overview](docs/overview.md), [the pill](docs/anospot.md)).
 - **Looks and colours:** Liquid, Ink, Neo-tech and Clay looks, static themes or

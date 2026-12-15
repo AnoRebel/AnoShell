@@ -32,7 +32,8 @@ export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GS
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
 SWAY="" QS="" PTR="" WIN=""
-cleanup() { for p in $QS $WIN $PTR $SWAY; do kill "$p" 2>/dev/null || true; done
+REC=""
+cleanup() { for p in $REC $QS $WIN $PTR $SWAY; do kill "$p" 2>/dev/null || true; done
     [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -77,6 +78,9 @@ until_ok() { local what=$1; shift; for _ in $(seq 160); do "$@" >/dev/null 2>&1 
 saves() { grep -c '\[bar\] groups saved' "$RIG/qs.log" || true; }
 wsaves() { grep -c '\[bar\] width saved' "$RIG/qs.log" || true; }
 groups() { jq -c '.bars[0].groups | map({(.id): [.zone, .modules]}) | add' "$CFG"; }
+# CLIP=1: clip_start <name> / clip_stop record the rig screen to $RIG/<name>.mp4 (wf-recorder, SIGINT to finish it).
+clip_start() { [[ -z "${CLIP:-}" ]] || { WAYLAND_DISPLAY=wayland-rig setsid wf-recorder -D -f "$RIG/$1.mp4" >"$RIG/rec.log" 2>&1 & REC=$!; sleep 1; }; }
+clip_stop() { [[ -z "${CLIP:-}" || -z "$REC" ]] || { kill -INT "$REC"; for _ in $(seq 50); do kill -0 "$REC" 2>/dev/null || break; sleep 0.1; done; REC=""; }; }
 shot() { [[ -z "${SHOTS:-}" ]] || { sleep 0.6; grim "$RIG/$1.png"; }; }
 pm() { local n; n=$(grep -c '^ok' "$RIG/pointer.log" || true)
     case $1 in move) echo "move $2 $3 1280 800" >&7 ;; *) echo "$1" >&7 ;; esac
@@ -143,6 +147,7 @@ until_ok "a click on the sidebar button opens the left sidebar" bash -c "qs ipc 
 q sidebarLeft close >/dev/null; sleep 0.5
 [[ "$(saves)" == 0 ]] || fail "a click wrote the groups"
 echo "ok: a plain click still reaches the module, nothing written"
+clip_start bar-drag
 # A module into another group at the caret: the clock between the sidebar button and the title.
 read -r fx fy < <(pt "$(mod clock)")
 read -r tx ty < <(pt "$(mod activeWindow)" 0.05)
@@ -161,6 +166,7 @@ gx=$(( (ax + bx) / 2 ))
 until_ok "space between modules" test $(( bx - ax )) -ge 2
 expect_drop "the start group to the end" '(.[-1].id == "s") and (.[-1].zone == "end") and (.[-1].modules == ["sidebarButton","clock","activeWindow"])' "$gx" "$ay" 1270 "$ay"
 echo "ok: a group dragged by the space between its modules moves whole: $(groups)"
+clip_stop
 shot full-after
 # Off the bar: nothing.
 read -r fx fy < <(pt "$(mod bluetooth)")
@@ -203,6 +209,10 @@ w0=$(lay | jq '.groups[].modules[] | select(.id == "activeWindow") | .rect[2]')
 read -r hx hy < <(pt '.groups[].modules[] | select(.id == "activeWindow") | .handle')
 click "$hx" "$hy"; sleep 0.5
 [[ "$(wsaves)" == 0 ]] || fail "a click on the handle wrote a width"
+# On and idle (handles shown): no frames.
+sleep 1.5; t0=$EPOCHREALTIME; sleep 3; n=$(awk -v t="$t0" '$1 > t && /frame rendered/ { n++ } END { print n + 0 }' "$RIG/qs.log")
+(( n <= 2 )) || fail "$n frames in 3 s in edit mode, idle"
+echo "ok: edit mode on and idle, $n frames in 3 s"
 # Narrower by 100 px, live while held, written once on release.
 pm move "$hx" "$hy"; sleep 0.15; pm down
 for i in $(seq 1 10); do pm move $((hx - i * 10)) "$hy"; sleep 0.04; done

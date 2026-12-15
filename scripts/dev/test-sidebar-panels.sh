@@ -36,7 +36,8 @@ export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GS
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
 SWAY="" QS="" PTR=""
-cleanup() { for p in $QS $PTR $SWAY; do kill "$p" 2>/dev/null || true; done
+REC=""
+cleanup() { for p in $REC $QS $PTR $SWAY; do kill "$p" 2>/dev/null || true; done
     [[ -z "$RIG_BUS_PID" ]] || kill "$RIG_BUS_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -84,6 +85,9 @@ lj() { jq -e "$2" <<<"$(lay "$1")"; }          # lj <side> <jq test>
 saves() { grep -c '\[sidebar\] panels saved' "$RIG/qs.log" || true; }
 since() { awk -v t="$1" -v p="$2" '$1 > t && index($0, p) { n++ } END { print n + 0 }' "$RIG/qs.log"; }
 frames_since() { awk -v t="$1" '$1 > t && /frame rendered/ { n++ } END { print n + 0 }' "$RIG/qs.log"; }
+# CLIP=1: clip_start <name> / clip_stop record the rig screen to $RIG/<name>.mp4 (wf-recorder, SIGINT to finish it).
+clip_start() { [[ -z "${CLIP:-}" ]] || { WAYLAND_DISPLAY=wayland-rig setsid wf-recorder -D -f "$RIG/$1.mp4" >"$RIG/rec.log" 2>&1 & REC=$!; sleep 1; }; }
+clip_stop() { [[ -z "${CLIP:-}" || -z "$REC" ]] || { kill -INT "$REC"; for _ in $(seq 50); do kill -0 "$REC" 2>/dev/null || break; sleep 0.1; done; REC=""; }; }
 shot() { [[ -z "${SHOTS:-}" ]] || { sleep 0.6; grim "$RIG/$1.png"; }; }   # SHOTS=1: pictures in $RIG
 filecfg() { jq -c "$1" "$CFG"; }
 # pm <move X Y|down|up>: one pointer event through the rig pointer, waited for.
@@ -153,6 +157,8 @@ click $(ctr right '.pencil')
 until_ok "pencil turns edit mode on in both" bash -c "qs ipc --pid $QS call sidebarRight layout | jq -e .editing && qs ipc --pid $QS call sidebarLeft status | jq -e .open"
 until_ok "left in edit mode" lj left '.editing and .shelfRect != null'
 shot arrange-both
+# Edit mode open and still (informational: the controls sidebar's System info gauges animate while it is open, as before).
+sleep 1.5; t0=$EPOCHREALTIME; sleep 3; echo "info: edit mode open and still, $(frames_since "$t0") frames in 3 s (both sidebars open)"
 click $(ctr right '.pencil')
 until_ok "Done ends edit mode" lj right '.editing | not'
 q sidebarLeft close >/dev/null
@@ -245,9 +251,12 @@ echo "ok: Esc ends edit mode; idle after ($idle frames in 3 s, sidebars closed)"
 q sidebarLeft close >/dev/null; q sidebarRight close >/dev/null
 cfg set sidebar.leftSide '"right"' >/dev/null
 sleep 0.5
+# Informational: the controls sidebar open, then in edit mode, each still for 3 s (its System info gauges animate either way).
+q sidebarRight open >/dev/null; sleep 2; t0=$EPOCHREALTIME; sleep 3; fo=$(frames_since "$t0"); q sidebarRight close >/dev/null; sleep 1
 q sidebarRight arrange >/dev/null
 until_ok "same edge: only the controls sidebar opens" bash -c "qs ipc --pid $QS call sidebarRight layout | jq -e .editing && qs ipc --pid $QS call sidebarLeft status | jq -e '.open | not'"
 until_ok "right shown" lj right '.loaded | length > 0'
+sleep 1.5; t0=$EPOCHREALTIME; sleep 3; echo "info: the controls sidebar still for 3 s: $fo frames open, $(frames_since "$t0") frames in edit mode"
 moved=$(jl right '.loaded[0].id')
 read -r mx my < <(ctr right '.loaded[0].menu')
 click "$mx" "$my"
@@ -273,6 +282,7 @@ s0=$(serials)
 # slow_frames <t0> <t1>: frames that took over 50 ms between the two marks, and the slowest
 slow_frames() { awk -v a="$1" -v b="$2" '$1 > a && $1 < b && /frame rendered in/ { match($0, /frame rendered in [0-9]+/); v = substr($0, RSTART + 18, RLENGTH - 18) + 0; n++; if (v > 50) s++; if (v > m) m = v } END { printf "%d %d %d\n", s + 0, n + 0, m + 0 }' "$RIG/qs.log"; }
 # The width handle on the controls sidebar's inner (left) edge: 460 -> 580, live while held.
+clip_start panel-resize
 read -r wx wy < <(ctr right '.widthHandle')
 n0=$(grep -c 'sidebar.rightWidth\|\[sidebar\]' "$RIG/qs.log" || true)
 t0=$EPOCHREALTIME
@@ -295,6 +305,7 @@ until_ok "clamped to 320" bash -c "jq -e '.sidebar.rightWidth == 320' '$CFG'"
 until_ok "compact class" lj right '.width < 380 and .widthClass == "compact"'
 [[ "$(serials)" == "$s0" ]] || fail "narrowing re-created panels"
 echo "ok: narrowing clamps at 320 and switches to the compact layouts"
+clip_stop
 shot resize-compact
 read -r wx wy < <(ctr right '.widthHandle')
 drag "$wx" "$wy" $((wx - 140)) "$wy"

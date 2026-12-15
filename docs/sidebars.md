@@ -73,6 +73,8 @@ In edit mode:
   | To-do, Notepad | 120–800 |
   | System buttons, Quick sliders, Pomodoro | natural height only |
 
+  [Watch a sidebar widened and narrowed (WebM)](images/sidebar-resize.webm)
+
 - **Layout by width.** Panels adapt to the width: Quick toggles show 2, 3 or 4
   to a row, the media controls sit beside the track when wide, and System
   info's gauges go two to a row when narrow (under 380 px compact, over
