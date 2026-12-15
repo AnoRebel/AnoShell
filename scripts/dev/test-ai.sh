@@ -53,6 +53,13 @@ fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; grep -v "frame rendered\|pol
 # ── Builds and the fake provider ──
 (cd "$ROOT/anod" && go build -o "$RIG/anod" ./cmd/anod) || fail "anod didn't build"
 (cd "$ROOT/scripts/dev/fixtures/fake-ai" && go build -o "$RIG/fake-ai" .) || fail "fake-ai didn't build"
+# A fake `pi` first on PATH (anod finds pi there): the pi engine's test binary replaying its recorded
+# fixtures; the real pi is never run here.
+(cd "$ROOT/anod" && go test -c -o "$RIG/pi.test" ./internal/ai/pi) || fail "the fake pi didn't build"
+mkdir -p "$RIG/bin"; : > "$RIG/pi.log"
+printf '#!/bin/sh\nFAKE_PI=1 FAKE_PI_DATA=%q FAKE_PI_LOG=%q exec %q "$@"\n' "$ROOT/anod/internal/ai/pi/testdata" "$RIG/pi.log" "$RIG/pi.test" > "$RIG/bin/pi"
+chmod +x "$RIG/bin/pi"
+export PATH="$RIG/bin:$PATH"
 rm -f "$RIG/fake.port"; : > "$RIG/fake.log"
 "$RIG/fake-ai" "$RIG/fake.port" "$RIG/fake.log" &
 FAKE=$!
@@ -350,6 +357,23 @@ echo "ok: a rename from another anod client shows in the tab (meta event)"
 until_st "scratch answer" '.scratch.state == "" and (.scratch.content | test("heard 1 messages: scratch question"))'
 sj '(.tabs | map(.title) | index("Scratchpad")) == null' || fail "the scratchpad chat opened a tab"
 echo "ok: the Scratchpad's ?? gets its answer from anod in a chat of its own (no tab)"
+
+# ── 13b. A pi chat (fake pi): chat mode without tools, its models in the picker ──
+q sidebarLeft open >/dev/null
+q ai newChat pi "" >/dev/null
+until_st "a pi tab" '.meta.engine == "pi" and (.ui.header | test("^pi · chat"; "i"))'
+run "Say hi in three words."
+until_st "pi replied" '.meta.state == "idle" and (([.messages[] | select(.role == "assistant")] | last) | .content == "Hi there, friend!" and (.thinking | length) > 0)'
+q ai pickModels >/dev/null
+until_st "picker lists pi's models" '.ui.menu != null and (.ui.menu | index("opencode-go/deepseek-v4-pro")) != null and (.ui.menu | index("fake/fake-1")) == null'
+q ai setModel opencode-go/deepseek-v4-pro >/dev/null
+until_st "pi model set" '.meta.model == "opencode-go/deepseek-v4-pro"'
+run "again"
+until_st "pi replied again" '.meta.state == "idle" and ([.messages[] | select(.role == "assistant")] | length) == 2'
+argv=$(jq -rs '[.[] | select(.argv and (.argv | index("--mode")))] | last | .argv | join(" ")' "$RIG/pi.log")
+[[ "$argv" == "--mode rpc --no-tools "*"--model opencode-go/deepseek-v4-pro" ]] || fail "pi argv: $argv"
+shot pi-chat
+echo "ok: a pi chat runs pi --mode rpc --no-tools, its reply and thinking land, the picker lists pi's models and the next pi uses the pick"
 
 # ── 14. Closed sidebar: 0 frames idle; no warnings ──
 q sidebarLeft close >/dev/null

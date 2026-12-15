@@ -15,7 +15,7 @@ Rectangle {
     required property var view          // AiChat, for its menu
     readonly property var meta: Ai.currentChat?.meta ?? null
     readonly property string engineName: ({ http: "HTTP", pi: "pi", acp: "Agent" })[meta?.engine] ?? (meta?.engine ?? "")
-    readonly property string summary: meta ? [engineName, meta.mode, meta.model || "no model"].concat(meta.mode === "work" ? [meta.folder] : []).join(" · ") : ""
+    readonly property string summary: meta ? [engineName, meta.mode, meta.model || (meta.engine === "pi" ? "pi's default model" : "no model")].concat(meta.mode === "work" ? [meta.folder] : []).join(" · ") : ""
     implicitHeight: row.implicitHeight + 8
     radius: Appearance?.rounding.small ?? 8
     color: Appearance?.colors.colLayer2 ?? "#2B2930"
