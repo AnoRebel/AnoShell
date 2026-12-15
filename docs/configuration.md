@@ -189,6 +189,33 @@ so a long session doesn't keep every panel you ever opened in memory:
   (Qt's JavaScript heap leaving freed blocks behind) and suggests
   `anos restart`.
 
+See [sidebars](sidebars.md) for the side choice, edit mode and the resize
+limits.
+
+### Workspace disc
+
+`workspaceDisc` (Settings → Modules → Workspace Disc, off by default) puts a
+cylinder of workspaces in a screen corner: a sliver at rest, it opens on hover,
+a click on a chamber switches, and an occupied chamber lists its windows
+(thumbnails where the compositor lets the shell capture single windows).
+Keys: `enable`, `corner` (`topLeft`, `topRight`, `bottomLeft`, `bottomRight`;
+drag the disc to another corner), `skin` (`cog`, `waterwheel`, `gris`),
+`expressive` (one chamber per live workspace, at least `minWorkSpaceAmount`,
+1–10) or a fixed `workSpaceAmount` (3–10), `discRadius` (36–96 px; right-click
+the disc, or the Settings button, and drag its rim), `peekOffset` (6–48 px
+showing at rest), `visibility` (`always`, or `auto` to tuck away after
+`hideAfter` seconds, 1–120), `revealOnSwitch`, `revealOnHover`, `openOnSwitch`.
+A corner the Corner Revolver or a hot corner with an action uses is refused,
+and the disc says why. IPC: `workspaceDisc arrange`, `layout`. Ported from
+dhrruvsharma's shell (GPL-3.0).
+
+### Screenshot editor
+
+`screenshot.editor` (Settings → Modules → Screenshots → Editor) is `builtin`
+(the annotate-before-save editor, see [extras](extras.md#marking-up-a-shot)),
+`satty` or `swappy`; an editor that isn't installed falls back to the built-in
+one. Deleting from it uses `gio trash`, else `trash-put`.
+
 ## Bars
 
 ![The pill bar (the default) and the classic bar](images/bar-styles.webp)
