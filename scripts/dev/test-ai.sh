@@ -63,14 +63,18 @@ mkdir -p "$RIG/bin"; : > "$RIG/pi.log"
 printf '#!/bin/sh\nFAKE_PI=1 FAKE_PI_DATA=%q FAKE_PI_LOG=%q exec %q "$@"\n' "$ROOT/anod/internal/ai/pi/testdata" "$RIG/pi.log" "$RIG/pi.test" > "$RIG/bin/pi"
 chmod +x "$RIG/bin/pi"
 export PATH="$RIG/bin:$PATH"
+# A fake ACP agent (scripted JSON-RPC over stdio; runs nothing itself) as the only configured harness.
+(cd "$ROOT/anod" && go build -o "$RIG/fake-acp" ./internal/ai/acp/testdata/fakeagent) || fail "the fake ACP agent didn't build"
+mkdir -p "$RIG/acp-sessions"; : > "$RIG/acp.log"
+export FAKE_ACP_LOG="$RIG/acp.log" FAKE_ACP_DIR="$RIG/acp-sessions"
 rm -f "$RIG/fake.port"; : > "$RIG/fake.log"
 "$RIG/fake-ai" "$RIG/fake.port" "$RIG/fake.log" &
 FAKE=$!
 for _ in $(seq 50); do [[ -s "$RIG/fake.port" ]] && break; sleep 0.1; done
 PORT=$(cat "$RIG/fake.port")
-jq -n --arg base "http://127.0.0.1:$PORT/v1" '{onboarding: {seen: true}, background: {hooks: []}, appearance: {theme: {appColorScheme: "dark"}},
+jq -n --arg base "http://127.0.0.1:$PORT/v1" --arg acp "$RIG/fake-acp" '{onboarding: {seen: true}, background: {hooks: []}, appearance: {theme: {appColorScheme: "dark"}},
     sidebar: {instantOpen: true}, scratchpad: {enable: true},
-    ai: {defaultModel: "fake/fake-1", providers: [{id: "fake", type: "openai", name: "Fake", baseUrl: $base},
+    ai: {defaultModel: "fake/fake-1", harnesses: [{id: "fake-acp", name: "Fake agent", command: [$acp, "--stdio"]}], providers: [{id: "fake", type: "openai", name: "Fake", baseUrl: $base},
         {id: "ollama", baseUrl: "http://127.0.0.1:9/v1"}, {id: "lmstudio", baseUrl: "http://127.0.0.1:9/v1"}]}}' > "$CFG"
 
 WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman setsid sway -c "$RIG/sway.conf" -d >"$RIG/sway.log" 2>&1 &
@@ -515,11 +519,64 @@ reply_is "blocked: The user denied this in AnoShell."
 sj '([.messages[] | select(.role == "user")] | length) > 5' || fail "the history didn't come along"
 echo "ok: /cd on a started chat asks first (Keep it here keeps it); Move it forks the pi session into the folder and the chat carries on there"
 
+# ── 19. Your own harness (the fake ACP agent): chat refuses, work asks through cards ──
+acp_in() { jq -cs --arg m "$1" '[.[] | select(.in.method == $m) | .in]' "$RIG/acp.log"; }
+q sidebarLeft open >/dev/null
+until_st "shown" '.shown == true'
+q ai newMenu >/dev/null
+until_st "the new-chat menu lists the agent" '.ui.menu != null and (.ui.menu | index("Chat (fake-acp)")) != null and (.ui.menu | index("Work (fake-acp)")) != null'
+shot acp-new-menu
+q ai newChat acp chat >/dev/null   # a new tab closes the menu
+until_st "an agent tab" '.meta.engine == "acp" and .meta.model == "fake-acp" and (.ui.header | test("^Agent · chat"))'
+run "hi"
+reply_is "Hello there"
+[[ "$(acp_in initialize | jq -c '.[-1].params.clientCapabilities')" == '{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false}' ]] || fail "chat capabilities: $(acp_in initialize)"
+jq -es --arg h "$HOME" --arg b "$RIG/fake-acp" '[.[] | select(.start)] | last | .start.argv == ["--stdio"] and .start.cwd == $h' "$RIG/acp.log" >/dev/null || fail "agent start: $(grep start "$RIG/acp.log" | tail -1)"
+run "perm: rm -rf x"
+reply_is "outcome: selected r1"
+run "term: echo hi"
+reply_is "error: AnoShell's chat mode gives the agent no files, terminal or permissions; start a work chat for that."
+sj '.ui.cards == 0' || fail "a card in an agent chat-mode chat"
+shot acp-chat
+echo "ok: an agent chat: no fs/terminal advertised, the reply streams in, permission requests are rejected and terminal requests refused without a card"
+q ai newChat acp work >/dev/null
+until_st "an agent work tab" '.meta.engine == "acp" and .meta.mode == "work"'
+run "term: echo hi"
+until_st "a terminal card" '.meta.state == "waiting" and .ui.cards == 1 and .ui.cardTexts[0].body == "echo hi" and (.ui.cardTexts[0].title | test("Your agent"))'
+[[ "$(acp_in initialize | jq -c '.[-1].params.clientCapabilities')" == '{"fs":{"readTextFile":true,"writeTextFile":true},"terminal":true}' ]] || fail "work capabilities: $(acp_in initialize)"
+shot acp-work-card
+wtype -s 900 -k Return
+until_st "the command ran" '.meta.state == "idle" and (([.messages[] | select(.role == "assistant")] | last).content == "exit 0: hi\n")'
+run "read: /etc/hostname"
+until_st "a read card" '.ui.cards == 1 and .ui.cardTexts[0].body == "/etc/hostname" and .approvals[0].options == ["once","deny"]'
+wtype -s 600 -k Escape
+reply_is "error: The user denied this in AnoShell."
+run "perm: make test"
+until_st "the agent's own permission as a card" '.ui.cards == 1 and .ui.cardTexts[0].body == "make test" and .approvals[0].options == ["once","chat","deny"]'
+wtype -s 900 -M ctrl -k Return -m ctrl
+reply_is "outcome: selected a1"
+run "perm: make test"
+reply_is "outcome: selected a1"
+sj '.ui.cards == 0' || fail "a card for a command remembered for this chat"
+jq -es '[.[] | select(.in.result.outcome) | .in.result.outcome.optionId] | index("a2") == null' "$RIG/acp.log" >/dev/null || fail "allow_always was sent to the agent"
+echo "ok: agent work mode: terminal, read and the agent's own permission requests come as cards (Enter, Esc, Ctrl+Enter); 'for this chat' answers allow_once and AnoShell answers the repeat; never allow_always"
+run "slow"
+until_st "streaming" '.meta.state == "working" and ((([.messages[] | select(.role == "assistant")] | last).content) | test("tick"))'
+q ai stop >/dev/null
+until_st "stopped" '.meta.state == "stopped"'
+[[ "$(acp_in session/cancel | jq length)" -ge 1 ]] || fail "no session/cancel"
+echo "ok: Stop sends session/cancel and the partial reply stays, marked stopped"
+acppid=$(jq -s '[.[] | select(.start)] | last | .start.pid' "$RIG/acp.log")
+kill -0 "$acppid" 2>/dev/null || fail "the agent $acppid stopped while the sidebar is shown"
+
 # ── 14. Closed sidebar: no pi kept, 0 frames idle; no warnings ──
 q sidebarLeft close >/dev/null
 for _ in $(seq 50); do kill -0 "$pipid" 2>/dev/null || break; sleep 0.1; done
 ! kill -0 "$pipid" 2>/dev/null || fail "pi $pipid still running with the sidebar closed"
 echo "ok: sidebar closed: the idle pi was stopped"
+for _ in $(seq 50); do kill -0 "$acppid" 2>/dev/null || break; sleep 0.1; done
+! kill -0 "$acppid" 2>/dev/null || fail "the agent $acppid still running with the sidebar closed"
+echo "ok: sidebar closed: the idle agent was stopped"
 sleep 1.5
 n=$(idle_frames 3)
 [[ "$n" == 0 ]] || fail "$n frames in 3 s with the sidebar closed"
