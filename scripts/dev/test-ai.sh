@@ -13,7 +13,9 @@
 # (0600 file) and the key appears nowhere else; closing a working tab asks (Keep / Stop and close);
 # Conversations lists the chats and reopens a closed one; tabs (order and history) come back after a
 # shell restart; an anod restart mid-turn leaves that chat "interrupted", never a spinner; the
-# sidebar closed: no attach before it's shown, 0 frames idle; no QML warnings from the AI files.
+# an approval card (ANOSHELL_AI_TEST=1 puts one in the chat) shows a 60-line command and answers on
+# Enter and Esc; the sidebar closed: no attach before it's shown, 0 frames idle; no QML warnings from
+# the AI files.
 # Run: bash scripts/dev/test-ai.sh   (RIG=<dir> keeps the rig's files, logs and shots there)
 set -euo pipefail
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
@@ -36,7 +38,7 @@ printf 'output HEADLESS-1 resolution 1280x800 position 0,0\ndefault_border none\
 
 export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
 export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
-export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 ANOSHELL_DEMO=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory QSG_RENDER_TIMING=1
+export ANOSHELL_AI_TEST=1 WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 ANOSHELL_DEMO=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory QSG_RENDER_TIMING=1
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
 SWAY="" QS="" ANOD="" FAKE=""
@@ -163,7 +165,7 @@ echo "ok: thinking is kept with the reply"
 sj '.ui.stats == false and .showStats == false' || fail "stats on by default"
 q ai toggleStats >/dev/null
 until_st "stats shown" '.ui.stats == true and .stats.model == "fake/fake-1" and .stats.outTokens == 3 and .stats.cost == null'
-jq -e '.ai.showStats == true' "$CFG" >/dev/null || fail "showStats not saved"
+until_ok "showStats saved" jq -e '.ai.showStats == true' "$CFG"
 sj '.ui.statsRows.Cost == "—" and .ui.statsRows.Thinking == "—" and (.ui.statsRows["In / out"] | test("/ 3$")) and (.ui.statsRows.Cached == "2")' || fail "stats rows: $(sv .ui.statsRows)"
 shot stats
 echo "ok: stats show the model and tokens, '—' for cost and thinking; the toggle is saved"
@@ -226,7 +228,7 @@ q ai closeTab 1 >/dev/null
 until_st "asks again" ".closeAsk == \"$cur\""
 q ai answerClose true >/dev/null
 until_st "closed" "(.tabs | length) == 2 and (.tabs | map(.id) | index(\"$cur\")) == null"
-jq -e --arg id "$cur" '(.ai.tabs | index($id)) == null' "$CFG" >/dev/null || fail "closed tab still in ai.tabs"
+until_ok "closed tab gone from ai.tabs" jq -e --arg id "$cur" '(.ai.tabs | index($id)) == null' "$CFG"
 echo "ok: closing a working tab asks (Keep it keeps it; Stop and close closes it and saves the tabs)"
 
 # ── 8. Conversations reopen a closed chat ──
@@ -245,6 +247,7 @@ before=$(sv '[.tabs[].id] | join(",")')
 q ai select 1 >/dev/null
 nmsg=$(sv '.messages | map(select(.local | not)) | length')
 sel=$(sv .current)
+until_ok "tab order saved" jq -e --arg t "$before" '(.ai.tabs | join(",")) == $t' "$CFG"
 stop_shell
 start_shell
 q sidebarLeft open >/dev/null
@@ -266,7 +269,22 @@ run "are you back"
 until_st "resumes" '.meta.state == "idle" and (([.messages[] | select(.role == "assistant")] | last).content | test("are you back"))'
 echo "ok: anod restarting mid-turn leaves the chat interrupted (no spinner); the next message works"
 
-# ── 11. Closed sidebar: 0 frames idle; no warnings ──
+# ── 11. An approval card (the layout and keys; engines raise real ones from Task 5 on) ──
+long=$(jq -n '{id: "t1", options: ["once", "chat", "deny"], detail: {command: ([range(1; 61)] | map("echo line \(.) of a long command that keeps going well past the width of the sidebar") | join("\n"))}}')
+q ai testApproval "$long" >/dev/null
+until_st "card shown" '.ui.cards == 1'
+shot approval
+nerr() { sv '[.messages[] | select(.local and .kind == "error")] | length'; }
+e0=$(nerr)
+wtype -s 600 -k Return
+until_st "Enter answered it (anod refuses: nothing pends)" "([.messages[] | select(.local and .kind == \"error\")] | length) == $((e0 + 1))"
+wtype -s 600 -k Escape
+until_st "Esc answered it" "([.messages[] | select(.local and .kind == \"error\")] | length) == $((e0 + 2)) and .shown == true"
+run "and the card goes"
+until_st "a turn's end clears it" '.ui.cards == 0 and .meta.state == "idle"'
+echo "ok: an approval card shows the whole command (scrolls, $RIG/shots/approval.png); Enter and Esc answer it through ai.approve, Esc doesn't close the sidebar"
+
+# ── 12. Closed sidebar: 0 frames idle; no warnings ──
 q sidebarLeft close >/dev/null
 sleep 1.5
 n=$(idle_frames 3)

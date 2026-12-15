@@ -482,5 +482,11 @@ Singleton {
         function toggleStats(): void { root.toggleStats() }
         function setModel(model: string): void { root.setModel(model) }
         function pickModels(): void { root._views.find(v => v.visible)?.openModels() }
+        // Rig only (ANOSHELL_AI_TEST=1): shows an approval card in the current chat without
+        // an engine asking, to check its layout and keys (anod refuses the answer: nothing pends).
+        function testApproval(json: string): void {
+            if (Quickshell.env("ANOSHELL_AI_TEST") !== "1" || !root.currentChat) return
+            root.currentChat.approvals = root.currentChat.approvals.concat([JSON.parse(json)])
+        }
     }
 }
