@@ -57,7 +57,7 @@ PanelWindow {
     // pointer leaves, so brushing past the edge doesn't flicker it away.
     // A hidden bar shows only once the pointer has rested at the edge for
     // bar.autoHide.revealDelay (passing over it doesn't count).
-    property bool mustShow: _hoverShown || hideDelay.running
+    property bool mustShow: _hoverShown || hideDelay.running || (barContentLoader.item?.dragging ?? false)
     property bool _hoverShown: false
     Timer {
         id: hideDelay
@@ -166,6 +166,8 @@ PanelWindow {
     mask: GlobalStates.shellVeiled ? noInput : barRoot.effectiveHidden || barRoot.plainBody ? hoverRegion : bodyRegion
     Region { id: noInput; item: null }
     // For tests (bar status): what is actually drawn and clickable.
+    function contentStatus() { return barContentLoader.item?.layoutStatus() ?? null }
+    function setEditing(on) { if (barContentLoader.item) barContentLoader.item.editing = on }
     function veilStatus() { return { opacity: Math.round(barRoot.contentItem.opacity * 100) / 100, noInput: barRoot.mask === noInput } }
     Binding { target: barRoot.contentItem; property: "opacity"; value: GlobalStates.shellVeil }
     // Hidden, the content has slid out of the window: a strip on the edge

@@ -15,7 +15,9 @@ Item {
     property bool vertical: false
     // A pill in the bar may ask the title to give way (BarLayout squeeze).
     property real barSqueeze: 0
-    readonly property real _natural: Math.min(title.implicitWidth, 300)
+    // Its longest length along a horizontal bar (bars[i].moduleWidths, set by its handle in edit mode).
+    property real barWidth: 300
+    readonly property real _natural: Math.min(title.implicitWidth, barWidth)
     readonly property real barFlex: vertical ? 0 : _natural
     implicitWidth: vertical ? title.implicitHeight + 8 : Math.max(0, _natural - barSqueeze)
     implicitHeight: vertical ? Math.min(title.implicitWidth, 160) : Appearance.sizes.barHeight
@@ -29,7 +31,7 @@ Item {
         id: title
         anchors.verticalCenter: parent.verticalCenter
         anchors.horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
-        width: Math.min(root.vertical ? root.height : root.width, 300)
+        width: root.vertical ? Math.min(root.height, 300) : Math.min(root.width, root.barWidth)
         rotation: root.vertical ? (PanelRegistry.windowEdge(root.QsWindow.window) === "right" ? 90 : -90) : 0
         horizontalAlignment: root.vertical ? Text.AlignHCenter : Text.AlignLeft
         text: root.windowTitle || root.appId || ""

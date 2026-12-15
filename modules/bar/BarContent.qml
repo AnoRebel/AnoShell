@@ -109,10 +109,11 @@ Item {
 
     // Tell a loaded module where it lives: its section (position-aware modules
     // like sidebarButton) and the bar's orientation.
-    function _place(item, section) {
+    function _place(item, section, id) {
         if (!item) return
         if (item.hasOwnProperty("barSection")) item.barSection = section
         if (item.hasOwnProperty("vertical")) item.vertical = Qt.binding(() => root.isVertical)
+        if (item.hasOwnProperty("barWidth") && BarEdit.WIDTHS[id]) item.barWidth = Qt.binding(() => root.widthOf(id))
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -137,6 +138,70 @@ Item {
         if (cur) root._setGroups(BarEdit.patch(g, id, { attached: cur.attached === false }))
     }
     function openCustomize() { GlobalStates.customizeSurface = "bar" } // CustomizeSheet
+
+    // ── In-place drag (BarDrag) and module widths ──
+    function groupItems() {
+        const out = []
+        for (let i = 0; i < groupRep.count; i++) { const g = groupRep.itemAt(i); if (g) out.push(g) }
+        return out
+    }
+    // A resolved drop (BarDrag.resolve) → one write, or none when nothing changes.
+    function applyDrop(moduleId, fromId, t) {
+        const g0 = BarEdit.editable(root.barConfig)
+        const src = g0.find(g => g.id === fromId)
+        let g = g0, why = ""
+        if (t.kind === "merge" && moduleId) {
+            g = BarEdit.dropEmpty(BarEdit.moveModule(g0, moduleId, fromId, t.gid, t.before), fromId)
+            why = `${moduleId} into ${t.gid}`
+        } else if (t.kind === "gap" && (!moduleId || (src && src.modules.length === 1))) {
+            g = BarEdit.moveGroup(g0, fromId, t)
+            why = `group ${fromId} to ${t.zone}`
+        } else if (t.kind === "gap") {
+            g = BarEdit.spawnGroup(g0, moduleId, fromId, t)
+            why = `${moduleId} to a new group in ${t.zone}`
+        }
+        if (JSON.stringify(g) === JSON.stringify(g0)) { console.log("[bar] drop: same place, nothing moved"); return false }
+        // After this event: the group that started the drag is re-created by the write.
+        Qt.callLater(() => { root._setGroups(g); console.log(`[bar] groups saved (${why})`) })
+        return true
+    }
+    // Edit mode: modules with a width option show a handle (BarEdit.WIDTHS); off by default.
+    property bool editing: false
+    onEditingChanged: { if (!editing) root.liveWidths = ({}); console.log("[bar] edit " + (editing ? "on" : "off")) }
+    readonly property bool hasSizable: root.groups.some(g => (g.modules ?? []).some(m => !!BarEdit.WIDTHS[m]))
+    property var liveWidths: ({})   // { id: px } while a handle is held
+    function widthOf(id) {
+        return root.liveWidths[id] ?? BarEdit.clampWidth(id, root.barConfig?.moduleWidths?.[id] ?? BarEdit.WIDTHS[id].def)
+    }
+    function setLiveWidth(id, px) { const w = {}; w[id] = BarEdit.clampWidth(id, px); root.liveWidths = w }
+    function saveWidth(id) {
+        const px = root.liveWidths[id]
+        root.liveWidths = ({})
+        if (px === undefined || px === root.widthOf(id)) return
+        const w = Object.assign({}, root.barConfig?.moduleWidths ?? {}); w[id] = px
+        Config.setNestedValue(`bars.${root.barIndex}.moduleWidths`, w)
+        console.log(`[bar] width saved (${id} ${px})`)
+    }
+    BarDrag { id: barDrag; bar: root }
+    readonly property bool dragging: barDrag.active   // keeps an auto-hiding bar shown (BarWindow)
+    HoverHandler { id: hover }
+    // For tests (bar layout): groups, modules, handles and the drag, in window coordinates.
+    function layoutStatus() {
+        const r = it => { const o = it.mapToItem(null, 0, 0); return [Math.round(o.x), Math.round(o.y), Math.round(it.width), Math.round(it.height)] }
+        const h = hover.hovered ? root.mapToItem(null, hover.point.position.x, hover.point.position.y) : null
+        return {
+            edge: root.edge, form: root.form, editing: root.editing, ready: root._ready,
+            bar: r(root), hover: h ? [Math.round(h.x), Math.round(h.y)] : null,
+            dragging: barDrag.active ? (barDrag.moduleId || "group:" + barDrag.groupId) : "",
+            target: barDrag.target ? { kind: barDrag.target.kind, gid: barDrag.target.gid, zone: barDrag.target.zone,
+                                       before: barDrag.target.before } : null,
+            ghost: barDrag.active && !!barDrag.grab,
+            popouts: GlobalStates.popoutWindows.length,
+            groups: root.groupItems().filter(g => g.visible).map(g => ({ id: g.gid, zone: g.zone, rect: r(g),
+                modules: g.moduleItems().map(m => ({ id: m.modelData, rect: r(m), handle: m.handle?.visible ? r(m.handle) : null,
+                    width: BarEdit.WIDTHS[m.modelData] ? root.widthOf(m.modelData) : null })) }))
+        }
+    }
 
     BarGroupMenu { id: groupMenu; barEdge: root.edge }
     // Gap a detached group opens on each side; inset of floating forms.
@@ -302,6 +367,25 @@ Item {
             Component.onCompleted: root._relayout()
 
             visible: len > 0
+            opacity: barDrag.groupId === gid && !barDrag.moduleId ? 0.35 : 1
+            Component.onDestruction: if (barDrag.groupId === gid) barDrag.cancel()
+            // The drag (BarDrag): past 8 px it takes the pointer from the module under it, so a
+            // plain click still reaches the module. Pressed on a module it moves that module,
+            // between modules the whole group.
+            DragHandler {
+                target: null
+                dragThreshold: 8
+                onActiveChanged: {
+                    if (active) {
+                        const p = centroid.pressPosition
+                        const m = grp.moduleItems().find(it => { const o = it.mapToItem(grp, 0, 0)
+                            return p.x >= o.x && p.y >= o.y && p.x <= o.x + it.width && p.y <= o.y + it.height })
+                        barDrag.begin(grp.gid, m ? m.modelData : "", m ?? grp, grp.mapToItem(root, centroid.position.x, centroid.position.y))
+                    } else Qt.callLater(barDrag.end)   // after a cancel (below), which drops nothing
+                }
+                onCentroidChanged: if (active) barDrag.move(grp.mapToItem(root, centroid.position.x, centroid.position.y))
+                onCanceled: barDrag.cancel()
+            }
             x: root.isVertical ? 0 : pos
             y: root.isVertical ? pos : 0
             width: root.isVertical ? root.thickness : len
@@ -329,6 +413,9 @@ Item {
                         e.push({ icon: grp.modelData.attached === false ? "link" : "link_off",
                                  text: grp.modelData.attached === false ? "Attach group" : "Detach group",
                                  run: () => root.toggleAttached(grp.gid) })
+                        if (root.hasSizable && !root.isVertical)
+                            e.push({ icon: root.editing ? "check" : "width", text: root.editing ? "Done resizing" : "Resize modules",
+                                     run: () => root.editing = !root.editing })
                         e.push({ icon: "tune", text: "Customize bar…", run: () => root.openCustomize() })
                         groupMenu.entries = e
                         groupMenu.openAt(grp)
@@ -355,14 +442,43 @@ Item {
                     Loader {
                         id: modLoader
                         required property string modelData
+                        opacity: barDrag.groupId === grp.gid && barDrag.moduleId === modelData ? 0.35 : 1
+                        property alias handle: sizeHandle
                         Layout.fillHeight: !root.isVertical
                         Layout.fillWidth: root.isVertical
                         Layout.alignment: root.isVertical ? Qt.AlignHCenter : Qt.AlignVCenter
                         sourceComponent: BarModuleLoader.getModule(modelData)
                         ModuleTag { vertical: root.isVertical }
-                        onLoaded: { root._place(item, grp.zone === "start" ? "left" : grp.zone === "end" ? "right" : "center"); grp._modRev++ }
+                        onLoaded: { root._place(item, grp.zone === "start" ? "left" : grp.zone === "end" ? "right" : "center", modelData); grp._modRev++ }
                         // ponytail: every flexible module in the group gets the whole squeeze; fine while the title is the only one.
                         Binding { when: !!modLoader.item && modLoader.item.hasOwnProperty("barSqueeze"); target: modLoader.item; property: "barSqueeze"; value: grp.squeeze }
+                        // Edit mode: the module's length, by a handle on its inner edge (end groups
+                        // grow towards the centre). ponytail: horizontal bars only.
+                        Rectangle {
+                            id: sizeHandle
+                            readonly property bool atStart: grp.zone === "end"
+                            visible: root.editing && !root.isVertical && !!BarEdit.WIDTHS[modLoader.modelData] && modLoader.width > 0
+                            x: (atStart ? 0 : modLoader.width) - width / 2
+                            y: (modLoader.height - height) / 2
+                            width: 6; height: modLoader.height * 0.6; radius: 3
+                            color: Appearance.colors.colPrimary
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -4
+                                preventStealing: true   // not the group's drag
+                                cursorShape: Qt.SizeHorCursor
+                                property real x0: 0
+                                property real w0: 0
+                                onPressed: m => { x0 = mapToItem(root, m.x, m.y).x; w0 = root.widthOf(modLoader.modelData) }
+                                onPositionChanged: m => {
+                                    const d = mapToItem(root, m.x, m.y).x - x0
+                                    if (Math.abs(d) >= 2 || root.liveWidths[modLoader.modelData] !== undefined)
+                                        root.setLiveWidth(modLoader.modelData, w0 + (sizeHandle.atStart ? -d : d))
+                                }
+                                onReleased: root.saveWidth(modLoader.modelData)
+                                onCanceled: root.liveWidths = ({})
+                            }
+                        }
                     }
                 }
             }

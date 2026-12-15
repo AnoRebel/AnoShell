@@ -16,6 +16,8 @@ Item {
     implicitWidth: visible ? mediaRow.implicitWidth + 12 : 0
     implicitHeight: Appearance.sizes.barHeight
     property bool hovered: mediaMA.containsMouse
+    // The title's longest length (bars[i].moduleWidths, set by its handle in edit mode).
+    property real barWidth: 150
 
     RowLayout {
         id: mediaRow; anchors.centerIn: parent; spacing: 4
@@ -32,7 +34,7 @@ Item {
             textFormat: Text.PlainText
             font.pixelSize: Appearance?.font.pixelSize.smaller ?? 13
             color: Appearance?.colors.colOnLayer1 ?? "#E6E1E5"
-            elide: Text.ElideRight; Layout.maximumWidth: 150; Layout.alignment: Qt.AlignVCenter
+            elide: Text.ElideRight; Layout.maximumWidth: root.barWidth; Layout.alignment: Qt.AlignVCenter
         }
     }
 

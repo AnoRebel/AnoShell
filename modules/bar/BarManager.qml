@@ -96,6 +96,11 @@ Scope {
         function open(): void { GlobalStates.barOpen = true }
         // Tests: every bar window's opacity and whether its input is off (the power-menu veil).
         function status(): string { return JSON.stringify([].concat(...screenVariants.instances.map(s => s.windows.map(w => w.veilStatus())))) }
+        // Tests: each shown bar's groups, modules and in-place drag (window coordinates).
+        function layout(): string { return JSON.stringify([].concat(...screenVariants.instances.map(s => s.windows.filter(w => w.visible).map(w => w.contentStatus())))) }
+        // Edit mode on every bar (module width handles), and off.
+        function edit(): void { for (const s of screenVariants.instances) for (const w of s.windows) w.setEditing(true) }
+        function done(): void { for (const s of screenVariants.instances) for (const w of s.windows) w.setEditing(false) }
     }
 
     // GlobalShortcuts (Hyprland only)

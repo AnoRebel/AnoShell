@@ -41,6 +41,8 @@ Singleton {
     }
     // Bar popouts close on this (arranging the sidebars: a drop must never land under one).
     signal dismissPopouts()
+    // A bar's content is being dragged in place (BarDrag): bar popouts don't open meanwhile.
+    property bool barDragging: false
     property bool mediaControlsOpen: false
     property bool osdBrightnessOpen: false
     property bool osdVolumeOpen: false
