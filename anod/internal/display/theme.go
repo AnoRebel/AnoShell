@@ -156,7 +156,7 @@ func MangoTheme(e *Effects) string {
 	}
 	if t.Shadow != "" {
 		fmt.Fprintf(&b, "shadows=1\nshadow_only_floating=0\nshadows_size=0\nshadows_blur=%d\nshadows_color=0x%s\n", t.Range, t.Shadow)
-		if len(t.Offset) == 2 {
+		if len(t.Offset) == 2 { // key names as mango's own config parser has them (strings in /usr/bin/mango)
 			fmt.Fprintf(&b, "shadows_position_x=%d\nshadows_position_y=%d\n", t.Offset[0], t.Offset[1])
 		}
 	}

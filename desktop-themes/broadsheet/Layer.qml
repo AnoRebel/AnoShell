@@ -14,7 +14,7 @@ import "../../lockscreens/newspaper"
 // circulation). Static once drawn: the press runs as it switches on, dots
 // growing out of blank paper.
 // AnoShell: the wallpaper is the layer contract's `wallpaper` (this screen's path), loaded
-// once at the screen's size; with none (a solid colour) or a video, plain newsprint. The
+// once, cropped to the screen's shape, at half its size; with none (a solid colour) or a video, plain newsprint. The
 // byline is the contract's player (left out without anod); the bars' room from the
 // compositor's reserved area. Press, Newsprint and NewsprintInk are the Extra! Extra! lock
 // screen's (lockscreens/newspaper), its fonts too.
