@@ -240,14 +240,14 @@ q workspaceDisc arrange >/dev/null
 until_ok "arrange mode off" lj '.screens[0].arranging | not'
 away
 
-# ── 4b. A sidebar open on the disc's edge: the disc steps aside, its input with it ──
-q sidebarRight open >/dev/null
+# ── 4b. (the disc is on the left by now) A sidebar open on the disc's edge: the disc steps aside, its input with it ──
+q sidebarLeft open >/dev/null
 until_ok "tucked under the open sidebar, no input" lj '.screens[0].tucked and .screens[0].underSidebar and .screens[0].mask[2] == 0 and .screens[0].mask[3] == 0'
-q sidebarRight close >/dev/null
+q sidebarLeft close >/dev/null
 until_ok "back when the sidebar closes" lj '(.screens[0].tucked | not) and (.screens[0].underSidebar | not) and .screens[0].mask[2] > 40'
-cfg set sidebar.rightSide '"left"' >/dev/null; sleep 0.5; q sidebarRight open >/dev/null; sleep 1.5
+cfg set sidebar.leftSide '"right"' >/dev/null; sleep 0.5; q sidebarLeft open >/dev/null; sleep 1.5
 lj '.screens[0].tucked | not' >/dev/null || fail "a sidebar on the other edge tucked the disc"
-q sidebarRight close >/dev/null; cfg set sidebar.rightSide '"right"' >/dev/null
+q sidebarLeft close >/dev/null; cfg set sidebar.leftSide '"left"' >/dev/null
 echo "ok: a sidebar open on the disc's edge tucks it and drops its input; one on the other edge doesn't"
 
 # ── 5. Auto-hide ──
