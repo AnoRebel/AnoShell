@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"ano/anod/internal/ai/acp"
 	"ano/anod/internal/config"
 	"ano/anod/internal/desktoptheme"
 	"ano/anod/internal/game"
@@ -368,6 +369,27 @@ func runChecks() []check {
 		if len(missing) > 0 {
 			add("warn", "optional: "+f.Name, "missing %s", strings.Join(missing, ", "))
 		}
+	}
+
+	// The AI sidebar's own harnesses (ACP agents): each configured one's program,
+	// then the presets found on PATH.
+	hv, _ := config.Get(eff, "ai.harnesses")
+	harnesses := acp.ParseAgents(hv)
+	for _, a := range harnesses {
+		if have(a.Argv[0]) {
+			add("ok", "AI sidebar agent: "+a.Name, "%s found", a.Argv[0])
+		} else {
+			add("warn", "AI sidebar agent: "+a.Name, "%s not found: its chats can't start (fix its command in Settings → AI → Harnesses)", a.Argv[0])
+		}
+	}
+	var onPath []string
+	for _, a := range acp.Available(harnesses)[len(harnesses):] {
+		onPath = append(onPath, a.Name+" ("+strings.Join(a.Argv, " ")+")")
+	}
+	if len(onPath) > 0 {
+		add("info", "AI sidebar agents on PATH", "%s", strings.Join(onPath, ", "))
+	} else if len(harnesses) == 0 {
+		add("info", "AI sidebar agents", "none set up or found (optional: claude-code-acp, gemini, codex-acp, opencode)")
 	}
 
 	// GPU figures: AMD and Intel come from sysfs and /proc; NVIDIA needs nvidia-smi.

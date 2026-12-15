@@ -155,3 +155,31 @@ func TestDoctorReportsLockFonts(t *testing.T) {
 		}
 	}
 }
+
+// Each configured ACP agent's program is checked; presets on PATH are listed.
+func TestDoctorReportsAgents(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	cfg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	os.MkdirAll(filepath.Join(cfg, "anoshell"), 0o755)
+	os.WriteFile(filepath.Join(cfg, "anoshell", "config.json"), []byte(`{"ai":{"harnesses":[{"id":"mine","name":"Mine","command":"my-agent --acp"}]}}`), 0o644)
+	bin := t.TempDir()
+	os.WriteFile(filepath.Join(bin, "codex-acp"), []byte("#!/bin/sh\n"), 0o755)
+	t.Setenv("PATH", bin)
+	rows := map[string]check{}
+	for _, c := range runChecks() {
+		rows[c.Name] = c
+	}
+	if c := rows["AI sidebar agent: Mine"]; c.Level != "warn" || !strings.Contains(c.Msg, "my-agent not found") {
+		t.Fatalf("missing agent: %+v", c)
+	}
+	if c := rows["AI sidebar agents on PATH"]; c.Level != "info" || c.Msg != "Codex (codex-acp)" {
+		t.Fatalf("presets: %+v", c)
+	}
+	os.WriteFile(filepath.Join(bin, "my-agent"), []byte("#!/bin/sh\n"), 0o755)
+	for _, c := range runChecks() {
+		if c.Name == "AI sidebar agent: Mine" && c.Level != "ok" {
+			t.Fatalf("found agent: %+v", c)
+		}
+	}
+}
