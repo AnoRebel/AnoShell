@@ -87,6 +87,27 @@ function place(opts, groups) {
             out.$hideCenter = true;
         }
     }
+    // A start or end zone running into the centre groups: its flexible modules (the window
+    // title) give way by the overlap, as for the pill.
+    if (mids.length && !out.$hideCenter) {
+        var give = {}, any = false;
+        [["start", x0 - xm], ["end", xm + midTotal - x1]].forEach(function (z) {
+            var need = z[1];
+            live.forEach(function (g) {
+                if (g.zone !== z[0] || !g.flex || need <= 0) return;
+                var d = Math.min(g.flex, need); need -= d; give[g.id] = d; any = true;
+            });
+        });
+        if (any) {
+            var r = place(opts, groups.map(function (g) {
+                return give[g.id] ? { id: g.id, zone: g.zone, len: g.len - give[g.id] } : g;
+            }));
+            var both = r.$squeeze || {};
+            for (var k in give) both[k] = (both[k] || 0) + give[k];
+            r.$squeeze = both;
+            return r;
+        }
+    }
     mids.forEach(function (g) { out[g.id] = xm; xm += g.len + s; });
     return out;
 }

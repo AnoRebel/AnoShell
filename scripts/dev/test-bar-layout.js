@@ -52,6 +52,14 @@ const hf=[{id:'l',zone:'start',len:300,flex:200},{id:'m',zone:'center',len:100},
 let pf=B.place({length:1000,padding:8,spacing:8,form:'full',hole:[420,620]},hf);
 a(pf.$squeeze.l===4 && pf.m===312,'the title gives way just enough for the centre before the pill');
 a(B.place({length:1000,padding:8,spacing:8,form:'full',hole:[420,620]},[{id:'l',zone:'start',len:300},{id:'m',zone:'center',len:300},{id:'r',zone:'end',len:300}]).$hideCenter===true,'no room and nothing to squeeze: centre hides');
+// A start zone running into the centre: its flexible title gives way by the overlap.
+{ const gs=[{id:'s',zone:'start',len:648,flex:600},{id:'c',zone:'center',len:60},{id:'e',zone:'end',len:226}];
+  const r=B.place({...o,form:'full'},gs);
+  a(r.$squeeze&&r.$squeeze.s>0,'overlapping title squeezed');
+  a(r.s+648-r.$squeeze.s<=r.c-8+1e-9,'start zone ends a spacing before the centre');
+  const e=B.place({...o,form:'full'},[{id:'s',zone:'start',len:40},{id:'c',zone:'center',len:60},{id:'e',zone:'end',len:700,flex:600}]);
+  a(e.$squeeze&&e.c+60<=e.e-8+1e-9,'end zone gives way too');
+  a(!B.place({...o,form:'full'},groups).$squeeze,'no overlap: no squeeze'); }
 console.log('bar layout ok');
 
 // BarEdit: module moves, add/remove groups.
@@ -77,6 +85,8 @@ s=D.gapSlot(rects,1276,1280); a(s.zone==='end'&&s.before==='','past the last gro
 s=D.gapSlot(rects,240,1280); a(s.zone==='start'&&s.before==='','just past the start groups: end of start');
 s=D.gapSlot(rects,560,1280); a(s.zone==='center'&&s.before==='c','just before the centre');
 s=D.gapSlot(rects.filter(r=>r.zone!=='center'),640,1280); a(s.zone==='center'&&s.before==='','an empty centre between start and end takes the middle');
+s=D.gapSlot(rects.filter(r=>r.zone!=='start'),5,1280); a(s.zone==='start'&&s.before==='','far start edge, start zone empty: start');
+s=D.gapSlot(rects.filter(r=>r.zone!=='end'),1275,1280); a(s.zone==='end'&&s.before==='','far end edge, end zone empty: end');
 s=D.gapSlot([],100,1280); a(s.zone==='start','no groups: by thirds');
 s=D.gapSlot(rects,170,1280); a(s.zone==='start'&&s.before==='','over s2 past its middle: after it');
 const G=[{id:'s1',zone:'start',modules:['a']},{id:'s2',zone:'start',modules:['b','c'],attached:false},
