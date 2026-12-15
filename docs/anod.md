@@ -305,6 +305,11 @@ refused; nothing in an archive is ever run. A rice merges only look keys (`appea
 `panelFamily`, bar/dock styles, background resize/transition, anoSpot size/position, piece layout)
 and applies its keybinds only when that layer is ticked.
 
+Quote method (the Quote piece): `quote.next` (`{"force"?}` -> `{"text", "fetchedAt", "cached", "offline"}`): one GET to
+`icanhazdadjoke.com` (text/plain, user agent `AnoShell-quote`, 10 s timeout), at most one fetch every 10 minutes, a click
+(`force`) honoured after 30 s; the last joke is kept in `$XDG_CACHE_HOME/anoshell/quote.json` and returned (`offline`) when the
+site can't be reached.
+
 From the shell: `qs -c ano ipc call anod status` shows whether the shell is connected.
 
 ## Files

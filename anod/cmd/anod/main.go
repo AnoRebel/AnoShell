@@ -765,6 +765,7 @@ func main() {
 		return err
 	}
 	registerAtelier(srv, hb)
+	registerQuote(srv)
 
 	// Settings → Home → Errors: the running shell's QML warnings and errors
 	// from Quickshell's log ({pid?}: the asking shell's own process id).
