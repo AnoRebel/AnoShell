@@ -50,3 +50,71 @@ function removeGroup(groups, id) {
     heir.modules = heir.modules.concat(gone.modules || []);
     return rest;
 }
+
+// ── In-bar drag (BarContent) ──
+// On-screen order is zone order, then array order within a zone (BarLayout.place).
+var ZONES = ["start", "center", "end"];
+
+// Where a drop between groups lands: { zone, before } (before = a group id, or "" for the end of
+// the zone). rects: the shown groups in on-screen order, [{ gid, zone, from, to }] along the bar.
+// The groups either side of the pointer (by their middles) decide; between two zones the nearer
+// one wins, unless a zone with nothing shown lies between them and the pointer is in its third.
+function gapSlot(rects, at, length) {
+    var L = null, R = null;
+    for (var i = 0; i < rects.length; i++) {
+        if ((rects[i].from + rects[i].to) / 2 <= at) L = rects[i];
+        else { R = rects[i]; break; }
+    }
+    var third = at < length / 3 ? "start" : at > length * 2 / 3 ? "end" : "center";
+    if (!L && !R) return { zone: third, before: "" };
+    if (!L) return { zone: R.zone, before: R.gid };
+    if (!R) return { zone: L.zone, before: "" };
+    if (L.zone === R.zone) return { zone: L.zone, before: R.gid };
+    var t = ZONES.indexOf(third);
+    if (t > ZONES.indexOf(L.zone) && t < ZONES.indexOf(R.zone)) return { zone: third, before: "" };
+    return at - L.to <= R.from - at ? { zone: L.zone, before: "" } : { zone: R.zone, before: R.gid };
+}
+
+// Insert group g at slot (out is mutated): before its group, else after the zone's last group,
+// else ahead of the first group of a later zone.
+function _insert(out, g, slot) {
+    var i, at = -1;
+    for (i = 0; i < out.length && slot.before; i++) if (out[i].id === slot.before) { at = i; break; }
+    if (at < 0) for (i = out.length - 1; i >= 0; i--) if (out[i].zone === slot.zone) { at = i + 1; break; }
+    if (at < 0) for (i = 0; i < out.length; i++) if (ZONES.indexOf(out[i].zone) > ZONES.indexOf(slot.zone)) { at = i; break; }
+    if (at < 0) at = out.length;
+    g.zone = slot.zone;
+    out.splice(at, 0, g);
+    return out;
+}
+
+function moveGroup(groups, gid, slot) {
+    var out = JSON.parse(JSON.stringify(groups));
+    var i = out.map(function (g) { return g.id; }).indexOf(gid);
+    if (i < 0 || slot.before === gid) return out;
+    var g = out.splice(i, 1)[0];
+    return _insert(out, g, slot);
+}
+
+// A group that a drag emptied goes (it would only sit invisibly in the bar).
+function dropEmpty(groups, id) {
+    return groups.filter(function (g) { return g.id !== id || (g.modules || []).length > 0; });
+}
+
+// The module leaves its group for a new one at slot.
+function spawnGroup(groups, moduleId, fromId, slot) {
+    var out = JSON.parse(JSON.stringify(groups));
+    var from = out.filter(function (g) { return g.id === fromId; })[0];
+    if (!from || from.modules.indexOf(moduleId) < 0) return out;
+    from.modules.splice(from.modules.indexOf(moduleId), 1);
+    var id = addGroup(out, slot.zone)[out.length].id;
+    return dropEmpty(_insert(out, { id: id, zone: slot.zone, modules: [moduleId], attached: true }, slot), fromId);
+}
+
+// Modules whose length along the bar can be set by dragging (bars[i].moduleWidths, px), with
+// their limits; def is the length they had before it could be set.
+var WIDTHS = { activeWindow: { min: 80, max: 600, def: 300 }, media: { min: 60, max: 400, def: 150 } };
+function clampWidth(id, px) {
+    var w = WIDTHS[id];
+    return w ? Math.round(Math.max(w.min, Math.min(w.max, px))) : null;
+}

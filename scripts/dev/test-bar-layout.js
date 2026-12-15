@@ -66,3 +66,35 @@ g=E.moveModule(g,'c','end','group1');
 g=E.removeGroup(g,'group1'); a(g.length===3 && g[2].modules.join()==='b,c','removed group hands modules to its zone');
 g=E.patch(g,'end',{attached:false}); a(g[2].attached===false && g[0].attached===true,'patch one group');
 console.log('bar edit ok');
+
+// In-bar drag (BarContent): a gap's slot, moving a group, a new group at a gap, module widths.
+const D=new Function('BarLayout',esrc+';return {gapSlot,moveGroup,spawnGroup,dropEmpty,clampWidth,WIDTHS};')(B);
+const rects=[{gid:'s1',zone:'start',from:8,to:100},{gid:'s2',zone:'start',from:108,to:200},
+  {gid:'c',zone:'center',from:600,to:680},{gid:'e',zone:'end',from:1100,to:1272}];
+let s=D.gapSlot(rects,104,1280); a(s.zone==='start'&&s.before==='s2','gap between two start groups: before the second');
+s=D.gapSlot(rects,4,1280); a(s.zone==='start'&&s.before==='s1','before the first group');
+s=D.gapSlot(rects,1276,1280); a(s.zone==='end'&&s.before==='','past the last group: end of its zone');
+s=D.gapSlot(rects,240,1280); a(s.zone==='start'&&s.before==='','just past the start groups: end of start');
+s=D.gapSlot(rects,560,1280); a(s.zone==='center'&&s.before==='c','just before the centre');
+s=D.gapSlot(rects.filter(r=>r.zone!=='center'),640,1280); a(s.zone==='center'&&s.before==='','an empty centre between start and end takes the middle');
+s=D.gapSlot([],100,1280); a(s.zone==='start','no groups: by thirds');
+s=D.gapSlot(rects,170,1280); a(s.zone==='start'&&s.before==='','over s2 past its middle: after it');
+const G=[{id:'s1',zone:'start',modules:['a']},{id:'s2',zone:'start',modules:['b','c'],attached:false},
+  {id:'c',zone:'center',modules:['w']},{id:'e',zone:'end',modules:['clock']}];
+let m=D.moveGroup(G,'s2',{zone:'start',before:'s1'});
+a(m.map(x=>x.id).join()==='s2,s1,c,e'&&m[0].attached===false,'move a group before another, keeping its fields');
+m=D.moveGroup(G,'s1',{zone:'end',before:''}); a(m.map(x=>x.id).join()==='s2,c,e,s1'&&m[3].zone==='end','move a group to the end of another zone');
+m=D.moveGroup(G,'s1',{zone:'center',before:''}); a(m.map(x=>x.id).join()==='s2,c,s1,e'&&m[2].zone==='center','to a zone: after its last group');
+m=D.moveGroup(G.filter(x=>x.zone!=='center'),'e',{zone:'center',before:''}); a(m.map(x=>x.id).join()==='s1,s2,e'&&m[2].zone==='center','to an empty zone: in zone order');
+a(JSON.stringify(D.moveGroup(G,'s2',{zone:'start',before:'s2'}))===JSON.stringify(G),'before itself: unchanged');
+a(G[0].zone==='start'&&G.length===4,'inputs untouched');
+m=D.spawnGroup(G,'c','s2',{zone:'center',before:'c'});
+a(m.length===5&&m[2].zone==='center'&&m[2].modules.join()==='c'&&m[3].id==='c'&&m[1].modules.join()==='b','new group at a gap holds the module');
+a(m[2].id==='group1'&&m[2].attached===true,'new group id and attached');
+m=D.spawnGroup(G,'a','s1',{zone:'end',before:''}); a(!m.some(x=>x.id==='s1')&&m[m.length-1].modules.join()==='a','an emptied source group goes');
+a(JSON.stringify(D.spawnGroup(G,'zz','s1',{zone:'end',before:''}))===JSON.stringify(G),'unknown module: unchanged');
+m=D.dropEmpty([{id:'x',modules:[]},{id:'y',modules:['q']}],'x'); a(m.length===1&&m[0].id==='y','dropEmpty removes the emptied group');
+a(D.dropEmpty([{id:'y',modules:['q']}],'y').length===1,'dropEmpty keeps a group with modules');
+a(D.clampWidth('activeWindow',5000)===D.WIDTHS.activeWindow.max&&D.clampWidth('activeWindow',1)===D.WIDTHS.activeWindow.min,'widths clamp');
+a(D.clampWidth('clock',100)===null,'no width option: null');
+console.log('bar drag ok');
