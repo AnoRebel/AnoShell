@@ -47,10 +47,8 @@ Singleton {
     // User-created calendar events (add/edit/recurring + reminders). User data,
     // so it lives in the config dir and survives shell upgrades.
     // Secrets (API keys) — user data dir, 0700/0600, never inside the shell
-    // config tree or config.json. The legacy path is read once for migration.
+    // config tree or config.json. AI keys are anod's (secrets/ai-<provider>).
     property string secretsDir: FileUtils.trimFileProtocol(`${root.genericData}/anoshell/secrets`)
-    property string aiKeysPath: `${root.secretsDir}/ai-keys.json`
-    property string legacyAiKeysPath: FileUtils.trimFileProtocol(`${root.config}/quickshell/ano/api_keys.json`)
 
     property string eventsPath: FileUtils.trimFileProtocol(`${root.config}/anoshell/calendar-events.json`)
 

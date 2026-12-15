@@ -66,9 +66,10 @@ Item {
         // The Gemini key is anod's (secrets/ai-gemini): read by the script from its file,
         // never held here. User text travels via the environment and the script is a
         // constant, so nothing typed here can reach the shell parser; key and text stay
-        // out of curl's argv (ps): header via a config fd, body on stdin.
+        // out of curl's argv (ps): the header from a file descriptor (-H @file: no config
+        // quoting, so any character in the key is safe), the body on stdin.
         aiTranslateProcess.exec({
-            command: ["bash", "-c", '[ -s "$KEYFILE" ] || { echo NOKEY; exit 0; }; curl -s -K <(printf \'header = "x-goog-api-key: %s"\\n\' "$(cat -- "$KEYFILE")") -H "Content-Type: application/json" --data-binary @- "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" <<< "$BODY" | jq -r \'.candidates[0].content.parts[0].text // ("ERROR: " + (.error.message // "no translation in the reply"))\''],
+            command: ["bash", "-c", '[ -s "$KEYFILE" ] || { echo NOKEY; exit 0; }; curl -s -H @<(printf \'x-goog-api-key: %s\\n\' "$(tr -d \'\\r\\n\' < "$KEYFILE")") -H "Content-Type: application/json" --data-binary @- "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" <<< "$BODY" | jq -r \'.candidates[0].content.parts[0].text // ("ERROR: " + (.error.message // "no translation in the reply"))\''],
             environment: ({
                 KEYFILE: `${Directories.secretsDir}/ai-gemini`,
                 BODY: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
