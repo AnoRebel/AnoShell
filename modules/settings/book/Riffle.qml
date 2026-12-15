@@ -24,56 +24,59 @@ Item {
         height: 0
         clip: true
 
-        Repeater {
-            id: blanks
-            model: 2
+        // Two items, not a Repeater: a delegate that was an effect's source
+        // crashed Qt when the book was destroyed (QQuickWindowPrivate::cleanup).
+        Blank { id: blankRight; spineSide: 1 }
+        Blank { id: blankLeft; spineSide: 0 }
+    }
 
-            Item {
-                required property int index
-                width: riffle.pageW
-                height: riffle.pageH
+    component Blank: Item {
+        id: blank
+        property real spineSide: 0
+        width: riffle.pageW
+        height: riffle.pageH
 
-                Paper {
-                    anchors.fill: parent
-                    spineSide: index === 0 ? 1 : 0
-                }
+        Paper {
+            anchors.fill: parent
+            spineSide: blank.spineSide
+        }
 
-                Column {
-                    x: 70
-                    y: 120
-                    spacing: 13
+        Column {
+            x: 70
+            y: 120
+            spacing: 13
 
-                    Repeater {
-                        model: 26
+            Repeater {
+                model: 26
 
-                        Rectangle {
-                            required property int index
-                            width: (riffle.pageW - 140) * (index % 7 === 6 ? 0.45 : 0.82 + 0.18 * ((index * 37) % 10) / 10)
-                            height: 4
-                            radius: 2
-                            color: BookStyle.inkFaint
-                            opacity: 0.35
-                        }
-                    }
+                Rectangle {
+                    required property int index
+                    width: (riffle.pageW - 140) * (index % 7 === 6 ? 0.45 : 0.82 + 0.18 * ((index * 37) % 10) / 10)
+                    height: 4
+                    radius: 2
+                    color: BookStyle.inkFaint
+                    opacity: 0.35
                 }
             }
         }
     }
 
-    Repeater {
-        model: riffle.leaves
+    // Three leaves at most, kept (not a Repeater): turning leaves created and
+    // destroyed with each jump crashed Qt when the book was later destroyed.
+    RiffleLeaf { n: 0 }
+    RiffleLeaf { n: 1 }
+    RiffleLeaf { n: 2 }
 
-        PageTurn {
-            required property int index
-            readonly property real lag: 0.07 * (index + 1)
+    component RiffleLeaf: PageTurn {
+        property int n: 0
+        readonly property real lag: 0.07 * (n + 1)
 
-            pageW: riffle.pageW
-            pageH: riffle.pageH
-            dir: riffle.dir
-            active: riffle.leaves > 0 && riffle.progress > lag && riffle.progress < 0.995
-            progress: Math.max(0, Math.min(1, (riffle.progress - lag) / (1 - lag)))
-            frontItem: blanks.itemAt(riffle.dir > 0 ? 0 : 1)
-            backItem: blanks.itemAt(riffle.dir > 0 ? 1 : 0)
-        }
+        pageW: riffle.pageW
+        pageH: riffle.pageH
+        dir: riffle.dir
+        active: n < riffle.leaves && riffle.progress > lag && riffle.progress < 0.995
+        progress: Math.max(0, Math.min(1, (riffle.progress - lag) / (1 - lag)))
+        frontItem: active ? (riffle.dir > 0 ? blankRight : blankLeft) : null
+        backItem: active ? (riffle.dir > 0 ? blankLeft : blankRight) : null
     }
 }

@@ -4,6 +4,7 @@ import QtQuick.Shapes
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.settings
 import "chapters.js" as Chapters
 
 // The Style Book (settings.style = book): Settings as a book. Boards, a block
@@ -175,6 +176,7 @@ Item {
                     height: sp.rightArea.height
                     page: sp.data.page ?? ""
                     keys: sp.data.keys ?? "*"
+                    bare: sp.data.chapter !== Chapters.chapters[Chapters.chapters.length - 1].n
                 }
             }
         }

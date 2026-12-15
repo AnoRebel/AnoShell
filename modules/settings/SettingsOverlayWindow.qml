@@ -191,6 +191,7 @@ PanelWindow {
                     }
                     Loader {
                         id: pageLoader
+                        active: !settingsPanel.bookMode
                         Layout.fillWidth: true
                         Layout.margins: 20
                         Layout.topMargin: 10

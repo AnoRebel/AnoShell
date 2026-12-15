@@ -13,6 +13,8 @@ Item {
 
     property string page: ""
     property var keys: "*"
+    // Only cards: the page's header, previews and notes go (a chapter's plate shows those).
+    property bool bare: true
     readonly property Item pageItem: loader.item
     readonly property alias flick: flick
 
@@ -34,11 +36,12 @@ Item {
     }
 
     // Only the spread's cards: a direct child of the page stays when it is (or
-    // holds) a card meeting the keys; headers, previews and the rest go.
+    // holds) a card meeting the keys; headers, previews and the rest go. (One
+    // hidden already, like a drag ghost, keeps its own visibility.)
     function _trim() {
-        if (leaf.keys === "*" || !loader.item) return;
+        if (!loader.item || leaf.keys === "*" && !leaf.bare) return;
         for (const c of loader.item.children) {
-            if (!leaf._holdsCard(c, 3)) c.visible = false;
+            if (c.visible && !leaf._holdsCard(c, 3)) c.visible = false;
         }
     }
     function _holdsCard(item, depth) {
@@ -66,15 +69,26 @@ Item {
         }
         return null;
     }
+    function _rowIn(card, key) {
+        const stack = [...card.children];
+        while (stack.length) {
+            const c = stack.shift();
+            if (c.configKey === key && c.visible) return c;
+            for (const k of c.children) stack.push(k);
+        }
+        return null;
+    }
     property Item shownCard: null
     function reveal(key) {
         const card = leaf.cardFor(key);
         if (!card) return;
         if (card.expanded === false) card.expanded = true;
         leaf.shownCard = card;
-        // After the card has opened and the page laid out.
+        // The key's own row when the card has one, else the card's top; after
+        // the card has opened and the page laid out.
+        const row = leaf._rowIn(card, key);
         Qt.callLater(() => {
-            const y = card.mapToItem(flick.contentItem, 0, 0).y;
+            const y = (row ?? card).mapToItem(flick.contentItem, 0, 0).y - (row ? flick.height / 3 : 0);
             flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, y - 12));
         });
     }

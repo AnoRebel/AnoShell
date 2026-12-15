@@ -124,8 +124,10 @@ echo "ok: open and still, $n frames in 3 s"
 
 # ── 5. A switch on a right page writes the same key ──
 [[ "$(q settings bookChapter bar)" == ok ]] || fail "settings bookChapter bar refused"
-settle "the bar chapter" '.spreadId == "bar" and (.turning | not) and (.rows["bar.showBackground"] != null)'
+settle "the bar chapter" '.spreadId == "bar" and (.turning | not)'
 shot book-bar
+q settings reveal bar.showBackground >/dev/null
+settle "its Show background switch in view" '.spreadId == "bar" and (.rows["bar.showBackground"] != null)'
 before=$(cfg get bar.showBackground)
 read -r sx sy < <(at 'rows["bar.showBackground"]')
 click "$sx" "$sy"
@@ -175,7 +177,7 @@ settle "closed" '.open | not'
 q settings book >/dev/null
 settle "settings book opens the book once" '.mode == "book" and .open and (.shut | not) and (.turning | not)'
 q settings close >/dev/null
-settle "the book closes" '(.open | not) and .shut'
+settle "the book closes, and with it the one-off" '(.open | not) and (.shown | not) and .mode == "pages"'
 q settings open >/dev/null
 settle "pages after the one-off book" '.mode == "pages" and .open'
 q settings close >/dev/null
