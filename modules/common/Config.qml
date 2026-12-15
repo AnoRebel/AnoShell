@@ -2049,7 +2049,12 @@ Singleton {
                 property string defaultModel: ""
                 property string protection: "net"       // work mode: net (safety net) | sandbox
                 property var providers: []              // [{id, type: openai|anthropic|gemini, name, baseUrl}]
-                property var harnesses: []              // [{id, name, command, args[], envSecrets[]}]
+                // ACP agents ("your own harness"): [{id, name, command, args[], envSecrets[]}];
+                // command is a list (argv) or a string split into words (quotes, no shell);
+                // envSecrets names come from secrets/ai-env-<name in lower case>. Presets
+                // (claude-code-acp, gemini --experimental-acp, codex-acp, opencode acp) are
+                // added when on PATH.
+                property var harnesses: []
                 property var piExtensions: []           // extension sources enabled for pi work mode
                 // work mode: reads here always ask, even inside home (and are never
                 // remembered); "~/x" paths (folders cover what's in them, * globs) or

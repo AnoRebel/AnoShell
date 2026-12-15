@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"ano/anod/internal/ai"
+	"ano/anod/internal/ai/acp"
 	"ano/anod/internal/ai/approve"
 	aihttp "ano/anod/internal/ai/http"
 	aipi "ano/anod/internal/ai/pi"
@@ -18,7 +19,7 @@ import (
 )
 
 // registerAI serves the AI sidebar (ai.*, internal/ai) with its engines
-// (http, pi; acp adds itself here).
+// (http, pi, acp).
 func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 	home, _ := os.UserHomeDir()
 	m := &ai.Manager{
@@ -60,6 +61,16 @@ func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 		WriteGuard: []string{config.ShellDir(), filepath.Dir(config.UserPath())},
 		Extensions: piExtensions,
 		SockDir:    runtimeSub("ano", "ai"),
+	})
+	m.AddEngine("acp", &acp.Engine{
+		Emit:       m.Emit,
+		Home:       home,
+		Dir:        filepath.Join(xdgState(), "anoshell", "ai"),
+		Configured: harnesses,
+		Secret:     ai.Key,
+		Shown:      m.Shown,
+		Sensitive:  sensitivePaths,
+		WriteGuard: []string{config.ShellDir(), filepath.Dir(config.UserPath())},
 	})
 	if err := m.Load(ctx); err != nil {
 		log.Printf("ai: %v", err)
@@ -144,4 +155,15 @@ func httpSettings() aihttp.Settings {
 		}
 	}
 	return s
+}
+
+// harnesses reads ai.harnesses: the ACP agents set up in Settings (presets
+// found on PATH are added by the engine).
+func harnesses() []acp.Agent {
+	c, err := config.Effective()
+	if err != nil {
+		return nil
+	}
+	v, _ := config.Get(c, "ai.harnesses")
+	return acp.ParseAgents(v)
 }
