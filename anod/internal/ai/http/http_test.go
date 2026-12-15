@@ -32,7 +32,7 @@ type fake struct {
 	fixture string // SSE file for chat requests
 	hang    bool   // after the first event, wait for the client to go away
 	gone    chan struct{}
-	lists   map[string]string // path → model list JSON
+	lists   map[string]string                          // path → model list JSON
 	gate    func(body string) (status int, msg string) // non-zero status: refuse this request
 }
 
@@ -124,7 +124,12 @@ func setup(t *testing.T, providers ...Provider) *rig {
 		Broadcast: func(_ string, d any) { r.mu.Lock(); r.events = append(r.events, d.(ai.Event)); r.mu.Unlock() }}
 	r.e = &Engine{Emit: r.m.Emit, Key: ai.Key, CacheDir: filepath.Join(root, "xdg_cache_home", "anoshell", "ai"),
 		Settings: func() Settings { r.mu.Lock(); defer r.mu.Unlock(); return r.set },
-		Now:      func() time.Time { r.mu.Lock(); defer r.mu.Unlock(); r.now = r.now.Add(100 * time.Millisecond); return r.now }}
+		Now: func() time.Time {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			r.now = r.now.Add(100 * time.Millisecond)
+			return r.now
+		}}
 	r.m.AddEngine("http", r.e)
 	if err := r.m.Load(context.Background()); err != nil {
 		t.Fatal(err)
