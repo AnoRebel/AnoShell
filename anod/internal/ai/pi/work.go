@@ -50,9 +50,38 @@ func (e *Engine) gate() *approve.Approvals {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.approvals == nil {
-		e.approvals = &approve.Approvals{Rules: approve.Rules{Home: e.Home}, Emit: e.Emit}
+		e.approvals = &approve.Approvals{Rules: approve.Rules{Home: e.Home, Sensitive: e.Sensitive, WriteGuard: e.WriteGuard},
+			Emit: e.Emit, Decorate: shellPrefix}
 	}
 	return e.approvals
+}
+
+// shellPrefix shows pi's shellCommandPrefix on a command card: pi runs it
+// (then a newline) before every command. Read the way pi does: the agent
+// folder's settings.json ($PI_CODING_AGENT_DIR, else ~/.pi/agent), then the
+// project's .pi/settings.json over it.
+func shellPrefix(tool, folder string, det map[string]any) {
+	if det["kind"] != "command" {
+		return
+	}
+	agent := os.Getenv("PI_CODING_AGENT_DIR")
+	if agent == "" {
+		if h, err := os.UserHomeDir(); err == nil {
+			agent = filepath.Join(h, ".pi", "agent")
+		}
+	}
+	prefix := ""
+	for _, f := range []string{filepath.Join(agent, "settings.json"), filepath.Join(folder, ".pi", "settings.json")} {
+		var s struct {
+			Prefix *string `json:"shellCommandPrefix"`
+		}
+		if b, err := os.ReadFile(f); err == nil && json.Unmarshal(b, &s) == nil && s.Prefix != nil {
+			prefix = *s.Prefix
+		}
+	}
+	if strings.TrimSpace(prefix) != "" {
+		det["shell prefix (pi runs it first)"] = prefix
+	}
 }
 
 // Approve answers a pending card (ai.Approver; the Manager checked it).

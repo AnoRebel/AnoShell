@@ -6,8 +6,10 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"ano/anod/internal/ai"
+	"ano/anod/internal/ai/approve"
 	aihttp "ano/anod/internal/ai/http"
 	aipi "ano/anod/internal/ai/pi"
 	"ano/anod/internal/config"
@@ -53,6 +55,8 @@ func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 			return err == nil && config.Bool(c, "ai.piChatExtensions", false)
 		},
 		Ext:        filepath.Join(config.ShellDir(), "ai", "pi", "anoshell-approvals.ts"),
+		Sensitive:  sensitivePaths,
+		WriteGuard: []string{config.ShellDir(), filepath.Dir(config.UserPath())},
 		Extensions: piExtensions,
 		SockDir:    runtimeSub("ano", "ai"),
 	})
@@ -71,6 +75,29 @@ func runtimeSub(elem ...string) string {
 		return ""
 	}
 	return filepath.Join(append([]string{rt}, elem...)...)
+}
+
+// sensitivePaths reads ai.sensitivePaths (unset: approve.DefaultSensitive),
+// plus AnoShell's secrets folder and pi's auth files wherever they are: reads
+// there always ask.
+func sensitivePaths() []string {
+	list := approve.DefaultSensitive
+	if c, err := config.Effective(); err == nil {
+		if v, ok := config.Get(c, "ai.sensitivePaths"); ok {
+			list = nil
+			l, _ := v.([]any)
+			for _, x := range l {
+				if s, ok := x.(string); ok {
+					list = append(list, s)
+				}
+			}
+		}
+	}
+	list = append(slices.Clone(list), filepath.Join(xdgData(), "anoshell", "secrets"))
+	if d := os.Getenv("PI_CODING_AGENT_DIR"); filepath.IsAbs(d) {
+		list = append(list, filepath.Join(d, "auth*"))
+	}
+	return list
 }
 
 // piExtensions reads ai.piExtensions: the user's pi extensions enabled for

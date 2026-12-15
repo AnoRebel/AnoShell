@@ -38,8 +38,14 @@ type Decision struct {
 }
 
 // Rules decides tool calls. Home is the user's home folder ("" = none).
+// Sensitive lists the places a read always asks about even inside home
+// (ai.sensitivePaths; nil = DefaultSensitive), read at each decision.
+// WriteGuard adds places a write or edit card points out (AnoShell's own
+// config and approval gate) on top of Sensitive.
 type Rules struct {
-	Home string
+	Home       string
+	Sensitive  func() []string
+	WriteGuard []string
 }
 
 // readTools are pi's read-side tools: allowed when what they read is inside
@@ -56,6 +62,9 @@ func (r Rules) Check(tool string, input map[string]any, folder string, remembere
 		cmd, _ := input["command"].(string)
 		if Privileged(cmd) {
 			return Decision{Ask, "Commands with sudo, doas, pkexec, su or run0 always ask, and can't be allowed for the whole chat."}
+		}
+		if Hidden(cmd) {
+			return Decision{Ask, "This command builds part of itself as it runs ($(…), eval, decoding, piping into a shell…), so it always asks."}
 		}
 		if strings.TrimSpace(cmd) != "" && slices.Contains(remembered, cmd) {
 			return Decision{Allow, "Allowed for this chat."}
@@ -78,9 +87,12 @@ func (r Rules) Check(tool string, input map[string]any, folder string, remembere
 				return Decision{Ask, "The pattern climbs out of the folder (..)."}
 			}
 		}
-		inside, err := r.inside(p, folder)
+		forms, inside, err := r.where(p, folder)
 		if err != nil {
 			return Decision{Ask, "AnoShell couldn't tell where this path leads."}
+		}
+		if hit := r.sensitive(forms, tool != "read", tool == "grep"); hit != "" {
+			return Decision{Ask, "This touches " + hit + ", which always asks."}
 		}
 		if inside {
 			return Decision{Allow, "Reading inside your home folder or this chat's folder."}
@@ -95,8 +107,30 @@ func (r Rules) Check(tool string, input map[string]any, folder string, remembere
 // too); su as a word of its own.
 var privileged = regexp.MustCompile(`sudo|doas|pkexec|run0|(^|[^A-Za-z0-9_-])su($|[^A-Za-z0-9_-])`)
 
-// Privileged says whether a command must always ask and never be remembered.
-func Privileged(cmd string) bool { return privileged.MatchString(cmd) }
+// quoting is what the shell drops before running a word (su”do, s\udo, "s"udo).
+var quoting = strings.NewReplacer(`\`, "", `'`, "", `"`, "")
+
+// Privileged says whether a command must always ask and never be remembered:
+// a privilege word, looked for with the shell's quoting removed.
+func Privileged(cmd string) bool {
+	return privileged.MatchString(cmd) || privileged.MatchString(quoting.Replace(cmd))
+}
+
+// hidden: a command that makes part of itself while it runs: command
+// substitution, eval, $'…' escapes, decoding (base64, xxd, printf escapes),
+// or a pipe into a shell.
+var hidden = regexp.MustCompile("\\$\\(|`|\\beval\\b|\\$'|base64|\\bxxd\\b|\\bprintf\\b[^|;&\n]*\\\\|\\|\\s*(\\S*/)?(ba|z|da|k|fi|c|tc)?sh\\b|\\|\\s*(env\\s+)?(\\S*/)?(python3?|perl|ruby|node)\\b|\\bsource\\s+/dev/stdin")
+
+// Hidden says whether a command can't be read off its card, so it's never
+// remembered for the chat.
+func Hidden(cmd string) bool {
+	return hidden.MatchString(cmd) || hidden.MatchString(quoting.Replace(cmd))
+}
+
+// Rememberable: "allow for this chat" may be offered for this command.
+func Rememberable(cmd string) bool {
+	return strings.TrimSpace(cmd) != "" && !Privileged(cmd) && !Hidden(cmd)
+}
 
 var unicodeSpaces = regexp.MustCompile("[  -   　]")
 
@@ -134,23 +168,32 @@ func Resolve(p, cwd, home string) (string, error) {
 	return filepath.EvalSymlinks(filepath.Clean(a))
 }
 
-// inside: does p (as the agent gave it) lead into the home or chat folder?
-// Both the cleaned path (what pi opens) and the path walked as written
-// (symlinks followed before ..) must land inside: if they disagree, it asks.
-// A chat folder of / doesn't count.
-func (r Rules) inside(p, folder string) (bool, error) {
+// where: the real places p (as the agent gave it) leads to, and whether they
+// are inside the home or chat folder. Both the cleaned path (what pi opens)
+// and the path walked as written (symlinks followed before ..) must land
+// inside: if they disagree, it asks. A chat folder of / doesn't count.
+func (r Rules) where(p, folder string) ([]string, bool, error) {
 	a, err := abs(p, folder, r.Home)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	clean, err := filepath.EvalSymlinks(filepath.Clean(a))
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	walked, err := filepath.EvalSymlinks(a)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
+	forms := []string{clean}
+	if walked != clean {
+		forms = append(forms, walked)
+	}
+	return forms, r.within(clean, folder) && r.within(walked, folder), nil
+}
+
+// within: x is inside the home or chat folder (both resolved).
+func (r Rules) within(x, folder string) bool {
 	var roots []string
 	for _, d := range []string{r.Home, folder} {
 		if d == "" {
@@ -160,8 +203,25 @@ func (r Rules) inside(p, folder string) (bool, error) {
 			roots = append(roots, real)
 		}
 	}
-	in := func(x string) bool {
-		return slices.ContainsFunc(roots, func(root string) bool { return x == root || strings.HasPrefix(x, root+"/") })
+	return slices.ContainsFunc(roots, func(root string) bool { return x == root || strings.HasPrefix(x, root+"/") })
+}
+
+// ResolveNew is where a path pi would write leads: the nearest part that
+// exists with its symlinks followed, then the rest as given.
+func ResolveNew(p, cwd, home string) (string, error) {
+	a, err := abs(p, cwd, home)
+	if err != nil {
+		return "", err
 	}
-	return in(clean) && in(walked), nil
+	a = filepath.Clean(a)
+	rest := ""
+	for d := a; ; d = filepath.Dir(d) {
+		if real, err := filepath.EvalSymlinks(d); err == nil {
+			return filepath.Join(real, rest), nil
+		}
+		if d == "/" {
+			return a, nil
+		}
+		rest = filepath.Join(filepath.Base(d), rest)
+	}
 }

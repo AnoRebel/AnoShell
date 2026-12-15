@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -24,9 +25,10 @@ type Card struct {
 	Detail  map[string]any
 }
 
-// NewCard builds the card for a tool call the rules said to ask about.
+// Card builds the card for a tool call the rules said to ask about.
 // Nothing displayable → only Deny is offered.
-func NewCard(tool string, input map[string]any, folder, home string, d Decision) Card {
+func (r Rules) Card(tool string, input map[string]any, folder string, d Decision) Card {
+	home := r.Home
 	det := map[string]any{}
 	str := func(k string) (string, bool) {
 		s, ok := input[k].(string)
@@ -37,7 +39,7 @@ func NewCard(tool string, input map[string]any, folder, home string, d Decision)
 	case tool == "bash":
 		if c, ok := str("command"); ok {
 			det["kind"], det["command"], det["cwd"] = "command", c, folder
-			if Privileged(c) {
+			if !Rememberable(c) {
 				det["note"] = d.Reason
 			}
 			shown = true
@@ -47,8 +49,9 @@ func NewCard(tool string, input map[string]any, folder, home string, d Decision)
 		c, isStr := input["content"].(string)
 		if ok && (isStr || input["content"] == nil) {
 			det["kind"], det["path"], det["content"] = "write", p, c
+			r.whereTo(det, p, folder)
 			if c == "" {
-				det["note"] = "Writes an empty file."
+				det["note"] = strings.TrimSpace(fmt.Sprint(det["note"], " Writes an empty file."))
 			}
 			shown = true
 		}
@@ -56,6 +59,7 @@ func NewCard(tool string, input map[string]any, folder, home string, d Decision)
 		if p, ok := str("path"); ok {
 			if diff, ok := editDiff(input); ok {
 				det["kind"], det["path"], det["diff"] = "edit", p, diff
+				r.whereTo(det, p, folder)
 				shown = true
 			}
 		}
@@ -89,10 +93,38 @@ func NewCard(tool string, input map[string]any, folder, home string, d Decision)
 			"note": "It sent nothing AnoShell can show, so it can only be denied."}}
 	}
 	opts := []string{"once", "deny"}
-	if c, _ := det["command"].(string); det["kind"] == "command" && !Privileged(c) {
+	if c, _ := det["command"].(string); det["kind"] == "command" && Rememberable(c) {
 		opts = []string{"once", "chat", "deny"}
 	}
 	return Card{Options: opts, Detail: det}
+}
+
+// whereTo adds where a write or edit really lands to its card: cwd, real
+// (symlinks followed; for a new file its nearest existing folder plus the
+// rest) and a note when that's not plainly the path as given inside home or
+// the chat folder, or it touches a sensitive place.
+func (r Rules) whereTo(det map[string]any, p, folder string) {
+	det["cwd"] = folder
+	a, err1 := abs(p, folder, r.Home)
+	real, err2 := ResolveNew(p, folder, r.Home)
+	if err1 != nil || err2 != nil {
+		det["note"] = "AnoShell couldn't tell where this path leads."
+		return
+	}
+	var notes []string
+	if real != filepath.Clean(a) {
+		det["real"] = real
+		notes = append(notes, "This path leads somewhere else: "+real+".")
+	}
+	if !r.within(real, folder) {
+		notes = append(notes, "This is outside your home folder and this chat's folder.")
+	}
+	if hit := r.touches(append(r.sensitiveList(), r.WriteGuard...), []string{real, filepath.Clean(a)}, false, false); hit != "" {
+		notes = append(notes, "This touches "+hit+".")
+	}
+	if len(notes) > 0 {
+		det["note"] = strings.Join(notes, " ")
+	}
 }
 
 // editDiff shows pi's edit ({path, edits:[{oldText,newText}]}, or one
@@ -142,6 +174,9 @@ func editDiff(input map[string]any) (string, bool) {
 type Approvals struct {
 	Rules Rules
 	Emit  func(ai.Event)
+	// Decorate adds engine facts to a card's detail before it's shown (pi:
+	// the shell prefix it runs before every command).
+	Decorate func(tool, folder string, detail map[string]any)
 
 	mu         sync.Mutex
 	waits      map[string]*wait // approval id → its question
@@ -168,7 +203,10 @@ func (p *Approvals) Request(ctx context.Context, chatID, tool string, input map[
 	if d.Verdict == Allow {
 		return true, ""
 	}
-	card := NewCard(tool, input, folder, p.Rules.Home, d)
+	card := p.Rules.Card(tool, input, folder, d)
+	if p.Decorate != nil {
+		p.Decorate(tool, folder, card.Detail)
+	}
 	cmd, _ := input["command"].(string)
 	w := &wait{chat: chatID, tool: tool, command: cmd, options: card.Options, answer: make(chan answer, 1)}
 	id := newID()
@@ -219,7 +257,7 @@ func (p *Approvals) Answer(chatID, approvalID, ans, note string) error {
 		return fmt.Errorf("%q isn't offered for this approval", ans)
 	}
 	delete(p.waits, approvalID)
-	if ans == "chat" && w.tool == "bash" && !Privileged(w.command) {
+	if ans == "chat" && w.tool == "bash" && Rememberable(w.command) {
 		if p.remembered == nil {
 			p.remembered = map[string][]string{}
 		}

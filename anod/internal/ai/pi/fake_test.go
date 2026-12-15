@@ -35,6 +35,13 @@ func TestMain(m *testing.M) {
 	if os.Getenv("FAKE_PI") == "1" {
 		os.Exit(fakePi(os.Args[1:]))
 	}
+	if os.Getenv("AI_LIVE_PI") != "1" { // the cards' pi settings come from a scratch agent folder, never ~/.pi
+		dir, _ := os.MkdirTemp("", "pi-agent-")
+		os.Setenv("PI_CODING_AGENT_DIR", dir)
+		code := m.Run()
+		os.RemoveAll(dir)
+		os.Exit(code)
+	}
 	os.Exit(m.Run())
 }
 

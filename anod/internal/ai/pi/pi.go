@@ -45,6 +45,10 @@ type Engine struct {
 	Bin        string // pi executable; "" = "pi" on PATH, then ~/.local/bin/pi
 	SessionDir string // AnoShell's pi sessions ($XDG_STATE_HOME/anoshell/ai/pi-sessions)
 	Home       string // a chat without a folder runs here
+	// Sensitive (ai.sensitivePaths plus AnoShell's own secrets) and
+	// WriteGuard: see approve.Rules.
+	Sensitive  func() []string
+	WriteGuard []string
 	Now        func() time.Time
 	// Shown: is an AI panel on screen (Manager.Shown)? nil = always.
 	Shown func() bool

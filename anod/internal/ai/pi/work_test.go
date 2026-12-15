@@ -280,3 +280,25 @@ func TestWorkStopAndCloseDenyPending(t *testing.T) {
 		t.Error("pi still running after close")
 	}
 }
+
+func TestShellPrefixOnCard(t *testing.T) {
+	agent, proj := t.TempDir(), t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", agent)
+	os.WriteFile(filepath.Join(agent, "settings.json"), []byte(`{"shellCommandPrefix":"export CI=1"}`), 0o600)
+	det := map[string]any{"kind": "command"}
+	shellPrefix("bash", proj, det)
+	if det["shell prefix (pi runs it first)"] != "export CI=1" {
+		t.Errorf("global: %v", det)
+	}
+	os.MkdirAll(filepath.Join(proj, ".pi"), 0o700)
+	os.WriteFile(filepath.Join(proj, ".pi", "settings.json"), []byte(`{"shellCommandPrefix":"source x"}`), 0o600)
+	shellPrefix("bash", proj, det)
+	if det["shell prefix (pi runs it first)"] != "source x" {
+		t.Errorf("project: %v", det)
+	}
+	read := map[string]any{"kind": "read"}
+	shellPrefix("read", proj, read)
+	if len(read) != 1 {
+		t.Errorf("read card got a prefix: %v", read)
+	}
+}

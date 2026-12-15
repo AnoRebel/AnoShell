@@ -11,6 +11,7 @@
   "ai.piExtensions": "var",
   "ai.protection": "string",
   "ai.providers": "var",
+  "ai.sensitivePaths": "var",
   "ai.showStats": "bool",
   "ai.systemPrompt": "string",
   "ai.tabs": "var",

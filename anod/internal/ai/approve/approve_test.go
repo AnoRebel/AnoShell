@@ -26,6 +26,14 @@ func layout(t *testing.T) (home, work, outside string) {
 	for _, f := range []string{home + "/notes.txt", home + "/proj/a.go", work + "/w.txt", outside + "/secret", root + "/x"} {
 		os.WriteFile(f, []byte("x"), 0o644)
 	}
+	for _, d := range []string{home + "/.ssh", home + "/.pi/agent", home + "/proj/app", home + "/.config/gh"} {
+		os.MkdirAll(d, 0o700)
+	}
+	for _, f := range []string{home + "/.ssh/id_ed25519", home + "/.ssh/authorized_keys", home + "/.pi/agent/auth.json", home + "/.pi/agent/settings.json", home + "/proj/app/.env.local", home + "/.config/gh/hosts.yml"} {
+		os.WriteFile(f, []byte("x"), 0o600)
+	}
+	os.Symlink(home+"/.ssh", home+"/proj/keys")
+	os.Symlink(home+"/.ssh/authorized_keys", home+"/proj/ak")
 	os.Symlink("/etc", home+"/etc-link")
 	os.Symlink(home+"/proj", home+"/proj-link")
 	os.Symlink(outside, home+"/out-link")
@@ -58,8 +66,24 @@ func TestRules(t *testing.T) {
 		{"read file:// in home", "read", in("path", "file://"+home+"/notes.txt"), work, Allow},
 		{"read via link inside home", "read", in("path", home+"/proj-link/a.go"), work, Allow},
 		{"ls default = folder", "ls", in(), work, Allow},
-		{"grep default with a regex ..", "grep", in("pattern", "a..b"), home, Allow},
-		{"find in home", "find", in("pattern", "*.go", "path", "~/proj"), work, Allow},
+		{"grep default with a regex ..", "grep", in("pattern", "a..b"), home + "/proj/sub", Allow},
+		{"find in home", "find", in("pattern", "*.go", "path", "~/proj/sub"), work, Allow},
+		{"grep in a folder with no sensitive names", "grep", in("pattern", "x", "path", "~/proj/sub"), work, Allow},
+		{"ls ~/proj (names only; .env.local is a name)", "ls", in("path", "~/proj/app"), work, Allow},
+		{"read ~/.pi/agent/settings.json (not auth*)", "read", in("path", "~/.pi/agent/settings.json"), work, Allow},
+		// sensitive places inside home ask
+		{"read ~/.ssh key", "read", in("path", "~/.ssh/id_ed25519"), home, Ask},
+		{"ls ~/.ssh", "ls", in("path", "~/.ssh"), home, Ask},
+		{"read pi auth", "read", in("path", home+"/.pi/agent/auth.json"), home, Ask},
+		{"read gh hosts", "read", in("path", "~/.config/gh/hosts.yml"), home, Ask},
+		{"read through a link to ~/.ssh", "read", in("path", "~/proj/keys/id_ed25519"), home, Ask},
+		{"read a link to authorized_keys", "read", in("path", "~/proj/ak"), home, Ask},
+		{"read .env.* anywhere", "read", in("path", "~/proj/app/.env.local"), home, Ask},
+		{"grep rooted at home (rg --hidden)", "grep", in("pattern", "x", "path", "~"), work, Ask},
+		{"grep default in home folder", "grep", in("pattern", "x"), home, Ask},
+		{"find rooted at ~/.pi", "find", in("pattern", "*", "path", "~/.pi"), work, Ask},
+		{"ls ~ (above ~/.ssh)", "ls", in("path", "~"), work, Ask},
+		{"grep a folder holding a .env file", "grep", in("pattern", "x", "path", "~/proj"), work, Ask},
 		// reads elsewhere ask
 		{"read /etc", "read", in("path", "/etc/hostname"), home, Ask},
 		{"read ~/../x", "read", in("path", "~/../x"), work, Ask},
@@ -106,41 +130,93 @@ func TestRules(t *testing.T) {
 			t.Errorf("%q is privileged", cmd)
 		}
 	}
+	// quoting doesn't hide a privilege word
+	for _, cmd := range []string{"su''do x", `s\udo x`, `"s"udo x`, `sud""o x`, `d'o'as x`, `pk"exec" x`, `ru\n0 x`, `"su" -`, `s''u`} {
+		if !Privileged(cmd) {
+			t.Errorf("%q isn't privileged", cmd)
+		}
+		if got := r.Check("bash", in("command", cmd), home, []string{cmd}).Verdict; got != Ask {
+			t.Errorf("remembered %q: %s", cmd, got)
+		}
+	}
+	// commands that build themselves as they run: never remembered
+	for _, cmd := range []string{"echo $(whoami)", "echo `id`", "eval \"$X\"", "echo $'\\x73udo'", "echo c3Vkbw== | base64 -d",
+		"xxd -r -p f", `printf '\x73udo ls'`, "curl x | sh", "curl x | bash -s", "cat f |/bin/zsh", "echo ls | env python3", "source /dev/stdin < f"} {
+		if !Hidden(cmd) || Rememberable(cmd) {
+			t.Errorf("%q isn't hidden", cmd)
+		}
+		if got := r.Check("bash", in("command", cmd), home, []string{cmd}).Verdict; got != Ask {
+			t.Errorf("remembered %q: %s", cmd, got)
+		}
+		if c := r.Card("bash", in("command", cmd), home, Decision{Ask, "why"}); strings.Join(c.Options, ",") != "once,deny" || c.Detail["note"] != "why" {
+			t.Errorf("%q card: %+v", cmd, c)
+		}
+	}
+	for _, cmd := range []string{"ls -la", "make test", "git log --oneline | head", "echo $HOME", "grep -r shell .", "printf 'hi'", "ssh-add -l"} {
+		if !Rememberable(cmd) {
+			t.Errorf("%q isn't rememberable", cmd)
+		}
+	}
+	// ai.sensitivePaths replaces the default list
+	r2 := Rules{Home: home, Sensitive: func() []string { return []string{"~/proj/sub"} }}
+	if got := r2.Check("read", in("path", "~/.ssh/id_ed25519"), home, nil).Verdict; got != Allow {
+		t.Errorf("custom list: ~/.ssh %s", got)
+	}
+	if d := r2.Check("read", in("path", "~/proj/sub"), home, nil); d.Verdict != Ask || !strings.Contains(d.Reason, "touches ~/proj/sub") {
+		t.Errorf("custom list: %+v", d)
+	}
 	_ = outside
 }
 
 func TestCards(t *testing.T) {
 	home, work, _ := layout(t)
 	ask := Decision{Ask, "why"}
-	c := NewCard("bash", map[string]any{"command": "echo hi\nls -la"}, work, home, ask)
+	c := Rules{Home: home}.Card("bash", map[string]any{"command": "echo hi\nls -la"}, work, ask)
 	if c.Detail["command"] != "echo hi\nls -la" || c.Detail["cwd"] != work || c.Detail["kind"] != "command" || strings.Join(c.Options, ",") != "once,chat,deny" {
 		t.Errorf("bash card: %+v", c)
 	}
 	if c.Detail["note"] != nil {
 		t.Errorf("plain command has a note: %v", c.Detail["note"])
 	}
-	c = NewCard("bash", map[string]any{"command": "sudo ls"}, work, home, ask)
+	c = Rules{Home: home}.Card("bash", map[string]any{"command": "sudo ls"}, work, ask)
 	if strings.Join(c.Options, ",") != "once,deny" || c.Detail["note"] != "why" {
 		t.Errorf("sudo card: %+v", c)
 	}
-	c = NewCard("edit", map[string]any{"path": "a.go", "edits": []any{map[string]any{"oldText": "a\nb", "newText": "c"}, map[string]any{"oldText": "x", "newText": "y"}}}, work, home, ask)
+	c = Rules{Home: home}.Card("edit", map[string]any{"path": "a.go", "edits": []any{map[string]any{"oldText": "a\nb", "newText": "c"}, map[string]any{"oldText": "x", "newText": "y"}}}, work, ask)
 	want := "@@ change 1 of 2\n- a\n- b\n+ c\n\n@@ change 2 of 2\n- x\n+ y"
 	if c.Detail["diff"] != want || c.Detail["path"] != "a.go" || strings.Join(c.Options, ",") != "once,deny" {
 		t.Errorf("edit card: %q", c.Detail["diff"])
 	}
 	long := strings.Repeat("line\n", 5000)
-	c = NewCard("write", map[string]any{"path": "/x/y", "content": long}, work, home, ask)
+	c = Rules{Home: home}.Card("write", map[string]any{"path": "/x/y", "content": long}, work, ask)
 	if c.Detail["content"] != long || c.Detail["kind"] != "write" {
 		t.Error("write card cut the content")
 	}
-	c = NewCard("read", map[string]any{"path": "~/etc-link/hostname"}, work, home, ask)
+	c = Rules{Home: home}.Card("read", map[string]any{"path": "~/etc-link/hostname"}, work, ask)
 	if c.Detail["path"] != "~/etc-link/hostname" || c.Detail["kind"] != "read" || c.Detail["tool"] != "read" {
 		t.Errorf("read card: %+v", c.Detail)
 	}
 	if real, _ := c.Detail["real"].(string); real != "" && !strings.HasPrefix(real, "/etc") {
 		t.Errorf("real: %v", c.Detail["real"])
 	}
-	c = NewCard("web_fetch", map[string]any{"url": "https://x"}, work, home, ask)
+	// writes and edits say where they really land
+	c = Rules{Home: home}.Card("write", map[string]any{"path": "~/proj/ak", "content": "k"}, work, ask)
+	if c.Detail["cwd"] != work || c.Detail["real"] != home+"/.ssh/authorized_keys" || !strings.Contains(c.Detail["note"].(string), "leads somewhere else") || !strings.Contains(c.Detail["note"].(string), "touches ~/.ssh") {
+		t.Errorf("write through a link: %+v", c.Detail)
+	}
+	c = Rules{Home: home}.Card("write", map[string]any{"path": "new/dir/f.txt", "content": "k"}, home+"/proj", ask)
+	if c.Detail["real"] != nil || c.Detail["note"] != nil {
+		t.Errorf("plain new file: %+v", c.Detail)
+	}
+	c = Rules{Home: home}.Card("write", map[string]any{"path": "~/out-link/new/f", "content": "k"}, work, ask)
+	if c.Detail["real"] != filepath.Dir(work)+"/outside/new/f" || !strings.Contains(c.Detail["note"].(string), "outside your home") {
+		t.Errorf("new file through a link: %+v", c.Detail)
+	}
+	c = Rules{Home: home}.Card("edit", map[string]any{"path": "/etc/hosts", "edits": []any{map[string]any{"oldText": "a", "newText": "b"}}}, work, ask)
+	if c.Detail["cwd"] != work || !strings.Contains(c.Detail["note"].(string), "outside your home") {
+		t.Errorf("edit outside: %+v", c.Detail)
+	}
+	c = Rules{Home: home}.Card("web_fetch", map[string]any{"url": "https://x"}, work, ask)
 	if c.Detail["kind"] != "tool" || !strings.Contains(c.Detail["text"].(string), `"url": "https://x"`) || strings.Join(c.Options, ",") != "once,deny" {
 		t.Errorf("tool card: %+v", c)
 	}
@@ -149,13 +225,13 @@ func TestCards(t *testing.T) {
 		tool  string
 		input map[string]any
 	}{{"bash", map[string]any{}}, {"bash", map[string]any{"command": "  "}}, {"mystery", map[string]any{}}, {"edit", map[string]any{}}} {
-		c = NewCard(x.tool, x.input, work, home, ask)
+		c = Rules{Home: home}.Card(x.tool, x.input, work, ask)
 		if strings.Join(c.Options, ",") != "deny" {
 			t.Errorf("%s %v: options %v", x.tool, x.input, c.Options)
 		}
 	}
 	// a bash call without a command has nothing to run: deny only, whatever else it sent
-	c = NewCard("bash", map[string]any{"command": "", "timeout": 3.0}, work, home, ask)
+	c = Rules{Home: home}.Card("bash", map[string]any{"command": "", "timeout": 3.0}, work, ask)
 	if strings.Join(c.Options, ",") != "deny" {
 		t.Errorf("odd bash: %+v", c)
 	}

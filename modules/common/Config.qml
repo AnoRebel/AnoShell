@@ -2051,6 +2051,13 @@ Singleton {
                 property var providers: []              // [{id, type: openai|anthropic|gemini, name, baseUrl}]
                 property var harnesses: []              // [{id, name, command, args[], envSecrets[]}]
                 property var piExtensions: []           // extension sources enabled for pi work mode
+                // work mode: reads here always ask, even inside home (and are never
+                // remembered); "~/x" paths (folders cover what's in them, * globs) or
+                // bare file names matched anywhere. AnoShell's secrets always count.
+                property var sensitivePaths: ["~/.ssh", "~/.gnupg", "~/.pi/agent/auth*", "~/.netrc", "~/.aws", "~/.config/gh",
+                    "~/.docker/config.json", "~/.local/share/keyrings", "~/.password-store",
+                    "~/.mozilla", "~/.zen", "~/.config/chromium", "~/.config/google-chrome",
+                    "~/.config/BraveSoftware", "~/.config/vivaldi", ".env", ".env.*"]
                 property bool piChatExtensions: false   // pi chat mode loads your pi extensions, skills, context files (and their models)
                 property bool showStats: false
                 property var tabs: []                   // open chat ids, in tab order
