@@ -36,7 +36,11 @@ Item {
     Component.onDestruction: Ai.register(root, false)
     onFocusChanged: focus => { if (focus) input.forceActiveFocus() }
     // Opening the sidebar on this panel puts the cursor in the message field.
-    onShownNowChanged: if (shownNow) Qt.callLater(() => input.forceActiveFocus())
+    onShownNowChanged: { if (shownNow) { Qt.callLater(() => input.forceActiveFocus()); root.armCard() } }
+    // A card's Enter waits 700 ms after it becomes the front card or comes into view.
+    readonly property string frontCard: root.approvals.length ? root.approvals[0].id : ""
+    onFrontCardChanged: root.armCard()
+    function armCard() { Ai.cardArmedAt = Date.now() + 700 }
 
     // ── A small menu (new chat, models, a tab's actions) ──
     property var menuItems: []      // [{ label, icon, run, checked? }]
@@ -290,7 +294,8 @@ Item {
                     enabled: Ai.available
                     wrapMode: TextArea.Wrap
                     padding: 10
-                    placeholderText: root.approvals.length ? "Enter: allow once · Ctrl+Enter: for this chat · Esc: deny"
+                    placeholderText: root.approvals.length ? (root.approvals[0].options.indexOf("chat") >= 0 ? "Enter: allow once · Ctrl+Enter: for this chat · Esc: deny"
+                            : root.approvals[0].options.indexOf("once") >= 0 ? "Enter: allow once · Esc: deny" : "Esc: deny")
                         : root.busy ? "Working… (Stop to cut it short)" : "Message… \"/\" for commands"
                     background: null
 
@@ -299,6 +304,8 @@ Item {
                         // A pending approval takes the keys while the field is empty.
                         if (root.approvals.length && input.text === "" && (enter || event.key === Qt.Key_Escape)) {
                             const a = root.approvals[0]
+                            event.accepted = true
+                            if (enter && !Ai.cardKeyOk(event)) return
                             if (event.key === Qt.Key_Escape) Ai.approve(a.id, "deny")
                             else if (event.modifiers & Qt.ControlModifier) { if (a.options.indexOf("chat") >= 0) Ai.approve(a.id, "chat") }
                             else if (a.options.indexOf("once") >= 0) Ai.approve(a.id, "once")

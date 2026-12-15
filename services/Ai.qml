@@ -333,6 +333,16 @@ Singleton {
     // sidebar holding the AI panel). Once per card; closed (gdbus) once the card
     // is answered or withdrawn.
     signal showChat(string id)
+    // Enter / Ctrl+Enter on a card count only from this time on (ms): a card
+    // that just appeared (or just came into view) can't be allowed by a key
+    // pressed for something else. Esc always works.
+    property real cardArmedAt: 0
+    property int cardKeysIgnored: 0   // (state: the rig checks an early Enter was seen and ignored)
+    function cardKeyOk(event) {
+        const ok = !event.isAutoRepeat && Date.now() >= root.cardArmedAt
+        if (!ok) root.cardKeysIgnored++
+        return ok
+    }
     property var _notified: ({})   // approval id → its notify-send Process (null once gone)
     function showCard(id) {
         if (root.tabs.indexOf(id) < 0) root.openChat(id); else root.select(id)
@@ -346,9 +356,8 @@ Singleton {
         const d = a.detail ?? {}
         const what = ({ command: "run a command", read: "read a file", write: "write a file", edit: "change a file" })[d.kind]
             ?? (d.tool ? `use ${d.tool}` : "do something")
-        const first = String(d.command ?? d.path ?? "").split("\n")
-        const body = first[0].length > 160 || first.length > 1 ? first[0].slice(0, 160) + "…" : first[0]
-        root._notified[a.id] = approvalNote.createObject(root, { chatId: chatId, approvalId: a.id, title: `${who} wants to ${what}`, body: body })
+        root._notified[a.id] = approvalNote.createObject(root, { chatId: chatId, approvalId: a.id, title: `${who} wants to ${what}`,
+            body: "Open it to see what and answer." })   // never the command or path: notifications are kept in history
     }
     // _unnotify(ids): cards no longer pending; their notifications go.
     function _unnotify(ids) {
@@ -612,7 +621,7 @@ Singleton {
         const v = root._views.find(x => x.visible) ?? null
         return {
             available: root.available, shown: root.shown, attached: root._attached, creating: root.creating, notice: root.notice,
-            closeAsk: root.closeAsk, askKind: root.askKind, askFolder: root.askFolder, notified: Object.keys(root._notified).length, notesOpen: Object.values(root._notified).filter(p => !!p).length, sessionsOpen: root.sessionsOpen, showStats: root.showStats,
+            closeAsk: root.closeAsk, askKind: root.askKind, askFolder: root.askFolder, notified: Object.keys(root._notified).length, cardKeysIgnored: root.cardKeysIgnored, notesOpen: Object.values(root._notified).filter(p => !!p).length, sessionsOpen: root.sessionsOpen, showStats: root.showStats,
             tabs: root.tabs.map(id => { const x = root.open[id]; return { id: id, loaded: x?.loaded ?? false, title: x?.meta.title ?? "", state: x?.state ?? "", model: x?.meta.model ?? "" } }),
             current: root.current, meta: c?.meta ?? null, messages: msgs, approvals: c?.approvals ?? [], stats: c?.stats ?? null, totals: c?.totals ?? null,
             chats: root.chats.length, models: root.models, ui: v ? v.dump() : null,

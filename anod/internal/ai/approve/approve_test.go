@@ -216,6 +216,10 @@ func TestCards(t *testing.T) {
 	if c.Detail["cwd"] != work || !strings.Contains(c.Detail["note"].(string), "outside your home") {
 		t.Errorf("edit outside: %+v", c.Detail)
 	}
+	c = Rules{Home: home}.Card("read", map[string]any{"path": "~/proj/keys/id_ed25519"}, work, ask)
+	if c.Detail["private"] != "~/.ssh" {
+		t.Errorf("private read: %+v", c.Detail)
+	}
 	c = Rules{Home: home}.Card("web_fetch", map[string]any{"url": "https://x"}, work, ask)
 	if c.Detail["kind"] != "tool" || !strings.Contains(c.Detail["text"].(string), `"url": "https://x"`) || strings.Join(c.Options, ",") != "once,deny" {
 		t.Errorf("tool card: %+v", c)

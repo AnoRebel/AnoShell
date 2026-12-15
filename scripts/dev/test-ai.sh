@@ -316,7 +316,7 @@ until_st "card shown" '.ui.cards == 1'
 shot approval
 nerr() { sv '[.messages[] | select(.local and .kind == "error")] | length'; }
 e0=$(nerr)
-wtype -s 600 -k Return
+wtype -s 900 -k Return
 until_st "Enter answered it (anod refuses: nothing pends)" "([.messages[] | select(.local and .kind == \"error\")] | length) == $((e0 + 1))"
 wtype -s 600 -k Escape
 until_st "Esc answered it" "([.messages[] | select(.local and .kind == \"error\")] | length) == $((e0 + 2)) and .shown == true"
@@ -399,13 +399,16 @@ sj '.shown == true and .ui.cards == 0' || fail "Esc closed the sidebar or left t
 echo "ok: pi work mode: the card shows the whole command and its folder; Esc denies, pi is told, nothing ran"
 run "bash: echo hi"
 until_st "card" '.ui.cards == 1'
-wtype -s 600 -k Return
+ig=$(sv .cardKeysIgnored)
+wtype -s 150 -k Return
+until_st "an Enter right as the card came is ignored" ".cardKeysIgnored == $((ig + 1)) and .ui.cards == 1 and .meta.state == \"waiting\""
+wtype -s 900 -k Return
 reply_is "allowed"
 [[ "$(gates | jq -c '.[-1].allow')" == true ]] || fail "Enter: gate $(gates | jq -c '.[-1]')"
-echo "ok: Enter allows once"
+echo "ok: Enter allows once, but not an Enter in the first 700 ms of a card"
 run "bash: make test"
 until_st "card" '.ui.cards == 1'
-wtype -s 600 -M ctrl -k Return -m ctrl
+wtype -s 900 -M ctrl -k Return -m ctrl
 reply_is "allowed"
 n=$(ng)
 run "bash: make test"
@@ -418,10 +421,10 @@ wtype -s 600 -k Escape
 reply_is "blocked: The user denied this in AnoShell."
 run "bash: sudo ls"
 until_st "sudo card without 'for this chat'" '.ui.cards == 1 and .approvals[0].options == ["once","deny"] and (.ui.cardTexts[0].title | test("run a command"))'
-wtype -s 600 -M ctrl -k Return -m ctrl
+wtype -s 900 -M ctrl -k Return -m ctrl
 sleep 1
 sj '.ui.cards == 1' || fail "Ctrl+Enter answered a sudo card"
-wtype -s 600 -k Return
+wtype -s 900 -k Return
 reply_is "allowed"
 run "bash: sudo ls"
 until_st "sudo asks again" '.ui.cards == 1'
@@ -450,7 +453,13 @@ n=$(ng)
 run "read: $HOME/notes.txt"
 reply_is "allowed"
 [[ "$(ng)" == $((n + 1)) ]] || fail "the read in home didn't reach the gate"
-echo "ok: a read outside home asks; one inside home goes ahead with no card"
+mkdir -p "$HOME/.ssh" && : > "$HOME/.ssh/id_test"
+run "read: $HOME/.ssh/id_test"
+until_st "a card for ~/.ssh" '.ui.cards == 1 and (.approvals[0].detail.note | test("touches ~/.ssh")) and .approvals[0].options == ["once","deny"] and (.ui.cardTexts[0].title | test("private files"))'
+shot work-card-sensitive
+wtype -s 600 -k Escape
+reply_is "blocked: The user denied this in AnoShell."
+echo "ok: a read outside home asks; one inside home goes ahead with no card; one in ~/.ssh asks and says why"
 
 # ── 16. Shell reload mid-approval: the card comes back, nothing was allowed ──
 run "bash: echo reload"
@@ -467,7 +476,7 @@ q ai select "$(sv "[.tabs[].id] | index(\"$wid\")")" >/dev/null
 until_st "the card is back" '.ui.cards == 1 and .ui.cardTexts[0].body == "echo reload" and .meta.state == "waiting"'
 [[ "$(ng)" == "$n" ]] || fail "answered on reattach"
 shot work-card-reload
-wtype -s 600 -k Return
+wtype -s 900 -k Return
 reply_is "allowed"
 echo "ok: a shell reload mid-approval: the card comes back and nothing ran until Enter"
 
@@ -475,7 +484,7 @@ echo "ok: a shell reload mid-approval: the card comes back and nothing ran until
 q sidebarLeft close >/dev/null
 until_st "hidden" '.shown == false'
 run "bash: echo from the notification"
-until_ok "a notification" bash -c "qs ipc --pid $QS call notifications list | jq -e 'any(.[]; .summary == \"pi wants to run a command\" and .body == \"echo from the notification\")'"
+until_ok "a notification" bash -c "qs ipc --pid $QS call notifications list | jq -e 'any(.[]; .summary == \"pi wants to run a command\" and (.body | contains(\"echo\") | not))'"
 nid=$(q notifications list | jq -r '[.[] | select(.summary == "pi wants to run a command")] | last | .id')
 [[ "$(q notifications invoke "$nid" default)" == ok ]] || fail "invoke"
 until_st "Open shows the card" '.shown == true and .ui.cards == 1 and .ui.cardTexts[0].body == "echo from the notification"'

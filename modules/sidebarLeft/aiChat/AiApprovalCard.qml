@@ -11,8 +11,10 @@ import QtQuick.Layouts
  * tool's request; long content scrolls inside the card, nothing is cut.
  * Keys (the card focused, or the chat's input while empty): Enter = allow
  * once, Esc = deny; "allow for this chat" needs Ctrl+Enter or a click.
+ * Enter and Ctrl+Enter do nothing for 700 ms after a card comes to the front
+ * or into view, nor when held down (Ai.cardKeyOk); Esc always works.
  * Only the answers anod offers are shown; Deny always is.
- * detail (anod/internal/ai/approve.NewCard): kind (command|read|write|edit|tool),
+ * detail (anod/internal/ai/approve.Rules.Card): kind (command|read|write|edit|tool),
  * title?, note?, then command | path + diff/content | text; other fields as lines.
  */
 Rectangle {
@@ -32,7 +34,7 @@ Rectangle {
     function isList(v) { return v !== null && typeof v === "object" && typeof v.length === "number" }
     readonly property string commandText: d?.command === undefined || d?.command === null ? ""
         : root.isList(d.command) ? Array.from(d.command).map(root.shellQuote).join(" ") : String(d.command)
-    readonly property var known: ["title", "kind", "command", "path", "diff", "content", "text", "note"]
+    readonly property var known: ["title", "kind", "private", "command", "path", "diff", "content", "text", "note"]
     // Every other field (cwd, env names, tool, …) as "name: value" lines under the request.
     readonly property string extras: {
         if (!d || typeof d !== "object" || root.isList(d) || !(d.command || d.path || d.text)) return ""
@@ -48,6 +50,7 @@ Rectangle {
         return JSON.stringify(d, null, 2)
     }
     readonly property string title: d?.title ? String(d.title)
+        : d?.kind === "read" && d?.private ? `${who} wants to read private files (${d.private})`
         : d?.kind === "read" ? `${who} wants to read outside your folders`
         : d?.kind === "write" ? `${who} wants to write a file`
         : d?.kind === "edit" ? `${who} wants to change a file`
@@ -67,7 +70,7 @@ Rectangle {
     function answer(a) { if (a === "deny" || root.options.indexOf(a) >= 0) Ai.approve(root.approval.id, a) }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) root.answer("deny")
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.answer(event.modifiers & Qt.ControlModifier ? "chat" : "once")
+        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (Ai.cardKeyOk(event)) root.answer(event.modifiers & Qt.ControlModifier ? "chat" : "once") }
         else return
         event.accepted = true
     }

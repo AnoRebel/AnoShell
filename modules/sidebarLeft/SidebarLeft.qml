@@ -239,7 +239,15 @@ Scope {
         target: Ai
         function onShowChat(id) {
             const w = Arrange.whereIs("ai")
-            if (w.side === "shelf") return
+            if (w.side === "shelf") {
+                // The AI panel isn't in a sidebar: open this one arranging, with the shelf
+                // showing, and say where the card is.
+                GlobalStates.sidebarLeftOpen = true
+                Arrange.editing = true
+                Quickshell.execDetached(["notify-send", "-a", "AnoShell", "-i", "dialog-question", "The AI panel is on the shelf",
+                    "Drag AI from the shelf into a sidebar to see the card and answer it."])
+                return
+            }
             Arrange.setActive(w.side, w.tab)
             if (w.side === "left") GlobalStates.sidebarLeftOpen = true
             else GlobalStates.sidebarRightOpen = true

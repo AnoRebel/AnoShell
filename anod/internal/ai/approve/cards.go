@@ -70,6 +70,11 @@ func (r Rules) Card(tool string, input map[string]any, folder string, d Decision
 		}
 		if ok {
 			det["kind"], det["path"], det["tool"], det["note"] = "read", p, tool, d.Reason
+			if forms, _, err := r.where(p, folder); err == nil {
+				if hit := r.sensitive(forms, tool != "read", tool == "grep"); hit != "" {
+					det["private"] = hit // the sensitive place it touches (the card's title)
+				}
+			}
 			if real, err := Resolve(p, folder, home); err == nil && real != p {
 				det["real"] = real
 			}
