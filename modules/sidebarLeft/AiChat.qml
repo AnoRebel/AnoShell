@@ -43,7 +43,10 @@ Item {
         root.menuOpen = true
     }
 
-    function openModels() { if (!Ai.models.length && !Ai.modelsLoading) Ai.loadModels(false); header.openModels() }
+    function openModels() {
+        if ((!Ai.models.length || Ai.modelsEngine !== Ai.pickerEngine) && !Ai.modelsLoading) Ai.loadModels(false)
+        header.openModels()
+    }
 
     function submit() {
         const text = input.text

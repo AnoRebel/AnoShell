@@ -110,6 +110,9 @@ func (e *Engine) bin() (string, error) {
 }
 
 func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
+	if c.Mode == "work" {
+		return errors.New("pi's work mode (tools with approval cards) isn't built yet; start a pi chat instead")
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.chats == nil {

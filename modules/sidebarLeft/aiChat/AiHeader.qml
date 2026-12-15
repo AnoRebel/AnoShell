@@ -29,7 +29,8 @@ Rectangle {
         const cur = root.meta?.model ?? ""
         if (Ai.modelsLoading) items.push({ label: "Listing models…", icon: "hourglass_top" })
         else if (Ai.modelsError) items.push({ label: Ai.modelsError, icon: "error" })
-        else if (!Ai.models.length) items.push({ label: "No models: add a provider key (/key) or start Ollama", icon: "info" })
+        else if (!Ai.models.length) items.push({ label: Ai.modelsEngine === "pi" ? "No models: log pi in (pi auth in a terminal)"
+            : "No models: add a provider key (/key) or start Ollama", icon: "info" })
         for (const m of Ai.models)
             items.push({ label: m, icon: m === cur ? "check_circle" : "neurology", checked: m === cur,
                 run: m === cur || Ai.currentChat?.busy ? null : () => Ai.currentChat ? Ai.setModel(m) : Ai.newChat({ model: m }) })

@@ -479,3 +479,11 @@ func TestScrub(t *testing.T) {
 		t.Error("scrubbed plain text")
 	}
 }
+
+func TestWorkModeNotYet(t *testing.T) {
+	r := newRig(t)
+	err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "w1", Mode: "work"}})
+	if err == nil || !strings.Contains(err.Error(), "work mode") {
+		t.Fatalf("%v", err)
+	}
+}

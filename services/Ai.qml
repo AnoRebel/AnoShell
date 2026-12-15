@@ -38,7 +38,9 @@ Singleton {
     property string closeAsk: ""        // a working chat whose tab close (or /clear) waits for a yes
     property string askKind: "close"    // what closeAsk will do: close | clear
     property bool sessionsOpen: false
-    property var models: []             // ai.models (http): "<provider>/<model>"
+    property var models: []             // ai.models for modelsEngine: "<provider>/<model>"
+    property string modelsEngine: ""    // the engine `models` lists (http, or pi for a pi chat)
+    readonly property string pickerEngine: root.currentChat?.meta?.engine === "pi" ? "pi" : "http"
     property bool modelsLoading: false
     property string modelsError: ""
 
@@ -339,8 +341,11 @@ Singleton {
         })
     }
     function loadModels(refresh) {
+        const engine = root.pickerEngine
+        if (engine !== root.modelsEngine) { root.models = []; root.modelsEngine = engine }
         root.modelsLoading = true
-        Anod.call("ai.models", { engine: "http", refresh: !!refresh }, (r, e) => {
+        Anod.call("ai.models", { engine: engine, refresh: !!refresh }, (r, e) => {
+            if (engine !== root.modelsEngine) return   // the tab changed engine meanwhile
             root.modelsLoading = false
             root.modelsError = e ? (e.message ?? "couldn't list models") : ""
             if (!e) root.models = r ?? []

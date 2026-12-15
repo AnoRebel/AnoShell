@@ -9,12 +9,13 @@ import (
 
 	"ano/anod/internal/ai"
 	aihttp "ano/anod/internal/ai/http"
+	aipi "ano/anod/internal/ai/pi"
 	"ano/anod/internal/config"
 	"ano/anod/internal/ipc"
 )
 
 // registerAI serves the AI sidebar (ai.*, internal/ai) with its engines
-// (http now; pi and acp add themselves here).
+// (http, pi; acp adds itself here).
 func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 	home, _ := os.UserHomeDir()
 	m := &ai.Manager{
@@ -41,6 +42,11 @@ func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 		Key:      ai.Key,
 		CacheDir: filepath.Join(xdgCache(), "anoshell", "ai"),
 		Settings: httpSettings,
+	})
+	m.AddEngine("pi", &aipi.Engine{
+		Emit:       m.Emit,
+		SessionDir: filepath.Join(xdgState(), "anoshell", "ai", "pi-sessions"),
+		Home:       home,
 	})
 	if err := m.Load(ctx); err != nil {
 		log.Printf("ai: %v", err)

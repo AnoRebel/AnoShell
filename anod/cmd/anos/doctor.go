@@ -40,6 +40,7 @@ var features = []feature{
 	{"launcher calculator", "search.plugins.calculator.enable", []string{"qalc"}},
 	{"launcher package search", "search.plugins.packages.enable", []string{"paru|yay"}},
 	{"translator (else AI fallback)", "", []string{"trans"}},
+	{"AI sidebar pi chats (anod also looks in ~/.local/bin; logins: pi auth)", "ai.defaultEngine=pi", []string{"pi"}},
 	{"screen recording", "", []string{"gpu-screen-recorder|wl-screenrec|wf-recorder"}},
 	{"recording extras (finish thumbnail, discard to trash, system + mic mix)", "", []string{"ffmpeg", "gio", "pactl"}},
 	{"screenshots (Hyprland and other wlroots; niri uses its own)", "", []string{"grim", "slurp"}},
