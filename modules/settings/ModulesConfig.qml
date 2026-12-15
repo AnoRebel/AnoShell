@@ -934,7 +934,9 @@ ColumnLayout {
             ChoiceRow {
                 // 18 faces: wrap them into lines beside the label (a Flow's implicit width is one
                 // long row, which squeezed the label to a word per line).
-                Layout.maximumWidth: Math.max(240, parent.width * 0.62)
+                // The card's width, not the row's: the row's own width is laid out from this one
+                // (a recursive rearrange where the page is sized from outside, as in the Style Book).
+                Layout.maximumWidth: Math.max(240, launcherStyleCard.width * 0.58)
                 model: [{ value: "", label: "Plain", icon: "radio_button_unchecked" }].concat(LauncherFaces.list.map(e => ({ value: e.id, label: e.name, icon: "style", enabled: LauncherFaces.usable(e.id) })))
                 current: LauncherFaces.selected
                 onChose: value => Config.setNestedValue("search.face", value)

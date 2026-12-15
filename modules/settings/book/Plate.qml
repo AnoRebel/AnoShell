@@ -14,6 +14,8 @@ Item {
     property var spread: ({})
     property var chapter: null
     property int figure: 1
+    // A bar group clicked on the bar plate (the right page finds it).
+    signal groupClicked(string gid)
 
     Column {
         id: head
@@ -85,7 +87,7 @@ Item {
         }
     }
 
-    Component { id: barC; BarPreview {} }
+    Component { id: barC; BarPreview { onGroupClicked: gid => plate.groupClicked(gid) } }
     Component { id: noticesC; NotificationPreview {} }
     Component { id: screenC; PreviewScreen {} }
     Component {

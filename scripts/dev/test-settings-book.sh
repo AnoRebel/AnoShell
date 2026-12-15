@@ -87,7 +87,8 @@ start_shell() { # start_shell <config json>
     q config get settings.style >/dev/null 2>&1 || fail "the shell didn't answer IPC"
     grep -qx "XDG_CONFIG_HOME=$RIG/cfg" <(tr '\0' '\n' < "/proc/$QS/environ") || fail "the rig shell doesn't have the rig's XDG_CONFIG_HOME"
 }
-warnings() { grep -E "modules/settings/book|SettingsOverlay|CommandPalette" "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined' || true; }
+warnings() { { grep -E "modules/settings/book|SettingsOverlay|CommandPalette" "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'
+    grep -i "recursive rearrange" "$RIG/qs.log"; } || true; }
 
 BASE='"onboarding":{"seen":true},"background":{"hooks":[]},"animations":{"reducedMotion":false}'
 start_shell "{$BASE}"
@@ -130,6 +131,15 @@ echo "ok: a chapter's page shows only its cards ($n on Theme & colour)"
 # ── 4. 0 frames open and still ──
 n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s with the book open and still"
 echo "ok: open and still, $n frames in 3 s"
+q settings bookChapter disc >/dev/null; settle "the disc" '.spreadId == "disc" and (.turning | not)'
+n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s on the disc spread"
+# The pointer resting on a tab's outer edge (where the old tab slid in and out under it).
+read -r tx ty < <(jq -r '.tabs[8] | "\(.[0] + .[2] - 4 | floor) \(.[1] + .[3] / 2 | floor)"' <<<"$(st)")
+pm move "$tx" "$ty"; sleep 0.8
+n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s with the pointer resting on a tab's edge"
+pm move "$fx" "$fy"; sleep 0.3
+q settings bookChapter 1 >/dev/null; settle "back to chapter 1" '.chapter == 1 and (.turning | not)'
+echo "ok: still on the disc spread and with the pointer on a tab's edge ($n frames)"
 
 # ── 5. A switch on a right page writes the same key ──
 [[ "$(q settings bookChapter bar)" == ok ]] || fail "settings bookChapter bar refused"

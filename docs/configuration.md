@@ -96,6 +96,7 @@ bundled Hyprland and niri configs float it.
   ribbon) are ported from dhrruvsharma's customizer book (GPL-3.0).
   `anos ipc call settings book` opens it once whatever the style;
   `settings bookChapter <id|number>` opens it on a chapter (`bar`, `3`).
+  The standalone Settings window (`settings.qml`) always shows the pages.
 
   ![The Style Book's contents](images/settings-book-contents.webp)
   ![The Theme & colour chapter, bound as HUD's instruction manual](images/settings-book-hud.webp)

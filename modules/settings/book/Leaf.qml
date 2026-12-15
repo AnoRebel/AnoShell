@@ -19,6 +19,12 @@ Item {
     readonly property alias flick: flick
 
     clip: true
+    signal pageRequested(int index)
+    Connections {
+        target: loader.item
+        ignoreUnknownSignals: true
+        function onPageRequested(index) { leaf.pageRequested(index) }
+    }
     onKeysChanged: leaf._trim()
 
     StyledFlickable {
@@ -83,6 +89,24 @@ Item {
         }
         return null;
     }
+    // A bar group clicked on the plate: lit and scrolled to, as the Bar page does.
+    function showGroup(gid) {
+        const page = loader.item;
+        if (!page || page.highlightGroup === undefined) return;
+        page.highlightGroup = gid;
+        groupClear.restart();
+        const stack = [page];
+        while (stack.length) {
+            const c = stack.shift();
+            if (c.gid === gid && c.visible) {
+                const y = c.mapToItem(flick.contentItem, 0, 0).y;
+                flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, y - flick.height / 3));
+                return;
+            }
+            for (const k of c.children) stack.push(k);
+        }
+    }
+    Timer { id: groupClear; interval: 1600; onTriggered: if (loader.item) loader.item.highlightGroup = "" }
     property Item shownCard: null
     function reveal(key) {
         const card = leaf.cardFor(key);

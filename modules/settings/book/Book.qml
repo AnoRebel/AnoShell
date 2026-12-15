@@ -112,6 +112,7 @@ Item {
         const fp = book.mapToItem(null, book.pageW * 0.5, 30);
         return { shut: book.shut, turning: book.turning, current: book.current, spreadId: s?.id ?? "", chapter: s?.chapter ?? -1,
             alive: book.alive, binding: BookStyle.binding, title: BookStyle.b.title, focus: [fp.x, fp.y], rows, cards,
+            tabs: Array.from({ length: tabs.count }, (_, i) => { const t = tabs.itemAt(i); const r = t.mapToItem(null, 0, 0, t.width, t.height); return [r.x, r.y, r.width, r.height]; }),
             shownCard: f?.leaf?.shownCard?.title ?? "" };
     }
     function _switchIn(row) {
@@ -166,6 +167,7 @@ Item {
                 readonly property var data: Chapters.spreads[(sp.parent as Loader)?.index ?? 0] ?? ({})
                 readonly property alias leaf: leafItem
                 leftContent: Plate {
+                    onGroupClicked: gid => leafItem.showGroup(gid)
                     width: sp.leftArea.width
                     height: sp.leftArea.height
                     spread: sp.data
@@ -179,6 +181,8 @@ Item {
                     page: sp.data.page ?? ""
                     keys: sp.data.keys ?? "*"
                     bare: sp.data.chapter !== Chapters.chapters[Chapters.chapters.length - 1].n
+                    // A page's link to another page (Home's Player card) turns to that page's spread.
+                    onPageRequested: idx => book.go(Chapters.spreadForKey("card:", SettingsRegistry.pages[idx]?.name ?? ""))
                 }
             }
         }
@@ -251,7 +255,8 @@ Item {
             riffle.leaves = 0;
             book._target = -1;
             book._showPending();
-            if (book._queued >= 0) { const q = book._queued; book._queued = -1; book.go(q); }
+            // The next turn a tick later, once the old spread is gone (never three alive).
+            if (book._queued >= 0) { const q = book._queued; book._queued = -1; Qt.callLater(() => book.go(q)); }
         }
 
         function openAt(i) {
@@ -341,7 +346,8 @@ Item {
                 leaf.frontItem = null;
                 leaf.backItem = null;
                 book._showPending();
-                if (book._queued >= 0) { const q = book._queued; book._queued = -1; book.go(q); }
+                // The next turn a tick later, once the old spread is gone (never three alive).
+            if (book._queued >= 0) { const q = book._queued; book._queued = -1; Qt.callLater(() => book.go(q)); }
             }
         }
 
@@ -492,6 +498,7 @@ Item {
 
         // ── Thumb index ─────────────────────────────────────────────────────
         Repeater {
+            id: tabs
             model: Chapters.chapters
             Item {
                 id: tab
@@ -505,11 +512,18 @@ Item {
                 visible: !book.shut
                 opacity: book.openness
                 y: 48 + tab.index * Math.min(80, (book.pageH - 48 - 76) / Math.max(1, Chapters.chapters.length - 1))
-                x: tab.passed ? -book.board - tab.reach : book.pageW * 2 + book.board + tab.reach - width
+                // The hit area stays put (at its farthest reach); only the face
+                // slides out on hover, so the pointer can't chase its own edge.
+                x: tab.passed ? -book.board - 40 : book.pageW * 2 + book.board + 40 - width
                 width: 70
                 height: 68
                 z: -1
 
+                Item {
+                    id: face
+                    x: (tab.passed ? 1 : -1) * (40 - tab.reach)
+                    width: tab.width
+                    height: tab.height
                 Rectangle {
                     anchors.fill: parent
                     radius: Math.min(8, BookStyle.b.radius + 2)
@@ -536,13 +550,14 @@ Item {
                         color: tab.here ? BookStyle.onAccent : BookStyle.inkSoft
                     }
                 }
-                StyledToolTip { text: tab.modelData.title; visible: tabArea.containsMouse }
+                }
                 MouseArea {
                     id: tabArea
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: book.go(tab.start)
+                    StyledToolTip { text: tab.modelData.title }
                 }
             }
         }
