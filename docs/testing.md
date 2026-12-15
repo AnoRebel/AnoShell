@@ -389,6 +389,15 @@ sent. The engine itself has Go tests
   answered), the notification with the sidebar closed (its Open is invoked with `qs ipc … call
   notifications invoke <id> default`) and `/cd` on a started chat (the move card, then pi forks
   into the folder).
+- Your own harness (ACP) in the rig: `anod/internal/ai/acp/testdata/fakeagent`, a scripted ACP v1
+  agent in Go (built by the rig and by the acp tests; it never calls a model and runs nothing
+  itself). It is the only `ai.harnesses` entry. A prompt picks what it does (`hi`, `perm: <cmd>`,
+  `read: <path>`, `write: <path> <text>`, `term: <cmd> [args]`, `slow`, `crash`, `echo`… listed in
+  its header); it logs every message it receives to `$RIG/acp.log` (`FAKE_ACP_LOG`). The rig
+  checks the new-chat menu, chat mode refusing, work-mode cards for a terminal, a read and the
+  agent's own permission request (never answered with allow_always), Stop → `session/cancel`, and
+  no agent left with the sidebar closed. Real agents are never run; the presets found on your PATH
+  only show in the menu.
 - anod: `go test ./internal/ai/...` (no network, no real keys; the pi tests use the same fake pi;
   `internal/ai/approve` has the approval rules' table test).
   `AI_LIVE_PI=1 AI_LIVE_PI_SESSIONS=<scratch dir>` runs one chat turn and a fork against your
