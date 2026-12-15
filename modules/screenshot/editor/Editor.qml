@@ -35,7 +35,7 @@ import qs.services
 PanelWindow {
     id: win
 
-    screen: Quickshell.screens.find(s => s.name === CompositorService.focusedMonitorName) ?? Quickshell.screens[0]
+    screen: Quickshell.screens.find(s => s.name === Screenshot.session?.screen) ?? Quickshell.screens[0]
     anchors {
         top: true
         bottom: true
@@ -361,7 +361,7 @@ PanelWindow {
             };
             // Gone underneath (deleted or moved by something else): said, and
             // nothing written in its place.
-            Screenshot.exists(from, here => {
+            Screenshot.fileExists(from, here => {
                 if (!here) {
                     fail(`${Screenshot.nameOf(from)} was deleted or moved while it was open; nothing was saved`);
                     return;
@@ -370,7 +370,7 @@ PanelWindow {
                     write();
                     return;
                 }
-                Screenshot.exists(to, taken => {
+                Screenshot.fileExists(to, taken => {
                     if (!taken) {
                         write();
                         return;

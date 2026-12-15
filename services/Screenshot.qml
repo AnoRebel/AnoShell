@@ -263,8 +263,9 @@ Singleton {
     // `edit(path)` (the card's Edit button, `screenshot edit <path|last>`)
     // opens a shot in the editor screenshot.editor names: builtin, satty or
     // swappy. The built-in editor is up while `session` is set: { file, dir,
-    // draft }: the image, the folder Save writes into (screenshot.saveDir for
-    // a temp shot, else its own) and whether it's a temp shot.
+    // draft, screen }: the image, the folder Save writes into (screenshot.saveDir
+    // for a temp shot, else its own), whether it's a temp shot, and the screen
+    // it opens on (the focused one when it was asked for; it stays there).
     property var session: null
     // The editor has changes nobody saved (another edit then waits).
     property bool unsaved: false
@@ -303,11 +304,12 @@ Singleton {
         root._builtin(file)
     }
     function _builtin(file) {
-        if (!file.startsWith(root.dir + "/")) { root.session = { file: file, dir: root.dirOf(file), draft: false }; return }
+        const screen = CompositorService.focusedMonitorName
+        if (!file.startsWith(root.dir + "/")) { root.session = { file: file, dir: root.dirOf(file), draft: false, screen: screen }; return }
         // A temp shot goes into the screenshots folder, as the card's Save.
         root._job({ command: ["bash", "-c", 'P=$(xdg-user-dir PICTURES 2>/dev/null); [ -z "$P" ] || [ "$P" = "$HOME" ] && P="$HOME/Pictures"; D="${SAVE:-$P/Screenshots}"; printf "%s" "${D/#\\~/$HOME}"'],
             environment: ({ SAVE: Config.options?.screenshot?.saveDir ?? "" }) }, (code, out) => {
-            root.session = { file: file, dir: out.trim() || Quickshell.env("HOME") + "/Pictures/Screenshots", draft: true }
+            root.session = { file: file, dir: out.trim() || Quickshell.env("HOME") + "/Pictures/Screenshots", draft: true, screen: screen }
         })
     }
     function closeEditor(): void { root.session = null; root.unsaved = false }
@@ -317,7 +319,7 @@ Singleton {
     function copyFile(file: string, removeAfter: bool): void {
         Quickshell.execDetached({ command: ["bash", "-c", 'wl-copy -t image/png < "$F"; [ "$RM" != 1 ] || rm -f -- "$F"'], environment: ({ F: file, RM: removeAfter ? "1" : "" }) })
     }
-    function exists(path: string, done): void { root._job(["test", "-e", path], code => done(code === 0)) }
+    function fileExists(path: string, done): void { root._job(["test", "-e", path], code => done(code === 0)) }
     function makeDir(path: string, done): void { root._job(["mkdir", "-p", "--", path], code => done(code === 0)) }
     function removeFile(path: string): void { root._job(["rm", "-f", "--", path], null) }
     // `from` onto `to`, in one rename (`to` is replaced whole or not at all).
