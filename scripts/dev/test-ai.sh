@@ -1,0 +1,278 @@
+#!/usr/bin/env bash
+# Rig test for the AI sidebar panel on anod's `ai` engine: a headless 1280x800 sway with its own
+# shell, XDG dirs, D-Bus session, HOME and TZ=UTC; a real anod built from this tree on the rig's
+# runtime dir; a fake OpenAI-style server (scripts/dev/fixtures/fake-ai, Go, 127.0.0.1 only) as the
+# only provider, keyless (a custom http provider on loopback). No real keys or providers: the
+# Ollama and LM Studio presets point at a closed port.
+# Checks: anod down → the panel says so; a message typed into the panel starts a tab and the reply
+# streams in (seen part-way) and lands; Stop mid-stream keeps the partial reply marked "stopped";
+# an error mid-stream keeps the partial text with the error and ends idle; a model note shows once;
+# the model picker lists the fake models and switches this chat (the next request uses it); Fork
+# from here opens a tab with the history up to that message (the fake sees it); the stats toggle
+# shows model and tokens, "—" for what wasn't reported, and is remembered; /key saves to anod
+# (0600 file) and the key appears nowhere else; closing a working tab asks (Keep / Stop and close);
+# Conversations lists the chats and reopens a closed one; tabs (order and history) come back after a
+# shell restart; an anod restart mid-turn leaves that chat "interrupted", never a spinner; the
+# sidebar closed: no attach before it's shown, 0 frames idle; no QML warnings from the AI files.
+# Run: bash scripts/dev/test-ai.sh   (RIG=<dir> keeps the rig's files, logs and shots there)
+set -euo pipefail
+[[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
+RIG_BUS_PID=""
+if [[ "$(ps -o comm= -p "$PPID")" == dbus-run-sessio* ]]; then
+    for p in $(pgrep -x -P "$PPID" dbus-daemon || true); do
+        [[ "$(ps -o args= -p "$p")" == *rig-session-bus.conf* ]] && RIG_BUS_PID=$p
+    done
+fi
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+RIG="${RIG:-$(mktemp -d)}"
+mkdir -p "$RIG"
+RIG="$(cd "$RIG" && pwd)"
+rm -rf "$RIG"/{cfg,state,data,cache,run,home,shots}   # a kept rig starts clean
+mkdir -p "$RIG"/{cfg/quickshell,cfg/anoshell,state,data,cache,run,home,shots}
+chmod 700 "$RIG/run"
+ln -sfn "$ROOT" "$RIG/cfg/quickshell/ano"
+CFG="$RIG/cfg/anoshell/config.json"
+printf 'output HEADLESS-1 resolution 1280x800 position 0,0\ndefault_border none\nseat * hide_cursor 1\n' > "$RIG/sway.conf"
+
+export XDG_CONFIG_HOME="$RIG/cfg" XDG_STATE_HOME="$RIG/state" XDG_DATA_HOME="$RIG/data" XDG_CACHE_HOME="$RIG/cache" XDG_RUNTIME_DIR="$RIG/run"
+export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
+export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 ANOSHELL_DEMO=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory QSG_RENDER_TIMING=1
+unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
+
+SWAY="" QS="" ANOD="" FAKE=""
+source "$(dirname "$0")/lib-reap.sh"
+cleanup() { for p in $FAKE $ANOD $QS $SWAY; do kill "$p" 2>/dev/null || true; done; reap_pids $FAKE $ANOD $QS $SWAY
+    [[ -z "$RIG_BUS_PID" ]] || { kill "$RIG_BUS_PID" 2>/dev/null || true; reap_pids "$RIG_BUS_PID"; }
+}
+trap cleanup EXIT
+fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; grep -v "frame rendered\|polishAndSync\|time in renderer\|syncAndRender\|^[0-9.]* *$" "$RIG/qs.log" 2>/dev/null | tail -n 25
+    echo "--- anod.log (tail)"; tail -n 10 "$RIG/anod.log" 2>/dev/null; echo "--- state"; st 2>/dev/null | head -c 2000; echo; exit 1; }
+
+# ── Builds and the fake provider ──
+(cd "$ROOT/anod" && go build -o "$RIG/anod" ./cmd/anod) || fail "anod didn't build"
+(cd "$ROOT/scripts/dev/fixtures/fake-ai" && go build -o "$RIG/fake-ai" .) || fail "fake-ai didn't build"
+rm -f "$RIG/fake.port"; : > "$RIG/fake.log"
+"$RIG/fake-ai" "$RIG/fake.port" "$RIG/fake.log" &
+FAKE=$!
+for _ in $(seq 50); do [[ -s "$RIG/fake.port" ]] && break; sleep 0.1; done
+PORT=$(cat "$RIG/fake.port")
+jq -n --arg base "http://127.0.0.1:$PORT/v1" '{onboarding: {seen: true}, background: {hooks: []}, appearance: {theme: {appColorScheme: "dark"}},
+    sidebar: {instantOpen: true},
+    ai: {defaultModel: "fake/fake-1", providers: [{id: "fake", type: "openai", name: "Fake", baseUrl: $base},
+        {id: "ollama", baseUrl: "http://127.0.0.1:9/v1"}, {id: "lmstudio", baseUrl: "http://127.0.0.1:9/v1"}]}}' > "$CFG"
+
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman setsid sway -c "$RIG/sway.conf" -d >"$RIG/sway.log" 2>&1 &
+SWAY=$!
+for _ in $(seq 100); do [[ -S "$RIG/run/wayland-1" ]] && break; sleep 0.1; done
+[[ -S "$RIG/run/wayland-1" ]] || fail "sway didn't start"
+ln -sf "$RIG/run/wayland-1" "$RIG/run/wayland-rig"
+
+stamp() { local l; while IFS= read -r l; do printf '%s %s\n' "$EPOCHREALTIME" "$l"; done; }
+start_anod() {
+    mkdir -p "$RIG/run/ano"
+    setsid "$RIG/anod" >>"$RIG/anod.log" 2>&1 &
+    ANOD=$!
+    for _ in $(seq 100); do [[ -S "$RIG/run/ano/anod.sock" ]] && break; sleep 0.1; done
+    [[ -S "$RIG/run/ano/anod.sock" ]] || fail "anod didn't start"
+}
+stop_anod() { kill "$ANOD" 2>/dev/null || true; reap_pids "$ANOD"; ANOD=""; }
+start_shell() {
+    setsid qs -c ano > >(stamp >> "$RIG/qs.log") 2>&1 &
+    QS=$!
+    for _ in $(seq 200); do q ai state >/dev/null 2>&1 && break; sleep 0.1; done
+    q ai state >/dev/null 2>&1 || fail "the shell didn't answer IPC"
+    grep -qx "XDG_CONFIG_HOME=$RIG/cfg" <(tr '\0' '\n' < "/proc/$QS/environ") || fail "the rig shell doesn't have the rig's XDG_CONFIG_HOME"
+}
+stop_shell() { kill "$QS" 2>/dev/null || true; reap_pids "$QS"; QS=""; }
+q() { qs ipc --pid "$QS" call "$@"; }
+st() { q ai state; }
+sj() { jq -e "$1" <<<"$(st)" >/dev/null; }                 # sj <jq test on the state>
+sv() { jq -r "$1" <<<"$(st)"; }                            # sv <jq expr>
+until_ok() { local what=$1; shift; for _ in $(seq 200); do "$@" >/dev/null 2>&1 && return 0; sleep 0.05; done; fail "$what"; }
+until_st() { until_ok "$1" sj "$2"; }
+run() { q ai run "$1" >/dev/null; }
+shot() { sleep 0.5; WAYLAND_DISPLAY=wayland-rig grim "$RIG/shots/$1.png"; echo "  shot: $RIG/shots/$1.png"; }
+frames_since() { awk -v t="$1" '$1 > t && /frame rendered/ { n++ } END { print n + 0 }' "$RIG/qs.log"; }
+# idle_frames <s>: frames in <s> seconds; two more tries if something unrelated (a clock tick) drew.
+idle_frames() { local t0 n=-1
+    for _ in 1 2 3; do t0=$EPOCHREALTIME; sleep "$1"; n=$(frames_since "$t0"); [[ "$n" == 0 ]] && break; done
+    echo "$n"; }
+fake_last() { tail -n 1 "$RIG/fake.log"; }
+fake_n() { wc -l < "$RIG/fake.log"; }
+last_reply() { sv '[.messages[] | select(.role == "assistant")] | last'; }
+
+: > "$RIG/qs.log"; : > "$RIG/anod.log"
+# ── 1. anod down: the panel says so ──
+start_shell
+sleep 3
+q sidebarLeft open >/dev/null
+until_st "the AI panel is shown" '.shown == true and .ui != null'
+until_st "anod down: banner, input off" '.available == false and (.ui.banner | test("anod")) and .ui.inputEnabled == false'
+shot anod-down
+echo "ok: anod down → the panel says so and the input is off"
+q sidebarLeft close >/dev/null
+
+# ── 2. Not shown → no attach; then a typed message starts a tab and streams ──
+start_anod
+until_st "connects" '.available == true'
+sleep 1
+sj '.attached == false' || fail "attached while the sidebar is closed and no chat is busy"
+n=$(idle_frames 3)
+[[ "$n" == 0 ]] || fail "$n frames in 3 s with the sidebar closed"
+echo "ok: sidebar closed: not attached, 0 frames in 3 s"
+q sidebarLeft open >/dev/null
+until_st "attached once shown" '.attached == true and .ui.placeholder == true and .tabs == []'
+shot empty
+sleep 0.5
+wtype -s 600 -k Shift_L "hello rig" -k Return
+for _ in $(seq 60); do sj '(.tabs | length) == 1' && break; sleep 0.05; done
+if ! sj '(.tabs | length) == 1'; then echo "  (typing didn't reach the field; sending over IPC)"; run "hello rig"; fi
+until_st "a tab with the reply" '(.tabs | length) == 1 and .meta.state == "idle" and ([.messages[] | select(.role == "assistant")] | length) == 1'
+[[ "$(last_reply | jq -r .content | xargs)" == "fake-1 heard 1 messages: hello rig" ]] || fail "reply: $(last_reply)"
+sj '.ui.header == "HTTP · chat · fake/fake-1" and (.tabs[0].title == "hello rig")' || fail "header/title: $(sv '[.ui.header, .tabs[0].title]')"
+shot first-reply
+echo "ok: a typed message opens a tab, the reply lands, the tab is named after it, header 'HTTP · chat · fake/fake-1'"
+
+# Streaming is seen part-way, then Stop keeps the partial reply marked "stopped".
+run "please be slow"
+[[ -z "${DEBUG:-}" ]] || for _ in $(seq 20); do sv '[.meta.state, .ui.stop, (([.messages[] | select(.role == "assistant")] | last).content | length), (.messages|length)] | tostring'; sleep 0.3; done
+until_st "streaming part-way" '(([.messages[] | select(.role == "assistant")] | last).content | split(" ") | length) >= 4 and .meta.state == "working" and .ui.stop == true'
+sj '([.messages[] | select(.role == "assistant")] | last).state == "streaming"' || fail "not streaming: $(last_reply)"
+shot streaming
+q ai stop >/dev/null
+until_st "stopped" '.meta.state == "stopped" and .ui.stop == false'
+r=$(last_reply)
+jq -e '.state == "stopped" and (.content | test("^w1 w2 w3")) and (.content | test("w60") | not)' <<<"$r" >/dev/null || fail "stopped reply: $r"
+shot stopped
+echo "ok: the reply streams in part-way; Stop keeps $(jq -r '.content | split(" ") | length - 1' <<<"$r") words marked stopped"
+
+# An error mid-stream keeps the partial text with the error, and the chat ends idle.
+run "boom please"
+until_st "error kept" '.meta.state == "idle" and ([.messages[] | select(.role == "assistant")] | last).state == "error"'
+r=$(last_reply)
+jq -e '(.content | test("Partial answer here")) and (.error | test("fake overload"))' <<<"$r" >/dev/null || fail "error reply: $r"
+shot error
+echo "ok: an error mid-stream keeps the partial text and shows the error; the chat is idle"
+
+# Thinking arrives folded under the reply.
+run "think first"
+until_st "thinking kept" '.meta.state == "idle" and (([.messages[] | select(.role == "assistant")] | last) | .thinking == "Let me think about it." and (.content | test("Thought it through")))'
+echo "ok: thinking is kept with the reply"
+
+# ── 3. Stats toggle ──
+sj '.ui.stats == false and .showStats == false' || fail "stats on by default"
+q ai toggleStats >/dev/null
+until_st "stats shown" '.ui.stats == true and .stats.model == "fake/fake-1" and .stats.outTokens == 3 and .stats.cost == null'
+jq -e '.ai.showStats == true' "$CFG" >/dev/null || fail "showStats not saved"
+sj '.ui.statsRows.Cost == "—" and .ui.statsRows.Thinking == "—" and (.ui.statsRows["In / out"] | test("/ 3$")) and (.ui.statsRows.Cached == "2")' || fail "stats rows: $(sv .ui.statsRows)"
+shot stats
+echo "ok: stats show the model and tokens, '—' for cost and thinking; the toggle is saved"
+
+# ── 4. Model picker, model note ──
+q ai pickModels >/dev/null
+until_st "picker lists the fake models" '.ui.menu != null and (.ui.menu | index("fake/fake-2")) != null'
+shot model-picker
+q ai setModel fake/fake-2 >/dev/null
+until_st "model switched" '.meta.model == "fake/fake-2" and (.ui.header | test("fake-2"))'
+run "which model"
+until_st "replied" '.meta.state == "idle" and (([.messages[] | select(.role == "assistant")] | last).content | test("which model"))'
+[[ "$(fake_last | jq -r .model)" == fake-2 ]] || fail "the request didn't use fake-2: $(fake_last)"
+echo "ok: the model picker lists the fake models; picking one switches this chat and the next request uses it"
+
+q config set ai.defaultModel '"no-such/model"' >/dev/null
+until_ok "config written" jq -e '.ai.defaultModel == "no-such/model"' "$CFG"
+q ai newChat "" "" >/dev/null
+until_st "a second tab with a note" '(.tabs | length) == 2 and ([.messages[] | select(.local and .kind == "note")] | length) == 1'
+note=$(sv '[.messages[] | select(.kind == "note")][0].content')
+echo "  note: $note"
+q config set ai.defaultModel '"fake/fake-1"' >/dev/null
+until_ok "config written" jq -e '.ai.defaultModel == "fake/fake-1"' "$CFG"
+shot model-note
+echo "ok: a model that can't be used gets a quiet note in the new chat"
+
+# ── 5. Fork from here ──
+q ai select 0 >/dev/null
+until_st "first tab" '.current == .tabs[0].id and (.messages | length) >= 6'
+n_before=$(fake_n)
+q ai fork 1 >/dev/null   # the first reply
+until_st "fork tab" '(.tabs | length) == 3 and .current == .tabs[1].id and (.messages | length) == 2 and (.tabs[1].title | test("fork"))'
+run "after the fork"
+until_st "fork replied" '.meta.state == "idle" and (.messages | length) == 4'
+[[ "$(fake_n)" -gt "$n_before" && "$(fake_last | jq -r .messages)" == 3 ]] || fail "the fork's request: $(fake_last)"
+shot fork
+echo "ok: Fork from here opens a tab next to its chat with the history up to that message (the provider saw 3 messages)"
+
+# ── 6. /key ──
+SECRET="sk-rigtest-$(printf '%04d' $RANDOM)-not-a-real-key"
+run "/key fakekeyed $SECRET"
+until_st "Key saved" '[.messages[] | select(.local and .content == "Key saved")] | length == 1'
+f="$RIG/data/anoshell/secrets/ai-fakekeyed"
+[[ -f "$f" && "$(stat -c %a "$f")" == 600 && "$(cat "$f")" == "$SECRET" ]] || fail "key file: $(ls -l "$f" 2>&1)"
+hits=$(grep -rlF -- "$SECRET" "$RIG/cfg/anoshell" "$RIG/state" "$RIG/cache" "$RIG/qs.log" "$RIG/anod.log" 2>/dev/null || true)
+[[ -z "$hits" ]] || fail "the key shows up in: $hits"
+st | grep -qF -- "$SECRET" && fail "the key is in the panel's state"
+echo "ok: /key saves to anod (0600 secrets file) and the key is nowhere else (config, state, cache, logs, panel)"
+
+# ── 7. Closing a working tab asks ──
+run "slow again please"
+until_st "working" '.meta.state == "working"'
+cur=$(sv .current)
+q ai closeTab 1 >/dev/null
+until_st "asks first" ".closeAsk == \"$cur\" and (.ui.banner | test(\"still working\"))"
+shot close-ask
+q ai answerClose false >/dev/null
+until_st "kept" "(.tabs | map(.id) | index(\"$cur\")) != null and .closeAsk == \"\""
+q ai closeTab 1 >/dev/null
+until_st "asks again" ".closeAsk == \"$cur\""
+q ai answerClose true >/dev/null
+until_st "closed" "(.tabs | length) == 2 and (.tabs | map(.id) | index(\"$cur\")) == null"
+jq -e --arg id "$cur" '(.ai.tabs | index($id)) == null' "$CFG" >/dev/null || fail "closed tab still in ai.tabs"
+echo "ok: closing a working tab asks (Keep it keeps it; Stop and close closes it and saves the tabs)"
+
+# ── 8. Conversations reopen a closed chat ──
+q ai sessions true >/dev/null
+until_st "conversations list" '.ui.sessions != null and (.ui.sessions | map(select(startswith("# "))) | length) >= 1 and (.ui.sessions | length) >= 4'
+shot conversations
+q ai openChat "$cur" >/dev/null
+until_st "reopened" "(.tabs | length) == 3 and .current == \"$cur\" and (.messages | length) >= 3 and .sessionsOpen == false"
+sj '([.messages[] | select(.role == "assistant")] | last).state == "stopped"' || fail "the closed working chat's reply isn't 'stopped': $(last_reply)"
+echo "ok: Conversations lists the chats by engine and folder; picking one reopens it with its history (cut reply stopped)"
+
+# ── 9. Tabs come back after a shell restart ──
+q ai moveTab 2 0 >/dev/null
+until_st "moved" ".tabs[0].id == \"$cur\""
+before=$(sv '[.tabs[].id] | join(",")')
+q ai select 1 >/dev/null
+nmsg=$(sv '.messages | map(select(.local | not)) | length')
+sel=$(sv .current)
+stop_shell
+start_shell
+q sidebarLeft open >/dev/null
+until_st "tabs restored" ".available and ([.tabs[].id] | join(\",\")) == \"$before\" and all(.tabs[]; .loaded)"
+q ai select 1 >/dev/null
+until_st "history restored" ".current == \"$sel\" and (.messages | length) == $nmsg"
+shot restored
+echo "ok: tabs (order and history) come back after a shell restart"
+
+# ── 10. anod restart mid-turn → interrupted, never a spinner ──
+run "slow and then anod goes away"
+until_st "working" '.meta.state == "working"'
+stop_anod
+until_st "anod down shown" '.available == false and (.ui.banner | test("anod"))'
+start_anod
+until_st "back, interrupted" '.available and .meta.state == "interrupted" and .ui.stop == false and all(.messages[]; .state != "streaming")'
+shot interrupted
+run "are you back"
+until_st "resumes" '.meta.state == "idle" and (([.messages[] | select(.role == "assistant")] | last).content | test("are you back"))'
+echo "ok: anod restarting mid-turn leaves the chat interrupted (no spinner); the next message works"
+
+# ── 11. Closed sidebar: 0 frames idle; no warnings ──
+q sidebarLeft close >/dev/null
+sleep 1.5
+n=$(idle_frames 3)
+[[ "$n" == 0 ]] || fail "$n frames in 3 s with the sidebar closed"
+echo "ok: sidebar closed: 0 frames in 3 s"
+w=$(grep -E "sidebarLeft/(AiChat|aiChat/)|services/Ai\.qml|services/ai/" "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined|Unable to assign' || true)
+[[ -z "$w" ]] || fail "QML warnings: $w"
+echo "ok: no QML warnings from the AI files"
+echo "PASS ($RIG)"
