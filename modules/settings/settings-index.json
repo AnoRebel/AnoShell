@@ -1072,6 +1072,15 @@
  {
   "page": 3,
   "card": "",
+  "label": "Editor",
+  "sublabel": "What Edit on the card and `screenshot edit` open; satty or swappy when installed, else the built-in one",
+  "keys": [
+   "screenshot.editor"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
   "label": "Save to",
   "sublabel": "Empty: Pictures/Screenshots",
   "keys": [

@@ -708,6 +708,16 @@ ColumnLayout {
             }
         }
         ConfigRow {
+            label: "Editor"
+            configKey: "screenshot.editor"
+            sublabel: "What Edit on the card and `screenshot edit` open; satty or swappy when installed, else the built-in one"
+            ChoiceRow {
+                model: [{ value: "builtin", label: "Built-in", icon: "draw" }, { value: "satty", label: "satty", icon: "brush" }, { value: "swappy", label: "swappy", icon: "edit" }]
+                current: Config.options?.screenshot?.editor ?? "builtin"
+                onChose: value => Config.setNestedValue("screenshot.editor", value)
+            }
+        }
+        ConfigRow {
             label: "Save to"
             configKey: "screenshot.saveDir"
             sublabel: "Empty: Pictures/Screenshots"
