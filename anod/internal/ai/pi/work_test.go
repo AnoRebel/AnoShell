@@ -124,7 +124,7 @@ func TestWorkArgvGateAndAllowOnce(t *testing.T) {
 	// tool steps: running, then done; the tool-call-only assistant message isn't a bubble
 	tools := r.of(ai.KindTool)
 	if len(tools) != 2 || tools[0].MsgID != tools[1].MsgID || tools[1].Data.(map[string]any)["status"] != "done" ||
-		tools[0].Data.(map[string]any)["command"] != "echo hi" {
+		tools[0].Data.(map[string]any)["command"] != "echo hi" || tools[1].Data.(map[string]any)["command"] != "echo hi" {
 		t.Errorf("tool events %+v", tools)
 	}
 	if n := len(r.of(ai.KindMessage)); n != 1 {

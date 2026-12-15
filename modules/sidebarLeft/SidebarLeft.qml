@@ -234,6 +234,17 @@ Scope {
         }
     }
 
+    // An approval notification's Open: show the sidebar that holds the AI panel, on its tab.
+    Connections {
+        target: Ai
+        function onShowChat(id) {
+            const w = Arrange.whereIs("ai")
+            if (w.side === "shelf") return
+            Arrange.setActive(w.side, w.tab)
+            if (w.side === "left") GlobalStates.sidebarLeftOpen = true
+            else GlobalStates.sidebarRightOpen = true
+        }
+    }
     IpcHandler {
         target: "sidebarLeft"
         function status(): string {

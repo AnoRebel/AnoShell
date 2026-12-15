@@ -176,3 +176,35 @@ Decision (fix round 1): chat mode is plain by default. anod passes
 claude-bridge). `ai.piChatExtensions: true` drops the three flags, so the
 user's extensions, skills, context files and extension models come back.
 Work mode (Task 5) decides its own argv.
+
+## Work mode (Task 5), checked on pi 1.10.0
+
+Checked with `ai/pi/test-approvals.mjs` (real pi, a scripted local model, no
+login) and the docs in pi's install (`docs/extensions.md`):
+
+- Argv: `pi --mode rpc --no-extensions [-e <each ai.piExtensions entry>] -e
+  <ShellDir>/ai/pi/anoshell-approvals.ts`. `--no-extensions` turns off
+  discovered, configured, project-local and built-in extensions (MCP too);
+  explicit `-e` still load.
+- `tool_call` handlers run in extension load order (= `-e` order), and a later
+  handler sees (and can change) `event.input` in place; there is no
+  re-validation. So our gate is loaded **last**: it sees the input that runs.
+  `emitToolCall` stops at the first `{block: true}`; a handler that throws
+  blocks the call ("Extension failed, blocking execution").
+- `tool_call` comes after `tool_execution_start`; a blocked call still gets
+  `tool_execution_end` with `isError: true` and the reason as its text.
+  `tool_execution_end` carries no `args` (the engine keeps them from start).
+- Nested calls (`ctx.executeTool`) go through `tool_call` too
+  (`parentToolCallId`, ids `<parent>/<n>`).
+- `session_start` fires at startup in RPC mode, before the first prompt: the
+  gate connects there. `get_commands` lists an extension command with
+  `source: "extension"` and `sourceInfo.path` = the extension file: anod's load
+  check compares that path with ours (symlinks resolved).
+- `ctx.signal` is the turn's abort signal in `tool_call`; the gate listens to
+  it so an abort ends a pending question as blocked.
+- Built-in tool inputs: `bash {command, timeout?}`, `read {path, offset?,
+  limit?}`, `write {path, content}`, `edit {path, edits:[{oldText,newText}]}`,
+  `ls {path?, limit?}`, `grep {pattern, path?, glob?, …}`, `find {pattern,
+  path?, limit?}`. Paths: unicode spaces normalised, a leading `@` dropped, `~`
+  and `~/` expanded, `file://` URLs, then `path.resolve(cwd, p)` (lexical) —
+  the rules resolve the same way, then follow symlinks.

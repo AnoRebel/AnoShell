@@ -22,6 +22,14 @@ Item {
     readonly property var chat: Ai.currentChat
     readonly property bool busy: root.chat?.busy ?? false
     readonly property var approvals: root.chat?.approvals ?? []
+    // The move card's text (/cd on a started chat): what happens, before anything does.
+    function moveText(meta, folder) {
+        const what = meta?.engine === "pi"
+            ? "pi forks this conversation into that folder and carries on there with everything said so far; the copy in the old folder stays as it was."
+            : meta?.engine === "acp" ? "Your agent starts a new session in that folder and won't remember the earlier messages unless it can fork sessions."
+            : "The chat carries on there."
+        return `Move "${meta?.title ?? "this chat"}" to ${folder}? ${what} Nothing changes until you choose Move it.`
+    }
     property real padding: 4
 
     Component.onCompleted: Ai.register(root, true)
@@ -116,6 +124,7 @@ Item {
                         wrapMode: Text.Wrap
                         font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
                         text: !Ai.available ? "anod (AnoShell's background service) isn't running, so AI chat can't work right now. It reconnects on its own when anod starts."
+                            : Ai.closeAsk && Ai.askKind === "move" ? root.moveText(Ai.open[Ai.closeAsk]?.meta, Ai.askFolder)
                             : Ai.closeAsk ? `"${Ai.open[Ai.closeAsk]?.meta.title ?? "This chat"}" is still working. ${Ai.askKind === "clear" ? "Stop the reply and start over?" : "Close it and stop the reply?"}`
                             : Ai.notice
                     }
@@ -131,16 +140,16 @@ Item {
                     Layout.alignment: Qt.AlignRight
                     spacing: 6
                     RippleButton {
-                        buttonText: "Keep it"
+                        buttonText: Ai.askKind === "move" ? "Keep it here" : "Keep it"
                         implicitHeight: 30
                         buttonRadius: Appearance?.rounding.small ?? 8
                         onClicked: Ai.answerAsk(false)
                     }
                     RippleButton {
-                        buttonText: Ai.askKind === "clear" ? "Stop and start over" : "Stop and close"
+                        buttonText: Ai.askKind === "move" ? "Move it" : Ai.askKind === "clear" ? "Stop and start over" : "Stop and close"
                         implicitHeight: 30
                         buttonRadius: Appearance?.rounding.small ?? 8
-                        colBackground: Appearance?.colors.colErrorContainer ?? "#93000A"
+                        colBackground: Ai.askKind === "move" ? (Appearance?.colors.colPrimaryContainer ?? "#4F378B") : (Appearance?.colors.colErrorContainer ?? "#93000A")
                         onClicked: Ai.answerAsk(true)
                     }
                 }

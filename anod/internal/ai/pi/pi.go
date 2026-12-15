@@ -83,7 +83,8 @@ type chat struct {
 type turn struct {
 	ctx          context.Context // ends with the turn: a pending card is withdrawn
 	cancel       func()
-	tag          string // tells this turn's tool steps from other turns'
+	tag          string                    // tells this turn's tool steps from other turns'
+	toolArgs     map[string]map[string]any // tool call id → its args (pi's end event has none)
 	done         chan struct{}
 	msgID        string
 	start, first time.Time

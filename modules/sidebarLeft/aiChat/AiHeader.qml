@@ -69,7 +69,7 @@ Rectangle {
                     Layout.fillWidth: true
                     elide: Text.ElideMiddle
                     font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
-                    text: root.meta ? (root.meta.model || "No model (add a key)") : "Model"
+                    text: root.meta ? (root.meta.model || (root.meta.engine === "pi" ? "pi's default model" : "No model (add a key)")) : "Model"
                 }
                 MaterialSymbol { text: "expand_more"; iconSize: 16 }
             }

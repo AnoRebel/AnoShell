@@ -36,8 +36,9 @@ Singleton {
     readonly property bool showStats: Config.options?.ai?.showStats ?? false
     property bool creating: false       // an ai.new is in flight
     property string notice: ""          // a problem with no chat to show it in ("" = none)
-    property string closeAsk: ""        // a working chat whose tab close (or /clear) waits for a yes
-    property string askKind: "close"    // what closeAsk will do: close | clear
+    property string closeAsk: ""        // a chat whose tab close, /clear or /cd waits for a yes
+    property string askKind: "close"    // what closeAsk will do: close | clear | move
+    property string askFolder: ""       // move: where to
     property bool sessionsOpen: false
     property var models: []             // ai.models for modelsEngine: "<provider>/<model>"
     property string modelsEngine: ""    // the engine `models` lists (http, or pi for a pi chat)
@@ -140,6 +141,7 @@ Singleton {
             c.loadError = ""
             for (const m of r.messages ?? []) root._upsert(c, m)
             c.approvals = r.approvals ?? []
+            for (const a of c.approvals) root._notifyApproval(id, a)   // a card waiting since before this shell
             c.stats = r.stats ?? null
             root._noteChat(c.meta)
             // Events that came while ai.open was on its way: anod numbers each chat's
@@ -227,10 +229,11 @@ Singleton {
     }
     // answerAsk(yes): the answer to closeAsk.
     function answerAsk(yes) {
-        const id = root.closeAsk, kind = root.askKind
-        root.closeAsk = ""; root.askKind = "close"
+        const id = root.closeAsk, kind = root.askKind, folder = root.askFolder
+        root.closeAsk = ""; root.askKind = "close"; root.askFolder = ""
         if (!yes || !id) return
         if (kind === "clear") root._clear(root.open[id])
+        else if (kind === "move") root.move(folder, id)
         else root.closeTab(id, true)
     }
     // closeTab(id): asks first when a turn is running (closeAsk); force skips that.
@@ -324,6 +327,61 @@ Singleton {
             root._addTab(meta.id, src)
         })
     }
+    // ── Approval notifications (sidebar closed) ──────────────────────────────
+    // A card that comes while no AI panel is shown also pops a notification; its
+    // Open action shows the sidebar on that chat (showChat: SidebarLeft opens the
+    // sidebar holding the AI panel). Once per card; closed (gdbus) once the card
+    // is answered or withdrawn.
+    signal showChat(string id)
+    property var _notified: ({})   // approval id → its notify-send Process (null once gone)
+    function showCard(id) {
+        if (root.tabs.indexOf(id) < 0) root.openChat(id); else root.select(id)
+        root.showChat(id)
+    }
+    function _notifyApproval(chatId, a) {
+        if (root.shown || !a?.id || root._notified[a.id]) return
+        root._notified[a.id] = true
+        const meta = root.open[chatId]?.meta ?? root.chats.find(m => m.id === chatId)
+        const who = ({ pi: "pi", acp: "Your agent" })[meta?.engine] ?? "The AI"
+        const d = a.detail ?? {}
+        const what = ({ command: "run a command", read: "read a file", write: "write a file", edit: "change a file" })[d.kind]
+            ?? (d.tool ? `use ${d.tool}` : "do something")
+        const first = String(d.command ?? d.path ?? "").split("\n")
+        const body = first[0].length > 160 || first.length > 1 ? first[0].slice(0, 160) + "…" : first[0]
+        root._notified[a.id] = approvalNote.createObject(root, { chatId: chatId, approvalId: a.id, title: `${who} wants to ${what}`, body: body })
+    }
+    // _unnotify(ids): cards no longer pending; their notifications go.
+    function _unnotify(ids) {
+        for (const id of ids) {
+            const p = root._notified[id]
+            if (!p) continue
+            root._notified[id] = null
+            if (p.nid) Quickshell.execDetached(["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications", "--object-path",
+                "/org/freedesktop/Notifications", "--method", "org.freedesktop.Notifications.CloseNotification", p.nid])
+        }
+    }
+    Component {
+        id: approvalNote
+        Process {
+            id: proc
+            property string chatId
+            property string approvalId
+            property string title
+            property string body
+            property string nid: ""   // the server's notification id (-p prints it first)
+            // notify-send --wait then prints the action taken; "default" is a click on the notification.
+            command: ["timeout", "1800", "notify-send", "-a", "AnoShell", "-i", "dialog-question", "-p", "--wait", "-A", "default=Open", "--", proc.title, proc.body]
+            running: true
+            stdout: SplitParser {
+                onRead: line => {
+                    if (!proc.nid && /^\d+$/.test(line.trim())) proc.nid = line.trim()
+                    else if (line.trim() === "default") root.showCard(proc.chatId)
+                }
+            }
+            onExited: { if (root._notified[proc.approvalId] === proc) root._notified[proc.approvalId] = null; proc.destroy() }
+        }
+    }
+
     function approve(approvalId, answer, id) {
         const cid = id ?? root.current
         Anod.call("ai.approve", { id: cid, approvalId: approvalId, answer: answer }, (r, e) => { if (e) root._say(e.message, cid) })
@@ -398,8 +456,8 @@ Singleton {
         case "message": root._upsert(c, Object.assign({}, d, { id: d?.id || ev.msgId })); break
         case "tool":
         case "plan": root._upsert(c, { id: ev.msgId || `t${++root._localSeq}`, role: "tool", kind: ev.kind, data: d }); break
-        case "approval": c.approvals = c.approvals.filter(a => a.id !== d.id).concat([d]); break
-        case "approval_done": c.approvals = c.approvals.filter(a => a.id !== d?.id); break
+        case "approval": c.approvals = c.approvals.filter(a => a.id !== d.id).concat([d]); root._notifyApproval(ev.chat, d); break
+        case "approval_done": c.approvals = c.approvals.filter(a => a.id !== d?.id); root._unnotify([d?.id]); break
         case "error":
             if (ev.msgId && c.byId[ev.msgId]) { const m = c.byId[ev.msgId]; m.state = "error"; m.error = String(d ?? "") }
             else if (ev.msgId) root._upsert(c, { id: ev.msgId, role: "assistant", state: "error", error: String(d ?? ""), model: c.meta.model })
@@ -416,6 +474,7 @@ Singleton {
         }
         case "state":
             if (d !== "working" && d !== "waiting") {
+                root._unnotify(c.approvals.map(a => a.id))
                 c.approvals = []
                 for (const id in c.byId) {
                     const m = c.byId[id]
@@ -530,7 +589,9 @@ Singleton {
         case "cd":
             if (!c || c.meta.mode !== "work") { say("Folders are for work chats (`/mode work`)."); break }
             if (!rest.startsWith("/")) { say("Use `/cd /absolute/folder`."); break }
-            if (Object.values(c.byId).some(m => m.role === "user")) { say("This chat has started; moving it needs the move card (pi and agent work chats)."); break }
+            if (c.busy) { say("Wait for the reply (or Stop it) before moving this chat."); break }
+            // A started chat moves only after a yes (the move card): pi forks it into the folder.
+            if (Object.values(c.byId).some(m => m.role === "user" && !m.local)) { root.closeAsk = c.cid; root.askKind = "move"; root.askFolder = rest; break }
             root.move(rest)
             break
         default:
@@ -551,7 +612,7 @@ Singleton {
         const v = root._views.find(x => x.visible) ?? null
         return {
             available: root.available, shown: root.shown, attached: root._attached, creating: root.creating, notice: root.notice,
-            closeAsk: root.closeAsk, askKind: root.askKind, sessionsOpen: root.sessionsOpen, showStats: root.showStats,
+            closeAsk: root.closeAsk, askKind: root.askKind, askFolder: root.askFolder, notified: Object.keys(root._notified).length, notesOpen: Object.values(root._notified).filter(p => !!p).length, sessionsOpen: root.sessionsOpen, showStats: root.showStats,
             tabs: root.tabs.map(id => { const x = root.open[id]; return { id: id, loaded: x?.loaded ?? false, title: x?.meta.title ?? "", state: x?.state ?? "", model: x?.meta.model ?? "" } }),
             current: root.current, meta: c?.meta ?? null, messages: msgs, approvals: c?.approvals ?? [], stats: c?.stats ?? null, totals: c?.totals ?? null,
             chats: root.chats.length, models: root.models, ui: v ? v.dump() : null,

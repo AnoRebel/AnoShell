@@ -372,7 +372,13 @@ Singleton {
             root.sendReply(id, text)
             return "ok"
         }
-        function list(): string { return JSON.stringify(root.list.map(n => ({ id: n.notificationId, app: n.appName, summary: n.summary, canReply: n.canReply }))) }
+        function list(): string { return JSON.stringify(root.list.map(n => ({ id: n.notificationId, app: n.appName, summary: n.summary, body: n.body, canReply: n.canReply }))) }
+        // Invoke one of a notification's actions (as a click on it would; "default" = the body).
+        function invoke(id: int, action: string): string {
+            if (!root.list.some(x => x.notificationId === id)) return "error: no such notification"
+            root.attemptInvokeAction(id, action)
+            return "ok"
+        }
         function status(): string { return JSON.stringify({ dnd: root.silent, count: root.list.length, unread: root.unread }) }
     }
 }

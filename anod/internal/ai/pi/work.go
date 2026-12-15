@@ -249,6 +249,14 @@ func (e *Engine) toolEvent(ch *chat, t *turn, typ string, line []byte) {
 	if json.Unmarshal(line, &r) != nil || r.ToolCallID == "" {
 		return
 	}
+	if t.toolArgs == nil {
+		t.toolArgs = map[string]map[string]any{}
+	}
+	if r.Args != nil {
+		t.toolArgs[r.ToolCallID] = r.Args
+	} else {
+		r.Args = t.toolArgs[r.ToolCallID] // pi's end event has no args
+	}
 	d := map[string]any{"name": r.ToolName}
 	for _, k := range []string{"command", "path"} {
 		if s, ok := r.Args[k].(string); ok {

@@ -379,9 +379,29 @@ sent. The engine itself has Go tests
   `anod/internal/ai/pi/testdata` (shapes in `docs/superpowers/notes/pi-rpc-shapes.md`). The
   real pi never runs in the rig; the pi step checks a pi chat's argv (`--mode rpc --no-tools`),
   reply, thinking and model picker.
-- anod: `go test ./internal/ai/...` (no network, no real keys; the pi tests use the same fake pi).
+- pi work mode in the rig: the fake pi also plays AnoShell's gate extension when it is given an
+  `-e …/anoshell-approvals.ts` (connects to `ANOSHELL_AI_SOCK`, says hello, lists the command); a
+  prompt `bash: <cmd>`, `read: <path>`, `write: <path>`, `edit: <path>` or `web: <url>` makes one
+  tool call through the gate. It never runs anything: it answers "allowed" or "blocked: <reason>"
+  and logs each gate answer (`{"gate": …}` in `$RIG/pi.log`). The rig checks the cards end to end
+  (Esc, Enter, Ctrl+Enter remembering one exact command, sudo asking every time, a 60-line
+  command whole, a read outside home), a shell reload mid-approval (the card comes back, nothing
+  answered), the notification with the sidebar closed (its Open is invoked with `qs ipc … call
+  notifications invoke <id> default`) and `/cd` on a started chat (the move card, then pi forks
+  into the folder).
+- anod: `go test ./internal/ai/...` (no network, no real keys; the pi tests use the same fake pi;
+  `internal/ai/approve` has the approval rules' table test).
   `AI_LIVE_PI=1 AI_LIVE_PI_SESSIONS=<scratch dir>` runs one chat turn and a fork against your
   real pi (chat mode, no tools; sessions only in that folder).
+  `AI_LIVE_PI=1 AI_LIVE_PI_WORK=<scratch dir>` runs two work-mode turns on your real pi with the
+  real gate: the chat folder and the rules' home are inside the scratch dir, and the test answers
+  every card itself (allow once only a plain `echo` or `ls` of that folder, deny the rest).
+- The gate extension on the real pi with no model and no login: `node ai/pi/test-approvals.mjs
+  <scratch dir>` points pi (scratch `HOME` and `PI_CODING_AGENT_DIR`, offline, no session) at a
+  local fake OpenAI-style server through a scripted provider extension and plays anod on the
+  socket. It checks the load check (hello + the command from our file), deny/allow, no socket →
+  blocked, the gate sees an earlier extension's in-place input change (it is loaded last), and a
+  socket closing mid-approval blocks. Only `echo`/`touch` inside the scratch dir ever run.
 
 ## Safety rules
 

@@ -14,8 +14,11 @@
 # Conversations lists the chats and reopens a closed one; tabs (order and history) come back after a
 # shell restart; an anod restart mid-turn leaves that chat "interrupted", never a spinner; the
 # an approval card (ANOSHELL_AI_TEST=1 puts one in the chat) shows a 60-line command and answers on
-# Enter and Esc; the sidebar closed: no attach before it's shown, 0 frames idle; no QML warnings from
-# the AI files.
+# Enter and Esc; pi work mode on the fake pi: cards end to end (Esc denies, Enter once, Ctrl+Enter
+# remembers, sudo asks every time, long commands whole, reads outside home ask), a shell reload
+# mid-approval brings the card back with nothing allowed, a closed sidebar notifies and Open shows the
+# card, /cd on a started chat asks and forks the pi session; the sidebar closed: no attach before it's
+# shown, 0 frames idle; no QML warnings from the AI files.
 # Run: bash scripts/dev/test-ai.sh   (RIG=<dir> keeps the rig's files, logs and shots there)
 set -euo pipefail
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
@@ -376,6 +379,132 @@ pipid=$(jq -rs '[.[] | select(.argv and (.argv | index("--mode")))] | last | .pi
 kill -0 "$pipid" 2>/dev/null || fail "pi $pipid stopped while the sidebar is shown"
 shot pi-chat
 echo "ok: a pi chat runs a plain pi --mode rpc --no-tools, its reply and thinking land, the picker lists pi's models and the next pi uses the pick"
+
+# ── 15. pi work mode (fake pi as our gate extension): approval cards end to end ──
+q ai newChat pi work >/dev/null
+until_st "a pi work tab" '.meta.engine == "pi" and .meta.mode == "work"'
+gates() { jq -cs '[.[] | select(.gate) | .gate]' "$RIG/pi.log"; }
+ng() { gates | jq length; }
+reply_is() { until_st "reply: $1" ".meta.state == \"idle\" and (([.messages[] | select(.role == \"assistant\")] | last).content == \"$1\")"; }
+g0=$(ng)
+run "bash: echo hi"
+until_st "a card with the whole command" '.meta.state == "waiting" and .ui.cards == 1 and .ui.cardTexts[0].body == "echo hi" and (.ui.cardTexts[0].extras | test("cwd: '"$HOME"'")) and .approvals[0].options == ["once","chat","deny"]'
+argv=$(jq -rs '[.[] | select(.argv and (.argv | index("--mode")))] | last | .argv | join(" ")' "$RIG/pi.log")
+[[ "$argv" == "--mode rpc --no-extensions -e $ROOT/ai/pi/anoshell-approvals.ts --session-dir "* || "$argv" == "--mode rpc --no-extensions -e $RIG/cfg/quickshell/ano/ai/pi/anoshell-approvals.ts --session-dir "* ]] || fail "work argv: $argv"
+shot work-card
+wtype -s 600 -k Escape
+reply_is "blocked: The user denied this in AnoShell."
+[[ "$(gates | jq -c '.[-1] | [.allow, .input.command]')" == '[false,"echo hi"]' ]] || fail "Esc: gate $(gates | jq -c '.[-1]')"
+sj '.shown == true and .ui.cards == 0' || fail "Esc closed the sidebar or left the card"
+echo "ok: pi work mode: the card shows the whole command and its folder; Esc denies, pi is told, nothing ran"
+run "bash: echo hi"
+until_st "card" '.ui.cards == 1'
+wtype -s 600 -k Return
+reply_is "allowed"
+[[ "$(gates | jq -c '.[-1].allow')" == true ]] || fail "Enter: gate $(gates | jq -c '.[-1]')"
+echo "ok: Enter allows once"
+run "bash: make test"
+until_st "card" '.ui.cards == 1'
+wtype -s 600 -M ctrl -k Return -m ctrl
+reply_is "allowed"
+n=$(ng)
+run "bash: make test"
+reply_is "allowed"
+[[ "$(ng)" == $((n + 1)) && "$(gates | jq -c '.[-1].allow')" == true ]] || fail "remembered: $(gates | jq -c '.[-1]')"
+sj '.ui.cards == 0' || fail "a card for a remembered command"
+run "bash: make test "
+until_st "a trailing space asks again" '.ui.cards == 1'
+wtype -s 600 -k Escape
+reply_is "blocked: The user denied this in AnoShell."
+run "bash: sudo ls"
+until_st "sudo card without 'for this chat'" '.ui.cards == 1 and .approvals[0].options == ["once","deny"] and (.ui.cardTexts[0].title | test("run a command"))'
+wtype -s 600 -M ctrl -k Return -m ctrl
+sleep 1
+sj '.ui.cards == 1' || fail "Ctrl+Enter answered a sudo card"
+wtype -s 600 -k Return
+reply_is "allowed"
+run "bash: sudo ls"
+until_st "sudo asks again" '.ui.cards == 1'
+wtype -s 600 -k Escape
+reply_is "blocked: The user denied this in AnoShell."
+echo "ok: Ctrl+Enter remembers that exact command for the chat (no card next time); a trailing space asks; sudo can't be remembered and asks every time"
+
+# A long multi-line command: the card holds all of it and scrolls.
+long=$(for i in $(seq 1 60); do printf 'echo line %d of a long command that keeps going well past the width of the sidebar\n' "$i"; done)
+long=${long%$'\n'}
+q ai run "bash: $long" >/dev/null
+until_st "long card" '.ui.cards == 1'
+[[ "$(sv '.ui.cardTexts[0].body')" == "$long" ]] || fail "the long command was cut"
+shot work-card-long
+wtype -s 600 -k Escape
+reply_is "blocked: The user denied this in AnoShell."
+echo "ok: a 60-line command shows whole in the card (scrolls; $RIG/shots/work-card-long.png)"
+
+# Reading outside home asks; inside goes ahead.
+run "read: /etc/hostname"
+until_st "read card" '.ui.cards == 1 and (.ui.cardTexts[0].title | test("read outside")) and .ui.cardTexts[0].body == "/etc/hostname"'
+wtype -s 600 -k Escape
+reply_is "blocked: The user denied this in AnoShell."
+: > "$HOME/notes.txt"
+n=$(ng)
+run "read: $HOME/notes.txt"
+reply_is "allowed"
+[[ "$(ng)" == $((n + 1)) ]] || fail "the read in home didn't reach the gate"
+echo "ok: a read outside home asks; one inside home goes ahead with no card"
+
+# ── 16. Shell reload mid-approval: the card comes back, nothing was allowed ──
+run "bash: echo reload"
+until_st "card" '.ui.cards == 1'
+n=$(ng)
+wid=$(sv .current)
+stop_shell
+sleep 1
+[[ "$(ng)" == "$n" ]] || fail "the gate got an answer while the shell was gone: $(gates | jq -c '.[-1]')"
+start_shell
+q sidebarLeft open >/dev/null
+until_st "tabs back" "(.tabs | map(.id) | index(\"$wid\")) != null"
+q ai select "$(sv "[.tabs[].id] | index(\"$wid\")")" >/dev/null
+until_st "the card is back" '.ui.cards == 1 and .ui.cardTexts[0].body == "echo reload" and .meta.state == "waiting"'
+[[ "$(ng)" == "$n" ]] || fail "answered on reattach"
+shot work-card-reload
+wtype -s 600 -k Return
+reply_is "allowed"
+echo "ok: a shell reload mid-approval: the card comes back and nothing ran until Enter"
+
+# ── 17. Sidebar closed → a notification; its Open shows the card ──
+q sidebarLeft close >/dev/null
+until_st "hidden" '.shown == false'
+run "bash: echo from the notification"
+until_ok "a notification" bash -c "qs ipc --pid $QS call notifications list | jq -e 'any(.[]; .summary == \"pi wants to run a command\" and .body == \"echo from the notification\")'"
+nid=$(q notifications list | jq -r '[.[] | select(.summary == "pi wants to run a command")] | last | .id')
+[[ "$(q notifications invoke "$nid" default)" == ok ]] || fail "invoke"
+until_st "Open shows the card" '.shown == true and .ui.cards == 1 and .ui.cardTexts[0].body == "echo from the notification"'
+shot work-notification-open
+wtype -s 600 -k Escape
+reply_is "blocked: The user denied this in AnoShell."
+until_ok "answered cards' notifications are closed" bash -c "qs ipc --pid $QS call notifications list | jq -e 'all(.[]; .summary != \"pi wants to run a command\")'"
+echo "ok: with the sidebar closed a card pops a notification; Open shows the sidebar on that card; answered, the notification goes"
+
+# ── 18. /cd on a started work chat: the move card, then pi forks into the folder ──
+mkdir -p "$HOME/proj"
+old=$(sv .meta.folder)
+run "/cd $HOME/proj"
+until_st "move card" '.askKind == "move" and (.ui.banner | test("forks this conversation")) and (.ui.banner | test("Nothing changes"))'
+shot move-card
+q ai answerClose false >/dev/null
+until_st "kept" '.closeAsk == "" and .meta.folder == "'"$old"'"'
+run "/cd $HOME/proj"
+until_st "move card" '.askKind == "move"'
+q ai answerClose true >/dev/null
+until_st "moved" '.meta.folder == "'"$HOME/proj"'"'
+run "bash: echo moved"
+until_st "card in the new folder" '.ui.cards == 1 and (.ui.cardTexts[0].extras | test("cwd: '"$HOME/proj"'"))'
+last=$(jq -cs '[.[] | select(.argv and (.argv | index("--mode")))] | last' "$RIG/pi.log")
+jq -e --arg d "$HOME/proj" '.cwd == $d and (.argv | index("--fork")) != null' <<<"$last" >/dev/null || fail "not forked into the folder: $last"
+wtype -s 600 -k Escape
+reply_is "blocked: The user denied this in AnoShell."
+sj '([.messages[] | select(.role == "user")] | length) > 5' || fail "the history didn't come along"
+echo "ok: /cd on a started chat asks first (Keep it here keeps it); Move it forks the pi session into the folder and the chat carries on there"
 
 # ── 14. Closed sidebar: no pi kept, 0 frames idle; no warnings ──
 q sidebarLeft close >/dev/null

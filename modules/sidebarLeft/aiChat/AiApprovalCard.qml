@@ -12,6 +12,8 @@ import QtQuick.Layouts
  * Keys (the card focused, or the chat's input while empty): Enter = allow
  * once, Esc = deny; "allow for this chat" needs Ctrl+Enter or a click.
  * Only the answers anod offers are shown; Deny always is.
+ * detail (anod/internal/ai/approve.NewCard): kind (command|read|write|edit|tool),
+ * title?, note?, then command | path + diff/content | text; other fields as lines.
  */
 Rectangle {
     id: root
@@ -30,7 +32,7 @@ Rectangle {
     function isList(v) { return v !== null && typeof v === "object" && typeof v.length === "number" }
     readonly property string commandText: d?.command === undefined || d?.command === null ? ""
         : root.isList(d.command) ? Array.from(d.command).map(root.shellQuote).join(" ") : String(d.command)
-    readonly property var known: ["title", "command", "path", "diff", "content", "text", "note"]
+    readonly property var known: ["title", "kind", "command", "path", "diff", "content", "text", "note"]
     // Every other field (cwd, env names, tool, …) as "name: value" lines under the request.
     readonly property string extras: {
         if (!d || typeof d !== "object" || root.isList(d) || !(d.command || d.path || d.text)) return ""
@@ -46,6 +48,10 @@ Rectangle {
         return JSON.stringify(d, null, 2)
     }
     readonly property string title: d?.title ? String(d.title)
+        : d?.kind === "read" ? `${who} wants to read outside your folders`
+        : d?.kind === "write" ? `${who} wants to write a file`
+        : d?.kind === "edit" ? `${who} wants to change a file`
+        : d?.kind === "tool" && d?.tool ? `${who} wants to use ${d.tool}`
         : root.commandText ? `${who} wants to run a command`
         : d?.path && (d?.diff || d?.content) ? `${who} wants to change a file`
         : d?.path ? `${who} wants to read a file`
