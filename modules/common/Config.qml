@@ -2038,12 +2038,24 @@ Singleton {
             }
 
             // AI assistant
+            // AI sidebar, served by anod (internal/ai). Keys never live here:
+            // anod keeps them in secrets/ai-<providerId>.
             property JsonObject ai: JsonObject {
+                property string defaultEngine: "http"   // http | pi | acp
+                property string defaultMode: "chat"     // chat | work
+                // "<providerId>/<modelId>"; an old bare id falls back to the
+                // first model of the first provider with a key
                 property string defaultModel: "gemini-2.5-flash"
+                property string protection: "net"       // work mode: net (safety net) | sandbox
+                property var providers: []              // [{id, type: openai|anthropic|gemini, name, baseUrl}]
+                property var harnesses: []              // [{id, name, command, args[], envSecrets[]}]
+                property var piExtensions: []           // extension sources enabled for pi work mode
+                property bool showStats: false
+                property var tabs: []                   // open chat ids, in tab order
                 property real temperature: 0.5
                 property string systemPrompt: "You are a helpful assistant integrated into a Linux desktop shell called Ano. Be concise and use markdown formatting."
-                property var models: ({})
-                property var extraModels: [] // user-added model entries
+                property var models: ({})               // old client: still parsed, unused
+                property var extraModels: []            // old client: still parsed, unused
             }
 
             // AnoSpot floating media/status pill
