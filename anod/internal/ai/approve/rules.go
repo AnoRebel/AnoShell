@@ -142,11 +142,31 @@ var launchers = map[string]bool{
 	"nohup": true, "setsid": true, "timeout": true, "nice": true, "ionice": true, "watch": true, "stdbuf": true, "flock": true,
 	"strace": true, "ltrace": true, "script": true, "chroot": true, "unshare": true, "nsenter": true, "systemd-run": true,
 	"python": true, "perl": true, "ruby": true, "node": true, "deno": true, "bun": true, "php": true, "lua": true, "tclsh": true,
-	"awk": true, "gawk": true, "mawk": true, "nawk": true, "sed": true, "vim": true, "nvim": true, "emacs": true,
+	"awk": true, "gawk": true, "mawk": true, "nawk": true, "sed": true,
+	"vi": true, "vim": true, "nvim": true, "view": true, "ex": true, "ed": true, "emacs": true, "nano": true,
+	"less": true, "more": true, "man": true,
+	"npx": true, "bunx": true, "uvx": true, "pnpx": true,
+	"docker": true, "podman": true, "kubectl": true,
 	"sudo": true, "doas": true, "pkexec": true, "su": true, "run0": true, "sudoedit": true,
 }
 
 var interp = regexp.MustCompile(`^(python|pypy|perl|ruby|node|php|lua)[0-9.]*$`)
+
+// safeEnv: the only VAR=x prefixes a remembered command may have (none of
+// them changes which program runs or loads code into it).
+var safeEnv = map[string]bool{
+	"CI": true, "GOOS": true, "GOARCH": true, "CGO_ENABLED": true, "NODE_ENV": true, "RUST_LOG": true,
+	"RUST_BACKTRACE": true, "DEBUG": true, "TZ": true, "LANG": true, "LC_ALL": true, "NO_COLOR": true, "FORCE_COLOR": true,
+}
+
+// fetchRun: subcommands that fetch a package and run it.
+var fetchRun = map[string]bool{
+	"npm exec": true, "npm x": true, "pnpm dlx": true, "pnpm exec": true, "yarn dlx": true, "yarn exec": true,
+	"pipx run": true, "uv tool": true, "bun x": true,
+}
+
+// execOpt: options that make a program run another command.
+var execOpt = regexp.MustCompile(`exec=|-command|--upload-pack|--receive-pack|--ext-diff|--output|ProxyCommand|LocalCommand|--rsh|--to-command|--checkpoint-action|--use-compress-program|--config|--exec-path|--paginate|--pager|--editor`)
 
 // Rememberable: "allow for this chat" may be offered for this command. An
 // allow-list: plain words only, its program (after any VAR=x) not a shell,
@@ -158,21 +178,37 @@ func Rememberable(cmd string) bool {
 	}
 	words := strings.Fields(cmd)
 	i := 0
-	for i < len(words) && strings.Contains(words[i], "=") && !strings.HasPrefix(words[i], "-") {
-		i++ // VAR=value before the program
+	for ; i < len(words) && strings.Contains(words[i], "=") && !strings.HasPrefix(words[i], "-"); i++ {
+		if name, _, _ := strings.Cut(words[i], "="); !safeEnv[name] {
+			return false // LD_PRELOAD, PATH, GIT_*, PAGER… change what runs
+		}
 	}
 	if i == len(words) {
 		return false
 	}
-	prog := filepath.Base(words[i])
-	if launchers[prog] || interp.MatchString(prog) {
+	prog := words[i]
+	if strings.Contains(prog, "/") || launchers[prog] || interp.MatchString(prog) {
+		return false // a path (/tmp/x, ./x.sh) isn't the program the name says
+	}
+	args := words[i+1:]
+	if len(args) > 0 && (fetchRun[prog+" "+args[0]]) {
 		return false
 	}
-	for _, w := range words[i+1:] {
+	for _, w := range args {
 		switch {
+		case execOpt.MatchString(w):
+			return false
 		case prog == "find" && (strings.HasPrefix(w, "-exec") || strings.HasPrefix(w, "-ok") || w == "-delete" || strings.HasPrefix(w, "-fprint")):
 			return false
-		case prog == "git" && (w == "-c" || strings.HasPrefix(w, "--config") || strings.HasPrefix(w, "--exec-path")):
+		case prog == "git" && (w == "-c" || w == "-p"):
+			return false
+		case prog == "tar" && (w == "-I" || strings.HasPrefix(w, "-I")):
+			return false
+		case prog == "rsync" && w == "-e":
+			return false
+		case prog == "scp" && w == "-S":
+			return false
+		case (prog == "ssh" || prog == "scp" || prog == "sftp") && w == "-o":
 			return false
 		}
 	}

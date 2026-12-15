@@ -155,7 +155,8 @@ func TestRules(t *testing.T) {
 	}
 	// "for this chat" is an allow-list: plain words, no interpreter or launcher
 	for _, cmd := range []string{"ls -la", "make test", "grep -r shell .", "ssh-add -l", "npm test", "go test ./...", "make -j4",
-		"cargo build --release", "CI=1 make check", "git status", "find . -name x.go"} {
+		"cargo build --release", "CI=1 make check", "git status", "find . -name x.go", "go run ./cmd/x", "cargo run",
+		"RUST_LOG=debug cargo test", "uv run pytest", "tar -xzf a.tgz", "ssh-keygen -l -f k.pub"} {
 		if !Rememberable(cmd) {
 			t.Errorf("%q isn't rememberable", cmd)
 		}
@@ -169,7 +170,17 @@ func TestRules(t *testing.T) {
 		`perl -e 'system(reverse "di odus")'`, `python -c "import os;os.system(chr(115)+'udo id')"`, "echo odus | rev | xargs -I% % id",
 		"X=s; ${X}udo id", "printf -v c 'sud%s' o; $c id", "echo $HOME", "git log --oneline | head", "printf 'hi'", "timeout 5 make",
 		"nice make", "watch ls", "nohup x", "/bin/bash x", "X=1 bash x", "sed -n 1p f", "git -c core.pager=sh log", "ls > f", "ls *",
-		"cd ~ && ls", "ls\nrm x", "X=1", "eval x", "exec ls"} {
+		"cd ~ && ls", "ls\nrm x", "X=1", "eval x", "exec ls",
+		// round 3: env prefixes, paths, package runners, exec options, programs that run commands
+		"LD_PRELOAD=/tmp/x.so ls", "PATH=/tmp make", "GIT_SSH_COMMAND=x git fetch", "PAGER=sh git log", "EDITOR=x git commit",
+		"GOFLAGS=-toolexec=x go test", "NODE_OPTIONS=--require=x npm test", "RUSTFLAGS=x cargo build", "CC=x make", "PYTHONPATH=x pytest",
+		"/tmp/x", "./x.sh", "../bin/sh", "FOO=1 ./a", "CI=1 ./a", "bin/tool",
+		"npx cowsay", "bunx x", "uvx ruff", "pnpx x", "npm exec x", "npm x y", "pnpm dlx x", "pnpm exec x", "yarn dlx x", "pipx run x", "uv tool run x",
+		"git -c x=y status", "git -p log", "git --paginate log", "git fetch --upload-pack=x", "git push --receive-pack=x", "git diff --ext-diff",
+		"git log --output=f", "git --exec-path=/tmp status", "ssh -o ProxyCommand=x host", "ssh -oProxyCommand=x h", "ssh -o x h",
+		"rsync -e x a b", "rsync --rsh=x a b", "scp -S x a b", "tar --to-command=x -xf a", "tar --checkpoint-action=exec=x -cf a b",
+		"tar --use-compress-program=x -xf a", "tar -I x -xf a", "tar -Ix -xf a", "x --exec=y", "x -command y", "sftp -o x h",
+		"docker run x", "podman run x", "kubectl exec x", "vi f", "view f", "ex f", "ed f", "less f", "more f", "man ls", "nano f", "emacs f"} {
 		if Rememberable(cmd) {
 			t.Errorf("%q is rememberable", cmd)
 		}
