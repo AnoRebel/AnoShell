@@ -35,6 +35,8 @@ expect("neon", "card:Desktop theme", 3);
 expect("mainframe", "card:Desktop theme", 3);
 expect("cyberpunk", "card:Desktop theme", 3);
 expect("terminal look", "card:Desktop theme", 5);
+expect("broadsheet", "card:Desktop theme", 3);
+expect("newspaper look", "card:Desktop theme", 5);
 expect("screen effect", "desktopTheme.screenEffect", 5);
 // The launcher's styles and faces. expectCard: a result within the top N opens the card (the card
 // itself, or one of its keys, which the palette opens on the card listing it in configKeys).

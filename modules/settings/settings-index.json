@@ -1735,7 +1735,7 @@
   "page": 4,
   "card": "",
   "label": "Tag shape",
-  "sublabel": "Cut-corner or boxed tags and matching workspace pips, on every bar style",
+  "sublabel": "Cut-corner, boxed or ruled tags and matching workspace pips, on every bar style",
   "keys": [
    "bar.dressing"
   ]
@@ -1771,6 +1771,15 @@
   "page": 4,
   "card": "",
   "label": "Neon",
+  "sublabel": "",
+  "keys": [
+   "bar.dressing"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Ruled",
   "sublabel": "",
   "keys": [
    "bar.dressing"
@@ -3047,7 +3056,7 @@
   "page": 8,
   "card": "Desktop theme",
   "label": "Desktop theme",
-  "sublabel": "A whole-desktop look over your settings: HUD, Mainframe (terminal look), Neon Noir (cyberpunk neon)",
+  "sublabel": "A whole-desktop look over your settings: HUD, Mainframe (terminal look), Neon Noir (cyberpunk neon), Broadsheet (newspaper look)",
   "keys": [
    "desktopTheme"
   ]

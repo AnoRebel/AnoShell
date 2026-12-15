@@ -138,7 +138,7 @@ ColumnLayout {
         id: desktopThemeCard
         icon: "dashboard_customize"
         title: "Desktop theme"
-        subtitle: "A whole-desktop look over your settings: HUD, Mainframe (terminal look), Neon Noir (cyberpunk neon)"
+        subtitle: "A whole-desktop look over your settings: HUD, Mainframe (terminal look), Neon Noir (cyberpunk neon), Broadsheet (newspaper look)"
         configKeys: ["desktopTheme"]
 
         readonly property var theme: DesktopThemes.current
