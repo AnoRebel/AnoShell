@@ -227,6 +227,24 @@ Edit groups on the **Bar** page (pick the form, detach groups, drag modules
 between groups), or right-click a group on the bar for **Detach group** /
 **Attach group** and **Customize bar…**.
 
+You can also rearrange the bar where it is, on any form and edge:
+
+- Press a module and move it a little (8 px): it lifts off and follows the
+  pointer. Drop it on a group to put it there (a line shows where), or in the
+  space between groups to start a new group there. A plain click still works
+  as before.
+- Press the space between a group's modules to move the whole group.
+- Dropping off the bar puts everything back; nothing is saved. Popouts close
+  while you drag.
+- A group that loses its last module goes away.
+
+The window title and the media title have a longest length. Right-click a
+group and pick **Resize modules**: a handle appears on their edge; drag it
+(window title 80–600 px, media 60–400 px). **Done resizing** hides the
+handles. The lengths are saved per bar in `moduleWidths`
+(`"moduleWidths": { "activeWindow": 240 }`). Handles show on horizontal bars
+only.
+
 Bar modules: `sidebarButton`, `activeWindow`, `workspaces`, `clock`,
 `weather`, `battery`, `network`, `bluetooth`, `volume` (hover: the volume
 slider; click: output and input devices; middle-click mutes), `tray`, `media`, `resources`,
