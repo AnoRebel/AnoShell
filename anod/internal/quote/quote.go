@@ -27,6 +27,9 @@ type Service struct {
 	Client *http.Client
 	Now    func() time.Time
 	mu     sync.Mutex
+	// lastAttempt: when a fetch was last tried, kept in memory so a failing site is asked at the same
+	// pace as a working one (10 min, 30 s for a click) instead of on every call.
+	lastAttempt time.Time
 }
 
 // Result is quote.next's reply. Cached: the text came from the cache, not a fetch;
@@ -59,6 +62,11 @@ func (s *Service) Next(force bool) Result {
 			return last
 		}
 	}
+	if since := now.Sub(s.lastAttempt); !s.lastAttempt.IsZero() && since < minInterval && !(force && since >= forceAfter) {
+		last.Cached, last.Offline = last.Text != "", true
+		return last
+	}
+	s.lastAttempt = now
 	text, err := s.fetch()
 	if err != nil {
 		last.Cached, last.Offline = last.Text != "", true

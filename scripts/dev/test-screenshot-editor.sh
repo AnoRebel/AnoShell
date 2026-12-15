@@ -261,6 +261,18 @@ rm -f "$RIG/bin/gio"
 ls "$RIG/data/Trash/files/" 2>/dev/null | grep -q '^bin' || fail "bin.png isn't in the trash ($RIG/data/Trash/files: $(ls -A "$RIG/data/Trash/files" 2>&1))"
 echo "ok: Delete (asked twice) sends it to the trash (trash-cli when gio's trash fails)"
 
+# ── 10a. No trash tool at all: the second click asks "delete for good"; nothing goes until it's confirmed ──
+cp "$RIG/fixture.png" "$RIG/pics/nobin.png"
+open_editor "$RIG/pics/nobin.png"
+printf '#!/bin/sh\nexit 1\n' > "$RIG/bin/gio"; printf '#!/bin/sh\nexit 1\n' > "$RIG/bin/trash-put"; chmod +x "$RIG/bin/gio" "$RIG/bin/trash-put"
+btn delete; until_ok "asks once" sj '.askDelete'
+btn delete; until_ok "no trash: asks to delete for good" sj '.askForever'
+rm -f "$RIG/bin/gio" "$RIG/bin/trash-put"
+[[ -e "$RIG/pics/nobin.png" ]] || fail "the file went before the confirmation"
+sj '.open' >/dev/null || fail "the editor closed before the confirmation"
+btn deleteForever; until_ok "gone for good" bash -c "[[ ! -e '$RIG/pics/nobin.png' ]]"
+echo "ok: with no trash tool Delete asks to delete for good and removes nothing until confirmed"
+until_ok "closed after the confirmation" sj '.open == false'
 n=$(idle_frames); (( n >= 0 && n <= 2 )) || fail "$n frames in 3 s with the editor closed"
 echo "ok: closed, $n frames in 3 s"
 
@@ -280,6 +292,14 @@ jq -e '.shown and (.note | test("unsaved"))' <<<"$(cs)" >/dev/null || fail "the 
 sj ".open and .file == \"$RIG/pics/busy.png\" and (.marks | length) == 1" >/dev/null || fail "the editor lost its shot: $(e '{open, file}')"
 echo "ok: the card's Edit while the editor has unsaved marks keeps the card, saying $(jq -c .note <<<"$(cs)")"
 btn close; until_ok "asks" sj '.asking'; btn discard; until_ok "closed" sj '.open == false'
+# The card's Edit button, clicked with the editor closed, opens the editor on the card's shot.
+read -r cw chh bx by < <(jq -r '"\(.window[0]) \(.window[1]) \(.editButton[0] | floor) \(.editButton[1] | floor)"' <<<"$(cs)")
+cfile=$(jq -r .file <<<"$(cs)")
+click $((1280 - 16 - cw + bx)) $((800 - 16 - chh + by))
+until_ok "the card's Edit opens the editor on its shot" sj ".open and .file == \"$cfile\""
+echo "ok: the card's Edit button opens the editor on the card's shot"
+btn close; sleep 0.6; if sj '.asking' >/dev/null 2>&1; then btn discard; fi
+until_ok "closed" sj '.open == false'
 
 # ── 11. screenshot.editor = satty runs satty ──
 cfg set screenshot.editor '"satty"' >/dev/null

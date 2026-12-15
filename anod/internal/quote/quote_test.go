@@ -83,3 +83,24 @@ func TestOfflineWithNoCacheAndEmptyBody(t *testing.T) {
 		t.Fatalf("empty body %+v", r)
 	}
 }
+
+func TestFailedAttemptsAreRateLimitedToo(t *testing.T) {
+	s, hits, now := setup(t, func(_ int32, w http.ResponseWriter, _ *http.Request) { http.Error(w, "down", http.StatusBadGateway) })
+	s.Next(false)
+	s.Next(false)
+	*now = now.Add(20 * time.Second)
+	s.Next(true) // a click too soon after the attempt
+	if hits.Load() != 1 {
+		t.Fatalf("a failing site was asked %d times within 30 s", hits.Load())
+	}
+	*now = now.Add(15 * time.Second)
+	s.Next(true) // 35 s: a click is honoured
+	if hits.Load() != 2 {
+		t.Fatalf("a click after 30 s should ask again: %d", hits.Load())
+	}
+	*now = now.Add(11 * time.Minute)
+	s.Next(false)
+	if hits.Load() != 3 {
+		t.Fatalf("after 10 minutes it asks again: %d", hits.Load())
+	}
+}

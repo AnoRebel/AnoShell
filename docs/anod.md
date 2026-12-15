@@ -327,6 +327,13 @@ old one to shut down and takes over. A second anod in the same session refuses
 to start (an `flock` on `anod.sock.lock` guards the socket). anod idles at about
 8 MB RSS and near-zero CPU.
 
+### Desktop theme snapshots on Hyprland
+
+anod keeps what Hyprland had (its shadow, border and rounding options) before a desktop theme
+and puts it back when the theme goes. A snapshot taken before shadow offset and hard shadows
+were supported doesn't hold those two: restoring it sets Hyprland's shadow offset to 0,0 (and a
+soft shadow) until the config reloads. The rest of the snapshot is restored as before.
+
 ## Developing
 
 ```sh
