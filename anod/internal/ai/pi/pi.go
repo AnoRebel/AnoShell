@@ -1,7 +1,8 @@
 // Package pi is the AI sidebar's pi engine: chat mode runs
 // `pi --mode rpc --no-tools` (pi's own logins and models, no tools) with the
 // chat's session kept in AnoShell's pi session folder, one process per open
-// chat. Work mode (tools behind approval cards) is added by Task 5.
+// chat. Work mode (pi's tools, each call gated by AnoShell's approval cards)
+// is in work.go.
 //
 // Chat mode is plain unless ChatExtensions says otherwise: --no-extensions
 // --no-skills --no-context-files (the user's pi extensions, skills and context
@@ -33,6 +34,7 @@ import (
 	"time"
 
 	"ano/anod/internal/ai"
+	"ano/anod/internal/ai/approve"
 )
 
 // modelsTTL: how long `pi --list-models` is reused (refresh skips it).
@@ -48,26 +50,40 @@ type Engine struct {
 	Shown func() bool
 	// ChatExtensions: ai.piChatExtensions, read at each start of pi. nil = false.
 	ChatExtensions func() bool
+	// Work mode (work.go): Ext is AnoShell's approval extension
+	// (<ShellDir>/ai/pi/anoshell-approvals.ts); Extensions the user's enabled pi
+	// extensions (ai.piExtensions, read at each start); SockDir where the
+	// per-chat gate sockets go; LoadTimeout how long the gate may take to load.
+	Ext         string
+	Extensions  func() []string
+	SockDir     string
+	LoadTimeout time.Duration
 
-	mu       sync.Mutex
-	ctx      context.Context
-	chats    map[string]*chat
-	models   []string
-	modelsAt time.Time
-	modelsX  bool              // the extensions setting the list was made with
-	carry    map[string]string // forked chat → its kept user message, sent with its first prompt
+	mu        sync.Mutex
+	ctx       context.Context
+	chats     map[string]*chat
+	models    []string
+	modelsAt  time.Time
+	modelsX   bool              // the extensions setting the list was made with
+	carry     map[string]string // forked chat → its kept user message, sent with its first prompt
+	approvals *approve.Approvals
 }
 
 type chat struct {
 	id, model, folder string
+	work              bool
 	p                 *proc
-	limit             *int // the model's context window (pi's get_state)
+	g                 *sockGate // work mode: p's gate socket
+	limit             *int      // the model's context window (pi's get_state)
 	t                 *turn
 }
 
 // turn is one prompt until pi settles. Only the process's reader goroutine
 // touches its fields after Send; done closes when it has ended.
 type turn struct {
+	ctx          context.Context // ends with the turn: a pending card is withdrawn
+	cancel       func()
+	tag          string // tells this turn's tool steps from other turns'
 	done         chan struct{}
 	msgID        string
 	start, first time.Time
@@ -124,8 +140,8 @@ func (e *Engine) bin() (string, error) {
 }
 
 func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
-	if c.Mode == "work" {
-		return errors.New("pi's work mode (tools with approval cards) isn't built yet; start a pi chat instead")
+	if c.Mode == "work" && c.Protection == "sandbox" { // never a silent fall back to the safety net
+		return errors.New("the sandbox isn't available yet, so this work chat can't run; start a work chat with the safety net instead")
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -140,7 +156,10 @@ func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
 	if old := e.chats[c.ID]; old != nil && old.p != nil { // restarted with a new model or folder
 		go old.p.kill()
 	}
-	e.chats[c.ID] = &chat{id: c.ID, model: c.Model, folder: folder}
+	if e.approvals != nil {
+		e.approvals.Forget(c.ID)
+	}
+	e.chats[c.ID] = &chat{id: c.ID, model: c.Model, folder: folder, work: c.Mode == "work"}
 	return nil
 }
 
@@ -163,7 +182,8 @@ func (e *Engine) Send(_ context.Context, chatID, text string) error {
 		text = c + "\n\n" + text
 		delete(e.carry, chatID)
 	}
-	if ch.p == nil {
+	fresh := ch.p == nil
+	if fresh {
 		if err := e.spawnLocked(ch); err != nil {
 			e.mu.Unlock()
 			e.emitErr(chatID, "", err.Error())
@@ -171,11 +191,28 @@ func (e *Engine) Send(_ context.Context, chatID, text string) error {
 			return nil
 		}
 	}
-	t := &turn{done: make(chan struct{}), start: e.now()}
+	base := e.ctx
+	if base == nil {
+		base = context.Background()
+	}
+	t := &turn{done: make(chan struct{}), start: e.now(), tag: newID()[:6]}
+	t.ctx, t.cancel = context.WithCancel(base)
 	ch.t = t
-	p := ch.p
+	p, g := ch.p, ch.g
 	e.mu.Unlock()
 	e.Emit(ai.Event{Chat: chatID, Kind: ai.KindState, Data: ai.StateWorking})
+	if fresh && ch.work { // fail closed: no prompt until the gate has loaded
+		if err := e.confirm(p, g); err != nil {
+			e.mu.Lock()
+			if ch.p == p {
+				ch.p, ch.g = nil, nil
+			}
+			e.mu.Unlock()
+			p.kill()
+			e.endTurn(ch, t, "AnoShell's approval gate didn't load in pi ("+scrub(err.Error())+"), so work mode can't run. Nothing was sent.", false)
+			return nil
+		}
+	}
 	err := p.call(map[string]any{"type": "prompt", "message": text}, func(r response) {
 		if !r.Success {
 			if r.Command == "" { // pi stopped before answering: onExit says why
@@ -208,6 +245,17 @@ func (e *Engine) spawnLocked(ch *chat) error {
 		return err
 	}
 	args := append([]string{"--mode", "rpc", "--no-tools"}, plainArgs(e.extensions())...)
+	var env []string
+	var g *sockGate
+	if ch.work {
+		if args, err = e.workArgs(); err != nil {
+			return err
+		}
+		if g, err = e.listenGate(ch); err != nil {
+			return fmt.Errorf("AnoShell couldn't open the approval socket, so work mode can't run: %v", err)
+		}
+		env = []string{"ANOSHELL_AI_SOCK=" + g.path}
+	}
 	args = append(append(args, "--session-dir", e.SessionDir), e.sessionArgs(ch)...)
 	if ch.model != "" {
 		args = append(args, "--model", ch.model)
@@ -216,13 +264,21 @@ func (e *Engine) spawnLocked(ch *chat) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	p, err := spawn(ctx, bin, args, ch.folder,
+	p, err := spawn(ctx, bin, args, ch.folder, env,
 		func(p *proc, typ string, line []byte) { e.onEvent(ch, p, typ, line) },
-		func(p *proc) { e.onExit(ch, p) })
+		func(p *proc) {
+			if g != nil {
+				g.close()
+			}
+			e.onExit(ch, p)
+		})
 	if err != nil {
+		if g != nil {
+			g.close()
+		}
 		return fmt.Errorf("pi didn't start: %s", scrub(err.Error()))
 	}
-	ch.p, ch.limit = p, nil
+	ch.p, ch.g, ch.limit = p, g, nil
 	p.call(map[string]any{"type": "get_state"}, func(r response) {
 		var d struct {
 			Model struct {
@@ -357,6 +413,8 @@ func (e *Engine) onEvent(ch *chat, p *proc, typ string, line []byte) {
 		return
 	}
 	switch typ {
+	case "tool_execution_start", "tool_execution_end":
+		e.toolEvent(ch, t, typ, line)
 	case "message_start":
 		var r struct{ Message piMessage }
 		if json.Unmarshal(line, &r) == nil && r.Message.Role == "assistant" {
@@ -396,6 +454,12 @@ func (e *Engine) onEvent(ch *chat, p *proc, typ string, line []byte) {
 			t.msgID = newID()
 		}
 		msg := r.Message.toMessage(t.msgID)
+		m := r.Message
+		t.last = &m
+		if msg.Content == "" && msg.Thinking == "" && msg.State == "" { // tool calls only: the steps show them
+			t.msgID = ""
+			return
+		}
 		errText := msg.Error
 		msg.Error = ""
 		if msg.State == "error" {
@@ -405,8 +469,6 @@ func (e *Engine) onEvent(ch *chat, p *proc, typ string, line []byte) {
 		if errText != "" {
 			e.emitErr(ch.id, t.msgID, errText)
 		}
-		m := r.Message
-		t.last = &m
 		t.msgID = ""
 	case "agent_settled":
 		var r struct {
@@ -446,12 +508,15 @@ func (e *Engine) endTurn(ch *chat, t *turn, errText string, stopped bool) {
 		return
 	}
 	t.ended = true
+	if t.cancel != nil {
+		t.cancel() // a card still up is withdrawn (denied)
+	}
 	limit := ch.limit
 	var drop *proc
 	if ch.t == t {
 		ch.t = nil
 		if ch.p != nil && !e.shown() { // no panel on screen: no process kept (Idle rule)
-			drop, ch.p = ch.p, nil
+			drop, ch.p, ch.g = ch.p, nil, nil
 		}
 	}
 	e.mu.Unlock()
@@ -480,7 +545,7 @@ func (e *Engine) Release() {
 	for _, ch := range e.chats {
 		if ch.p != nil && ch.t == nil {
 			drop = append(drop, ch.p)
-			ch.p = nil
+			ch.p, ch.g = nil, nil
 		}
 	}
 	e.mu.Unlock()
@@ -545,13 +610,18 @@ func (e *Engine) Close(chatID string) error {
 	delete(e.chats, chatID)
 	delete(e.carry, chatID)
 	var p *proc
+	var g *sockGate
 	if ch != nil {
-		p, ch.p = ch.p, nil
+		p, g, ch.p, ch.g = ch.p, ch.g, nil, nil
 	}
 	e.mu.Unlock()
 	if p != nil {
 		p.kill()
 	}
+	if g != nil {
+		g.close()
+	}
+	e.gate().Forget(chatID) // "allow for this chat" lasts while the chat is open
 	return nil
 }
 
@@ -593,7 +663,7 @@ func (e *Engine) Branch(chatID string, upto []ai.Message) (*ai.Chat, error) {
 		ctx = context.Background()
 	}
 	args := append([]string{"--mode", "rpc", "--no-tools"}, plainArgs(e.extensions())...)
-	p, err := spawn(ctx, bin, append(args, "--session-dir", e.SessionDir, "--session", src.Path), src.Cwd,
+	p, err := spawn(ctx, bin, append(args, "--session-dir", e.SessionDir, "--session", src.Path), src.Cwd, nil,
 		func(p *proc, typ string, line []byte) { e.onEvent(&chat{}, p, typ, line) }, func(*proc) {})
 	if err != nil {
 		return nil, fmt.Errorf("pi didn't start: %s", scrub(err.Error()))
@@ -654,7 +724,7 @@ func (e *Engine) Branch(chatID string, upto []ai.Message) (*ai.Chat, error) {
 		e.carry[st.SessionID] = carry.Content
 		e.mu.Unlock()
 	}
-	return &ai.Chat{ChatMeta: ai.ChatMeta{ID: st.SessionID, Engine: "pi", Mode: "chat", Folder: info.Cwd, Model: info.Model},
+	return &ai.Chat{ChatMeta: ai.ChatMeta{ID: st.SessionID, Engine: "pi", Folder: info.Cwd, Model: info.Model}, // mode: the source's
 		Messages: msgs}, nil
 }
 

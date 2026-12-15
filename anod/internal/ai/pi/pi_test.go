@@ -64,7 +64,7 @@ func (r *rig) start(t *testing.T, id, model, folder string) {
 	}
 }
 
-// waitState waits for the n-th state event that isn't "working" and returns it.
+// waitEnd waits for the n-th state event that isn't working or waiting and returns it.
 func (r *rig) waitEnd(t *testing.T, n int) string {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
@@ -72,7 +72,7 @@ func (r *rig) waitEnd(t *testing.T, n int) string {
 		r.mu.Lock()
 		var ends []string
 		for _, ev := range r.events {
-			if ev.Kind == ai.KindState && ev.Data != ai.StateWorking {
+			if ev.Kind == ai.KindState && ev.Data != ai.StateWorking && ev.Data != ai.StateWaiting {
 				ends = append(ends, ev.Data.(string))
 			}
 		}
@@ -551,13 +551,5 @@ func TestScrub(t *testing.T) {
 	}
 	if scrub("Model not found: opencode-go/x") != "Model not found: opencode-go/x" {
 		t.Error("scrubbed plain text")
-	}
-}
-
-func TestWorkModeNotYet(t *testing.T) {
-	r := newRig(t)
-	err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "w1", Mode: "work"}})
-	if err == nil || !strings.Contains(err.Error(), "work mode") {
-		t.Fatalf("%v", err)
 	}
 }

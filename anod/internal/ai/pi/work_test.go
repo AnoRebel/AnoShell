@@ -1,0 +1,282 @@
+package pi
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"ano/anod/internal/ai"
+)
+
+// newWorkRig: the fake pi in work mode, our gate file at a temp path, the
+// user's extensions list with entries that must and mustn't load.
+func newWorkRig(t *testing.T) *rig {
+	r := newRig(t)
+	ext := filepath.Join(t.TempDir(), "anoshell-approvals.ts")
+	os.WriteFile(ext, []byte("// gate"), 0o644)
+	r.e.Ext, r.e.SockDir = ext, filepath.Join(t.TempDir(), "socks")
+	r.e.Extensions = func() []string { return []string{"/x/mine.ts", "  ", "-rf", "--mode", "npm:@a/b"} }
+	return r
+}
+
+func (r *rig) startWork(t *testing.T, id string) {
+	t.Helper()
+	if err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: id, Mode: "work", Folder: r.dir, Protection: "net"}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (r *rig) send(t *testing.T, id, text string) {
+	t.Helper()
+	if err := r.e.Send(context.Background(), id, text); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// card waits for the next approval event after the first `seen` ones.
+func (r *rig) card(t *testing.T, seen int) ai.Approval {
+	t.Helper()
+	for i := 0; i < 1500; i++ {
+		if a := r.of(ai.KindApproval); len(a) > seen {
+			return a[seen].Data.(ai.Approval)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("no approval card")
+	return ai.Approval{}
+}
+
+type gateLine struct {
+	Tool   string         `json:"tool"`
+	Input  map[string]any `json:"input"`
+	Allow  bool           `json:"allow"`
+	Reason string         `json:"reason"`
+}
+
+func (r *rig) gates() []gateLine {
+	b, _ := os.ReadFile(r.log)
+	var out []gateLine
+	for _, l := range strings.Split(string(b), "\n") {
+		var x struct{ Gate *gateLine }
+		if json.Unmarshal([]byte(l), &x) == nil && x.Gate != nil {
+			out = append(out, *x.Gate)
+		}
+	}
+	return out
+}
+
+func (r *rig) lastReply() string {
+	m := r.of(ai.KindMessage)
+	if len(m) == 0 {
+		return ""
+	}
+	return m[len(m)-1].Data.(ai.Message).Content
+}
+
+func TestWorkArgvGateAndAllowOnce(t *testing.T) {
+	r := newWorkRig(t)
+	r.startWork(t, "w1")
+	r.send(t, "w1", "bash: echo hi")
+	a := r.card(t, 0)
+	d := a.Detail.(map[string]any)
+	if d["command"] != "echo hi" || d["cwd"] != r.dir || d["kind"] != "command" || strings.Join(a.Options, ",") != "once,chat,deny" {
+		t.Fatalf("card %+v", a)
+	}
+	if !slices.ContainsFunc(r.of(ai.KindState), func(ev ai.Event) bool { return ev.Data == ai.StateWaiting }) {
+		t.Error("no waiting state while the card is up")
+	}
+	starts, in := r.readLog()
+	argv := strings.Join(starts[0].Argv, " ")
+	want := "--mode rpc --no-extensions -e /x/mine.ts -e npm:@a/b -e " + r.e.Ext + " --session-dir "
+	if !strings.HasPrefix(argv, want) || strings.Contains(argv, "--no-tools") || strings.Contains(argv, "-rf") {
+		t.Fatalf("argv %q", argv)
+	}
+	var sock string
+	b, _ := os.ReadFile(r.log)
+	json.Unmarshal([]byte(strings.SplitN(string(b), "\n", 2)[0]), &struct{ Sock *string }{&sock})
+	if fi, err := os.Stat(sock); err != nil || fi.Mode().Perm() != 0o600 || !strings.HasPrefix(sock, r.e.SockDir) {
+		t.Fatalf("socket %q: %v %v", sock, fi, err)
+	}
+	if fi, _ := os.Stat(r.e.SockDir); fi.Mode().Perm() != 0o700 {
+		t.Errorf("socket dir %v", fi.Mode())
+	}
+	if i := slices.IndexFunc(in, func(c map[string]any) bool { return c["type"] == "get_commands" }); i < 0 ||
+		i > slices.IndexFunc(in, func(c map[string]any) bool { return c["type"] == "prompt" }) {
+		t.Error("the prompt went before the gate check")
+	}
+	if err := r.e.Approve("w1", a.ID, "once", ""); err != nil {
+		t.Fatal(err)
+	}
+	if s := r.waitEnd(t, 1); s != ai.StateIdle {
+		t.Fatalf("ended %q", s)
+	}
+	if g := r.gates(); len(g) != 1 || !g[0].Allow || g[0].Input["command"] != "echo hi" {
+		t.Fatalf("gate %+v", g)
+	}
+	if r.lastReply() != "allowed" {
+		t.Errorf("reply %q", r.lastReply())
+	}
+	// tool steps: running, then done; the tool-call-only assistant message isn't a bubble
+	tools := r.of(ai.KindTool)
+	if len(tools) != 2 || tools[0].MsgID != tools[1].MsgID || tools[1].Data.(map[string]any)["status"] != "done" ||
+		tools[0].Data.(map[string]any)["command"] != "echo hi" {
+		t.Errorf("tool events %+v", tools)
+	}
+	if n := len(r.of(ai.KindMessage)); n != 1 {
+		t.Errorf("%d messages, want the final reply only", n)
+	}
+	r.e.Close("w1")
+	if _, err := os.Stat(sock); !os.IsNotExist(err) {
+		t.Error("socket left after close")
+	}
+	if !gone(starts[0].Pid) {
+		t.Error("pi still running")
+	}
+}
+
+func TestWorkDenyRememberAndSudo(t *testing.T) {
+	r := newWorkRig(t)
+	r.startWork(t, "w1")
+	n, ends := 0, 0
+	turn := func(text, answer, note string) (asked bool) {
+		t.Helper()
+		r.send(t, "w1", text)
+		cards := len(r.of(ai.KindApproval))
+		for i := 0; i < 1500; i++ {
+			if len(r.of(ai.KindApproval)) > cards || len(r.gates()) > n {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if len(r.of(ai.KindApproval)) > cards {
+			asked = true
+			a := r.card(t, cards)
+			if err := r.e.Approve("w1", a.ID, answer, note); err != nil {
+				t.Fatalf("%s: %v", text, err)
+			}
+		}
+		n++
+		ends++
+		r.waitEnd(t, ends)
+		return asked
+	}
+	turn("bash: rm -rf build", "deny", "not now")
+	if r.lastReply() != "blocked: The user denied this in AnoShell: not now" {
+		t.Errorf("deny reply %q", r.lastReply())
+	}
+	turn("bash: make test", "chat", "")
+	if asked := turn("bash: make test", "", ""); asked {
+		t.Error("the remembered command asked again")
+	}
+	if g := r.gates(); !g[2].Allow {
+		t.Error("remembered command not allowed")
+	}
+	for _, cmd := range []string{"make test ", "make test; rm x", "sudo make test"} {
+		if asked := turn("bash: "+cmd, "deny", ""); !asked {
+			t.Errorf("%q didn't ask", cmd)
+		}
+	}
+	turn("bash: sudo ls", "once", "")
+	if asked := turn("bash: sudo ls", "deny", ""); !asked {
+		t.Error("sudo was remembered")
+	}
+	// reads: inside home (the rig's Home) go ahead, elsewhere ask; writes ask
+	os.WriteFile(filepath.Join(r.dir, "notes.txt"), []byte("x"), 0o644)
+	if asked := turn("read: "+filepath.Join(r.dir, "notes.txt"), "", ""); asked {
+		t.Error("a read in home asked")
+	}
+	if asked := turn("read: /etc/hostname", "deny", ""); !asked {
+		t.Error("a read outside home didn't ask")
+	}
+	if asked := turn("write: "+filepath.Join(r.dir, "notes.txt"), "deny", ""); !asked {
+		t.Error("a write didn't ask")
+	}
+	if asked := turn("web: https://example.com", "deny", ""); !asked {
+		t.Error("an extension's tool didn't ask")
+	}
+	// close and reopen: nothing remembered
+	r.e.Close("w1")
+	r.startWork(t, "w1")
+	if asked := turn("bash: make test", "deny", ""); !asked {
+		t.Error("remembered across a close")
+	}
+}
+
+func TestWorkFailsClosed(t *testing.T) {
+	for _, c := range []struct{ name, env, why string }{
+		{"extension didn't load", "FAKE_PI_GATE_BROKEN", "didn't load"},
+		{"loaded but never connected", "FAKE_PI_NO_HELLO", "didn't connect"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newWorkRig(t)
+			t.Setenv(c.env, "1")
+			r.e.LoadTimeout = 700 * time.Millisecond
+			r.startWork(t, "w1")
+			r.send(t, "w1", "bash: echo hi")
+			if s := r.waitEnd(t, 1); s != ai.StateIdle {
+				t.Fatalf("ended %q", s)
+			}
+			if e := r.text(ai.KindError); !strings.Contains(e, "approval gate") || !strings.Contains(e, c.why) {
+				t.Errorf("error %q", e)
+			}
+			starts, in := r.readLog()
+			if slices.ContainsFunc(in, func(c map[string]any) bool { return c["type"] == "prompt" }) {
+				t.Error("a prompt reached pi")
+			}
+			if len(r.gates()) != 0 || !gone(starts[0].Pid) {
+				t.Error("pi kept running or a tool ran")
+			}
+		})
+	}
+	r := newWorkRig(t)
+	r.e.Ext = filepath.Join(t.TempDir(), "missing.ts")
+	r.startWork(t, "w1")
+	r.send(t, "w1", "bash: echo hi")
+	r.waitEnd(t, 1)
+	if e := r.text(ai.KindError); !strings.Contains(e, "missing") {
+		t.Errorf("error %q", e)
+	}
+	if starts, _ := r.readLog(); len(starts) != 0 {
+		t.Error("pi started without the gate file")
+	}
+	err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "s1", Mode: "work", Protection: "sandbox"}})
+	if err == nil || !strings.Contains(err.Error(), "sandbox") {
+		t.Errorf("sandbox chat started: %v", err)
+	}
+}
+
+func TestWorkStopAndCloseDenyPending(t *testing.T) {
+	r := newWorkRig(t)
+	r.startWork(t, "w1")
+	r.send(t, "w1", "bash: echo one")
+	a := r.card(t, 0)
+	r.e.Stop("w1")
+	if s := r.waitEnd(t, 1); s != ai.StateStopped {
+		t.Fatalf("ended %q", s)
+	}
+	if g := r.gates(); len(g) != 1 || g[0].Allow {
+		t.Fatalf("gate %+v", g)
+	}
+	done := r.of(ai.KindApprovalDone)
+	if len(done) != 1 || done[0].Data.(ai.ApprovalDone).ID != a.ID || done[0].Data.(ai.ApprovalDone).Answer != "" {
+		t.Errorf("withdrawn card: %+v", done)
+	}
+	if err := r.e.Approve("w1", a.ID, "once", ""); err == nil {
+		t.Error("a withdrawn card took an answer")
+	}
+	r.send(t, "w1", "bash: echo two")
+	r.card(t, 1)
+	starts, _ := r.readLog()
+	r.e.Close("w1")
+	if g := r.gates(); len(g) == 2 && g[1].Allow {
+		t.Error("allowed on close")
+	}
+	if !gone(starts[len(starts)-1].Pid) {
+		t.Error("pi still running after close")
+	}
+}

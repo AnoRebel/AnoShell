@@ -8,13 +8,23 @@ package pi
 //
 // Env: FAKE_PI_DATA (testdata dir), FAKE_PI_LOG (append: argv, cwd, pid, every
 // stdin record), FAKE_PI_START_FAIL=1 (exit at start with a model error).
+//
+// Work mode (an -e anoshell-approvals.ts that exists): it acts as our gate
+// extension would — connects to ANOSHELL_AI_SOCK, says hello, lists
+// /anoshell-approvals in get_commands — unless FAKE_PI_GATE_BROKEN=1 (the
+// extension "fails to load": neither) or FAKE_PI_NO_HELLO=1 (listed, never
+// connects). A prompt "<tool>: <arg>" (bash, read, write, edit, web) makes one
+// tool call that goes through the gate; the fake never runs anything, it
+// replies "allowed" or "blocked: <reason>" and logs {"gate": …}.
 
 import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -39,6 +49,117 @@ type fake struct {
 	abort          chan struct{}
 	turn           chan struct{} // open while a prompt replays
 	forks          int
+	gate           *fakeGate // work mode: our extension's part
+	gateFile       string
+}
+
+type fakeGate struct {
+	mu      sync.Mutex
+	conn    net.Conn
+	n       int
+	waiting map[string]chan [2]any // id → {allow bool, reason string}
+	closed  chan struct{}
+}
+
+// connect plays the extension's session_start: connect and say hello.
+func (g *fakeGate) connect(path string) {
+	c, err := net.Dial("unix", path)
+	if err != nil {
+		close(g.closed)
+		return
+	}
+	g.conn = c
+	c.Write([]byte(`{"type":"hello","version":1}` + "\n"))
+	go func() {
+		sc := bufio.NewScanner(c)
+		for sc.Scan() {
+			var m struct {
+				Type, ID, Reason string
+				Allow            bool
+			}
+			if json.Unmarshal(sc.Bytes(), &m) == nil && m.Type == "decision" {
+				g.mu.Lock()
+				ch := g.waiting[m.ID]
+				delete(g.waiting, m.ID)
+				g.mu.Unlock()
+				if ch != nil {
+					ch <- [2]any{m.Allow, m.Reason}
+				}
+			}
+		}
+		close(g.closed)
+	}()
+}
+
+// ask plays the extension's tool_call handler.
+func (f *fake) ask(tool string, input map[string]any) (bool, string) {
+	g := f.gate
+	if g == nil || g.conn == nil {
+		return false, "AnoShell's approvals aren't connected, so nothing runs"
+	}
+	g.mu.Lock()
+	g.n++
+	id := fmt.Sprint(g.n)
+	ch := make(chan [2]any, 1)
+	g.waiting[id] = ch
+	g.mu.Unlock()
+	b, _ := json.Marshal(map[string]any{"type": "tool_call", "id": id, "tool": tool, "input": input})
+	g.conn.Write(append(b, '\n'))
+	select {
+	case d := <-ch:
+		return d[0].(bool), d[1].(string)
+	case <-f.abort:
+		return false, "Stopped"
+	case <-g.closed:
+		return false, "AnoShell's approvals were disconnected, so nothing runs"
+	}
+}
+
+// work replays one tool-calling turn for prompt "<tool>: <arg>".
+func (f *fake) work(tool, arg string) {
+	input := map[string]any{}
+	switch tool {
+	case "bash":
+		input["command"] = arg
+	case "read":
+		input["path"] = arg
+	case "write":
+		input["path"], input["content"] = arg, "hello\n"
+	case "edit":
+		input["path"], input["edits"] = arg, []any{map[string]any{"oldText": "a", "newText": "b"}}
+	case "web":
+		tool, input["url"] = "web_fetch", arg
+	}
+	call := map[string]any{"type": "toolCall", "id": "call_1", "name": tool, "arguments": input}
+	asst := func(content []any, stop string) map[string]any {
+		return map[string]any{"role": "assistant", "content": content, "provider": "fake", "model": "m", "stopReason": stop,
+			"usage": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0, "totalTokens": 0}}
+	}
+	f.emit(map[string]any{"type": "message_start", "message": asst([]any{}, "pending")})
+	f.emit(map[string]any{"type": "message_end", "message": asst([]any{call}, "toolUse")})
+	f.emit(map[string]any{"type": "tool_execution_start", "toolCallId": "call_1", "toolName": tool, "args": input})
+	allow, reason := f.ask(tool, input)
+	f.logf(map[string]any{"gate": map[string]any{"tool": tool, "input": input, "allow": allow, "reason": reason}})
+	out := reason
+	if allow {
+		out = "fake pi pretended to run it"
+	}
+	f.emit(map[string]any{"type": "tool_execution_end", "toolCallId": "call_1", "toolName": tool,
+		"result": map[string]any{"content": []any{map[string]any{"type": "text", "text": out}}}, "isError": !allow})
+	text, stop := "allowed", "stop"
+	if !allow {
+		text = "blocked: " + reason
+	}
+	if reason == "Stopped" {
+		stop = "aborted"
+	}
+	f.emit(map[string]any{"type": "message_start", "message": asst([]any{}, "pending")})
+	f.emit(map[string]any{"type": "message_update", "assistantMessageEvent": map[string]any{"type": "text_delta", "contentIndex": 0, "delta": text}})
+	final := asst([]any{map[string]any{"type": "text", "text": text}}, stop)
+	f.add(map[string]any{"type": "message", "message": final})
+	f.save()
+	f.emit(map[string]any{"type": "message_end", "message": final})
+	f.emit(map[string]any{"type": "agent_settled", "aborted": stop == "aborted"})
 }
 
 func (f *fake) emit(v any) {
@@ -124,7 +245,14 @@ func fakePi(args []string) int {
 	if p := os.Getenv("FAKE_PI_LOG"); p != "" {
 		f.log, _ = os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	}
-	f.logf(map[string]any{"argv": args, "cwd": f.cwd, "pid": os.Getpid()})
+	f.logf(map[string]any{"argv": args, "cwd": f.cwd, "pid": os.Getpid(), "sock": os.Getenv("ANOSHELL_AI_SOCK")})
+	for i, a := range args {
+		if a == "-e" && i+1 < len(args) && filepath.Base(args[i+1]) == "anoshell-approvals.ts" {
+			if _, err := os.Stat(args[i+1]); err == nil && os.Getenv("FAKE_PI_GATE_BROKEN") != "1" {
+				f.gateFile = args[i+1]
+			}
+		}
+	}
 	arg := func(name string) string {
 		for i, a := range args {
 			if a == name && i+1 < len(args) {
@@ -175,6 +303,12 @@ func fakePi(args []string) int {
 			f.newSession(id, nil, "")
 		}
 	}
+	if f.gateFile != "" {
+		f.gate = &fakeGate{waiting: map[string]chan [2]any{}, closed: make(chan struct{})}
+		if p := os.Getenv("ANOSHELL_AI_SOCK"); p != "" && os.Getenv("FAKE_PI_NO_HELLO") != "1" {
+			f.gate.connect(p)
+		}
+	}
 	in := bufio.NewScanner(os.Stdin)
 	in.Buffer(make([]byte, 1<<20), 1<<20)
 	var wg sync.WaitGroup
@@ -212,6 +346,18 @@ func fakePi(args []string) int {
 				return 3
 			}
 			ok(map[string]any{"disposition": "started"})
+			if tool, arg, isTool := strings.Cut(msg, ": "); isTool && slices.Contains([]string{"bash", "read", "write", "edit", "web"}, tool) {
+				f.add(map[string]any{"type": "message", "message": map[string]any{"role": "user",
+					"content": []any{map[string]any{"type": "text", "text": msg}}, "timestamp": time.Now().UnixMilli()}})
+				f.turn = make(chan struct{})
+				wg.Add(1)
+				go func(done chan struct{}) {
+					defer wg.Done()
+					defer close(done)
+					f.work(tool, arg)
+				}(f.turn)
+				continue
+			}
 			fixture := "hi.jsonl"
 			if strings.Contains(msg, "slow") {
 				fixture = "abort.jsonl"
@@ -238,6 +384,13 @@ func fakePi(args []string) int {
 			}
 			ok(nil)
 		case "extension_ui_response":
+		case "get_commands":
+			cmds := []any{}
+			if f.gateFile != "" {
+				cmds = append(cmds, map[string]any{"name": "anoshell-approvals", "source": "extension",
+					"sourceInfo": map[string]any{"path": f.gateFile, "source": "cli", "scope": "temporary", "origin": "top-level"}})
+			}
+			ok(map[string]any{"commands": cmds})
 		case "get_fork_messages":
 			var list []any
 			for _, e := range f.path() {

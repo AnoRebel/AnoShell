@@ -52,12 +52,43 @@ func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 			c, err := config.Effective()
 			return err == nil && config.Bool(c, "ai.piChatExtensions", false)
 		},
+		Ext:        filepath.Join(config.ShellDir(), "ai", "pi", "anoshell-approvals.ts"),
+		Extensions: piExtensions,
+		SockDir:    runtimeSub("ano", "ai"),
 	})
 	if err := m.Load(ctx); err != nil {
 		log.Printf("ai: %v", err)
 	}
 	m.Serve(srv)
 	return m
+}
+
+// runtimeSub is a folder under $XDG_RUNTIME_DIR ("" when that isn't set: the
+// engine picks a private temp folder).
+func runtimeSub(elem ...string) string {
+	rt := os.Getenv("XDG_RUNTIME_DIR")
+	if rt == "" {
+		return ""
+	}
+	return filepath.Join(append([]string{rt}, elem...)...)
+}
+
+// piExtensions reads ai.piExtensions: the user's pi extensions enabled for
+// work mode (each a pi extension source; anything not a string is skipped).
+func piExtensions() []string {
+	c, err := config.Effective()
+	if err != nil {
+		return nil
+	}
+	v, _ := config.Get(c, "ai.piExtensions")
+	list, _ := v.([]any)
+	var out []string
+	for _, x := range list {
+		if s, ok := x.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // httpSettings reads ai.providers, ai.temperature and ai.systemPrompt (each turn).

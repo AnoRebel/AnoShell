@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -50,10 +51,13 @@ const maxLine = 32 << 20
 // spawn starts bin with args in dir. onEvent gets every stdout record that
 // isn't a response (in order, on the reader goroutine); onExit runs once after
 // the process is gone. ctx ending (anod shutting down) kills it.
-func spawn(ctx context.Context, bin string, args []string, dir string,
+func spawn(ctx context.Context, bin string, args []string, dir string, env []string,
 	onEvent func(p *proc, typ string, line []byte), onExit func(p *proc)) (*proc, error) {
 	cmd := exec.Command(bin, args...) // argv only, never a shell string
 	cmd.Dir = dir
+	if env != nil {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
 	p := &proc{cmd: cmd, pending: map[string]func(response){}, stderr: &tail{max: 8 << 10}, done: make(chan struct{})}
 	cmd.Stderr = p.stderr
