@@ -87,7 +87,9 @@ func (e *Engine) Providers() []Provider {
 			p.Name = c.ID
 		}
 		if !preset {
-			p.NeedsKey = !isLocal(p.BaseURL)
+			// a custom server over plain http (LAN Ollama, LM Studio…) is keyless:
+			// a key never goes over http anyway
+			p.NeedsKey = strings.HasPrefix(p.BaseURL, "https://") && !isLocal(p.BaseURL)
 		}
 		seen[p.ID] = true
 		out = append(out, p)

@@ -721,3 +721,18 @@ func TestAnthropicInputInMessageDelta(t *testing.T) {
 		t.Fatal(*tr.in, *tr.cached, *tr.out)
 	}
 }
+
+// A LAN Ollama added under its own id over http needs no key and is reached.
+func TestKeylessLANProvider(t *testing.T) {
+	f := newFake(t)
+	f.fixture = "openai.sse"
+	r := setup(t, Provider{ID: "ollama-lan", Type: "openai", BaseURL: f.srv.URL + "/v1"}, Provider{ID: "custom", Type: "openai", BaseURL: "https://llm.example/v1"})
+	for _, p := range r.e.Providers() {
+		if (p.ID == "ollama-lan" && p.NeedsKey) || (p.ID == "custom" && !p.NeedsKey) {
+			t.Fatalf("%+v", p)
+		}
+	}
+	if o := r.turn(t, "", "ollama-lan/llama", "hi"); o.Messages[1].Content != "Hello world" {
+		t.Fatalf("%+v", o.Messages[1])
+	}
+}
