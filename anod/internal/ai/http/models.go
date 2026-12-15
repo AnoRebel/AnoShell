@@ -38,6 +38,10 @@ func ProviderPresets() []Provider {
 		{"mistral", "Mistral", "openai", "https://api.mistral.ai/v1", true},
 		{"deepseek", "DeepSeek", "openai", "https://api.deepseek.com/v1", true},
 		{"xai", "xAI", "openai", "https://api.x.ai/v1", true},
+		// OpenCode Go serves every model on both APIs; two entries because the
+		// Anthropic-style path (/v1/messages) hangs off a different base.
+		{"opencode-go", "OpenCode Go", "openai", "https://opencode.ai/zen/go/v1", true},
+		{"opencode-go-anthropic", "OpenCode Go (Anthropic)", "anthropic", "https://opencode.ai/zen/go", true},
 		{"ollama", "Ollama", "openai", "http://localhost:11434/v1", false},
 		{"lmstudio", "LM Studio", "openai", "http://localhost:1234/v1", false},
 	}
@@ -170,7 +174,7 @@ func (e *Engine) models(ctx context.Context, p Provider, refresh bool) ([]modelI
 		path = "/models"
 	}
 	// ponytail: first page only (1000 models); follow next-page tokens if a provider ever lists more.
-	resp, err := e.do(ctx, p, key, "GET", path, nil)
+	resp, err := e.do(ctx, p, key, "", "GET", path, nil)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			return nil, fmt.Errorf("%s isn't answering", p.Name)

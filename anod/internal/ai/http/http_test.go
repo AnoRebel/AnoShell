@@ -573,7 +573,7 @@ func TestPresets(t *testing.T) {
 			t.Errorf("%s needsKey %v", p.ID, p.NeedsKey)
 		}
 	}
-	if fmt.Sprint(ids) != "[openai anthropic gemini openrouter groq mistral deepseek xai ollama lmstudio]" {
+	if fmt.Sprint(ids) != "[openai anthropic gemini openrouter groq mistral deepseek xai opencode-go opencode-go-anthropic ollama lmstudio]" {
 		t.Fatal(ids)
 	}
 }
@@ -679,5 +679,36 @@ func TestKeyNeverFollowsRedirectsOrPlainHTTP(t *testing.T) {
 	}
 	if _, err := r.m.Models("http", "mistral", true); err == nil || !strings.Contains(err.Error(), "plain http") {
 		t.Fatal(err)
+	}
+}
+
+type rtFunc func(*nethttp.Request) (*nethttp.Response, error)
+
+func (f rtFunc) RoundTrip(r *nethttp.Request) (*nethttp.Response, error) { return f(r) }
+
+// OpenCode gets our user agent and the chat id as x-opencode-session; other
+// providers get the user agent only. (No network: a fake transport.)
+func TestOpenCodeSessionHeader(t *testing.T) {
+	r := setup(t, Provider{ID: "opencode-go", BaseURL: "https://opencode.ai/zen/go/v1"}, Provider{ID: "openai", BaseURL: "https://api.openai.com/v1"})
+	ai.SetKey("opencode-go", testKey)
+	ai.SetKey("openai", testKey)
+	data, _ := os.ReadFile("testdata/openai.sse")
+	var mu sync.Mutex
+	got := map[string]nethttp.Header{}
+	r.e.Client = &nethttp.Client{Transport: rtFunc(func(q *nethttp.Request) (*nethttp.Response, error) {
+		mu.Lock()
+		got[q.URL.Hostname()] = q.Header.Clone()
+		mu.Unlock()
+		return &nethttp.Response{StatusCode: 200, Status: "200 OK", Header: nethttp.Header{}, Body: io.NopCloser(strings.NewReader(string(data)))}, nil
+	})}
+	o := r.turn(t, "", "opencode-go/kimi", "hi")
+	r.turn(t, "", "openai/gpt", "hi")
+	mu.Lock()
+	defer mu.Unlock()
+	if h := got["opencode.ai"]; h.Get("x-opencode-session") != o.ID || h.Get("User-Agent") != UserAgent {
+		t.Fatalf("%v", h)
+	}
+	if h := got["api.openai.com"]; h.Get("x-opencode-session") != "" || h.Get("User-Agent") != UserAgent {
+		t.Fatalf("%v", h)
 	}
 }

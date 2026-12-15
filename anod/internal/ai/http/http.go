@@ -309,7 +309,7 @@ func (t *turn) stream(ctx context.Context) error {
 	}
 	body, path := api.request(model, t.hist, set)
 	for retry := true; ; retry = false {
-		resp, err := t.e.do(ctx, p, key, "POST", path, body)
+		resp, err := t.e.do(ctx, p, key, t.chat, "POST", path, body)
 		if err != nil {
 			return err
 		}
@@ -377,9 +377,13 @@ func (e *Engine) key(p Provider) (string, error) {
 	return k, nil
 }
 
+// UserAgent names AnoShell to providers (OpenCode Go asks clients to).
+const UserAgent = "anoshell-ai/1"
+
 // do sends one request with the provider's auth header. Errors never carry
-// the URL, headers or body.
-func (e *Engine) do(ctx context.Context, p Provider, key, method, path string, body any) (*nethttp.Response, error) {
+// the URL, headers or body. session (the chat id) goes to OpenCode as
+// x-opencode-session, the stable per-conversation id it routes and caches by.
+func (e *Engine) do(ctx context.Context, p Provider, key, session, method, path string, body any) (*nethttp.Response, error) {
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -393,6 +397,10 @@ func (e *Engine) do(ctx context.Context, p Provider, key, method, path string, b
 		return nil, fmt.Errorf("%s: bad base URL", p.Name)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", UserAgent)
+	if h := req.URL.Hostname(); session != "" && (h == "opencode.ai" || strings.HasSuffix(h, ".opencode.ai")) {
+		req.Header.Set("x-opencode-session", session)
+	}
 	c := *e.client()
 	if key != "" {
 		if req.URL.Scheme != "https" && !isLocal(p.BaseURL) {
