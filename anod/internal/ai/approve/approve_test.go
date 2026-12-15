@@ -442,3 +442,62 @@ func TestApprovalsRequestAnswer(t *testing.T) {
 		t.Error("answered a withdrawn card")
 	}
 }
+
+// Behind the security wall a command card also offers "outside": answered
+// with Outside, never remembered; other cards and the safety net never offer it.
+func TestApprovalsOutside(t *testing.T) {
+	home, _, _ := layout(t)
+	r := &rec{}
+	p := &Approvals{Rules: Rules{Home: home}, Emit: r.emit}
+	ctx := context.Background()
+	ask := func(tool string, input map[string]any, outside bool) chan int {
+		ch := make(chan int, 1)
+		go func() {
+			o, _ := p.Ask(ctx, "c1", tool, input, home, outside)
+			ch <- o
+		}()
+		return ch
+	}
+	cmd := map[string]any{"command": "make test"}
+	ch := ask("bash", cmd, true)
+	a := r.approval(t)
+	if strings.Join(a.Options, ",") != "once,chat,deny,outside" {
+		t.Errorf("wall command options %v", a.Options)
+	}
+	p.Answer("c1", a.ID, "outside", "")
+	if o := <-ch; o != Outside {
+		t.Errorf("outside answered %d", o)
+	}
+	ch = ask("bash", cmd, true) // not remembered
+	a = r.approval(t)
+	p.Answer("c1", a.ID, "once", "")
+	if o := <-ch; o != Allowed {
+		t.Errorf("once answered %d", o)
+	}
+	ch = ask("bash", map[string]any{"command": "sudo ls"}, true)
+	a = r.approval(t)
+	if strings.Join(a.Options, ",") != "once,deny,outside" {
+		t.Errorf("sudo wall options %v", a.Options)
+	}
+	p.Answer("c1", a.ID, "deny", "")
+	<-ch
+	ch = ask("write", map[string]any{"path": "x", "content": "y"}, true)
+	a = r.approval(t)
+	if slices.Contains(a.Options, "outside") {
+		t.Errorf("a write card offers outside: %v", a.Options)
+	}
+	if err := p.Answer("c1", a.ID, "outside", ""); err == nil {
+		t.Error("outside accepted on a write card")
+	}
+	p.Answer("c1", a.ID, "deny", "")
+	<-ch
+	go p.Request(ctx, "c1", "bash", cmd, home) // the safety net: never offered
+	a = r.approval(t)
+	if slices.Contains(a.Options, "outside") {
+		t.Errorf("safety net offers outside: %v", a.Options)
+	}
+	if err := p.Answer("c1", a.ID, "outside", ""); err == nil {
+		t.Error("outside accepted on a safety-net card")
+	}
+	p.Answer("c1", a.ID, "deny", "")
+}

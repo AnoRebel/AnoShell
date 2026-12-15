@@ -16,7 +16,7 @@ import (
 )
 
 // Card is one approval as the sidebar shows it: the answers offered (subset
-// of once|chat|deny) and Detail in the shape AiApprovalCard renders:
+// of once|chat|deny, plus outside behind the security wall: Approvals.Ask) and Detail in the shape AiApprovalCard renders:
 // kind (command|read|write|edit|tool), then command, or path with
 // content/diff, or text; note under the title; every other field (cwd, tool,
 // real, glob…) as "name: value" lines. Nothing is shortened.
@@ -206,14 +206,32 @@ type answer struct{ a, note string }
 // closed, agent gone) denies it and withdraws the card. reason is what the
 // agent is told when it's denied.
 func (p *Approvals) Request(ctx context.Context, chatID, tool string, input map[string]any, folder string) (allow bool, reason string) {
+	o, reason := p.Ask(ctx, chatID, tool, input, folder, false)
+	return o == Allowed, reason
+}
+
+// Outcomes of Ask.
+const (
+	Denied = iota
+	Allowed
+	Outside // run it outside the sandbox, this once (the engine does that itself)
+)
+
+// Ask is Request for a chat behind the security wall when outside is true:
+// a command card also offers "outside" (run it outside the sandbox, once;
+// never remembered, never the Enter default), answered with Outside.
+func (p *Approvals) Ask(ctx context.Context, chatID, tool string, input map[string]any, folder string, outside bool) (int, string) {
 	p.mu.Lock()
 	remembered := append([]string{}, p.remembered[chatID]...)
 	p.mu.Unlock()
 	d := p.Rules.Check(tool, input, folder, remembered)
 	if d.Verdict == Allow {
-		return true, ""
+		return Allowed, ""
 	}
 	card := p.Rules.Card(tool, input, folder, d)
+	if outside && card.Detail["kind"] == "command" {
+		card.Options = append(card.Options, "outside")
+	}
 	if p.Decorate != nil {
 		p.Decorate(tool, folder, card.Detail)
 	}
@@ -233,13 +251,15 @@ func (p *Approvals) Request(ctx context.Context, chatID, tool string, input map[
 		p.Emit(ai.Event{Chat: chatID, Kind: ai.KindState, Data: ai.StateWorking})
 		switch a.a {
 		case "once", "chat":
-			return true, ""
+			return Allowed, ""
+		case "outside":
+			return Outside, ""
 		}
-		reason = "The user denied this in AnoShell."
+		reason := "The user denied this in AnoShell."
 		if n := strings.TrimSpace(a.note); n != "" {
 			reason = "The user denied this in AnoShell: " + n
 		}
-		return false, reason
+		return Denied, reason
 	case <-ctx.Done():
 		p.mu.Lock()
 		_, still := p.waits[id]
@@ -248,11 +268,11 @@ func (p *Approvals) Request(ctx context.Context, chatID, tool string, input map[
 		if still {
 			p.Emit(ai.Event{Chat: chatID, Kind: ai.KindApprovalDone, Data: ai.ApprovalDone{ID: id}})
 		}
-		return false, "Stopped before the user answered."
+		return Denied, "Stopped before the user answered."
 	}
 }
 
-// Answer delivers the user's answer (once | chat | deny) to a pending
+// Answer delivers the user's answer (once | chat | outside | deny) to a pending
 // Request. "chat" remembers the exact command for this chat, only when the
 // card offered it (bash, never a privileged command); an answer not offered
 // is refused (deny always works).
