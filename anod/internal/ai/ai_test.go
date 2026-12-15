@@ -369,6 +369,9 @@ func TestReplayOnOpen(t *testing.T) {
 	if err := e.m.Approve(meta.ID, "a1", "always", ""); err == nil {
 		t.Error("unknown answer accepted")
 	}
+	if err := e.m.Approve(meta.ID, "a1", "outside", ""); err == nil || !strings.Contains(err.Error(), "isn't offered") {
+		t.Errorf("outside on a card that doesn't offer it: %v", err)
+	}
 	if err := e.m.Approve(meta.ID, "a1", "once", ""); err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,9 @@ Rectangle {
     required property var view          // AiChat, for its menu
     readonly property var meta: Ai.currentChat?.meta ?? null
     readonly property string engineName: ({ http: "HTTP", pi: "pi", acp: "Agent" })[meta?.engine] ?? (meta?.engine ?? "")
-    readonly property string summary: meta ? [engineName, meta.mode, meta.model || ({ pi: "pi's default model", acp: "no agent" })[meta.engine] || "no model"].concat(meta.mode === "work" ? [meta.folder] : []).join(" · ") : ""
+    readonly property string summary: meta ? [engineName, meta.mode, meta.model || ({ pi: "pi's default model", acp: "no agent" })[meta.engine] || "no model"].concat(meta.mode === "work" ? [meta.folder] : []).concat(root.wall ? ["sandbox"] : []).join(" · ") : ""
+    // A work chat behind the security wall (ai.protection "wall"; "sandbox" is its older name).
+    readonly property bool wall: meta?.mode === "work" && (meta?.protection === "wall" || meta?.protection === "sandbox")
     implicitHeight: row.implicitHeight + 8
     radius: Appearance?.rounding.small ?? 8
     color: Appearance?.colors.colLayer2 ?? "#2B2930"
@@ -69,7 +71,7 @@ Rectangle {
 
         StyledText {
             visible: root.meta !== null
-            text: `${root.engineName} · ${root.meta?.mode ?? ""}`
+            text: `${root.engineName} · ${root.meta?.mode ?? ""}${root.wall ? " · sandbox" : ""}`
             font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
             color: Appearance?.colors.colSubtext ?? "#999"
         }

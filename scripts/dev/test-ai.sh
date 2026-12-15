@@ -18,7 +18,9 @@
 # remembers, sudo asks every time, long commands whole, reads outside home ask), a shell reload
 # mid-approval brings the card back with nothing allowed, a closed sidebar notifies and Open shows the
 # card, /cd on a started chat asks and forks the pi session; the sidebar closed: no attach before it's
-# shown, 0 frames idle; no QML warnings from the AI files.
+# shown, 0 frames idle; the security wall (bwrap; skipped where it can't start): pi work mode inside
+# the sandbox with its approval socket working, "Run outside the sandbox (once)" runs on the host and is
+# never remembered; no QML warnings from the AI files.
 # Run: bash scripts/dev/test-ai.sh   (RIG=<dir> keeps the rig's files, logs and shots there)
 set -euo pipefail
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
@@ -57,12 +59,15 @@ fail() { echo "FAIL: $*"; echo "--- qs.log (tail)"; grep -v "frame rendered\|pol
 (cd "$ROOT/anod" && go build -o "$RIG/anod" ./cmd/anod) || fail "anod didn't build"
 (cd "$ROOT/scripts/dev/fixtures/fake-ai" && go build -o "$RIG/fake-ai" .) || fail "fake-ai didn't build"
 # A fake `pi` first on PATH (anod finds pi there): the pi engine's test binary replaying its recorded
-# fixtures; the real pi is never run here.
-(cd "$ROOT/anod" && go test -c -o "$RIG/pi.test" ./internal/ai/pi) || fail "the fake pi didn't build"
-mkdir -p "$RIG/bin"; : > "$RIG/pi.log"
-printf '#!/bin/sh\nFAKE_PI=1 FAKE_PI_DATA=%q FAKE_PI_LOG=%q exec %q "$@"\n' "$ROOT/anod/internal/ai/pi/testdata" "$RIG/pi.log" "$RIG/pi.test" > "$RIG/bin/pi"
-chmod +x "$RIG/bin/pi"
-export PATH="$RIG/bin:$PATH"
+# fixtures; the real pi is never run here. It lives in the rig's home so the security wall (step 20,
+# home read-only inside) can see it; its log can't be written from inside the wall.
+FP="$HOME/.local/fakepi"
+mkdir -p "$FP/bin" "$RIG/bin"; : > "$RIG/pi.log"
+(cd "$ROOT/anod" && go test -c -o "$FP/pi.test" ./internal/ai/pi) || fail "the fake pi didn't build"
+cp -r "$ROOT/anod/internal/ai/pi/testdata" "$FP/data"
+printf '#!/bin/sh\nFAKE_PI=1 FAKE_PI_DATA=%q FAKE_PI_LOG=%q exec %q "$@"\n' "$FP/data" "$RIG/pi.log" "$FP/pi.test" > "$FP/bin/pi"
+chmod +x "$FP/bin/pi"
+export PATH="$FP/bin:$RIG/bin:$PATH"
 # A fake ACP agent (scripted JSON-RPC over stdio; runs nothing itself) as the only configured harness.
 (cd "$ROOT/anod" && go build -o "$RIG/fake-acp" ./internal/ai/acp/testdata/fakeagent) || fail "the fake ACP agent didn't build"
 mkdir -p "$RIG/acp-sessions"; : > "$RIG/acp.log"
@@ -569,8 +574,51 @@ echo "ok: Stop sends session/cancel and the partial reply stays, marked stopped"
 acppid=$(jq -s '[.[] | select(.start)] | last | .start.pid' "$RIG/acp.log")
 kill -0 "$acppid" 2>/dev/null || fail "the agent $acppid stopped while the sidebar is shown"
 
+# ── 20. The security wall: a pi work chat inside bwrap; its gate still answers, "outside" runs once ──
+wallpid=""
+if ! bwrap --ro-bind / / true 2>/dev/null; then
+    echo "skip: the security wall (bwrap can't start a sandbox here)"
+else
+    jq '.ai.protection = "wall"' "$CFG" > "$CFG.tmp" && mv "$CFG.tmp" "$CFG"
+    q ai newChat pi work >/dev/null
+    until_st "a wall tab, its header says sandbox" '.meta.engine == "pi" and .meta.mode == "work" and .meta.protection == "wall" and (.ui.header | test(" · sandbox$"))'
+    jq '.ai.protection = "net"' "$CFG" > "$CFG.tmp" && mv "$CFG.tmp" "$CFG"
+    mkdir -p "$HOME/wallproj"
+    run "/cd $HOME/wallproj"
+    until_st "moved" '.meta.folder == "'"$HOME/wallproj"'"'
+    run "bash: echo hi"
+    until_st "a wall card: Allow once, for this chat, Deny and Run outside" '.meta.state == "waiting" and .ui.cards == 1 and .approvals[0].options == ["once","chat","deny","outside"] and .ui.cardTexts[0].outside == true'
+    shot wall-card
+    wallpid=$(pgrep -x bwrap -P "$ANOD" | head -n 1)
+    [[ -n "$wallpid" ]] || fail "pi isn't running under bwrap"
+    inside=""
+    for p in $(pgrep -f "$FP/pi.test"); do
+        [[ "$(readlink "/proc/$p/ns/pid")" != "$(readlink "/proc/$ANOD/ns/pid")" ]] && inside=$p
+    done
+    [[ -n "$inside" ]] || fail "no fake pi in its own pid namespace"
+    wtype -s 900 -k Return
+    reply_is "allowed"
+    echo "ok: wall: pi runs inside bwrap (pid $inside in its own pid namespace); the approval socket works through the sandbox; Enter allows once inside"
+    run "bash: touch $HOME/wallproj/outside-ran"
+    until_st "card" '.ui.cards == 1'
+    q ai answerCard outside >/dev/null
+    until_st "ran outside" '.meta.state == "idle" and ((([.messages[] | select(.role == "assistant")] | last).content) | test("outside the sandbox"))'
+    [[ -e "$HOME/wallproj/outside-ran" ]] || fail "outside didn't run on the host"
+    run "bash: touch $HOME/wallproj/outside-ran"
+    until_st "outside isn't remembered: a card again" '.ui.cards == 1'
+    wtype -s 600 -k Escape
+    reply_is "blocked: The user denied this in AnoShell."
+    echo "ok: wall: 'Run outside the sandbox (once)' runs it on the host and pi is told; the next time asks again"
+fi
+
 # ── 14. Closed sidebar: no pi kept, 0 frames idle; no warnings ──
 q sidebarLeft close >/dev/null
+if [[ -n "$wallpid" ]]; then
+    for _ in $(seq 50); do kill -0 "$wallpid" 2>/dev/null || break; sleep 0.1; done
+    ! kill -0 "$wallpid" 2>/dev/null || fail "the wall's bwrap $wallpid still running with the sidebar closed"
+    pgrep -f "$FP/pi.test" >/dev/null && fail "a fake pi left running: $(pgrep -af "$FP/pi.test")"
+    echo "ok: sidebar closed: the idle sandboxed pi was stopped (bwrap and all inside)"
+fi
 for _ in $(seq 50); do kill -0 "$pipid" 2>/dev/null || break; sleep 0.1; done
 ! kill -0 "$pipid" 2>/dev/null || fail "pi $pipid still running with the sidebar closed"
 echo "ok: sidebar closed: the idle pi was stopped"

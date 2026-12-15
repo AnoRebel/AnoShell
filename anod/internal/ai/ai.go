@@ -853,10 +853,11 @@ func (m *Manager) Move(id, folder string) error {
 	return nil
 }
 
-// Approve answers a pending approval: once | chat | deny.
+// Approve answers a pending approval: once | chat | deny, or outside (run it
+// outside the sandbox, once) where the card offers it.
 func (m *Manager) Approve(id, approvalID, answer, note string) error {
-	if answer != "once" && answer != "chat" && answer != "deny" {
-		return errors.New("answer is once, chat or deny")
+	if answer != "once" && answer != "chat" && answer != "deny" && answer != "outside" {
+		return errors.New("answer is once, chat, outside or deny")
 	}
 	m.mu.Lock()
 	c := m.chats[id]
