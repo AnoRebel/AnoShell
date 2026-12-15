@@ -59,7 +59,7 @@ FAKE=$!
 for _ in $(seq 50); do [[ -s "$RIG/fake.port" ]] && break; sleep 0.1; done
 PORT=$(cat "$RIG/fake.port")
 jq -n --arg base "http://127.0.0.1:$PORT/v1" '{onboarding: {seen: true}, background: {hooks: []}, appearance: {theme: {appColorScheme: "dark"}},
-    sidebar: {instantOpen: true},
+    sidebar: {instantOpen: true}, scratchpad: {enable: true},
     ai: {defaultModel: "fake/fake-1", providers: [{id: "fake", type: "openai", name: "Fake", baseUrl: $base},
         {id: "ollama", baseUrl: "http://127.0.0.1:9/v1"}, {id: "lmstudio", baseUrl: "http://127.0.0.1:9/v1"}]}}' > "$CFG"
 
@@ -161,12 +161,34 @@ run "think first"
 until_st "thinking kept" '.meta.state == "idle" and (([.messages[] | select(.role == "assistant")] | last) | .thinking == "Let me think about it." and (.content | test("Thought it through")))'
 echo "ok: thinking is kept with the reply"
 
+# A long reply in 3000 small chunks: the panel keeps drawing (few slow frames, the GUI thread
+# answers IPC quickly) and the final text is complete.
+t0=$EPOCHREALTIME
+run "a long one please"
+lat=0 samples=0
+until_st "long reply working" '.meta.state == "working"'
+while :; do
+    a=$EPOCHREALTIME; s=$(st); b=$EPOCHREALTIME
+    l=$(awk -v a="$a" -v b="$b" 'BEGIN { printf "%d", (b - a) * 1000 }')
+    jq -e '.meta.state == "working"' <<<"$s" >/dev/null || { done_ms=$l; break; }   # the end: the one-time segmented layout
+    (( l > lat )) && lat=$l; samples=$((samples + 1))
+    sleep 0.1
+done
+took=$(awk -v a="$t0" -v b="$EPOCHREALTIME" 'BEGIN { printf "%.1f", b - a }')
+slow=$(awk -v t="$t0" '$1 > t && /frame rendered in/ { if (match($0, /rendered in ([0-9]+)ms/, m) && m[1] + 0 > 50) n++ } END { print n + 0 }' "$RIG/qs.log")
+echo "  long reply: ${took} s, $slow frames over 50 ms, slowest IPC answer while streaming ${lat} ms over $samples samples; at the end ${done_ms} ms"
+[[ -n "${STOP_AFTER_LONG:-}" ]] && exit 0
+r=$(last_reply)
+jq -e '.state == "" and (.content | test("word3000 \\n\\n```sh\\necho block 3000\\n```\\n\\n$")) and (.content | test("echo block 2800"))' <<<"$r" >/dev/null || fail "long reply incomplete: $(jq -c '.content[-80:], .state' <<<"$r")"
+(( slow <= 5 && lat < 1000 )) || fail "the long reply stalled the panel: $slow frames over 50 ms, IPC answered in up to $lat ms"
+echo "ok: a 3000-chunk reply streams with $slow frames over 50 ms and IPC answering within $lat ms; the final text is complete"
+
 # ── 3. Stats toggle ──
 sj '.ui.stats == false and .showStats == false' || fail "stats on by default"
 q ai toggleStats >/dev/null
-until_st "stats shown" '.ui.stats == true and .stats.model == "fake/fake-1" and .stats.outTokens == 3 and .stats.cost == null'
+until_st "stats shown" '.ui.stats == true and .stats.model == "fake/fake-1" and .stats.outTokens == 3000 and .stats.cost == null'
 until_ok "showStats saved" jq -e '.ai.showStats == true' "$CFG"
-sj '.ui.statsRows.Cost == "—" and .ui.statsRows.Thinking == "—" and (.ui.statsRows["In / out"] | test("/ 3$")) and (.ui.statsRows.Cached == "2")' || fail "stats rows: $(sv .ui.statsRows)"
+sj '.ui.statsRows.Cost == "—" and .ui.statsRows.Thinking == "—" and (.ui.statsRows["In / out"] | test("/ 3.?000$")) and (.ui.statsRows.Cached == "2")' || fail "stats rows: $(sv .ui.statsRows)"
 shot stats
 echo "ok: stats show the model and tokens, '—' for cost and thinking; the toggle is saved"
 
@@ -206,14 +228,22 @@ echo "ok: Fork from here opens a tab next to its chat with the history up to tha
 
 # ── 6. /key ──
 SECRET="sk-rigtest-$(printf '%04d' $RANDOM)-not-a-real-key"
-run "/key fakekeyed $SECRET"
+# Typed into the field: after it's sent, Ctrl+Z can't bring the line (and the key) back.
+wtype -s 600 -k Shift_L "/key fakekeyed $SECRET" -k Return
 until_st "Key saved" '[.messages[] | select(.local and .content == "Key saved")] | length == 1'
+wtype -s 600 -M ctrl -k z -m ctrl
+sleep 0.5
+sj '.ui.inputLength == 0 and .ui.canUndo == false' || fail "Ctrl+Z after /key: $(sv '[.ui.inputLength, .ui.canUndo]')"
+# One word that is a provider id isn't taken as this chat's key.
+run "/key openai"
+until_st "refused" '[.messages[] | select(.local and (.content | test("^Use `/key")))] | length == 1'
+[[ ! -e "$RIG/data/anoshell/secrets/ai-fake" ]] || fail "'/key openai' saved a key for the chat's provider"
 f="$RIG/data/anoshell/secrets/ai-fakekeyed"
 [[ -f "$f" && "$(stat -c %a "$f")" == 600 && "$(cat "$f")" == "$SECRET" ]] || fail "key file: $(ls -l "$f" 2>&1)"
 hits=$(grep -rlF -- "$SECRET" "$RIG/cfg/anoshell" "$RIG/state" "$RIG/cache" "$RIG/qs.log" "$RIG/anod.log" 2>/dev/null || true)
 [[ -z "$hits" ]] || fail "the key shows up in: $hits"
 st | grep -qF -- "$SECRET" && fail "the key is in the panel's state"
-echo "ok: /key saves to anod (0600 secrets file) and the key is nowhere else (config, state, cache, logs, panel)"
+echo "ok: /key saves to anod (0600 secrets file); the key is nowhere else (config, state, cache, logs, panel) and Ctrl+Z can't bring it back; '/key openai' is refused"
 
 # ── 7. Closing a working tab asks ──
 run "slow again please"
@@ -284,7 +314,44 @@ run "and the card goes"
 until_st "a turn's end clears it" '.ui.cards == 0 and .meta.state == "idle"'
 echo "ok: an approval card shows the whole command (scrolls, $RIG/shots/approval.png); Enter and Esc answer it through ai.approve, Esc doesn't close the sidebar"
 
-# ── 12. Closed sidebar: 0 frames idle; no warnings ──
+# An argv command shows as one shell-quoted line, the other fields under it.
+argv=$(jq -n '{id: "t2", options: ["once", "deny"], detail: {command: ["rm", "-rf", "my dir", "it'"'"'s"], cwd: "/home/tester/p", env: ["PATH", "HOME"]}}')
+q ai testApproval "$argv" >/dev/null
+until_st "argv card" '.ui.cards == 1 and (.ui.cardTexts | length) == 1'
+exp="rm -rf 'my dir' 'it'\\''s'"
+[[ "$(sv '.ui.cardTexts[0].body')" == "$exp" ]] || fail "argv body: $(sv '.ui.cardTexts[0].body') (want $exp)"
+sj '(.ui.cardTexts[0].extras | test("cwd: /home/tester/p")) and (.ui.cardTexts[0].extras | test("env: PATH, HOME"))' || fail "extras: $(sv '.ui.cardTexts[0].extras')"
+shot approval-argv
+run "and this card goes too"
+until_st "cleared" '.ui.cards == 0 and .meta.state == "idle"'
+echo "ok: an argv command is one shell-quoted line with cwd and env names under it"
+
+# ── 12. /clear on a working chat asks; another client's rename shows ──
+run "slow, then clear"
+until_st "working" '.meta.state == "working"'
+cur=$(sv .current)
+run "/clear"
+until_st "asks" ".closeAsk == \"$cur\" and .askKind == \"clear\" and (.ui.banner | test(\"start over\"))"
+q ai answerClose true >/dev/null
+until_st "started over" ".current != \"$cur\" and (.tabs | map(.id) | index(\"$cur\")) == null and (.messages | length) == 0"
+echo "ok: /clear on a working chat asks first, then starts the tab over"
+cur=$(sv .current)
+python3 -I - "$RIG/run/ano/anod.sock" "$cur" <<'PY'
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1])
+s.sendall((json.dumps({"v": 1, "id": 1, "method": "ai.rename", "params": {"id": sys.argv[2], "title": "Renamed elsewhere"}}) + "\n").encode())
+s.recv(4096); s.close()
+PY
+until_st "meta event" '.tabs[] | select(.id == "'"$cur"'") | .title == "Renamed elsewhere"'
+echo "ok: a rename from another anod client shows in the tab (meta event)"
+
+# ── 13. Scratchpad "??" asks in its own chat ──
+[[ "$(q scratchpad prompt "?? scratch question")" == *Asking* ]] || fail "scratchpad prompt"
+until_st "scratch answer" '.scratch.state == "" and (.scratch.content | test("heard 1 messages: scratch question"))'
+sj '(.tabs | map(.title) | index("Scratchpad")) == null' || fail "the scratchpad chat opened a tab"
+echo "ok: the Scratchpad's ?? gets its answer from anod in a chat of its own (no tab)"
+
+# ── 14. Closed sidebar: 0 frames idle; no warnings ──
 q sidebarLeft close >/dev/null
 sleep 1.5
 n=$(idle_frames 3)
