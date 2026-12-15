@@ -19,7 +19,7 @@ Item {
     readonly property bool isTool: m?.role === "tool"
     readonly property bool isNote: m?.role === "interface"
     readonly property bool canFork: !!m && !m.local && (m.role === "user" || m.role === "assistant")
-        && !(chat?.busy ?? true) && chat?.meta.engine !== "acp" && m.state !== "streaming"
+        && !(chat?.busy ?? true) && m.state !== "streaming"
     property bool expanded: false
     implicitHeight: loader.implicitHeight
 

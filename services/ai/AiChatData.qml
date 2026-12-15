@@ -15,6 +15,7 @@ QtObject {
     property var _queue: []                  // events that came while ai.open was on its way
     property real seq: 0                     // anod's event seq the ai.open snapshot holds (events <= it are in it)
     property string loadError: ""
+    property string _note: ""                // a note shown once the history has loaded
     property var byId: ({})
     property ListModel rows: ListModel {}
     property int count: 0                    // rows.count, as a notifying property

@@ -42,7 +42,8 @@ Singleton {
     property bool sessionsOpen: false
     property var models: []             // ai.models for modelsEngine: "<provider>/<model>"
     property string modelsEngine: ""    // the engine `models` lists (http, or pi for a pi chat)
-    readonly property string pickerEngine: root.currentChat?.meta?.engine === "pi" ? "pi" : "http"
+    readonly property string pickerEngine: ["pi", "acp"].indexOf(root.currentChat?.meta?.engine) >= 0 ? root.currentChat.meta.engine : "http"
+    property var agents: []             // ai.models for acp: the agents' ids (ai.harnesses + presets on PATH)
     property bool modelsLoading: false
     property string modelsError: ""
 
@@ -140,6 +141,7 @@ Singleton {
             c.loaded = true
             c.loadError = ""
             for (const m of r.messages ?? []) root._upsert(c, m)
+            if (c._note) { root._local(c, c._note, "note"); c._note = "" }
             c.approvals = r.approvals ?? []
             for (const a of c.approvals) root._notifyApproval(id, a)   // a card waiting since before this shell
             c.stats = r.stats ?? null
@@ -323,8 +325,9 @@ Singleton {
             if (e) { root._say(e.message, src); return }
             const meta = root._metaOf(r)
             root._noteChat(meta)
-            root._load(meta.id, meta)
+            const c = root._load(meta.id, meta)
             root._addTab(meta.id, src)
+            if (meta.engine === "acp" && c) c._note = "Your agent starts a new session for this fork; AnoShell hands it the conversation up to here as text."
         })
     }
     // ── Approval notifications (sidebar closed) ──────────────────────────────
@@ -422,6 +425,11 @@ Singleton {
             root.modelsError = e ? (e.message ?? "couldn't list models") : ""
             if (!e) root.models = r ?? []
         }, 60000)
+    }
+    // loadAgents(): the ACP agents for the new-chat menu.
+    function loadAgents() {
+        if (!root.available) return
+        Anod.call("ai.models", { engine: "acp" }, (r, e) => { if (!e) root.agents = r ?? [] })
     }
     function toggleStats() { Config.setNestedValue("ai.showStats", !root.showStats) }
 
@@ -647,6 +655,7 @@ Singleton {
         function toggleStats(): void { root.toggleStats() }
         function setModel(model: string): void { root.setModel(model) }
         function pickModels(): void { root._views.find(v => v.visible)?.openModels() }
+        function newMenu(): void { root._views.find(v => v.visible)?.openNew() }
         // Rig only (ANOSHELL_AI_TEST=1): shows an approval card in the current chat without
         // an engine asking, to check its layout and keys (anod refuses the answer: nothing pends).
         function testApproval(json: string): void {

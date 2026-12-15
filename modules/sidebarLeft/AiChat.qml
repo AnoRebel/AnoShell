@@ -26,7 +26,7 @@ Item {
     function moveText(meta, folder) {
         const what = meta?.engine === "pi"
             ? "pi forks this conversation into that folder and carries on there with everything said so far; the copy in the old folder stays as it was."
-            : meta?.engine === "acp" ? "Your agent starts a new session in that folder and won't remember the earlier messages unless it can fork sessions."
+            : meta?.engine === "acp" ? "Your agent starts a new session in that folder, and AnoShell hands it the conversation so far as text."
             : "The chat carries on there."
         return `Move "${meta?.title ?? "this chat"}" to ${folder}? ${what} Nothing changes until you choose Move it.`
     }
@@ -55,6 +55,7 @@ Item {
         root.menuOpen = true
     }
 
+    function openNew() { Ai.loadAgents(); header.openNew() }
     function openModels() {
         if ((!Ai.models.length || Ai.modelsEngine !== Ai.pickerEngine) && !Ai.modelsLoading) Ai.loadModels(false)
         header.openModels()

@@ -15,7 +15,7 @@ Rectangle {
     required property var view          // AiChat, for its menu
     readonly property var meta: Ai.currentChat?.meta ?? null
     readonly property string engineName: ({ http: "HTTP", pi: "pi", acp: "Agent" })[meta?.engine] ?? (meta?.engine ?? "")
-    readonly property string summary: meta ? [engineName, meta.mode, meta.model || (meta.engine === "pi" ? "pi's default model" : "no model")].concat(meta.mode === "work" ? [meta.folder] : []).join(" · ") : ""
+    readonly property string summary: meta ? [engineName, meta.mode, meta.model || ({ pi: "pi's default model", acp: "no agent" })[meta.engine] || "no model"].concat(meta.mode === "work" ? [meta.folder] : []).join(" · ") : ""
     implicitHeight: row.implicitHeight + 8
     radius: Appearance?.rounding.small ?? 8
     color: Appearance?.colors.colLayer2 ?? "#2B2930"
@@ -30,6 +30,7 @@ Rectangle {
         if (Ai.modelsLoading) items.push({ label: "Listing models…", icon: "hourglass_top" })
         else if (Ai.modelsError) items.push({ label: Ai.modelsError, icon: "error" })
         else if (!Ai.models.length) items.push({ label: Ai.modelsEngine === "pi" ? "No models: log pi in (pi auth in a terminal)"
+            : Ai.modelsEngine === "acp" ? "No agents: set one up in Settings → AI → Harnesses"
             : "No models: add a provider key (/key) or start Ollama", icon: "info" })
         for (const m of Ai.models)
             items.push({ label: m, icon: m === cur ? "check_circle" : "neurology", checked: m === cur,
@@ -37,7 +38,24 @@ Rectangle {
         items.push({ label: "Refresh the list", icon: "refresh", run: () => { Ai.loadModels(true); Qt.callLater(root.openModels) } })
         root.view.openMenu(items, modelBtn)
     }
+    // The new-chat menu: HTTP, pi, then each ACP agent (chat and work).
+    function openNew() {
+        const items = [
+            { label: "Chat (HTTP provider)", icon: "chat", run: () => Ai.newChat({ engine: "http", mode: "chat" }) },
+            { label: "Chat (pi)", icon: "chat", run: () => Ai.newChat({ engine: "pi", mode: "chat" }) },
+            { label: "Work (pi)", icon: "construction", run: () => Ai.newChat({ engine: "pi", mode: "work" }) }
+        ]
+        for (const a of Ai.agents) items.push(
+            { label: `Chat (${a})`, icon: "smart_toy", run: () => Ai.newChat({ engine: "acp", mode: "chat", model: a }) },
+            { label: `Work (${a})`, icon: "construction", run: () => Ai.newChat({ engine: "acp", mode: "work", model: a }) })
+        if (!Ai.agents.length) items.push({ label: "Your agent: none set up (Settings → AI → Harnesses)", icon: "info" })
+        root.view.openMenu(items, newBtn)
+    }
     // A list that arrives while its menu is open fills it in.
+    Connections {
+        target: Ai
+        function onAgentsChanged() { if (root.view.menuOpen && root.view.menuItems.some(i => i.label === "Chat (HTTP provider)")) root.openNew() }
+    }
     Connections {
         target: Ai
         function onModelsChanged() { if (root.view.menuOpen && root.view.menuItems.some(i => i.label === "Refresh the list")) root.openModels() }
@@ -69,7 +87,7 @@ Rectangle {
                     Layout.fillWidth: true
                     elide: Text.ElideMiddle
                     font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
-                    text: root.meta ? (root.meta.model || (root.meta.engine === "pi" ? "pi's default model" : "No model (add a key)")) : "Model"
+                    text: root.meta ? (root.meta.model || ({ pi: "pi's default model", acp: "No agent (set one up)" })[root.meta.engine] || "No model (add a key)") : "Model"
                 }
                 MaterialSymbol { text: "expand_more"; iconSize: 16 }
             }
@@ -105,13 +123,7 @@ Rectangle {
             iconName: "add_comment"; iconSize: 18
             toolTipText: "New chat…"
             enabled: !Ai.creating
-            onClicked: root.view.openMenu([
-                { label: "Chat (HTTP provider)", icon: "chat", run: () => Ai.newChat({ engine: "http", mode: "chat" }) },
-                { label: "Chat (pi)", icon: "chat", run: () => Ai.newChat({ engine: "pi", mode: "chat" }) },
-                { label: "Work (pi)", icon: "construction", run: () => Ai.newChat({ engine: "pi", mode: "work" }) },
-                { label: "Chat (your agent)", icon: "chat", run: () => Ai.newChat({ engine: "acp", mode: "chat" }) },
-                { label: "Work (your agent)", icon: "construction", run: () => Ai.newChat({ engine: "acp", mode: "work" }) }
-            ], newBtn)
+            onClicked: { Ai.loadAgents(); root.openNew() }
         }
     }
 }
