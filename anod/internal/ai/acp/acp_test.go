@@ -868,11 +868,13 @@ func TestWallAgentAndTerminals(t *testing.T) {
 	agent := filepath.Join(home, "bin", "fakeagent")
 	os.WriteFile(agent, b, 0o755)
 	t.Setenv("PATH", os.Getenv("PATH")+":"+filepath.Dir(bw)) // and the commands inside find touch, cat…
-	t.Setenv("HOME", home)                                      // what runs outside stays in the scratch home
+	t.Setenv("HOME", home)                                   // what runs outside stays in the scratch home
 	r.log = filepath.Join(proj, "agent.log")
 	t.Setenv("FAKE_ACP_LOG", r.log)
 	t.Setenv("FAKE_ACP_DIR", state)
-	r.e.Configured = func() []Agent { return []Agent{{ID: "fake", Name: "Fake", Argv: []string{agent}, State: []string{"~/.fake"}}} }
+	r.e.Configured = func() []Agent {
+		return []Agent{{ID: "fake", Name: "Fake", Argv: []string{agent}, State: []string{"~/.fake"}}}
+	}
 	if err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "w", Model: "fake", Mode: "work", Folder: proj, Protection: "wall"}}); err != nil {
 		t.Fatal(err)
 	}

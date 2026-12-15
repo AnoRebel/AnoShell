@@ -24,6 +24,7 @@ package sandbox
 
 import (
 	"errors"
+	"io/fs"
 	"fmt"
 	"os"
 	"os/exec"
@@ -41,6 +42,7 @@ type Profile struct {
 	Keep   []string // globs (~ = Home) never hidden: pi's auth file, which pi must read to log in
 	Bind   []string // sockets bound in at the same path (pi's approval socket)
 	Chdir  string   // where the command starts; "" = Folder
+	ABI    int      // the Landlock ABI to plan for; 0 = this kernel's (tests set it)
 }
 
 // unset: variables that point at sockets or folders outside the wall.
@@ -141,7 +143,11 @@ func (p Profile) Args() ([]string, error) {
 			roots = append(roots, w)
 		}
 	}
-	a = append(a, p.hide(home, roots)...)
+	hidden, err := p.hide(home, folder, roots)
+	if err != nil {
+		return nil, err
+	}
+	a = append(a, hidden...)
 	for _, s := range p.Bind {
 		a = append(a, "--bind", s, s)
 	}
@@ -158,11 +164,19 @@ func (p Profile) Args() ([]string, error) {
 	return a, nil
 }
 
+// Daemons: sockets and folders of local daemons hidden in every wall (on
+// top of ai.sensitivePaths): docker and podman, the nod desktop VM, zed,
+// codex's and pi's relays.
+var Daemons = []string{"~/.docker", "~/.nod-desktop", "~/.local/share/zed", "~/.codex/app-server-daemon",
+	"~/.pi/agent/*/relay", "/var/run/docker.sock", "/run/docker.sock", "/run/podman"}
+
 // hide: an empty folder over each hidden folder, /dev/null over each hidden
-// file, for every Hide entry that names a path (a bare file name like .env
-// matches anywhere and can't be listed; its reads still ask). Only what is
-// visible (under one of roots) needs hiding.
-func (p Profile) hide(home string, roots []string) []string {
+// file: every Hide and Daemons entry that names a path (globbed, links
+// followed), files in the chat folder matching a bare-name entry (.env), and,
+// when Landlock can't refuse path sockets itself (ABI < 9), every socket in
+// home and the writable folders. Only what is visible (under roots) needs
+// hiding. A walk too big to finish refuses (fail closed).
+func (p Profile) hide(home, folder string, roots []string) ([]string, error) {
 	expand := func(e string) string {
 		e = strings.TrimSpace(e)
 		if e == "~" || strings.HasPrefix(e, "~/") {
@@ -178,35 +192,76 @@ func (p Profile) hide(home string, roots []string) []string {
 		}
 		return false
 	}
-	var a []string
+	var a, dirs, names []string
 	done := map[string]bool{}
-	for _, e := range p.Hide {
-		e = expand(e)
-		if !filepath.IsAbs(e) {
+	add := func(m string) {
+		if keep(m) {
+			return
+		}
+		real, err := filepath.EvalSymlinks(m)
+		if err != nil || done[real] || !inAny(roots, real) || keep(real) {
+			return
+		}
+		fi, err := os.Stat(real)
+		if err != nil {
+			return
+		}
+		done[real] = true
+		if fi.IsDir() {
+			a = append(a, "--tmpfs", real)
+			dirs = append(dirs, real)
+		} else {
+			a = append(a, "--ro-bind", "/dev/null", real)
+		}
+	}
+	for _, e := range append(append([]string{}, p.Hide...), Daemons...) {
+		if e = expand(e); !filepath.IsAbs(e) {
+			if e != "" && !strings.Contains(e, "/") {
+				names = append(names, e)
+			}
 			continue
 		}
 		matches, _ := filepath.Glob(e)
 		for _, m := range matches {
-			if keep(m) {
-				continue
-			}
-			real, err := filepath.EvalSymlinks(m)
-			if err != nil || done[real] || !inAny(roots, real) || keep(real) {
-				continue
-			}
-			fi, err := os.Stat(real)
-			if err != nil {
-				continue
-			}
-			done[real] = true
-			if fi.IsDir() {
-				a = append(a, "--tmpfs", real)
-			} else {
-				a = append(a, "--ro-bind", "/dev/null", real)
-			}
+			add(m)
 		}
 	}
-	return a
+	if len(names) > 0 {
+		found, err := walk([]string{folder}, dirs, true, func(path string, d fs.DirEntry) bool {
+			for _, n := range names {
+				if ok, _ := filepath.Match(n, d.Name()); ok && !d.IsDir() {
+					return true
+				}
+			}
+			return false
+		})
+		if err != nil {
+			return nil, fmt.Errorf(Unavailable+"the chat's folder %v, so AnoShell can't hide its %s files", err, strings.Join(names, ", "))
+		}
+		for _, f := range found {
+			add(f)
+		}
+	}
+	abi := p.ABI
+	if abi == 0 {
+		abi = ABI()
+	}
+	if abi < ResolveUnixABI {
+		socks := []string{home} // and the writable folders outside home
+		for _, r := range roots {
+			if !within(r, home) && !within(r, folder) && r != "/usr" && r != "/etc" && r != "/opt" {
+				socks = append(socks, r)
+			}
+		}
+		found, err := walk(socks, append(dirs, folder), false, func(_ string, d fs.DirEntry) bool { return d.Type()&fs.ModeSocket != 0 })
+		if err != nil {
+			return nil, fmt.Errorf(Unavailable+"your home %v to find the sockets of desktop programs in it; this kernel's Landlock (ABI %d) can't refuse them itself (ABI %d can)", err, abi, ResolveUnixABI)
+		}
+		for _, f := range found {
+			add(f)
+		}
+	}
+	return a, nil
 }
 
 func realDir(d string) (string, error) {

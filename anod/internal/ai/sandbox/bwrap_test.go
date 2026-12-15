@@ -279,8 +279,65 @@ func TestLiveSockets(t *testing.T) {
 	if out, err := dial("tcp " + tcp); err != nil {
 		t.Errorf("TCP to localhost (the network is on): %v %q", err, out)
 	}
+	p.ABI = 6 // the walk's way (older kernels): the socket is hidden, bwrap accepts /dev/null over it
+	if out, err := dial("unix " + daemon); err == nil || !strings.HasPrefix(out, "dial:") {
+		t.Errorf("a hidden socket in home: %v %q", err, out)
+	}
+	p.ABI = 0
 	argv, _ := Wrap(p, []string{"/bin/sh", "-c", "echo ${ANOSHELL_SANDBOX_EXEC:-none}${ANOSHELL_SANDBOX_UNIX:-none}"})
 	if out, _ := exec.Command(argv[0], argv[1:]...).Output(); strings.TrimSpace(string(out)) != "nonenone" {
 		t.Errorf("the helper's variables leak to the command: %q", out)
+	}
+}
+
+// TestHideWalks: daemon folders are hidden by default; .env files in the chat
+// folder are hidden (not in node_modules); below Landlock ABI 9 every socket
+// in home (not in the chat folder) is hidden; a walk too big refuses.
+func TestHideWalks(t *testing.T) {
+	home, proj, _ := scratch(t)
+	sock := func(p string) string {
+		os.MkdirAll(filepath.Dir(p), 0o700)
+		l, err := net.Listen("unix", p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { l.Close() })
+		return p
+	}
+	app := sock(filepath.Join(home, ".app", "d.sock"))
+	mine := sock(filepath.Join(proj, "dev.sock"))
+	os.MkdirAll(filepath.Join(home, ".docker"), 0o700)
+	os.WriteFile(filepath.Join(proj, ".env"), []byte("K=1"), 0o600)
+	os.MkdirAll(filepath.Join(proj, "sub"), 0o700)
+	os.WriteFile(filepath.Join(proj, "sub", ".env.local"), []byte("K=2"), 0o600)
+	os.MkdirAll(filepath.Join(proj, "node_modules", "x"), 0o700)
+	os.WriteFile(filepath.Join(proj, "node_modules", "x", ".env"), nil, 0o600)
+	p := Profile{Home: home, Folder: proj, Hide: []string{".env", ".env.*"}, ABI: 6}
+	a, err := p.Args()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range [][3]string{
+		{"--ro-bind", "/dev/null", app}, {"--tmpfs", filepath.Join(home, ".docker"), ""},
+		{"--ro-bind", "/dev/null", filepath.Join(proj, ".env")}, {"--ro-bind", "/dev/null", filepath.Join(proj, "sub", ".env.local")},
+	} {
+		if pair(a, 0, want[0], want[1], want[2]) < 0 {
+			t.Errorf("not hidden: %v", want)
+		}
+	}
+	j := strings.Join(a, " ")
+	if strings.Contains(j, mine) || strings.Contains(j, "node_modules") {
+		t.Errorf("hid the chat folder's own socket or a dependency's file: %s", j)
+	}
+	p.ABI = ResolveUnixABI
+	if a, _ := p.Args(); pair(a, 0, "--ro-bind", "/dev/null", app) >= 0 {
+		t.Error("ABI 9 walks for sockets anyway")
+	}
+	p.ABI = 6
+	old := walkMax
+	walkMax = 3
+	defer func() { walkMax = old }()
+	if _, err := p.Args(); err == nil || !strings.HasPrefix(err.Error(), Unavailable) || !strings.Contains(err.Error(), "too many files") {
+		t.Errorf("a walk past its bound: %v", err)
 	}
 }
