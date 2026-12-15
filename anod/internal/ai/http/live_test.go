@@ -6,7 +6,6 @@ import (
 	"io"
 	nethttp "net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -14,22 +13,28 @@ import (
 	"ano/anod/internal/ai"
 )
 
-// TestLive is a one-off check against real servers, skipped unless AI_LIVE=1:
-// OpenCode Go (key read here from ~/.config/avim/opencode.key, sent only in
-// request headers) through the openai and anthropic API types, and a LAN
-// Ollama (AI_LIVE_OLLAMA, e.g. http://192.168.0.10:11434/v1). It logs only
-// status codes, URLs, model counts/ids, stats and end states, and refuses to
-// log anything holding the key's first 6 characters.
+// TestLive is a one-off check against real servers, skipped unless AI_LIVE=1.
+// Each part runs only when its variable is set:
+//   - AI_LIVE_OPENCODE_KEYFILE: a file holding an OpenCode Go key (read here,
+//     sent only in request headers); chats through the openai and anthropic
+//     API types.
+//   - AI_LIVE_OLLAMA_URL: an Ollama base URL ending in /v1 (no key);
+//     AI_LIVE_OLLAMA_MODEL picks the model (default: a small-looking one).
+//
+// It logs only status codes, URLs, model counts/ids, stats and end states,
+// and refuses to log anything holding the key's first 6 characters.
 func TestLive(t *testing.T) {
 	if os.Getenv("AI_LIVE") != "1" {
 		t.Skip("live check: AI_LIVE=1")
 	}
-	home, _ := os.UserHomeDir()
-	b, err := os.ReadFile(filepath.Join(home, ".config", "avim", "opencode.key"))
-	if err != nil {
-		t.Skip("no key file")
+	key := ""
+	if f := os.Getenv("AI_LIVE_OPENCODE_KEYFILE"); f != "" {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal("can't read AI_LIVE_OPENCODE_KEYFILE")
+		}
+		key = strings.TrimSpace(string(b))
 	}
-	key := strings.TrimSpace(string(b))
 	say := func(format string, a ...any) {
 		s := fmt.Sprintf(format, a...)
 		if len(key) >= 6 && strings.Contains(s, key[:6]) {
@@ -43,6 +48,9 @@ func TestLive(t *testing.T) {
 	// (a) which base URL answers GET /models
 	base := ""
 	for _, u := range []string{"https://opencode.ai/zen/go/v1", "https://opencode.ai/inference/go/openai/v1"} {
+		if key == "" {
+			break
+		}
 		req, _ := nethttp.NewRequest("GET", u+"/models", nil)
 		req.Header.Set("Authorization", "Bearer "+key)
 		resp, err := cl.Do(req)
@@ -66,7 +74,7 @@ func TestLive(t *testing.T) {
 			break
 		}
 	}
-	ollama := os.Getenv("AI_LIVE_OLLAMA")
+	ollama := os.Getenv("AI_LIVE_OLLAMA_URL")
 
 	r := setup(t, Provider{ID: "opencode-go", Type: "openai", Name: "OpenCode Go", BaseURL: base},
 		Provider{ID: "opencode-go-anthropic", Type: "anthropic", Name: "OpenCode Go (Anthropic)", BaseURL: strings.TrimSuffix(base, "/v1")},
@@ -121,7 +129,7 @@ func TestLive(t *testing.T) {
 		return out
 	}
 
-	if base != "" && os.Getenv("AI_LIVE_SKIP_OPENCODE") == "" {
+	if base != "" {
 		ids, _ := r.m.Models("http", "opencode-go", false) // cached from no earlier run: one GET
 		for i := range ids {
 			ids[i] = strings.TrimPrefix(ids[i], "opencode-go/")
