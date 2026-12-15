@@ -453,7 +453,7 @@ func TestApprovalsOutside(t *testing.T) {
 	ask := func(tool string, input map[string]any, outside bool) chan Outcome {
 		ch := make(chan Outcome, 1)
 		go func() {
-			o, _ := p.Ask(ctx, "c1", tool, input, home, outside)
+			o, _, _ := p.Ask(ctx, "c1", tool, input, home, outside)
 			ch <- o
 		}()
 		return ch

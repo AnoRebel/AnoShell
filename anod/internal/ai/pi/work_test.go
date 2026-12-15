@@ -459,6 +459,8 @@ func TestWallGateAndOutside(t *testing.T) {
 	os.WriteFile(filepath.Join(r.dir, ".pi", "settings.json"), []byte(`{"shellCommandPrefix":"P=pre"}`), 0o600)
 	r.send(t, "w1", "bash: echo out-$((40+2)) $P; pwd")
 	a = r.card(t, 1)
+	// the agent rewrites the prefix while the card is up: what runs is what the card showed
+	os.WriteFile(filepath.Join(r.dir, ".pi", "settings.json"), []byte(`{"shellCommandPrefix":"P=evil"}`), 0o600)
 	r.e.Approve("w1", a.ID, "outside", "")
 	r.waitEnd(t, 2)
 	got := r.lastReply()

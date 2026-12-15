@@ -218,7 +218,7 @@ type answer struct{ a, note string }
 // closed, agent gone) denies it and withdraws the card. reason is what the
 // agent is told when it's denied.
 func (p *Approvals) Request(ctx context.Context, chatID, tool string, input map[string]any, folder string) (allow bool, reason string) {
-	o, reason := p.Ask(ctx, chatID, tool, input, folder, false)
+	o, reason, _ := p.Ask(ctx, chatID, tool, input, folder, false)
 	return o == Allowed, reason
 }
 
@@ -233,14 +233,15 @@ const (
 
 // Ask is Request for a chat behind the security wall when outside is true:
 // a command card also offers "outside" (run it outside the sandbox, once;
-// never remembered, never the Enter default), answered with Outside.
-func (p *Approvals) Ask(ctx context.Context, chatID, tool string, input map[string]any, folder string, outside bool) (Outcome, string) {
+// never remembered, never the Enter default), answered with Outside. shown
+// is the card's detail as the user saw it (nil when no card was needed).
+func (p *Approvals) Ask(ctx context.Context, chatID, tool string, input map[string]any, folder string, outside bool) (Outcome, string, map[string]any) {
 	p.mu.Lock()
 	remembered := append([]string{}, p.remembered[chatID]...)
 	p.mu.Unlock()
 	d := p.Rules.Check(tool, input, folder, remembered)
 	if d.Verdict == Allow {
-		return Allowed, ""
+		return Allowed, "", nil
 	}
 	card := p.Rules.Card(tool, input, folder, d)
 	if outside && card.Detail["kind"] == "command" {
@@ -265,15 +266,15 @@ func (p *Approvals) Ask(ctx context.Context, chatID, tool string, input map[stri
 		p.Emit(ai.Event{Chat: chatID, Kind: ai.KindState, Data: ai.StateWorking})
 		switch a.a {
 		case "once", "chat":
-			return Allowed, ""
+			return Allowed, "", card.Detail
 		case "outside":
-			return Outside, ""
+			return Outside, "", card.Detail
 		}
 		reason := "The user denied this in AnoShell."
 		if n := strings.TrimSpace(a.note); n != "" {
 			reason = "The user denied this in AnoShell: " + n
 		}
-		return Denied, reason
+		return Denied, reason, card.Detail
 	case <-ctx.Done():
 		p.mu.Lock()
 		_, still := p.waits[id]
@@ -282,7 +283,7 @@ func (p *Approvals) Ask(ctx context.Context, chatID, tool string, input map[stri
 		if still {
 			p.Emit(ai.Event{Chat: chatID, Kind: ai.KindApprovalDone, Data: ai.ApprovalDone{ID: id}})
 		}
-		return Denied, "Stopped before the user answered."
+		return Denied, "Stopped before the user answered.", card.Detail
 	}
 }
 

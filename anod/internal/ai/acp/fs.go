@@ -550,7 +550,7 @@ func (e *Engine) createTerm(ch *chat, t *turn, folder string, raw json.RawMessag
 	e.mu.Lock()
 	wall := ch.wall
 	e.mu.Unlock()
-	o, reason := e.gate().Ask(t.ctx, ch.id, "bash", map[string]any{"command": line}, folder, wall)
+	o, reason, _ := e.gate().Ask(t.ctx, ch.id, "bash", map[string]any{"command": line}, folder, wall)
 	if o == approve.Denied {
 		return nil, refused(reason)
 	}

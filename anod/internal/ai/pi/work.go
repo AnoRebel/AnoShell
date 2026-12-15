@@ -109,9 +109,12 @@ func shellPrefix(tool, folder string, det map[string]any) {
 		return
 	}
 	if prefix := piShellPrefix(folder); strings.TrimSpace(prefix) != "" {
-		det["shell prefix (pi runs it first)"] = prefix
+		det[prefixKey] = prefix
 	}
 }
+
+// prefixKey: the command card's line for pi's shell prefix.
+const prefixKey = "shell prefix (pi runs it first)"
 
 // piShellPrefix is pi's shellCommandPrefix for a command run in folder.
 func piShellPrefix(folder string) string {
@@ -368,11 +371,11 @@ func (e *Engine) decide(ch *chat, tool string, input map[string]any) (bool, stri
 	if input == nil {
 		input = map[string]any{}
 	}
-	o, reason := e.gate().Ask(t.ctx, ch.id, tool, input, folder, wall)
+	o, reason, shown := e.gate().Ask(t.ctx, ch.id, tool, input, folder, wall)
 	if o == approve.Outside {
-		cmd, _ := input["command"].(string) // the card was a command card: bash with its command
-		if prefix := piShellPrefix(folder); strings.TrimSpace(prefix) != "" {
-			cmd = prefix + "\n" + cmd // as pi would run it (the card shows the prefix)
+		cmd, _ := shown["command"].(string) // exactly what the card showed: its command
+		if prefix, _ := shown[prefixKey].(string); strings.TrimSpace(prefix) != "" {
+			cmd = prefix + "\n" + cmd // and the prefix it showed (not re-read: the folder's .pi is the agent's to write)
 		}
 		var limit time.Duration
 		if n, ok := input["timeout"].(float64); ok && n > 0 {
