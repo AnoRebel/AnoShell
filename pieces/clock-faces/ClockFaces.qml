@@ -10,7 +10,7 @@ Item {
     id: root
     property var ctx
     property var settings: ({})
-    readonly property string face: ["Zen", "Plain", "Terminal", "Cosmos", "Wavy"].includes(root.settings?.face) ? root.settings.face : "Zen"
+    readonly property string face: ["Zen", "Plain", "Terminal", "Cosmos", "Wavy", "Abyss", "Deco", "Devaloka", "Gothic", "Grimoire", "Observatory", "Sekiro", "Siege", "Wabi", "Wasteland", "Xianxia"].includes(root.settings?.face) ? root.settings.face : "Zen"
 
     readonly property bool seconds: root.face === "Wavy" && !themed.shown && (root.settings?.seconds ?? true)
     property date now: new Date()

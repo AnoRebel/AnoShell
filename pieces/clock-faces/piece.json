@@ -1,7 +1,7 @@
 {
   "id": "clock-faces",
   "name": "Clock faces",
-  "description": "Zen, Plain, Terminal and Cosmos clocks from dhrruvsharma's dotfiles (GPL-3.0), and AnoShell's Wavy, in your colours.",
+  "description": "Sixteen clock faces in your colours: Zen, Plain, Terminal and Cosmos, the lock-screen worlds Abyss, Art Deco, Devaloka, Gothic, Grimoire, Observatory, Sekiro, Siege, Wabi-sabi, Wasteland and Xianxia (from dhrruvsharma's dotfiles, GPL-3.0), and AnoShell's Wavy.",
   "author": "dhrruvsharma, ported by AnoShell",
   "version": "1.0.0",
   "entry": "ClockFaces.qml",
@@ -10,7 +10,7 @@
   "minSize": { "w": 2, "h": 1 },
   "frame": false,
   "settings": [
-    { "key": "face", "type": "choice", "label": "Face", "default": "Zen", "options": ["Zen", "Plain", "Terminal", "Cosmos", "Wavy"] },
+    { "key": "face", "type": "choice", "label": "Face", "default": "Zen", "options": ["Zen", "Plain", "Terminal", "Cosmos", "Wavy", "Abyss", "Deco", "Devaloka", "Gothic", "Grimoire", "Observatory", "Sekiro", "Siege", "Wabi", "Wasteland", "Xianxia"] },
     { "key": "seconds", "type": "bool", "label": "Seconds (Wavy)", "default": true }
   ]
 }
