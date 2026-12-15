@@ -18,7 +18,8 @@ import QtQuick
  * the first time an AI panel is shown, or at once for a chat that is still
  * working or waiting. ai.attach (connection-scoped in anod: it holds until
  * the connection closes) is sent once per connection when a panel is shown or
- * a tab is busy.
+ * a tab is busy, and again with {shown} when panels are shown or hidden (no
+ * panel shown: anod stops agent processes that aren't working).
  */
 Singleton {
     id: root
@@ -84,11 +85,15 @@ Singleton {
     }
     readonly property bool _wantAttach: root._ready && (root.shown || root.anyBusy)
     on_WantAttachChanged: root._attach()
-    onShownChanged: if (root.shown) root._restore()
+    onShownChanged: {
+        if (root.shown) root._restore()
+        // anod keeps a pi process between turns only while a panel is shown.
+        if (root._attached) Anod.call("ai.attach", { shown: root.shown }, (r, e) => {})
+    }
     function _attach() {
         if (!root._wantAttach || root._attached) return
         root._attached = true
-        Anod.call("ai.attach", {}, (r, e) => { if (e) root._attached = false })
+        Anod.call("ai.attach", { shown: root.shown }, (r, e) => { if (e) root._attached = false })
     }
     // Opens every tab (once per connection). Without a panel shown, only busy ones.
     function _restore() {

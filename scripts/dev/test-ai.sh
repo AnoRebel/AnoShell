@@ -371,12 +371,17 @@ until_st "pi model set" '.meta.model == "opencode-go/deepseek-v4-pro"'
 run "again"
 until_st "pi replied again" '.meta.state == "idle" and ([.messages[] | select(.role == "assistant")] | length) == 2'
 argv=$(jq -rs '[.[] | select(.argv and (.argv | index("--mode")))] | last | .argv | join(" ")' "$RIG/pi.log")
-[[ "$argv" == "--mode rpc --no-tools "*"--model opencode-go/deepseek-v4-pro" ]] || fail "pi argv: $argv"
+[[ "$argv" == "--mode rpc --no-tools --no-extensions --no-skills --no-context-files "*"--model opencode-go/deepseek-v4-pro" ]] || fail "pi argv: $argv"
+pipid=$(jq -rs '[.[] | select(.argv and (.argv | index("--mode")))] | last | .pid' "$RIG/pi.log")
+kill -0 "$pipid" 2>/dev/null || fail "pi $pipid stopped while the sidebar is shown"
 shot pi-chat
-echo "ok: a pi chat runs pi --mode rpc --no-tools, its reply and thinking land, the picker lists pi's models and the next pi uses the pick"
+echo "ok: a pi chat runs a plain pi --mode rpc --no-tools, its reply and thinking land, the picker lists pi's models and the next pi uses the pick"
 
-# ── 14. Closed sidebar: 0 frames idle; no warnings ──
+# ── 14. Closed sidebar: no pi kept, 0 frames idle; no warnings ──
 q sidebarLeft close >/dev/null
+for _ in $(seq 50); do kill -0 "$pipid" 2>/dev/null || break; sleep 0.1; done
+! kill -0 "$pipid" 2>/dev/null || fail "pi $pipid still running with the sidebar closed"
+echo "ok: sidebar closed: the idle pi was stopped"
 sleep 1.5
 n=$(idle_frames 3)
 [[ "$n" == 0 ]] || fail "$n frames in 3 s with the sidebar closed"
