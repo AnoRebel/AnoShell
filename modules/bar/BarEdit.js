@@ -67,8 +67,9 @@ function gapSlot(rects, at, length) {
     }
     var third = at < length / 3 ? "start" : at > length * 2 / 3 ? "end" : "center";
     if (!L && !R) return { zone: third, before: "" };
-    if (!L) return { zone: R.zone, before: R.gid };
-    if (!R) return { zone: L.zone, before: "" };
+    // At a far edge with that edge's zone empty: a new group in it.
+    if (!L) return third === "start" && R.zone !== "start" ? { zone: "start", before: "" } : { zone: R.zone, before: R.gid };
+    if (!R) return third === "end" && L.zone !== "end" ? { zone: "end", before: "" } : { zone: L.zone, before: "" };
     if (L.zone === R.zone) return { zone: L.zone, before: R.gid };
     var t = ZONES.indexOf(third);
     if (t > ZONES.indexOf(L.zone) && t < ZONES.indexOf(R.zone)) return { zone: third, before: "" };
