@@ -4154,8 +4154,8 @@
  {
   "page": 10,
   "card": "",
-  "label": "Default model ID",
-  "sublabel": "One of:",
+  "label": "Default model",
+  "sublabel": "<provider>/<model>, e.g. openai/gpt-4.1-mini. Empty: anod picks the first usable one and says which.",
   "keys": [
    "ai.defaultModel"
   ]
