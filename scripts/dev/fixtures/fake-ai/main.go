@@ -6,6 +6,7 @@
 //	"slow"  60 words, 150 ms apart (time to press Stop mid-stream)
 //	"boom"  three words, then an error chunk, then the stream ends
 //	"think" reasoning_content first, then the answer
+//	"long"  3000 words, 1 ms apart, paragraphs and a code block every 200 (word3000 last)
 //	else    "<model> heard <n> messages: <last>" in a few chunks
 //
 // Every reply but "boom" ends with a usage chunk (no cost) and [DONE].
@@ -108,6 +109,18 @@ func main() {
 				words = append(words, fmt.Sprintf("w%d ", i))
 			}
 			step = 150 * time.Millisecond
+		case strings.Contains(cue, "long"):
+			for i := 1; i <= 3000; i++ {
+				w := fmt.Sprintf("word%d ", i)
+				switch {
+				case i%200 == 0:
+					w += "\n\n```sh\necho block " + fmt.Sprint(i) + "\n```\n\n"
+				case i%40 == 0:
+					w += "\n\n"
+				}
+				words = append(words, w)
+			}
+			step = time.Millisecond
 		case strings.Contains(cue, "boom"):
 			for _, s := range []string{"Partial ", "answer ", "here "} {
 				if !delta("content", s) || !pause(step) {

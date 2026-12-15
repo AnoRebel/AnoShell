@@ -107,11 +107,27 @@ Item {
                     font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
                     opacity: 0.6
                 }
-                MessageTextBlock {
+                // While it streams: one text item (cheap to grow); the segmented block
+                // (code blocks with copy buttons) once the reply is done.
+                StyledText {
+                    visible: root.m.state === "streaming" && root.m.content.length > 0
                     Layout.fillWidth: true
-                    visible: root.m.content.length > 0
-                    segmentContent: root.m.content
-                    messageData: root.m
+                    wrapMode: Text.Wrap
+                    // Markdown re-parses the whole text on each update: past 6000 characters
+                    // a streaming reply shows plain until it's done.
+                    textFormat: root.m.content.length > 6000 ? Text.PlainText : Text.MarkdownText
+                    text: visible ? root.m.content : ""
+                    font.pixelSize: Appearance?.font.pixelSize.small ?? 14
+                    color: Appearance?.m3colors.m3onBackground ?? "#E6E1E5"
+                }
+                Loader {
+                    Layout.fillWidth: true
+                    active: root.m.state !== "streaming" && root.m.content.length > 0
+                    visible: active
+                    sourceComponent: MessageTextBlock {
+                        segmentContent: root.m.content
+                        messageData: root.m
+                    }
                 }
                 StyledText {
                     visible: root.m.state === "error" && root.m.error.length > 0
@@ -198,7 +214,7 @@ Item {
                 spacing: 2
                 StyledText { text: "Plan"; font.weight: Font.DemiBold; font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12 }
                 Repeater {
-                    model: Array.isArray(root.m.data) ? root.m.data : (root.m.data?.entries ?? root.m.data?.steps ?? [])
+                    model: root.m.data !== null && typeof root.m.data === "object" && typeof root.m.data.length === "number" ? Array.from(root.m.data) : (root.m.data?.entries ?? root.m.data?.steps ?? [])
                     StyledText {
                         required property var modelData
                         Layout.fillWidth: true

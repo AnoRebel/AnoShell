@@ -12,6 +12,7 @@ QtObject {
     readonly property bool busy: state === "working" || state === "waiting"
     property bool loaded: false
     property bool _loading: false
+    property var _queue: []                  // events that came while ai.open was on its way
     property string loadError: ""
     property var byId: ({})
     property ListModel rows: ListModel {}
