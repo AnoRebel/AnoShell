@@ -647,13 +647,16 @@ func (m *Manager) Rename(id, title string) error {
 		return errors.New("title is 1–200 characters")
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	c := m.chats[id]
 	if c == nil {
+		m.mu.Unlock()
 		return fmt.Errorf("no chat %q", id)
 	}
 	c.Title = title
 	m.persistLocked(c, false)
+	meta := c.ChatMeta
+	m.mu.Unlock()
+	m.Emit(Event{Chat: id, Kind: KindMeta, Data: meta})
 	return nil
 }
 
@@ -681,11 +684,18 @@ func (m *Manager) SetModel(id, model string) (ChatMeta, error) {
 		}
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	c := m.chats[id]
-	c.Model, c.started = model, false
+	c.started = false  // the engine let go; the next send starts it again
+	if busy(c.State) { // a send got in while the engine was letting go
+		m.mu.Unlock()
+		return ChatMeta{}, errors.New("a turn is still running")
+	}
+	c.Model = model
 	m.persistLocked(c, false)
-	return c.ChatMeta, nil
+	meta := c.ChatMeta
+	m.mu.Unlock()
+	m.Emit(Event{Chat: id, Kind: KindMeta, Data: meta})
+	return meta, nil
 }
 
 // Move sets a chat's folder (the confirm card is the sidebar's; engines that
@@ -696,16 +706,20 @@ func (m *Manager) Move(id, folder string) error {
 		return err
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	c := m.chats[id]
 	if c == nil {
+		m.mu.Unlock()
 		return fmt.Errorf("no chat %q", id)
 	}
 	if busy(c.State) {
+		m.mu.Unlock()
 		return errors.New("a turn is still running")
 	}
 	c.Folder = dir
 	m.persistLocked(c, false)
+	meta := c.ChatMeta
+	m.mu.Unlock()
+	m.Emit(Event{Chat: id, Kind: KindMeta, Data: meta})
 	return nil
 }
 

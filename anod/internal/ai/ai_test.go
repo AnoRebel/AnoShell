@@ -599,6 +599,17 @@ func TestSetModelRestartsEngineWithHistory(t *testing.T) {
 	if err := e.m.Send(c.ID, "again"); err != nil {
 		t.Fatal(err)
 	}
+	e.emu.Lock()
+	var metas []string
+	for _, ev := range e.events {
+		if ev.Kind == KindMeta {
+			metas = append(metas, ev.Data.(ChatMeta).Model)
+		}
+	}
+	e.emu.Unlock()
+	if strings.Join(metas, ",") != "b/two" {
+		t.Errorf("meta events %v", metas)
+	}
 	if got := strings.Join(e.eng.models, ","); got != "a/one,b/two" {
 		t.Errorf("engine started with %q", got)
 	}

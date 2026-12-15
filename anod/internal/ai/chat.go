@@ -21,6 +21,7 @@ const (
 	KindStats        = "stats"         // Data: engine-defined; latest kept in memory, returned by ai.open
 	KindError        = "error"         // Data: string; MsgID → that message gets State "error", else an interface message
 	KindState        = "state"         // Data: one of the states above
+	KindMeta         = "meta"          // Data: ChatMeta after a rename, move or model change (other shells update)
 )
 
 // ChatMeta is one row of the chat index (ai.chats).
