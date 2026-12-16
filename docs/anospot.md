@@ -108,8 +108,11 @@ Settings → AnoSpot → Auto-hide (search "auto hide", "hide pill" or
   along it, in the edge picker and while Customize is open on it.
 - **Events:** a new notification, a track change, a workspace switch and a
   volume or brightness change bring it out for 2.5 s on the focused screen
-  (`revealOn`, each switchable), never over a focused fullscreen window unless
-  the notification is critical.
+  (`revealOn`, each switchable). Not while a fullscreen window is on the
+  focused screen, nor under Do not disturb or while GameMode holds popups
+  back, unless the notification is critical; a critical one over a fullscreen
+  window shows in the pill. A transient it takes (volume, a notification for
+  `notificationTimeoutMs`) keeps it out while it shows.
 - `hideOnFullscreen` tucks it over a fullscreen window in every mode.
 - Each screen's pill decides on its own.
 - `qs -c ano ipc call anospot reveal` brings it out for a moment;

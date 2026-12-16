@@ -201,6 +201,14 @@
       ]
     },
     {
+      "chord": "Super+Alt+Shift+B",
+      "action": "shell",
+      "args": [
+        "bar",
+        "toggleHide"
+      ]
+    },
+    {
       "chord": "Super+Ctrl+T",
       "action": "shell",
       "args": [

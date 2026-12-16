@@ -8,7 +8,6 @@ import qs.modules.common
 import qs.services
 import qs.modules.bar
 import "."
-import "root:services/anoSpotLogic.js" as AnoSpotLogic
 /**
  * BarManager — Creates and manages N bars per monitor.
  * Reads bar definitions from config.json "bars" array.
@@ -27,7 +26,7 @@ Scope {
             "center": ["workspaces"],
             "right": ["clock", "battery", "network", "bluetooth", "tray", "sidebarButton"]
         },
-        "autoHide": false,
+        "autoHide": null,
         "showBackground": true
     }]
 
@@ -118,12 +117,8 @@ Scope {
                     hidden: w.effectiveHidden }, w.hide.status())))))
         }
         function reveal(): void { for (const w of root._focusedBars()) w.hide.flash() }
-        function toggleHide(): void {
-            const ws = root._focusedBars()
-            if (!ws.length) return
-            const next = AnoSpotLogic.toggleOverride(ws[0].hide.tucked, ws[0].hide.wantsHidden)
-            for (const s of screenVariants.instances) for (const w of s.windows) w.hide.override = next
-        }
+        // The focused screen's bars, each from what it shows now.
+        function toggleHide(): void { for (const w of root._focusedBars()) w.hide.toggle() }
         function touch(gesture: string): void { for (const w of root._focusedBars()) w.hide.touched(gesture) }
     }
 

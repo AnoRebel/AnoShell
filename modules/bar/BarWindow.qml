@@ -65,10 +65,22 @@ PanelWindow {
         id: edgeHide
         setting: barRoot.autoHideSetting
         screenName: barRoot._screenName
+        overrideKey: barRoot._screenName + ":" + barRoot.barIndex
         edge: barRoot.edge
-        // The bar's window (it stays put; the content slides) in layout px.
-        restRect: ({ x: (barRoot.screen?.x ?? 0) + barRoot._origin.x, y: (barRoot.screen?.y ?? 0) + barRoot._origin.y,
-            w: barRoot.width, h: barRoot.height })
+        // Where the shown bar sits, in layout px: the whole edge, its thickness
+        // in from it. From the screen, not the window: slid out, the window
+        // moves past the frame's bands (exclusion Ignore).
+        restRect: {
+            const sx = barRoot.screen?.x ?? 0, sy = barRoot.screen?.y ?? 0
+            const sw = barRoot.screen?.width ?? 0, sh = barRoot.screen?.height ?? 0
+            const t = barRoot.effectiveThickness + barRoot.globalMargin
+            switch (barRoot.edge) {
+            case "bottom": return { x: sx, y: sy + sh - t, w: sw, h: t }
+            case "left": return { x: sx, y: sy, w: t, h: sh }
+            case "right": return { x: sx + sw - t, y: sy, w: t, h: sh }
+            default: return { x: sx, y: sy, w: sw, h: t }
+            }
+        }
         active: barRoot.visible && !barRoot.retired
         fullscreen: barRoot.screenFullscreen
         inUse: (barContentLoader.item?.dragging ?? false) || (barContentLoader.item?.editing ?? false)

@@ -242,10 +242,13 @@ browser's tabs doesn't pull it out; it stays for `bar.autoHide.delay` after
 the pointer leaves. On a touchscreen a tap on the edge or a swipe in from it
 brings it out, and a swipe back toward the edge lets it go. It also comes out
 for 2.5 s on a notification, a track change, a workspace switch and a volume
-or brightness change (`bar.autoHide.revealOn.*`; never over a focused
-fullscreen window, unless a critical notification). Each bar on each screen
-decides alone. `qs -c ano ipc call bar reveal`, `bar toggleHide` (flip shown
-and tucked; again goes back to automatic) and `bar autoHide` (state, JSON).
+or brightness change (`bar.autoHide.revealOn.*`), on the focused screen. Not
+while a fullscreen window is on the focused screen, nor under Do not disturb or
+while GameMode holds popups back, unless the notification is critical. Each bar
+on each screen decides alone. `qs -c ano ipc call bar reveal`, `bar toggleHide`
+(**Super+Alt+Shift+B** on every compositor: flips the focused screen's bars
+between shown and tucked; again goes back to automatic) and `bar autoHide`
+(state, JSON).
 The old `bar.autoHide.enable: true` and `bars[].autoHide: true` mean
 `"always"`; the shell and `anos config migrate` rewrite the former. The dock works the same way
 (`dock.revealDelay`, 150 ms), and with `dock.magnify` (on) its icons swell by

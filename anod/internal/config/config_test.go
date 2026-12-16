@@ -90,6 +90,21 @@ func TestMigrateBarAutoHideEnable(t *testing.T) {
 	if is := schema(t).Validate(map[string]any{"bar": map[string]any{"autoHide": map[string]any{"enable": false}}}); len(is) != 1 || !strings.Contains(is[0].Msg, "bar.autoHide.mode") {
 		t.Errorf("hint: %v", is)
 	}
+	// An explicit global false stays off; bars[0]'s true stays on bars[0]
+	// only, so bars[1] still follows the global (off).
+	m = map[string]any{"bar": map[string]any{"autoHide": map[string]any{"enable": false}},
+		"bars": []any{map[string]any{"autoHide": true}, map[string]any{}}}
+	log := Migrate(m, schema(t), false)
+	if v, _ := Get(m, "bar.autoHide.mode"); v != "off" {
+		t.Errorf("global mode = %v, want off (log %v)", v, log)
+	}
+	bars := m["bars"].([]any)
+	if bars[0].(map[string]any)["autoHide"] != "always" {
+		t.Errorf("bars[0].autoHide = %v, want always", bars[0])
+	}
+	if _, has := bars[1].(map[string]any)["autoHide"]; has {
+		t.Errorf("bars[1] got an autoHide: %v", bars[1])
+	}
 }
 
 func TestMigrate(t *testing.T) {
@@ -114,15 +129,15 @@ func TestMigrate(t *testing.T) {
 	if _, ok := Get(m, "bar.bars"); ok {
 		t.Error("bar.bars kept")
 	}
-	if v, _ := Get(m, "bar.autoHide.mode"); v != "always" {
-		t.Errorf("bar.autoHide.mode = %v (bars[0].autoHide true)", v)
+	if _, ok := Get(m, "bar.autoHide.mode"); ok {
+		t.Error("bars[0].autoHide moved to the global mode (it stays per bar)")
 	}
 	if v, _ := Get(m, "bar.showBackground"); v != false {
 		t.Errorf("showBackground = %v", v)
 	}
 	b0 := m["bars"].([]any)[0].(map[string]any)
-	if b0["autoHide"] != nil || b0["showBackground"] != nil {
-		t.Errorf("bars[0] overrides kept: %v", b0)
+	if b0["autoHide"] != "always" || b0["showBackground"] != nil {
+		t.Errorf("bars[0]: %v (autoHide \"always\", showBackground folded)", b0)
 	}
 	// Unknown keys stay unless pruning was asked for.
 	if _, ok := Get(m, "bar.modulesLeft"); !ok {
@@ -139,7 +154,7 @@ func TestMigrate(t *testing.T) {
 	if _, ok := Get(m, "bar.modulesLeft"); ok {
 		t.Error("prune kept unknown key")
 	}
-	if _, ok := Get(m, "bar.autoHide.mode"); !ok {
+	if _, ok := Get(m, "bar.showBackground"); !ok {
 		t.Error("prune removed a known key")
 	}
 }

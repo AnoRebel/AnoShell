@@ -334,8 +334,8 @@ var renamed = map[string]string{
 
 // barsOverrides: per-bar copies of global settings that shadowed the global
 // switches in Settings; bars[0]'s value moves to the global key.
+// (bars[].autoHide is not one: it stays per bar, as a mode, as the shell reads it.)
 var barsOverrides = map[string]string{
-	"autoHide":       "bar.autoHide.mode",
 	"showBackground": "bar.showBackground",
 }
 
@@ -372,31 +372,10 @@ func Migrate(m map[string]any, s *Schema, pruneUnknown bool) []string {
 		del(m, old)
 	}
 
-	if bars, ok := m["bars"].([]any); ok && len(bars) > 0 {
-		if b0, ok := bars[0].(map[string]any); ok {
-			for _, k := range []string{"autoHide", "showBackground"} {
-				v, ok := b0[k].(bool)
-				if !ok {
-					continue
-				}
-				global := barsOverrides[k]
-				var nv any = v
-				if k == "autoHide" {
-					nv = hideMode(v)
-				}
-				if _, has := Get(m, global); !has {
-					set(m, global, nv)
-					log = append(log, fmt.Sprintf("moved bars[0].%s -> %s", k, global))
-				} else {
-					log = append(log, fmt.Sprintf("dropped bars[0].%s (%s is already set)", k, global))
-				}
-				b0[k] = nil // null = follow the global setting
-			}
-		}
-	}
-
 	// anoSpot.autoHide and bar.autoHide.enable were switches; they are modes
-	// now ("off", "always", "smart").
+	// now ("off", "always", "smart"). Before the bars below, so an explicit
+	// global switch stays what it was. bars[].autoHide true/false becomes a
+	// mode in place (the shell reads either; this is what its loader writes).
 	if v, ok := Get(m, "anoSpot.autoHide"); ok {
 		if b, isBool := v.(bool); isBool {
 			set(m, "anoSpot.autoHide", hideMode(b))
@@ -412,6 +391,35 @@ func Migrate(m map[string]any, s *Schema, pruneUnknown bool) []string {
 			log = append(log, "dropped bar.autoHide.enable (bar.autoHide.mode is already set)")
 		}
 		del(m, "bar.autoHide.enable")
+	}
+	if bars, ok := m["bars"].([]any); ok {
+		for i, b := range bars {
+			if bm, ok := b.(map[string]any); ok {
+				if v, isBool := bm["autoHide"].(bool); isBool {
+					bm["autoHide"] = hideMode(v)
+					log = append(log, fmt.Sprintf("rewrote bars[%d].autoHide %v -> %q", i, v, hideMode(v)))
+				}
+			}
+		}
+	}
+
+	if bars, ok := m["bars"].([]any); ok && len(bars) > 0 {
+		if b0, ok := bars[0].(map[string]any); ok {
+			for _, k := range []string{"showBackground"} {
+				v, ok := b0[k].(bool)
+				if !ok {
+					continue
+				}
+				global := barsOverrides[k]
+				if _, has := Get(m, global); !has {
+					set(m, global, v)
+					log = append(log, fmt.Sprintf("moved bars[0].%s -> %s", k, global))
+				} else {
+					log = append(log, fmt.Sprintf("dropped bars[0].%s (%s is already set)", k, global))
+				}
+				b0[k] = nil // null = follow the global setting
+			}
+		}
 	}
 
 	if pruneUnknown && s != nil {

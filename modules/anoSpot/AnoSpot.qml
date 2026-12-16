@@ -269,8 +269,16 @@ Scope {
             // Transient (volume, notification, …): on the focused screen only.
             readonly property bool _canHostBase: visible && _revealed && !grown && !picking && !GlobalStates.popoutWindows.includes(spotWindow)
             readonly property bool canHostTransient: _canHostBase && !tucked
-            // Tucked, it takes the transients it comes out for (not over a focused fullscreen window).
-            readonly property var _tuckedKinds: _canHostBase && !edgeHide.fullscreenFocused ? root.tuckedKinds : []
+            // Tucked, it takes the transients it comes out for; over a focused
+            // fullscreen window only a critical notification.
+            readonly property var _tuckedKinds: !_canHostBase ? []
+                : !edgeHide.fullscreenFocused ? root.tuckedKinds
+                : root.tuckedKinds.includes("notification") ? ["notification!"] : []
+            // A transient a tucked pill took on this screen: held out while it shows
+            // (a notification lasts anoSpot.notificationTimeoutMs, longer than the peek).
+            readonly property bool _holdsTransient: PillTransient.active
+                && (CompositorService.focusedMonitorName === "" || CompositorService.focusedMonitorName === (modelData?.name ?? ""))
+                && PillTransient._takes(_tuckedKinds, PillTransient.kind, PillTransient.critical)
             readonly property string _hostKey: canHostTransient ? "*" : _tuckedKinds.join(",")
             on_HostKeyChanged: PillTransient.setHost(modelData?.name ?? "", canHostTransient, _tuckedKinds)
             Component.onDestruction: PillTransient.setHost(modelData?.name ?? "", false)
@@ -396,6 +404,7 @@ Scope {
             readonly property alias hide: edgeHide
             EdgeAutoHide {
                 id: edgeHide
+                overrideKey: (spotWindow.modelData?.name ?? "") + ":pill"
                 setting: root.hideSetting
                 screenName: spotWindow.modelData?.name ?? ""
                 edge: root.position
@@ -405,7 +414,7 @@ Scope {
                 // Kept out while in use: grown, a popout or menu from it open, a
                 // drag along it, the edge picker, Customize on the pill.
                 inUse: spotWindow.grown || spotWindow.picking || GlobalStates.popoutWindows.includes(spotWindow)
-                    || faceView.dragging || GlobalStates.customizeSurface === "pill"
+                    || faceView.dragging || GlobalStates.customizeSurface === "pill" || spotWindow._holdsTransient
                 hovered: pillHover.hovered
                 edgeHovered: peekArea.containsMouse
                 revealDelay: Config.options?.anoSpot?.revealDelay ?? 150

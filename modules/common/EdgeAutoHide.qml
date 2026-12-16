@@ -41,6 +41,9 @@ Scope {
     property var revealOn: ({})
     // toggleHide: "" (automatic), "shown" or "hidden".
     property string override: ""
+    // Published to GlobalStates.forcedHidden under this key while "hidden".
+    property string overrideKey: ""
+    onOverrideChanged: if (overrideKey) GlobalStates.setForcedHidden(overrideKey, override === "hidden")
 
     readonly property bool geometryKnown: CompositorService.supports.windowGeometry ?? false
     readonly property string mode: AnoSpotLogic.hideMode(setting, geometryKnown)
@@ -63,7 +66,10 @@ Scope {
     }
     on_WantWindowsChanged: _lease()
     Component.onCompleted: _lease()
-    Component.onDestruction: if (_leased) CompositorService.releaseWindows("edgeAutoHide")
+    Component.onDestruction: {
+        if (_leased) CompositorService.releaseWindows("edgeAutoHide")
+        if (overrideKey) GlobalStates.setForcedHidden(overrideKey, false)
+    }
     // ponytail: refreshed on the compositor's window events; Hyprland and sway
     // send none while a floating window is dragged, so that counts on the next
     // one (focus, open, close, a layout change).
@@ -118,7 +124,11 @@ Scope {
     }
     Connections {
         target: Notifications
-        function onNotify(n) { root._event("notification", Notifications.isCritical(n)) }
+        // Not while Do not disturb or GameMode holds popups back (a critical one still shows).
+        function onNotify(n) {
+            const critical = Notifications.isCritical(n)
+            if (critical || (!Notifications.dnd && !GameMode.holdPopups)) root._event("notification", critical)
+        }
     }
     Connections {
         target: MprisController

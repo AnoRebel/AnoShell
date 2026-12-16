@@ -39,6 +39,13 @@ Singleton {
         else { const i = list.indexOf(win); if (i < 0) return; list.splice(i, 1) }
         root.popoutWindows = list
     }
+    // Edge surfaces toggleHide has forced hidden ("<screen>:<bar index>" or
+    // "<screen>:pill"): they reserve nothing, so the frame leaves their band out.
+    property var forcedHidden: ({})
+    function setForcedHidden(key, on) {
+        if (!!root.forcedHidden[key] === on) return
+        const m = Object.assign({}, root.forcedHidden); if (on) m[key] = true; else delete m[key]; root.forcedHidden = m
+    }
     // Bar popouts close on this (arranging the sidebars: a drop must never land under one).
     signal dismissPopouts()
     // A bar's content is being dragged in place (BarDrag): bar popouts don't open meanwhile.

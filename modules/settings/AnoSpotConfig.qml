@@ -249,7 +249,7 @@ ColumnLayout {
         ConfigSwitch {
             label: "A new notification"
             configKey: "anoSpot.revealOn.notification"
-            sublabel: "Not over a focused fullscreen window, unless it's critical"
+            sublabel: "Not while a window is fullscreen on the focused screen, or under Do not disturb, unless it's critical"
             enabled: hideCard.hiding
             checked: Config.options?.anoSpot?.revealOn?.notification ?? true
             onCheckedChanged: Config.setNestedValue("anoSpot.revealOn.notification", checked)

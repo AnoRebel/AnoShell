@@ -42,6 +42,7 @@
     <keybind key="W-C-x"><action name="Execute" command="sh -c 'qs -c ano ipc call actions ring'" /></keybind>
     <keybind key="W-S-b"><action name="Execute" command="sh -c 'qs -c ano ipc call bar toggle'" /></keybind>
     <keybind key="W-A-b"><action name="Execute" command="sh -c 'qs -c ano ipc call anospot toggleHide'" /></keybind>
+    <keybind key="W-A-S-b"><action name="Execute" command="sh -c 'qs -c ano ipc call bar toggleHide'" /></keybind>
     <keybind key="W-C-t"><action name="Execute" command="sh -c 'qs -c ano ipc call wallpaperSelector toggle'" /></keybind>
     <keybind key="W-C-n"><action name="Execute" command="sh -c 'qs -c ano ipc call reader toggle novel'" /></keybind>
     <keybind key="W-C-m"><action name="Execute" command="sh -c 'qs -c ano ipc call reader toggle manga'" /></keybind>

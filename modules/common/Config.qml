@@ -714,7 +714,7 @@ Singleton {
         }
 
         // bar.autoHide.enable (a switch) -> bar.autoHide.mode; bars[].autoHide
-        // stays as written (true/false still read as always/off).
+        // true/false -> "always"/"off" on that bar (as anos config migrate).
         const barHide = root._userDelta?.bar?.autoHide;
         if (barHide && barHide.enable !== undefined) {
             if (barHide.mode === undefined && typeof barHide.enable === "boolean") {
@@ -723,6 +723,12 @@ Singleton {
                 root._migratedKeys["bar.autoHide.mode"] = true;
             }
             delete barHide.enable;
+            migrated = true;
+        }
+        const barList = root._userDelta?.bars;
+        if (Array.isArray(barList) && barList.some(b => typeof b?.autoHide === "boolean")) {
+            barList.forEach(b => { if (typeof b?.autoHide === "boolean") b.autoHide = b.autoHide ? "always" : "off" });
+            opts.bars = root._deepClone(barList);
             migrated = true;
         }
 

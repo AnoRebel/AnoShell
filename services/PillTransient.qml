@@ -37,34 +37,39 @@ Singleton {
     // not tucked, not grown); set by AnoSpot. If the focused screen's can't,
     // the standalone OSD shows it instead of nothing.
     // A hidden (tucked) pill takes only the kinds that bring it out
-    // (anoSpot.revealOn): setHost(screen, false, ["volume", …]).
+    // (anoSpot.revealOn): setHost(screen, false, ["volume", …]); over a
+    // focused fullscreen window only a critical notification ("notification!").
     property var _hosts: ({})
     function setHost(screen, ok, tuckedKinds) {
         const h = Object.assign({}, root._hosts); h[screen] = ok ? true : (tuckedKinds ?? []); root._hosts = h
     }
-    function _takes(v, k) { return v === true || (Array.isArray(v) && v.includes(k)) }
-    function canShow(k) {
+    function _takes(v, k, critical) {
+        return v === true || (Array.isArray(v) && (v.includes(k) || (!!critical && v.includes(k + "!"))))
+    }
+    function canShow(k, critical) {
         const f = CompositorService.focusedMonitorName
-        return f ? root._takes(root._hosts[f], k) : Object.values(root._hosts).some(v => root._takes(v, k))
+        return f ? root._takes(root._hosts[f], k, critical) : Object.values(root._hosts).some(v => root._takes(v, k, critical))
     }
     // Every transient offered (volume, brightness, … as the OSD reports them),
     // taken or not: auto-hidden edges come out on them (EdgeAutoHide).
     signal offered(string kind)
-    function wants(k) {
-        return kinds.includes(k) && root.canShow(k)
+    function wants(k, critical) {
+        return kinds.includes(k) && root.canShow(k, critical)
             && ((Config.options?.anoSpot?.enable ?? false) || BarStyle.pillBar)
             && (Config.options?.anoSpot?.transients?.[k] ?? true)
     }
 
-    function show(k, v, m, l, ic, tgt) {
+    property bool critical: false
+    function show(k, v, m, l, ic, tgt, crit) {
         root.offered(k)
-        if (!wants(k) || (root.active && !AnoSpotLogic.replaces(root.kind, k))) return false
+        if (!wants(k, crit) || (root.active && !AnoSpotLogic.replaces(root.kind, k))) return false
         root.kind = k
         root.value = v ?? 0
         root.muted = m ?? false
         root.label = l ?? ""
         root.icon = ic ?? ""
         root.target = tgt ?? ""
+        root.critical = !!crit
         // Something to tap stays as long as a notification.
         hide.interval = k === "notification" || root.target ? (Config.options?.anoSpot?.notificationTimeoutMs ?? 4000) : (Config.options?.osd?.timeout ?? 1500)
         hide.restart()
@@ -86,7 +91,7 @@ Singleton {
         target: Notifications
         function onNotify(n) {
             if (!root._armed || Notifications.silent) return
-            root.show("notification", 0, false, n?.summary ?? n?.appName ?? "", n?.appIcon ?? "")
+            root.show("notification", 0, false, n?.summary ?? n?.appName ?? "", n?.appIcon ?? "", "", Notifications.isCritical(n))
         }
     }
     Connections {

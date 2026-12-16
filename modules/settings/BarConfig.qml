@@ -242,7 +242,7 @@ ColumnLayout {
         ConfigSwitch {
             label: "A new notification"
             configKey: "bar.autoHide.revealOn.notification"
-            sublabel: "Not over a focused fullscreen window, unless it's critical"
+            sublabel: "Not while a window is fullscreen on the focused screen, or under Do not disturb, unless it's critical"
             enabled: barHideCard.hiding
             checked: Config.options?.bar?.autoHide?.revealOn?.notification ?? true
             onCheckedChanged: Config.setNestedValue("bar.autoHide.revealOn.notification", checked)

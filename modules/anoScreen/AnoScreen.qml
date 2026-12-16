@@ -6,6 +6,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.anoScreen
 import qs.services
+import "root:services/anoSpotLogic.js" as AnoSpotLogic
 
 /**
  * AnoScreen — the connected-corners frame: one decorative full-screen surface per
@@ -131,15 +132,18 @@ Scope {
     // own settle), so the band on its edge never maps and unmaps at start.
     Timer { running: GlobalStates.shellSettled; interval: 2000; onTriggered: root.reservesArmed = true }
     function _barDeclared(screenName, edge) {
-        if (BarStyle.pillBar) return edge === BarStyle.pillEdge
+        // Hidden (any auto-hide mode, or toggleHide's "hidden"), a bar or the
+        // pill-bar reserves nothing.
+        const geo = CompositorService.supports.windowGeometry ?? false
+        if (BarStyle.pillBar) return edge === BarStyle.pillEdge && !GlobalStates.forcedHidden[screenName + ":pill"]
+            && AnoSpotLogic.hideMode(Config.options?.anoSpot?.autoHide ?? "off", geo) === "off"
         const list = Config.options?.bar?.screenList ?? []
         if (list.length > 0 && !list.includes(screenName)) return false
         const bars = Config.options?.bars ?? [{ edge: "top" }]
         for (let i = 0; i < bars.length; i++) {
             const b = bars[i]
-            // An auto-hidden bar (any mode but off) reserves nothing.
-            const hide = b?.autoHide ?? Config.options?.bar?.autoHide?.mode ?? "off"
-            if ((b?.edge ?? "top") === edge && !b?.morphingPanel && (hide === false || hide === "off" || hide === "false")) return true
+            const hide = AnoSpotLogic.hideMode(b?.autoHide ?? Config.options?.bar?.autoHide?.mode ?? "off", geo)
+            if ((b?.edge ?? "top") === edge && !b?.morphingPanel && hide === "off" && !GlobalStates.forcedHidden[screenName + ":" + i]) return true
         }
         return false
     }

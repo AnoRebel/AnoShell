@@ -668,6 +668,7 @@ Source files: `~/.config/hypr/Ano/hyprland/keybinds.conf` (defaults, tracked) an
 | `Super+/` | Cheatsheet |
 | `Super+Shift+B` | Toggle bar |
 | `Super+Alt+B` | Pill: show / tuck (auto-hide) |
+| `Super+Alt+Shift+B` | Bars: show / tuck (auto-hide) |
 | `Super+Shift+D` | Toggle dock |
 | `Super+Shift+W` | Weather panel |
 | `Super+Shift+F` | FocusTime tracker |
