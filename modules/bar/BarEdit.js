@@ -15,7 +15,7 @@ function patch(groups, id, fields) {
     return groups.map(function (g) {
         if (g.id !== id) return g;
         var c = JSON.parse(JSON.stringify(g));
-        for (var k in fields) c[k] = fields[k];
+        for (var k in fields) { if (fields[k] === undefined) delete c[k]; else c[k] = fields[k]; }
         return c;
     });
 }
@@ -112,10 +112,43 @@ function spawnGroup(groups, moduleId, fromId, slot) {
     return dropEmpty(_insert(out, { id: id, zone: slot.zone, modules: [moduleId], attached: true }, slot), fromId);
 }
 
-// Modules whose length along the bar can be set by dragging (bars[i].moduleWidths, px), with
-// their limits; def is the length they had before it could be set.
-var WIDTHS = { activeWindow: { min: 80, max: 600, def: 300 }, media: { min: 60, max: 400, def: 150 } };
+// Modules whose length along the bar can be set by dragging (bars[i].moduleWidths, px: the
+// length along the bar, so a height on a vertical bar), with their limits; def is the length they
+// had before it could be set (defV on a vertical bar, where that differs).
+var WIDTHS = { activeWindow: { min: 80, max: 600, def: 300, defV: 160 }, media: { min: 60, max: 400, def: 150 } };
 function clampWidth(id, px) {
     var w = WIDTHS[id];
     return w ? Math.round(Math.max(w.min, Math.min(w.max, px))) : null;
+}
+function defWidth(id, vertical) {
+    var w = WIDTHS[id];
+    return w ? (vertical && w.defV !== undefined ? w.defV : w.def) : null;
+}
+
+// ── Group lengths (groups[k].length, px along the bar) ──
+var GROUP_MAX = 0.6;   // of the bar's length
+// A dragged length: at least the group's content, at most GROUP_MAX of the bar (or the content,
+// if that is longer).
+function clampLength(px, natural, along) {
+    return Math.round(Math.max(natural, Math.min(along * GROUP_MAX, px)));
+}
+// What each group adds past its content to reach its length, so the groups fit the bar:
+// opts { length, padding, spacing }, groups [{ id, natural, length }] (natural 0: not shown).
+// Lengths are capped (clampLength); if the groups still overflow, every group's extra shrinks by
+// the same share, down to its content (past that the bar's squeeze acts). Returns { id: px }.
+function fitLengths(opts, groups) {
+    var out = {}, live = groups.filter(function (g) { return g.natural > 0; });
+    var used = 2 * (opts.padding || 0) + (opts.spacing || 0) * Math.max(0, live.length - 1), extra = 0;
+    live.forEach(function (g) {
+        var want = g.length > 0 ? clampLength(g.length, g.natural, opts.length) : g.natural;
+        out[g.id] = want - g.natural;
+        used += g.natural; extra += out[g.id];
+    });
+    var room = opts.length - used, k = extra > 0 && room < extra ? Math.max(0, room) / extra : 1;
+    for (var id in out) out[id] = Math.floor(out[id] * k);
+    return out;
+}
+// Every saved size gone: groups without a length (the module lengths are a separate key).
+function resetLengths(groups) {
+    return groups.map(function (g) { return patch([g], g.id, { length: undefined })[0]; });
 }

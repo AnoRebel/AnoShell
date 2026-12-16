@@ -76,7 +76,7 @@ g=E.patch(g,'end',{attached:false}); a(g[2].attached===false && g[0].attached===
 console.log('bar edit ok');
 
 // In-bar drag (BarContent): a gap's slot, moving a group, a new group at a gap, module widths.
-const D=new Function('BarLayout',esrc+';return {gapSlot,moveGroup,spawnGroup,dropEmpty,clampWidth,WIDTHS};')(B);
+const D=new Function('BarLayout',esrc+';return {gapSlot,moveGroup,spawnGroup,dropEmpty,clampWidth,defWidth,WIDTHS};')(B);
 const rects=[{gid:'s1',zone:'start',from:8,to:100},{gid:'s2',zone:'start',from:108,to:200},
   {gid:'c',zone:'center',from:600,to:680},{gid:'e',zone:'end',from:1100,to:1272}];
 let s=D.gapSlot(rects,104,1280); a(s.zone==='start'&&s.before==='s2','gap between two start groups: before the second');
@@ -107,4 +107,23 @@ m=D.dropEmpty([{id:'x',modules:[]},{id:'y',modules:['q']}],'x'); a(m.length===1&
 a(D.dropEmpty([{id:'y',modules:['q']}],'y').length===1,'dropEmpty keeps a group with modules');
 a(D.clampWidth('activeWindow',5000)===D.WIDTHS.activeWindow.max&&D.clampWidth('activeWindow',1)===D.WIDTHS.activeWindow.min,'widths clamp');
 a(D.clampWidth('clock',100)===null,'no width option: null');
+a(D.defWidth('activeWindow',true)===160&&D.defWidth('activeWindow',false)===300&&D.defWidth('media',true)===150,'default length per orientation');
 console.log('bar drag ok');
+
+// Group lengths: clamp to content…60 % of the bar, fit the bar by shrinking extras alike, reset.
+const L=new Function('BarLayout',esrc+';return {clampLength,fitLengths,resetLengths,patch};')(B);
+a(L.clampLength(10,120,1000)===120&&L.clampLength(900,120,1000)===600&&L.clampLength(300.4,120,1000)===300,'group length clamps to content and 60 %');
+a(L.clampLength(900,700,1000)===700,'content past the cap: the content');
+const fo={length:1000,padding:8,spacing:8};
+let f=L.fitLengths(fo,[{id:'s',natural:100,length:300},{id:'c',natural:80},{id:'e',natural:100,length:50}]);
+a(f.s===200&&f.c===0&&f.e===0,'room: a group grows to its length, shorter lengths are ignored');
+f=L.fitLengths(fo,[{id:'s',natural:100,length:600},{id:'e',natural:100,length:600}]);
+// used = 16 + 8 + 200 = 224, room 776 for 1000 of extra: both shrink alike
+a(f.s===f.e&&f.s===388,'overflow: extras shrink alike to fit');
+f=L.fitLengths({length:200,padding:8,spacing:8},[{id:'s',natural:100,length:120},{id:'e',natural:100,length:120}]);
+a(f.s===0&&f.e===0,'no room at all: back to content');
+f=L.fitLengths(fo,[{id:'x',natural:0,length:300}]); a(f.x===undefined,'an empty group takes no length');
+const R=L.resetLengths([{id:'a',length:200,zone:'start'},{id:'b'}]);
+a(R[0].length===undefined&&!('length' in R[0])&&R[0].zone==='start'&&R[1].id==='b','reset drops every length');
+a(!('length' in L.patch([{id:'a',length:3}],'a',{length:undefined})[0]),'patch with undefined removes the key');
+console.log('group lengths ok');
