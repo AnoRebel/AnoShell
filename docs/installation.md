@@ -41,10 +41,11 @@ curl -fsSL https://anoshell.anorebel.net/i | bash -s -- --yes --compositor niri
 | `--dir PATH` | where the checkout goes |
 | `--yes` | install missing dependencies without asking |
 | `--no-deps` | skip the dependency step |
+| `--recommended` / `--no-recommended` | also install (or don't ask about) the recommended programs: WirePlumber, grim + slurp, wf-recorder, ffmpeg, cava, ddcutil, zenity, translate-shell, qalc, wlsunset, qt6ct, udisks2, tesseract, bubblewrap, fd, lua, glib2 (`gio`), pacman-contrib. pi, the AI sidebar's optional agent, is not a distro package ([AI](ai.md)) |
 | `--compositor NAME` | use the bundled config for NAME (repeatable) |
 | `--no-compositor` | don't ask about compositor configs |
 | `--no-includes` | don't add AnoShell's include line (displays, cursor, corners) to the end of your own Hyprland, niri, sway and mango configs; added by default with a backup, removed by the uninstaller |
-| `--service` | start AnoShell as systemd user services instead of from the compositor's autostart ([below](#systemd-user-services)) |
+| `--service` / `--no-service` | start AnoShell as systemd user services instead of from the compositor's autostart, or don't ask ([below](#systemd-user-services)) |
 | `--no-wizard` | plain prompts instead of the wizard |
 | `--dry-run` | print the steps, change nothing |
 

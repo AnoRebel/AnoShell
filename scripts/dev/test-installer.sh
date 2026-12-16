@@ -91,13 +91,21 @@ sb bash "$repo/anod/installer/install.sh" --dry-run --no-deps --compositor niri 
 # ── Dependencies: a PATH without them asks pacman for exactly the table ───
 echo "dependencies"
 sys="$T/sysbin"; mkdir -p "$sys"
-skip=" qs awww matugen jq brightnessctl nmcli cliphist wl-copy curl openssl ip notify-send python3 xdg-open "
+skip=" qs awww matugen jq brightnessctl nmcli cliphist wl-copy curl openssl ip notify-send python3 xdg-open"
+skip+=" wpctl pw-play grim slurp wf-recorder ffmpeg cava ddcutil zenity trans qalc wlsunset qt6ct udisksctl tesseract bwrap fd lua gio checkupdates pi "
 for f in /usr/bin/*; do n="${f##*/}"; [[ "$skip" == *" $n "* ]] || ln -s "$f" "$sys/$n"; done
 mkdir -p "$T/pm"; ln -sf "$T/stubs/sudo" "$T/stubs/pacman" "$T/pm/"
 SB_PATH="$T/pm:$sys" sb bash "$repo/anod/installer/install.sh" --dry-run --yes --no-compositor --no-includes > "$T/log/deps.txt" 2>&1 || true
 want="quickshell awww matugen jq brightnessctl networkmanager cliphist wl-clipboard curl openssl iproute2 libnotify python xdg-utils"
-got="$(grep -o 'sudo pacman -S --needed .*' "$T/log/deps.txt" | sed 's/.*--needed //' | sed 's/\x1b\[[0-9;]*m//g')"
+pkgs() { grep -o 'sudo pacman -S --needed .*' "$1" | sed 's/.*--needed //; s/\x1b\[[0-9;]*m//g'; }
+got="$(pkgs "$T/log/deps.txt")"
 [[ "$got" == "$want" ]] && ok "pacman gets: $got" || bad "pacman gets '$got', want '$want'"
+# --recommended: the README's Recommended/Optional rows and the integration map (pi: a note, no package)
+SB_PATH="$T/pm:$sys" sb bash "$repo/anod/installer/install.sh" --dry-run --yes --recommended --no-compositor --no-includes > "$T/log/deps-rec.txt" 2>&1 || true
+want_rec="wireplumber pipewire grim slurp wf-recorder ffmpeg cava ddcutil zenity translate-shell libqalculate wlsunset qt6ct udisks2 tesseract bubblewrap fd lua glib2 pacman-contrib"
+got="$(pkgs "$T/log/deps-rec.txt" | sed -n 2p)"
+[[ "$got" == "$want_rec" ]] && ok "--recommended: pacman also gets: $got" || bad "--recommended: pacman gets '$got', want '$want_rec'"
+grep -q "pi (the AI sidebar" "$T/log/deps-rec.txt" && ok "--recommended points to docs/ai.md for pi" || bad "--recommended says nothing about pi"
 
 # ── Install: one compositor, again, several, all six ──────────────────────
 install() { sb bash "$repo/anod/installer/install.sh" --no-deps "$@" >> "$T/log/install.txt" 2>&1 || bad "install $* exited $?"; }

@@ -77,6 +77,8 @@ func newWizard(kind, channel, version string) *wizard {
 			hint = "missing: " + strings.Join(miss, ", ") + " (asks sudo; your repos only, no third-party ones)"
 		}
 		w.opts = append(w.opts, wizOption{label: "Install missing dependencies", hint: hint, on: len(miss) > 0})
+		w.opts = append(w.opts, wizOption{label: "Also install the recommended programs", value: "recommended",
+			hint: "screenshots, recording, OCR, spectrum, night light, external monitors, the AI sidebar's security wall"})
 		for _, c := range wizardCompositors {
 			if _, err := exec.LookPath(c.cmd); err != nil {
 				continue
@@ -84,6 +86,8 @@ func newWizard(kind, channel, version string) *wizard {
 			w.comps = append(w.comps, len(w.opts))
 			w.opts = append(w.opts, wizOption{label: "Use the bundled " + c.name + " config", hint: "yours is moved aside and restored by the uninstaller", value: c.name})
 		}
+		w.opts = append(w.opts, wizOption{label: "Start AnoShell as systemd user services", value: "service",
+			hint: "anod.service + anoshell.service on graphical-session.target (off: your compositor's autostart)"})
 	} else {
 		w.opts = append(w.opts, wizOption{label: "Also remove my settings and history",
 			hint: "~/.config/anoshell, ~/.local/state/anoshell, ~/.local/share/anoshell (off: kept for a reinstall)"})
@@ -154,6 +158,11 @@ func (w *wizard) flags() []string {
 		}
 		if !any {
 			f = append(f, "--no-compositor")
+		}
+		for _, o := range w.opts {
+			if o.value == "recommended" || o.value == "service" {
+				f = append(f, map[bool]string{true: "--", false: "--no-"}[o.on]+o.value)
+			}
 		}
 		return f
 	}

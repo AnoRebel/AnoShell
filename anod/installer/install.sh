@@ -26,6 +26,9 @@
 #   --dir PATH             checkout location (default ~/.config/quickshell/ano)
 #   --yes                  answer yes to installing dependencies (compositor configs stay opt-in)
 #   --no-deps              skip the dependency step
+#   --recommended          also install the recommended programs (screenshots,
+#                          recording, OCR, the AI security wall, …; asked, default no)
+#   --no-recommended       don't ask about them
 #   --compositor NAME      install the bundled config for NAME (repeatable:
 #                          hyprland, niri, sway, mango, labwc, umbriel)
 #   --no-compositor        don't ask about compositor configs
@@ -33,6 +36,7 @@
 #                          own compositor configs (added by default, with a backup)
 #   --service              start AnoShell with systemd user units (anod.service,
 #                          anoshell.service, WantedBy graphical-session.target)
+#   --no-service           don't ask: start from the compositor's autostart
 #                          instead of the compositor's autostart (the default)
 #   --no-agent-skill       don't link the AnoShell agent skill for Claude Code,
 #                          Codex, Pi and ~/.agents
@@ -45,7 +49,7 @@ ANO_SITE_CHANNEL=stable
 
 REPO="${ANO_REPO:-https://github.com/AnoRebel/AnoShell.git}"
 RELEASES="https://github.com/AnoRebel/AnoShell/releases"
-channel="" version="" dir="" yes=0 deps=1 compositors=() ask_compositors=1 includes=1 service=-1 agentskill=1 wizard=1 dry=0 flagged=0
+channel="" version="" dir="" yes=0 deps=1 recommended=-1 compositors=() ask_compositors=1 includes=1 service=-1 agentskill=1 wizard=1 dry=0 flagged=0
 
 usage() { sed -n '2,/^set -euo/{/^#/s/^# \{0,1\}//p}' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null || true; }
 while (( $# )); do
@@ -56,10 +60,13 @@ while (( $# )); do
         --dir) dir="${2:-}"; shift ;;
         --yes|-y) yes=1 ;;
         --no-deps) deps=0 ;;
+        --recommended) recommended=1 ;;
+        --no-recommended) recommended=0 ;;
         --compositor) compositors+=("${2:-}"); shift ;;
         --no-compositor) ask_compositors=0 ;;
         --no-includes) includes=0 ;;
         --service) service=1 ;;
+        --no-service) service=0 ;;
         --no-agent-skill) agentskill=0 ;;
         --no-wizard) wizard=0 ;;
         --dry-run) dry=1 ;;
@@ -166,22 +173,48 @@ where_to_get() {
         *) echo "$1" ;;
     esac
 }
-if (( deps )); then
-    step "Dependencies"
-    pm="" col=0
-    if have pacman; then pm=pacman col=1; elif have apt-get; then pm=apt col=2; elif have dnf; then pm=dnf col=3; elif have zypper; then pm=zypper col=4; fi
-    missing=()
-    for row in "${deps_table[@]}"; do
+# Recommended: the README's Recommended/Optional rows and the system
+# integration map's programs (anos doctor names each feature that lacks one).
+# "-" = not packaged there. pi (the AI sidebar's agent) is not a distro
+# package: see docs/ai.md.
+rec_table=(
+    "wpctl       wireplumber    wireplumber     wireplumber     wireplumber"
+    "pw-play     pipewire       pipewire-bin    pipewire-utils  pipewire-tools"
+    "grim        grim           grim            grim            grim"
+    "slurp       slurp          slurp           slurp           slurp"
+    "wf-recorder wf-recorder    wf-recorder     wf-recorder     wf-recorder"
+    "ffmpeg      ffmpeg         ffmpeg          ffmpeg          ffmpeg"
+    "cava        cava           cava            cava            cava"
+    "ddcutil     ddcutil        ddcutil         ddcutil         ddcutil"
+    "zenity      zenity         zenity          zenity          zenity"
+    "trans       translate-shell translate-shell translate-shell translate-shell"
+    "qalc        libqalculate   qalc            libqalculate    qalculate"
+    "wlsunset    wlsunset       wlsunset        wlsunset        wlsunset"
+    "qt6ct       qt6ct          qt6ct           qt6ct           qt6ct"
+    "udisksctl   udisks2        udisks2         udisks2         udisks2"
+    "tesseract   tesseract      tesseract-ocr   tesseract       tesseract-ocr"
+    "bwrap       bubblewrap     bubblewrap      bubblewrap      bubblewrap"
+    "fd          fd             fd-find         fd-find         fd"
+    "lua         lua            lua5.4          lua             lua54"
+    "gio         glib2          libglib2.0-bin  glib2           glib2-tools"
+    "checkupdates pacman-contrib -              -               -"
+)
+pkg_step() { # pkg_step "what" table-row… → installs the missing ones
+    local what="$1"; shift
+    local missing=() row f p
+    for row in "$@"; do
         read -r -a f <<< "$row"
-        have "${f[0]}" || missing+=("${f[$col]:-${f[1]}}")
+        p="${f[$col]:-${f[1]}}"
+        [[ "$p" == - ]] && continue
+        have "${f[0]}" || missing+=("$p")
     done
     if (( ${#missing[@]} == 0 )); then
-        note "all required programs are installed"
+        note "all $what programs are installed"
     elif [[ -z "$pm" ]]; then
         warn "no supported package manager (pacman, apt, dnf, zypper); install these yourself:"
         for p in "${missing[@]}"; do note "$(where_to_get "$p")"; done
     else
-        avail=() unavail=()
+        local avail=() unavail=()
         for p in "${missing[@]}"; do
             case "$pm" in
                 pacman) pacman -Si "$p" >/dev/null 2>&1 ;;
@@ -207,6 +240,23 @@ if (( deps )); then
             warn "not in your $pm repos (no third-party repos are added):"
             for p in "${unavail[@]}"; do note "$(where_to_get "$p")"; done
         fi
+    fi
+}
+if (( deps )); then
+    step "Dependencies"
+    pm="" col=0
+    if have pacman; then pm=pacman col=1; elif have apt-get; then pm=apt col=2; elif have dnf; then pm=dnf col=3; elif have zypper; then pm=zypper col=4; fi
+    pkg_step required "${deps_table[@]}"
+    if (( recommended < 0 )); then
+        recommended=0
+        if (( tty_ok )); then
+            note "${D}recommended: screenshots, recording, OCR, spectrum, night light, external monitors, the AI sidebar's security wall (bubblewrap), …${N}"
+            ask "Also install the recommended programs?" n && recommended=1
+        fi
+    fi
+    if (( recommended )); then
+        pkg_step recommended "${rec_table[@]}"
+        have pi || note "${D}pi (the AI sidebar's optional agent) isn't a distro package: docs/ai.md${N}"
     fi
     note "${D}optional features list their own programs in \`anos doctor\`${N}"
 fi
