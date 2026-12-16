@@ -339,7 +339,8 @@ sent. The engine itself has Go tests
   itself stays at 22 MB Pss once the print is cached (31 MB just after rendering one). In the headless
   sway rig (`WLR_RENDERER=pixman`, 1280×800, fresh shells, 3 rounds, 25 s, the same wallpaper for
   both) the old Broadsheet sat 35 MB over Neon Noir (630 against 595 MB Pss), all of it anonymous
-  memory. Absolute numbers in that rig include the
+  memory; with anod's print (a test anod, the print cached) Broadsheet is 19 MB over Neon Noir (630
+  against 611), the old layer 39 MB (650) in the same session. Absolute numbers in that rig include the
   software renderer's memory (textures and JIT-compiled shaders live in the process's heap),
   so only differences between themes mean anything there; the rig test's single before-and-after
   reading there swings by tens of MB either way.
