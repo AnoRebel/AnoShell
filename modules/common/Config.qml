@@ -216,10 +216,22 @@ Singleton {
     property var _previewOld: null      // key → value before the preview
     property var _previewNew: null
     readonly property bool previewing: _previewOld !== null
+    // A preview over a running one changes only the keys that differ, so an unchanged
+    // value (a desktop theme) isn't torn down and rebuilt by a pick elsewhere.
     function preview(values) {
-        if (root._previewOld !== null) root.cancelPreview()
-        const old = {}
+        const arrayKey = k => k.includes(".") && root._isArrayLike(root.options[k.split(".")[0]])
+        // Dropping an array path: its snapshot is the whole array, so start over.
+        if (root._previewNew !== null && Object.keys(root._previewNew).some(k => !(k in values) && arrayKey(k))) root.cancelPreview()
+        const prev = root._previewNew ?? {}
+        const old = root._previewOld ?? {}
+        for (const k of Object.keys(prev)) {
+            if (k in values || !(k in old)) continue
+            const [p, leaf] = root._walkPath(root.options, k, true)
+            p[leaf] = old[k]
+            delete old[k]
+        }
         for (const k of Object.keys(values)) {
+            if (k in prev && JSON.stringify(prev[k]) === JSON.stringify(values[k])) continue
             const keys = k.split(".")
             if (keys.length > 1 && root._isArrayLike(root.options[keys[0]])) {
                 // Arrays (bars.0.edge): change a copy and assign it whole, as setNestedValue does.
@@ -233,7 +245,7 @@ Singleton {
             }
             if (root._undeclared(k)) continue
             const [p, leaf] = root._walkPath(root.options, k, true)
-            old[k] = p[leaf] === undefined ? null : JSON.parse(JSON.stringify(p[leaf]))
+            if (!(k in old)) old[k] = p[leaf] === undefined ? null : JSON.parse(JSON.stringify(p[leaf]))
             p[leaf] = values[k]
         }
         root._previewOld = old

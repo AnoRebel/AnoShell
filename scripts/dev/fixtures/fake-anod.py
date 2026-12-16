@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 # A stand-in anod for rig tests: answers anod's NDJSON protocol (services/Anod.qml) on <socket>,
-# game.profile from <profile.json>, every other method with null; logs each method to <log>.
-# Run: python3 -I fake-anod.py <socket> <profile.json> <log>
+# game.profile from <profile.json>, a method named in [replies.json] ({method: result}) with that
+# result, every other method with null; logs each method to <log>.
+# Run: python3 -I fake-anod.py <socket> <profile.json> <log> [replies.json]
 import json, os, socketserver, sys
 
 sock, profile_path, log_path = sys.argv[1:4]
+replies = {}
+if len(sys.argv) > 4:
+    with open(sys.argv[4]) as f:
+        replies = json.load(f)
 
 
 class Handler(socketserver.StreamRequestHandler):
@@ -25,6 +30,8 @@ class Handler(socketserver.StreamRequestHandler):
             elif method == "game.profile":
                 with open(profile_path) as f:
                     result = json.load(f)
+            elif method in replies:
+                result = replies[method]
             self.wfile.write((json.dumps({"id": msg.get("id"), "result": result}) + "\n").encode())
             self.wfile.flush()
 

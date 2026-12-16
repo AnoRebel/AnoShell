@@ -61,7 +61,7 @@ era replaced by the shell, and one meaning per chord on every compositor.
 | Keys | Does |
 |---|---|
 | Super (tap), Super+A | search; Super+Tab overview; Super+Grave task view |
-| Super+B / N / I / O / X | left sidebar / right sidebar / control panel / media / session |
+| Super+B / N / I / O / X | AI sidebar / controls sidebar / control panel / media / session |
 | Super+Y | Scratchpad & Pins (when on) |
 | Super+Ctrl+X | actions ring (your macros, Settings → Actions) |
 | Super+Alt+P | live pin: keep part of a window on screen (Hyprland) |

@@ -56,7 +56,7 @@ handed to `sh -c` as a single argument and nothing else is added to it.
 | `>>command` | Runs the command now, in the background |
 | `t text` | Adds a to-do (`due:tomorrow`, `+project`, `(A)` work as in the to-do list) |
 | `? text` | Searches the web with the launcher's web search (`? g text`: only Google, and so on for each engine key) |
-| `?? text` | Asks the AI chat's current model (the same conversation as the left sidebar); the answer shows over the tab with Copy and Save as note. Without a model or a key it says so |
+| `?? text` | Asks the AI chat's current model (the same conversation as the AI sidebar); the answer shows over the tab with Copy and Save as note. Without a model or a key it says so |
 | anything else | Is added to the end of the current note |
 
 ## With text recognition

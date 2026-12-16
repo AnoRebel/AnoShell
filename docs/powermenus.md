@@ -5,6 +5,8 @@ log out, sleep, restart and shut down. The built-in one is a ring of actions
 around your picture; it stays the default and is the fallback for everything
 below. Power menu packages replace how the menu looks, never what it does.
 
+![The built-in ring (a dry run in a test rig)](images/powermenu-ring.webp)
+
 ## Picking one
 
 **Settings → Atelier → Power menus**: **Use** sets `session.powerMenu`

@@ -309,7 +309,7 @@ sent. The engine itself has Go tests
   until Settings opens; keys turn the pages (→ ← PgDn Home 1–9/0, Esc closes) with never more
   than two spreads alive, even on a jump; a chapter's page shows only its cards; 0 frames open
   and still; a switch on a right page writes its key; Ctrl+K turns to the bar chapter; the
-  binding follows HUD, Mainframe and Neon Noir; reduced motion turns at once; `settings book`
+  binding follows HUD, Mainframe and Neon Noir (Broadsheet's isn't checked); reduced motion turns at once; `settings book`
   opens it once. `scripts/dev/test-book-chapters.js` checks its contents and search lookup.
 - `scripts/dev/test-desktop-theme-effect.sh` and `scripts/dev/test-desktop-layer-stack.sh`
   (nested Hyprland, through `lib-nested-ws.sh`): the baked screen effect replaces your screen
@@ -431,6 +431,22 @@ sent. The engine itself has Go tests
   socket. It checks the load check (hello + the command from our file), deny/allow, no socket →
   blocked, the gate sees an earlier extension's in-place input change (it is loaded last), and a
   socket closing mid-approval blocks. Only `echo`/`touch` inside the scratch dir ever run.
+
+## Welcome wizard
+
+`scripts/dev/test-welcome.sh` (headless sway, its own D-Bus session and HOME, `TZ=UTC`; a stand-in
+anod, `scripts/dev/fixtures/fake-anod.py`, answering `keybinds.active` with a fixed set): `anos welcome`
+(built from the tree, run only once `qs list -c ano` shows just the rig's shell) opens the wizard;
+an empty config opens it by itself and Skip leaves only `onboarding.seen` (beside the sidebars' own
+first-start `sidebar.panels`); `welcome choose` refuses keys that aren't the wizard's and bad JSON;
+every step is visited through `qs ipc … call welcome next` and `welcome choose <key> <json>`; each pick
+shows live (`config get`; one HUD layer, its lock screen and power menu, after Neon Noir and Back) while
+`config.json` stays untouched; later picks don't switch the theme off and on (`desktopTheme status`
+counts `switches`); AI's Not now drops its key and a rerun shows your engine, pi keeping a work mode; "Where things are" shows the stand-in's chords and "no key" for an unbound one; Skip
+and Esc leave `config.json` byte-identical with the theme, its lock screen and power menu gone; Enter
+moves on; Finish writes the chosen keys; no QML warnings from `Welcome.qml`. `welcome state` prints the
+wizard's state as JSON. `SHOT=1` also saves the screen on the Desktop theme step (the docs picture is a
+crop of the card).
 
 ## Safety rules
 

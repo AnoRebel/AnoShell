@@ -194,11 +194,13 @@ ColumnLayout {
                             visible: false
 
                             onStatusChanged: {
+                                // ~/.face, then AccountsService, then ~/.face.icon; none: the fallback below
+                                // (never round again: that retried twice a frame for as long as Home was open).
                                 if (status === Image.Error) {
-                                    if (String(source).indexOf(Directories.userAvatarPathAccountsService) >= 0)
-                                        source = `file://${Directories.userAvatarPathFaceIcon}`
-                                    else
-                                        source = `file://${Directories.userAvatarPathAccountsService}`
+                                    const s = String(source)
+                                    if (s.indexOf(Directories.userAvatarPathFaceIcon) >= 0) return
+                                    source = s.indexOf(Directories.userAvatarPathAccountsService) >= 0
+                                        ? `file://${Directories.userAvatarPathFaceIcon}` : `file://${Directories.userAvatarPathAccountsService}`
                                 }
                             }
                         }

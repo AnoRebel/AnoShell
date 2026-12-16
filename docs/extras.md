@@ -495,6 +495,29 @@ systemd user manager. Restarting anod or the shell doesn't start them again;
 the play button in Settings starts one now. Apps in `~/.config/autostart` are
 listed there but not started unless you add them. This needs anod running.
 
+## Window switcher (Alt+Tab)
+
+**Alt+Tab** opens on the window you used before this one; keep Alt held and
+press Tab (Shift+Tab goes back) to move on, let go of Alt to switch. A quick
+tap switches straight to the previous window. Windows are in most recently
+used order (`altSwitcher.useMostRecentFirst`), at most `altSwitcher.maxVisible`.
+
+**Settings → Modules → Alt-Tab Window Switcher** picks the style
+(`altSwitcher.style`):
+
+- **fan** (default): window cards on an arc from the pill's edge, always live.
+  Going on past the last window flips the deck to workspace cards; going
+  back past the first workspace flips back.
+- **list**: a panel of thumbnails (`overview.liveThumbnails` decides whether
+  they stream). Typing filters by title or app, Enter switches, Escape closes.
+- **fullscreen**: opens the overview instead.
+
+The bundled Hyprland, sway and mango binds call `qs -c ano ipc call
+altSwitcher next` / `prev`; `open`, `toggle`, `hide` and `activate` are there
+too. On Hyprland the compositor reports Alt being let go (a release bind on
+`quickshell:altSwitcherRelease`), so it works even before the switcher has
+the keyboard; elsewhere the switcher sees the release itself.
+
 ## Notifications
 
 - **Replies:** a chat app that offers an inline reply gets a **Reply** field on

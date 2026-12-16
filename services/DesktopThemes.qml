@@ -61,7 +61,8 @@ Singleton {
     on_ProblemChanged: if (root._problem) console.warn(`[desktopTheme] ${root.selected}: ${root._problem}; no theme`)
     // A missing package: once both folders have had time to list it.
     // ponytail: fixed grace period, PackageRegistry has no "scanned" signal; add one if this misfires.
-    onSelectedChanged: missingCheck.restart()
+    property int _switches: 0       // selected changes, for rig tests (a preview mustn't flicker it)
+    onSelectedChanged: { root._switches++; missingCheck.restart() }
     Timer {
         id: missingCheck
         interval: 3000
@@ -273,7 +274,7 @@ Singleton {
         // What the shell resolves with the theme as it is (rig tests, anos).
         function status(): string {
             return JSON.stringify({
-                selected: root.selected, active: root.active, errors: root._errors, overrides: root.overrides,
+                selected: root.selected, active: root.active, switches: root._switches, errors: root._errors, overrides: root.overrides,
                 parts: root.partList.reduce((o, p) => (o[p.id] = { on: root.partOn(p.id), note: root.availability(p.id) }, o), {}),
                 windowRounding: Appearance.rounding.windowRounding, barFont: Appearance.font.forLevel("bar"), barDressing: BarDressing.kind, barTags: BarDressing.tagReport(),
                 lockScreen: LockScreens.selected, powerMenu: PowerMenus.selected, launcherFace: LauncherFaces.selected,

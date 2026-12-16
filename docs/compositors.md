@@ -12,7 +12,7 @@ backend from the session, or from `compositor.backend` when you force one
 | `sway` | `SWAYSOCK` | supported (sway ≥ 1.12) |
 | `mango` | `MANGO_INSTANCE_SIGNATURE` | supported (mango ≥ 0.18) |
 | `labwc` | `LABWC_PID` | supported (labwc ≥ 0.20) |
-| `umbriel` | `UMBRIEL_SOCKET` | supported (umbriel ≥ 1.1) |
+| `umbriel` | `UMBRIEL_SOCKET` | supported (umbriel ≥ 1.1; the backend also runs on 1.0) |
 | `generic` | anything else | experimental |
 
 `UMBRIEL_SOCKET` with `XDG_CURRENT_DESKTOP=umbriel` comes before everything,

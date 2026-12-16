@@ -61,6 +61,31 @@ bundled `config.json` (see [Configuration](configuration.md)).
 
 `anos welcome` runs the first-start wizard again. See [Welcome and presets](onboarding.md).
 
+## Wallpaper
+
+| Command | What it does |
+|---|---|
+| `anos wallpaper set IMAGE [--output O] [--mode dark\|light]` | applies a wallpaper through anod: the wallpaper engine, the colours and your hooks, on every screen or only `--output`. It prints a report of each step |
+| `anos wallpaper next` | the next rotation image, now |
+| `anos wallpaper status [--json]` | what's shown, and the rotation settings |
+| `anos wallpaper migrate [--yes] [--dry-run]` | replaces an `awww_randomize_multi.sh`-style autostart line in your compositor config with anod's rotation: shows the lines, asks (unless `--yes`), backs the files up, comments the lines out and turns rotation on with the same folder and interval |
+
+See [Wallpaper](wallpaper.md).
+
+## Atelier
+
+| Command | What it does |
+|---|---|
+| `anos atelier [type]` | opens Settings on the Atelier page, on that type's tab (`themes`, `looks`, `pieces`, `plugins`, `lockscreens`, `powermenus`, `desktop-themes`, `launcher-faces`, `wallpapers`, `rices`): through the running shell, else standalone Settings |
+| `anos atelier list [type] [--json]` / `anos atelier refresh` | local and catalog items; `refresh` fetches the catalogs first |
+| `anos atelier install <type> <id> [--catalog URL] [--yes]` | a verified install from a catalog. Code content (pieces, plugins, lock screens) shows the audit and the hosts and commands it declares, and asks unless `--yes` |
+| `anos atelier remove <type> <id>` | removes a catalog install (never a built-in item or your own files) |
+| `anos atelier wallhaven [query…] [--page N] [--purity sfw\|sketchy\|nsfw] [--sorting S] [--json]` | searches Wallhaven through anod. Beyond SFW needs your Wallhaven key (saved by anod as the `wallhaven` secret, never in the config) |
+| `anos atelier wallhaven-install <id>` | downloads that wallpaper into `<wallpaper folder>/hub/wallhaven-<id>.<ext>`, with a receipt |
+| `anos atelier pack <dir\|file> [--type T] [--id ID] [--version V] [--url-base URL] [--out DIR]` | archives an item in the catalog format, checks that it would install, and prints its index entry with the SHA-256 |
+
+See [Atelier](atelier.md).
+
 ## Keybinds
 
 | Command | What it does |

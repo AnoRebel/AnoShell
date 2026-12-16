@@ -3,9 +3,10 @@
 AnoShell is a desktop shell for Wayland built on
 [Quickshell](https://quickshell.org): bars, sidebars, a dock, notifications,
 an overview, a lock screen, settings and more, written in QML. It runs on
-**Hyprland** and **niri**, and picks the compositor backend at runtime
-(`compositor.backend` is `auto` by default; set it to `hyprland`, `niri` or
-`generic` to force one).
+**Hyprland**, **niri**, **sway**, **mango**, **labwc** and **Umbriel** (and,
+experimentally, any other compositor through the generic backend), and picks
+the compositor backend at runtime (`compositor.backend` is `auto` by default;
+set it to a backend's name to force one; see [Compositors](compositors.md)).
 
 The shell runs as the Quickshell config `anos` (`qs -c ano`) from
 `~/.config/quickshell/ano`. Next to it, an optional companion daemon,
@@ -18,13 +19,13 @@ features show as unavailable.
 
 ## Panel families
 
-![The right sidebar: quick sliders and toggles, notifications, calendar](images/sidebar-right.webp)
-![The left sidebar: AI chat, notifications and the translator](images/sidebar-left.webp)
+![The controls sidebar: system buttons, sliders, quick toggles, notifications, calendar and system info](images/sidebar-right.webp)
+![The AI sidebar: an AI chat tab beside the translator (each sidebar opens from the edge you choose; see Sidebars)](images/sidebar-left.webp)
 
 A panel family is the set of modules the shell loads. Switching families only
 loads or unloads the modules that differ.
 
-![The four families: ano and hefty with the left sidebar, clean with the calendar, minimal with search](images/families.webp)
+![The four families: ano with the AI sidebar, hefty with the controls sidebar, clean with the calendar, minimal with search](images/families.webp)
 
 | Family | Hosts |
 |---|---|
@@ -42,9 +43,9 @@ on, and the compositor supports it.
 ## The connected frame
 
 ![Connected mode with the classic bar: the frame and the bar are one surface](images/connected.webp)
-![A sidebar grows out of the frame](images/connected-sidebar.webp)
+![The AI sidebar grows out of the frame](images/connected-sidebar.webp)
 
-[Watch the sidebars opening in connected mode (WebM)](images/connected-sidebars.webm)
+[Watch the AI and controls sidebars opening in connected mode (WebM)](images/connected-sidebars.webm)
 
 By default every surface floats with its own background. In **Connected**
 mode (`appearance.connectedCorners.enable`, or Settings → Appearance) the
