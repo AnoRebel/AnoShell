@@ -47,8 +47,9 @@ Singleton {
         const f = CompositorService.focusedMonitorName
         return f ? root._takes(root._hosts[f], k) : Object.values(root._hosts).some(v => root._takes(v, k))
     }
-    // Each transient taken (the pill comes out for it when hidden).
-    signal shown(string kind)
+    // Every transient offered (volume, brightness, … as the OSD reports them),
+    // taken or not: auto-hidden edges come out on them (EdgeAutoHide).
+    signal offered(string kind)
     function wants(k) {
         return kinds.includes(k) && root.canShow(k)
             && ((Config.options?.anoSpot?.enable ?? false) || BarStyle.pillBar)
@@ -56,6 +57,7 @@ Singleton {
     }
 
     function show(k, v, m, l, ic, tgt) {
+        root.offered(k)
         if (!wants(k) || (root.active && !AnoSpotLogic.replaces(root.kind, k))) return false
         root.kind = k
         root.value = v ?? 0
@@ -66,7 +68,6 @@ Singleton {
         // Something to tap stays as long as a notification.
         hide.interval = k === "notification" || root.target ? (Config.options?.anoSpot?.notificationTimeoutMs ?? 4000) : (Config.options?.osd?.timeout ?? 1500)
         hide.restart()
-        root.shown(k)
         return true
     }
     function dismiss() { root.kind = "" }

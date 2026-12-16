@@ -8,6 +8,7 @@ import qs.modules.common
 import qs.services
 import qs.modules.bar
 import "."
+import "root:services/anoSpotLogic.js" as AnoSpotLogic
 /**
  * BarManager — Creates and manages N bars per monitor.
  * Reads bar definitions from config.json "bars" array.
@@ -88,6 +89,13 @@ Scope {
         }
     }
 
+    function _focusedBars() {
+        const f = CompositorService.focusedMonitorName
+        const all = [].concat(...screenVariants.instances.map(s => s.windows.filter(w => w.visible)))
+        const here = all.filter(w => (w.screen?.name ?? "") === f)
+        return here.length ? here : all
+    }
+
     // IPC
     IpcHandler {
         target: "bar"
@@ -101,6 +109,22 @@ Scope {
         // Edit mode on every bar (module width handles), and off.
         function edit(): void { for (const s of screenVariants.instances) for (const w of s.windows) w.setEditing(true) }
         function done(): void { for (const s of screenVariants.instances) for (const w of s.windows) w.setEditing(false) }
+        // Auto-hide (EdgeAutoHide): each shown bar's state; the focused screen's
+        // bars out for a moment; flip shown/tucked (back to automatic once that's
+        // what they'd do anyway); a touch gesture ("tap", "in", "out") for tests.
+        function autoHide(): string {
+            return JSON.stringify([].concat(...screenVariants.instances.map(s => s.windows.filter(w => w.visible)
+                .map(w => Object.assign({ screen: w.screen?.name ?? "", edge: w.edge, index: w.barIndex, zone: w.exclusiveZone,
+                    hidden: w.effectiveHidden }, w.hide.status())))))
+        }
+        function reveal(): void { for (const w of root._focusedBars()) w.hide.flash() }
+        function toggleHide(): void {
+            const ws = root._focusedBars()
+            if (!ws.length) return
+            const next = AnoSpotLogic.toggleOverride(ws[0].hide.tucked, ws[0].hide.wantsHidden)
+            for (const s of screenVariants.instances) for (const w of s.windows) w.hide.override = next
+        }
+        function touch(gesture: string): void { for (const w of root._focusedBars()) w.hide.touched(gesture) }
     }
 
     // GlobalShortcuts (Hyprland only)

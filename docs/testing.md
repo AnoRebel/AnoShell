@@ -432,6 +432,23 @@ sent. The engine itself has Go tests
   blocked, the gate sees an earlier extension's in-place input change (it is loaded last), and a
   socket closing mid-approval blocks. Only `echo`/`touch` inside the scratch dir ever run.
 
+## Auto-hide (pill and bars)
+
+`scripts/dev/test-pill-autohide.sh` (headless sway with two outputs, the shell on the sway backend
+through the rig's own `SWAYSOCK`, its own D-Bus session and HOME, no anod; the rig pointer for
+hover; a floating `foot` placed with `swaymsg … move absolute position`, then a mark toggled, since
+sway sends no event for a floating move): off reserves the pill-bar's edge; the old `true` loads as
+always and `config.json` is rewritten; a 50 ms pass over the edge doesn't reveal, resting does, the
+grace holds it; `anospot reveal`, a workspace switch and a notification bring it out for about
+2.5 s; over a focused fullscreen window only a critical notification does; touch gestures (sent
+over IPC as the handlers would report them: no touch device in the rig); toggleHide; smart with the
+window away, over the pill, on the other screen, on the bottom and the left edge; the modes
+round-trip through `config.json`; then classic bars: `bar.autoHide.enable: true` migrates to
+`mode: "always"`, no reserve, rest delay and delay, reveal, touch, toggleHide, and a smart left bar
+beside an off top bar each deciding alone. `ONLY=bars` runs the bar part, `SHOTS=1` saves the
+Settings cards and the bars. `node scripts/dev/test-anospot-logic.js` covers the decisions (modes,
+resting box, overlap, touch gesture per edge, event rules, toggle).
+
 ## Welcome wizard
 
 `scripts/dev/test-welcome.sh` (headless sway, its own D-Bus session and HOME, `TZ=UTC`; a stand-in

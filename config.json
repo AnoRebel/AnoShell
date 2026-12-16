@@ -102,7 +102,7 @@
     "cornerStyle": 0,
     "morphingPanels": false,
     "autoHide": {
-      "enable": false
+      "mode": "off"
     },
     "showBackground": true,
     "verbose": true,

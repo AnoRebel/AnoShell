@@ -713,6 +713,19 @@ Singleton {
             migrated = true;
         }
 
+        // bar.autoHide.enable (a switch) -> bar.autoHide.mode; bars[].autoHide
+        // stays as written (true/false still read as always/off).
+        const barHide = root._userDelta?.bar?.autoHide;
+        if (barHide && barHide.enable !== undefined) {
+            if (barHide.mode === undefined && typeof barHide.enable === "boolean") {
+                barHide.mode = barHide.enable ? "always" : "off";
+                opts.bar.autoHide.mode = barHide.mode;
+                root._migratedKeys["bar.autoHide.mode"] = true;
+            }
+            delete barHide.enable;
+            migrated = true;
+        }
+
         if (migrated) userDeltaWriteTimer.restart();
     }
 
@@ -993,14 +1006,25 @@ Singleton {
                 // is fullscreen on the same screen; reveal on hovering the edge.
                 property bool hideOnFullscreen: true
                 property var screenList: []
-                // autoHide block matches the bundled config shape. Per-bar
-                // `bars[].autoHide` (a plain bool in bars[]) overrides this.
+                // Per-bar `bars[].autoHide` (a mode, or the old true/false; null
+                // follows this) overrides mode. EdgeAutoHide, as the pill's.
                 property JsonObject autoHide: JsonObject {
-                    property bool enable: false
-                    property int delay: 1000 // ms
+                    // "off", "always" or "smart" (tucked only while a window
+                    // overlaps the bar). Was `enable` (true = "always"), migrated.
+                    // Hidden or smart, the bar reserves no space.
+                    property string mode: "off"
+                    property int delay: 1000 // ms it stays after the pointer leaves
                     // The pointer must rest this long at the edge before the
                     // bar shows (brushing past it, e.g. to browser tabs, doesn't).
                     property int revealDelay: 150 // ms
+                    // A hidden bar comes out for a moment on these (as anoSpot.revealOn).
+                    property JsonObject revealOn: JsonObject {
+                        property bool notification: true
+                        property bool track: true
+                        property bool workspace: true
+                        property bool volume: true
+                        property bool brightness: true
+                    }
                 }
 
                 property JsonObject workspaces: JsonObject {

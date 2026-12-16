@@ -76,6 +76,22 @@ func TestValidateHintsOldPillSwitch(t *testing.T) {
 	}
 }
 
+func TestMigrateBarAutoHideEnable(t *testing.T) {
+	m := map[string]any{"bar": map[string]any{"autoHide": map[string]any{"enable": true, "delay": json.Number("500")}}}
+	if log := Migrate(m, schema(t), false); len(log) != 1 {
+		t.Errorf("log = %v", log)
+	}
+	if v, _ := Get(m, "bar.autoHide.mode"); v != "always" {
+		t.Errorf("mode = %v", v)
+	}
+	if _, ok := Get(m, "bar.autoHide.enable"); ok {
+		t.Error("enable kept")
+	}
+	if is := schema(t).Validate(map[string]any{"bar": map[string]any{"autoHide": map[string]any{"enable": false}}}); len(is) != 1 || !strings.Contains(is[0].Msg, "bar.autoHide.mode") {
+		t.Errorf("hint: %v", is)
+	}
+}
+
 func TestMigrate(t *testing.T) {
 	m := load(t, "legacy.json")
 	log := Migrate(m, schema(t), false)
@@ -98,8 +114,8 @@ func TestMigrate(t *testing.T) {
 	if _, ok := Get(m, "bar.bars"); ok {
 		t.Error("bar.bars kept")
 	}
-	if v, _ := Get(m, "bar.autoHide.enable"); v != true {
-		t.Errorf("autoHide.enable = %v", v)
+	if v, _ := Get(m, "bar.autoHide.mode"); v != "always" {
+		t.Errorf("bar.autoHide.mode = %v (bars[0].autoHide true)", v)
 	}
 	if v, _ := Get(m, "bar.showBackground"); v != false {
 		t.Errorf("showBackground = %v", v)
@@ -123,7 +139,7 @@ func TestMigrate(t *testing.T) {
 	if _, ok := Get(m, "bar.modulesLeft"); ok {
 		t.Error("prune kept unknown key")
 	}
-	if _, ok := Get(m, "bar.autoHide.enable"); !ok {
+	if _, ok := Get(m, "bar.autoHide.mode"); !ok {
 		t.Error("prune removed a known key")
 	}
 }

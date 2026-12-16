@@ -230,10 +230,24 @@ Bars are defined in the `bars` array. Each bar sits on an edge (`top`,
 `bottom`, `left` or `right`) and has its own modules; `bar.*` holds the
 defaults every bar falls back to.
 
-An auto-hidden bar (`bar.autoHide.enable`) shows when the pointer rests at
-its edge for `bar.autoHide.revealDelay` (150 ms), so passing over the edge
-on the way to a browser's tabs doesn't pull it out; it stays for
-`bar.autoHide.delay` after the pointer leaves. The dock works the same way
+`bar.autoHide.mode` hides the bars (Settings → Bar → Bar auto-hide; one bar's
+`bars[].autoHide` overrides it): `"off"`, `"always"`, or `"smart"`, which
+tucks a bar only while a window on its screen's workspace overlaps it
+(Hyprland and sway report where windows are; elsewhere Smart is Always). A
+hidden or smart bar reserves no space, so tiled windows reach the edge: with
+tiling, Smart mostly shows the bar on empty or floating-only workspaces. A
+hidden bar shows when the pointer rests at its edge for
+`bar.autoHide.revealDelay` (150 ms), so passing over the edge on the way to a
+browser's tabs doesn't pull it out; it stays for `bar.autoHide.delay` after
+the pointer leaves. On a touchscreen a tap on the edge or a swipe in from it
+brings it out, and a swipe back toward the edge lets it go. It also comes out
+for 2.5 s on a notification, a track change, a workspace switch and a volume
+or brightness change (`bar.autoHide.revealOn.*`; never over a focused
+fullscreen window, unless a critical notification). Each bar on each screen
+decides alone. `qs -c ano ipc call bar reveal`, `bar toggleHide` (flip shown
+and tucked; again goes back to automatic) and `bar autoHide` (state, JSON).
+The old `bar.autoHide.enable: true` and `bars[].autoHide: true` mean
+`"always"`; the shell and `anos config migrate` rewrite the former. The dock works the same way
 (`dock.revealDelay`, 150 ms), and with `dock.magnify` (on) its icons swell by
 distance from the pointer and lift off the edge. Pinned or not, the dock hides
 while a fullscreen window is up.

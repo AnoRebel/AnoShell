@@ -137,7 +137,9 @@ Scope {
         const bars = Config.options?.bars ?? [{ edge: "top" }]
         for (let i = 0; i < bars.length; i++) {
             const b = bars[i]
-            if ((b?.edge ?? "top") === edge && !b?.morphingPanel && !b?.autoHide) return true
+            // An auto-hidden bar (any mode but off) reserves nothing.
+            const hide = b?.autoHide ?? Config.options?.bar?.autoHide?.mode ?? "off"
+            if ((b?.edge ?? "top") === edge && !b?.morphingPanel && (hide === false || hide === "off" || hide === "false")) return true
         }
         return false
     }

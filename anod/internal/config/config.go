@@ -259,6 +259,8 @@ func (s *Schema) walk(m map[string]any, prefix string, out *[]Issue) {
 		msg := "unknown key (not in the schema; the shell ignores it)"
 		if hint, ok := renamed[p]; ok {
 			msg = "renamed to " + hint + "; run `anos config migrate`"
+		} else if p == "bar.autoHide.enable" {
+			msg = "now bar.autoHide.mode (\"off\", \"always\", \"smart\"); run `anos config migrate`"
 		}
 		*out = append(*out, Issue{p, "warning", msg})
 	}
@@ -333,8 +335,16 @@ var renamed = map[string]string{
 // barsOverrides: per-bar copies of global settings that shadowed the global
 // switches in Settings; bars[0]'s value moves to the global key.
 var barsOverrides = map[string]string{
-	"autoHide":       "bar.autoHide.enable",
+	"autoHide":       "bar.autoHide.mode",
 	"showBackground": "bar.showBackground",
+}
+
+// hideMode is an old auto-hide switch's mode.
+func hideMode(on bool) string {
+	if on {
+		return "always"
+	}
+	return "off"
 }
 
 // Migrate rewrites old layouts in place and returns a log line per change.
@@ -370,8 +380,12 @@ func Migrate(m map[string]any, s *Schema, pruneUnknown bool) []string {
 					continue
 				}
 				global := barsOverrides[k]
+				var nv any = v
+				if k == "autoHide" {
+					nv = hideMode(v)
+				}
 				if _, has := Get(m, global); !has {
-					set(m, global, v)
+					set(m, global, nv)
 					log = append(log, fmt.Sprintf("moved bars[0].%s -> %s", k, global))
 				} else {
 					log = append(log, fmt.Sprintf("dropped bars[0].%s (%s is already set)", k, global))
@@ -381,16 +395,23 @@ func Migrate(m map[string]any, s *Schema, pruneUnknown bool) []string {
 		}
 	}
 
-	// anoSpot.autoHide was a switch; it is a mode now ("off", "always", "smart").
+	// anoSpot.autoHide and bar.autoHide.enable were switches; they are modes
+	// now ("off", "always", "smart").
 	if v, ok := Get(m, "anoSpot.autoHide"); ok {
 		if b, isBool := v.(bool); isBool {
-			mode := "off"
-			if b {
-				mode = "always"
-			}
-			set(m, "anoSpot.autoHide", mode)
-			log = append(log, fmt.Sprintf("rewrote anoSpot.autoHide %v -> %q", b, mode))
+			set(m, "anoSpot.autoHide", hideMode(b))
+			log = append(log, fmt.Sprintf("rewrote anoSpot.autoHide %v -> %q", b, hideMode(b)))
 		}
+	}
+	if v, ok := Get(m, "bar.autoHide.enable"); ok {
+		b, isBool := v.(bool)
+		if _, has := Get(m, "bar.autoHide.mode"); !has && isBool {
+			set(m, "bar.autoHide.mode", hideMode(b))
+			log = append(log, fmt.Sprintf("moved bar.autoHide.enable %v -> bar.autoHide.mode %q", b, hideMode(b)))
+		} else {
+			log = append(log, "dropped bar.autoHide.enable (bar.autoHide.mode is already set)")
+		}
+		del(m, "bar.autoHide.enable")
 	}
 
 	if pruneUnknown && s != nil {

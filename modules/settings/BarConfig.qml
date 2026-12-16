@@ -60,7 +60,7 @@ ColumnLayout {
         icon: "dock_to_bottom"
         title: "Position & Style"
         subtitle: "Bar style, edge, auto-hide, background, and margin"
-        configKeys: ["bar.style", "bar.cornerStyle", "bar.autoHide", "bar.showBackground", "bars"]
+        configKeys: ["bar.style", "bar.cornerStyle", "bar.showBackground", "bars"]
 
         ConfigRow {
             label: "Bar style"
@@ -162,36 +162,6 @@ ColumnLayout {
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Appearance?.colors.colOutlineVariant ?? "#C4C7C5"; opacity: 0.2 }
 
         ConfigSwitch {
-            label: "Auto hide"
-            configKey: "bar.autoHide.enable"
-            sublabel: root.overrideNote("autoHide", "Bar slides away when not hovered, revealing more screen")
-            checked: Config.options?.bar?.autoHide?.enable ?? false
-            onCheckedChanged: Config.setNestedValue("bar.autoHide.enable", checked)
-        }
-
-        ConfigSlider {
-            label: "Auto-hide delay"
-            configKey: "bar.autoHide.delay"
-            sublabel: "How long the bar stays after the pointer leaves"
-            enabled: Config.options?.bar?.autoHide?.enable ?? false
-            from: 0; to: 3000; stepSize: 100
-            value: Config.options?.bar?.autoHide?.delay ?? 1000
-            onValueChanged: Config.setNestedValue("bar.autoHide.delay", Math.round(value))
-            valueText: Format.formatDuration(value)
-        }
-
-        ConfigSlider {
-            label: "Reveal after resting"
-            configKey: "bar.autoHide.revealDelay"
-            sublabel: "How long the pointer rests at the edge before the bar shows (passing over doesn't count)"
-            enabled: Config.options?.bar?.autoHide?.enable ?? false
-            from: 0; to: 800; stepSize: 50
-            value: Config.options?.bar?.autoHide?.revealDelay ?? 150
-            onValueChanged: Config.setNestedValue("bar.autoHide.revealDelay", Math.round(value))
-            valueText: Format.formatDuration(value)
-        }
-
-        ConfigSwitch {
             label: "Show background"
             configKey: "bar.showBackground"
             sublabel: root.overrideNote("showBackground", "Transparent bar when disabled — modules float directly")
@@ -209,6 +179,109 @@ ColumnLayout {
                     GroupButton { label: "Edge-to-edge"; toggled: (Config.options?.bar?.cornerStyle ?? 0) === 1; onClicked: Config.setNestedValue("bar.cornerStyle", 1) }
                 ]
             }
+        }
+    }
+
+    // ═══ Bar auto-hide (EdgeAutoHide, as the pill's) ═══
+    SettingsCard {
+        id: barHideCard
+        icon: "vertical_align_top"
+        title: "Bar auto-hide"
+        subtitle: "Hide the bar into its edge: always, or smart (intellihide) only while a window overlaps it"
+        configKeys: ["bar.autoHide", "bar.hideOnFullscreen"]
+        readonly property string mode: {
+            const v = Config.options?.bar?.autoHide?.mode
+            return ["always", "smart"].includes(v) ? v : "off"
+        }
+        readonly property bool hiding: mode !== "off"
+        readonly property bool geometry: CompositorService.supports.windowGeometry ?? false
+
+        ConfigRow {
+            label: "Hide the bar"
+            configKey: "bar.autoHide.mode"
+            sublabel: root.overrideNote("autoHide", barHideCard.mode === "smart" && !barHideCard.geometry
+                ? `${CompositorService.backendName} doesn't say where windows are, so Smart hides it always here (Hyprland and sway do)`
+                : barHideCard.mode === "off" ? "Always shown, and it reserves its edge (it still hides over a fullscreen window)"
+                : "A hidden bar reserves no space, so tiled windows reach the edge: with tiling, Smart mostly shows the bar on empty or floating-only workspaces. Rest the pointer on the edge, tap or swipe in from it to bring it out")
+            ChoiceRow {
+                model: [{ value: "off", label: "Off", icon: "visibility" }, { value: "always", label: "Always", icon: "visibility_off" },
+                    { value: "smart", label: "Smart", icon: "auto_awesome" }]
+                current: barHideCard.mode
+                onChose: value => Config.setNestedValue("bar.autoHide.mode", value)
+            }
+        }
+
+        ConfigSlider {
+            label: "Auto-hide delay"
+            configKey: "bar.autoHide.delay"
+            sublabel: "How long the bar stays after the pointer leaves"
+            enabled: barHideCard.hiding
+            from: 0; to: 3000; stepSize: 100
+            value: Config.options?.bar?.autoHide?.delay ?? 1000
+            onValueChanged: Config.setNestedValue("bar.autoHide.delay", Math.round(value))
+            valueText: Format.formatDuration(value)
+        }
+
+        ConfigSlider {
+            label: "Reveal after resting"
+            configKey: "bar.autoHide.revealDelay"
+            sublabel: "How long the pointer rests at the edge before the bar shows (passing over doesn't count)"
+            enabled: barHideCard.hiding
+            from: 0; to: 800; stepSize: 50
+            value: Config.options?.bar?.autoHide?.revealDelay ?? 150
+            onValueChanged: Config.setNestedValue("bar.autoHide.revealDelay", Math.round(value))
+            valueText: Format.formatDuration(value)
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            text: "Bring it out for a moment on"
+            font.pixelSize: Appearance.font.pixelSize.small
+            opacity: barHideCard.hiding ? 0.8 : 0.4
+        }
+        ConfigSwitch {
+            label: "A new notification"
+            configKey: "bar.autoHide.revealOn.notification"
+            sublabel: "Not over a focused fullscreen window, unless it's critical"
+            enabled: barHideCard.hiding
+            checked: Config.options?.bar?.autoHide?.revealOn?.notification ?? true
+            onCheckedChanged: Config.setNestedValue("bar.autoHide.revealOn.notification", checked)
+        }
+        ConfigSwitch {
+            label: "A track change"
+            configKey: "bar.autoHide.revealOn.track"
+            enabled: barHideCard.hiding
+            checked: Config.options?.bar?.autoHide?.revealOn?.track ?? true
+            onCheckedChanged: Config.setNestedValue("bar.autoHide.revealOn.track", checked)
+        }
+        ConfigSwitch {
+            label: "A workspace switch"
+            configKey: "bar.autoHide.revealOn.workspace"
+            enabled: barHideCard.hiding
+            checked: Config.options?.bar?.autoHide?.revealOn?.workspace ?? true
+            onCheckedChanged: Config.setNestedValue("bar.autoHide.revealOn.workspace", checked)
+        }
+        ConfigSwitch {
+            label: "A volume change"
+            configKey: "bar.autoHide.revealOn.volume"
+            enabled: barHideCard.hiding
+            checked: Config.options?.bar?.autoHide?.revealOn?.volume ?? true
+            onCheckedChanged: Config.setNestedValue("bar.autoHide.revealOn.volume", checked)
+        }
+        ConfigSwitch {
+            label: "A brightness change"
+            configKey: "bar.autoHide.revealOn.brightness"
+            enabled: barHideCard.hiding
+            checked: Config.options?.bar?.autoHide?.revealOn?.brightness ?? true
+            onCheckedChanged: Config.setNestedValue("bar.autoHide.revealOn.brightness", checked)
+        }
+
+        ConfigSwitch {
+            label: "Hide in fullscreen"
+            configKey: "bar.hideOnFullscreen"
+            sublabel: "Slide out (and give back its space) while a window is fullscreen on its screen"
+            checked: Config.options?.bar?.hideOnFullscreen ?? true
+            onCheckedChanged: Config.setNestedValue("bar.hideOnFullscreen", checked)
         }
     }
 

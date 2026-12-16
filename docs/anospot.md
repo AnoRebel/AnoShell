@@ -84,6 +84,39 @@ replaced by a less important one: a notification waits behind them, and
 charging behind them too; your own volume, brightness or layout change always
 shows at once.
 
+## Auto-hide
+
+Settings → AnoSpot → Auto-hide (search "auto hide", "hide pill" or
+"intellihide"). The classic bars have the same modes (`bar.autoHide.mode`,
+[configuration](configuration.md)); both use one implementation.
+
+- **Always** keeps the pill tucked into its edge.
+- **Smart** shows it until a window on that screen's workspace overlaps its
+  resting size, then tucks it. Hyprland and sway say where windows are; on
+  the other compositors Smart works as Always, and Settings says so. They
+  report no move while a floating window is dragged, so that counts at the
+  next window event (focus, open, close, a layout change).
+- In either mode the pill-bar reserves no space, so tiled windows reach the
+  edge: with tiling, Smart mostly shows it on empty or floating-only
+  workspaces.
+- **Bringing it out:** rest the pointer on the edge for `revealDelay`
+  (passing over doesn't count); it stays while the pointer is on it and for
+  a second after. On a touchscreen, tap the edge or swipe in from it; a swipe
+  back toward the edge tucks it after that second (a tap elsewhere can't be
+  seen, so a touch-revealed pill tucks 4 s after the last touch). It stays
+  out while grown, while a popout or menu from it is open, during a drag
+  along it, in the edge picker and while Customize is open on it.
+- **Events:** a new notification, a track change, a workspace switch and a
+  volume or brightness change bring it out for 2.5 s on the focused screen
+  (`revealOn`, each switchable), never over a focused fullscreen window unless
+  the notification is critical.
+- `hideOnFullscreen` tucks it over a fullscreen window in every mode.
+- Each screen's pill decides on its own.
+- `qs -c ano ipc call anospot reveal` brings it out for a moment;
+  `anospot toggleHide` (**Super+Alt+B** on every compositor) flips it
+  between shown and tucked on every screen, and again goes back to automatic.
+  `anospot status` prints each pill's state.
+
 ## Settings reference
 
 ![Settings → AnoSpot](images/settings-anospot.webp)
@@ -101,7 +134,13 @@ Defaults as shipped. Settings → AnoSpot has all of them.
 | `anoSpot.hideOnFullscreen` | `true` | Slide into the edge over fullscreen windows; hover the edge to bring it back |
 | `anoSpot.floating` | `false` | Its own floating capsule even when the connected frame is on |
 | `anoSpot.inBar` | `false` | On a bar's edge, nest in the bar's band instead of beside it (not while floating) |
-| `anoSpot.autoHide` | `false` | Stay tucked into the edge; pointing at the edge brings it out |
+| `anoSpot.autoHide` | `"off"` | `"off"`, `"always"`, or `"smart"`: tucked only while a window overlaps it ([Auto-hide](#auto-hide)). The old `true` means `"always"` |
+| `anoSpot.revealDelay` | `150` | ms the pointer rests on the edge before a hidden pill shows |
+| `anoSpot.revealOn.notification` | `true` | A hidden pill comes out for 2.5 s on a new notification |
+| `anoSpot.revealOn.track` | `true` | … a track change |
+| `anoSpot.revealOn.workspace` | `true` | … a workspace switch |
+| `anoSpot.revealOn.volume` | `true` | … a volume change (shown in the pill) |
+| `anoSpot.revealOn.brightness` | `true` | … a brightness change (shown in the pill) |
 | `anoSpot.pillOnly` | `false` | Hide the bar and dock; the pill is all the chrome |
 | `anoSpot.showWorkspace` | `true` | Workspace on the status face |
 | `anoSpot.showMpris` | `true` | Track on the status face |
@@ -169,4 +208,6 @@ Defaults as shipped. Settings → AnoSpot has all of them.
 qs -c ano ipc call config set anoSpot.position '"left"'
 qs -c ano ipc call config set bar.style '"classic"'
 qs -c ano ipc call recorder toggle
+qs -c ano ipc call config set anoSpot.autoHide '"smart"'
+qs -c ano ipc call anospot toggleHide
 ```

@@ -56,6 +56,9 @@ expect("wheel face", "search.face", 3);
 expectCard("auto hide", "Auto-hide", 3);
 expectCard("hide pill", "Auto-hide", 3);
 expectCard("intellihide", "Auto-hide", 3);
+expectCard("bar auto hide", "Bar auto-hide", 3);
+expectCard("hide bar", "Bar auto-hide", 3);
+expectCard("bar intellihide", "Bar auto-hide", 3);
 // Which edge each sidebar opens from.
 expectCard("sidebar side", "Sidebar Side", 3);
 expectCard("sidebar on the right", "Sidebar Side", 3);

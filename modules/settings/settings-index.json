@@ -1598,7 +1598,6 @@
   "keys": [
    "bar.style",
    "bar.cornerStyle",
-   "bar.autoHide",
    "bar.showBackground",
    "bars"
   ]
@@ -1610,33 +1609,6 @@
   "sublabel": "ano",
   "keys": [
    "bar.style"
-  ]
- },
- {
-  "page": 4,
-  "card": "",
-  "label": "Auto hide",
-  "sublabel": "autoHide",
-  "keys": [
-   "bar.autoHide.enable"
-  ]
- },
- {
-  "page": 4,
-  "card": "",
-  "label": "Auto-hide delay",
-  "sublabel": "How long the bar stays after the pointer leaves",
-  "keys": [
-   "bar.autoHide.delay"
-  ]
- },
- {
-  "page": 4,
-  "card": "",
-  "label": "Reveal after resting",
-  "sublabel": "How long the pointer rests at the edge before the bar shows (passing over doesn't count)",
-  "keys": [
-   "bar.autoHide.revealDelay"
   ]
  },
  {
@@ -1673,6 +1645,97 @@
   "sublabel": "",
   "keys": [
    "bar.cornerStyle"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "Bar auto-hide",
+  "label": "Bar auto-hide",
+  "sublabel": "Hide the bar into its edge: always, or smart (intellihide) only while a window overlaps it",
+  "keys": [
+   "bar.autoHide",
+   "bar.hideOnFullscreen"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Hide the bar",
+  "sublabel": "autoHide",
+  "keys": [
+   "bar.autoHide.mode"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Auto-hide delay",
+  "sublabel": "How long the bar stays after the pointer leaves",
+  "keys": [
+   "bar.autoHide.delay"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Reveal after resting",
+  "sublabel": "How long the pointer rests at the edge before the bar shows (passing over doesn't count)",
+  "keys": [
+   "bar.autoHide.revealDelay"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "A new notification",
+  "sublabel": "Not over a focused fullscreen window, unless it's critical",
+  "keys": [
+   "bar.autoHide.revealOn.notification"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "A track change",
+  "sublabel": "",
+  "keys": [
+   "bar.autoHide.revealOn.track"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "A workspace switch",
+  "sublabel": "",
+  "keys": [
+   "bar.autoHide.revealOn.workspace"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "A volume change",
+  "sublabel": "",
+  "keys": [
+   "bar.autoHide.revealOn.volume"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "A brightness change",
+  "sublabel": "",
+  "keys": [
+   "bar.autoHide.revealOn.brightness"
+  ]
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Hide in fullscreen",
+  "sublabel": "Slide out (and give back its space) while a window is fullscreen on its screen",
+  "keys": [
+   "bar.hideOnFullscreen"
   ]
  },
  {

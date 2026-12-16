@@ -445,6 +445,13 @@ Top/bottom/left/right pill overlay aggregating now-playing (Mpris), latest notif
   // Drag-handle to reposition (release snaps to nearest screen edge)
   "draggable": true,
 
+  // Auto-hide: "off", "always", or "smart" (only while a window overlaps it;
+  // Hyprland and sway, elsewhere as always). Out when the pointer rests on the
+  // edge (revealDelay ms), on a tap or swipe in from it, and for 2.5 s on events.
+  "autoHide": "off",
+  "revealDelay": 150,
+  "revealOn": { "notification": true, "track": true, "workspace": true, "volume": true, "brightness": true },
+
   // Drag and drop
   "acceptDrops": true,
   "stashDir": "",                // empty = auto ($XDG_RUNTIME_DIR/anoSpot, /tmp/anoSpot-<UID> fallback)
@@ -660,6 +667,7 @@ Source files: `~/.config/hypr/Ano/hyprland/keybinds.conf` (defaults, tracked) an
 | `Super+X` | Session menu |
 | `Super+/` | Cheatsheet |
 | `Super+Shift+B` | Toggle bar |
+| `Super+Alt+B` | Pill: show / tuck (auto-hide) |
 | `Super+Shift+D` | Toggle dock |
 | `Super+Shift+W` | Weather panel |
 | `Super+Shift+F` | FocusTime tracker |
@@ -834,6 +842,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Performance mode for listed apps (`performance.apps`) | nothing (the compositor's window list) | — |
 | Performance mode's Hyprland levers (`performance.hypr*`) | Hyprland with the Lua config (`hyprctl getoption`, `hyprctl eval`) | not applied (nothing happens on niri) |
 | Game mode indicator, performance mode during games | `gamemode` (gamemoded; games run with `gamemoderun` or libgamemode), `dbus` (`dbus-monitor`), `systemd` (`busctl`) | performance mode only by hand or for fullscreen windows |
+| Smart auto-hide (`anoSpot.autoHide`, `bar.autoHide.mode` `"smart"`) | a compositor that reports window geometry: Hyprland or sway | Smart works as Always (tucked until you point at the edge) |
 | Palette cursors and icons | `librsvg` (`rsvg-convert`), `imagemagick` (`magick`) | the palette themes can't be built |
 | Lock screen (`lock.locker` `shell`, `lock.screen`) | `pam` with `/etc/pam.d/login` (the password check, faillock included); a compositor with ext-session-lock-v1 (Hyprland, niri, sway, labwc, mango); `glib2` (`gdbus`) to lock on `loginctl lock-session` | Super+L and `qs ipc call lock lock` still lock; `loginctl lock-session` (session menu, idle tools) doesn't; no protocol: a notice and nothing locks |
 | Power menu packages (`session.powerMenu`) | `systemd` (`busctl`) to ask logind whether hibernate works (`anos doctor` warns without it); the actions as for the built-in ring (`loginctl`, `systemctl`); the fonts and pieces some reuse from `lockscreens/` (shipped together); level, streak and rank: anod running | packages don't offer hibernate; a package that can't load falls back to the ring; no stats without anod |

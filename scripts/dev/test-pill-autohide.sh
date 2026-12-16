@@ -49,7 +49,7 @@ cleanup() { for p in $QS $WIN $PTR $SWAY; do kill "$p" 2>/dev/null || true; done
     [[ -z "$RIG_BUS_PID" ]] || { kill "$RIG_BUS_PID" 2>/dev/null || true; reap_pids "$RIG_BUS_PID"; }
 }
 trap cleanup EXIT
-fail() { echo "FAIL: $*"; echo "--- status: $(st 2>/dev/null || true)"; echo "--- windows: $(q compositor windows 2>/dev/null; q compositor status 2>/dev/null | head -c 600)"; echo "--- qs.log (tail)"; tail -n 30 "$RIG/qs.log" 2>/dev/null; exit 1; }
+fail() { echo "FAIL: $*"; echo "--- status: $(st 2>/dev/null || true) $(q bar autoHide 2>/dev/null || true)"; echo "--- windows: $(q compositor windows 2>/dev/null; q compositor status 2>/dev/null | head -c 600)"; echo "--- qs.log (tail)"; tail -n 30 "$RIG/qs.log" 2>/dev/null; exit 1; }
 
 WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman setsid sway -c "$RIG/sway.conf" >"$RIG/sway.log" 2>&1 &
 SWAY=$!
@@ -72,19 +72,24 @@ pm() { local n; n=$(grep -c '^ok' "$RIG/pointer.log" || true); echo "move $1 $2 
     fail "the rig pointer didn't take 'move $*'"; }
 pm 640 300
 
-start_shell() { # start_shell <config json>
+start_shell() { # start_shell <config json> [bars]
     printf '%s\n' "$1" > "$CFG"
     : > "$RIG/qs.log"
     SWAYSOCK="$SOCK" XDG_CURRENT_DESKTOP=sway setsid qs -c ano > "$RIG/qs.log" 2>&1 &
     QS=$!
-    for _ in $(seq 200); do [[ "$(st 2>/dev/null | jq 'length' 2>/dev/null)" == 2 ]] && break; sleep 0.1; done
-    [[ "$(st | jq 'length')" == 2 ]] || fail "the shell didn't show a pill on each screen"
+    if [[ "${2:-2}" == bars ]]; then
+        for _ in $(seq 200); do [[ "$(q bar autoHide 2>/dev/null | jq 'length' 2>/dev/null)" == 4 ]] && break; sleep 0.1; done
+        [[ "$(q bar autoHide | jq 'length')" == 4 ]] || fail "the shell didn't show two bars on each screen"
+    else
+        for _ in $(seq 200); do [[ "$(st 2>/dev/null | jq 'length' 2>/dev/null)" == 2 ]] && break; sleep 0.1; done
+        [[ "$(st | jq 'length')" == 2 ]] || fail "the shell didn't show a pill on each screen"
+    fi
     grep -qx "XDG_CONFIG_HOME=$RIG/cfg" <(tr '\0' '\n' < "/proc/$QS/environ") || fail "the rig shell doesn't have the rig's XDG_CONFIG_HOME"
     grep -q "sway backend" "$RIG/qs.log" || fail "the shell isn't on the sway backend"
     sleep 3   # revealed, the event sources armed
 }
 stop_shell() {
-    if grep -E "modules/anoSpot/|services/PillTransient|services/anoSpotLogic|modules/settings/AnoSpotConfig" "$RIG/qs.log" \
+    if grep -aE "modules/anoSpot/|modules/bar/|modules/anoScreen/|EdgeAutoHide|services/PillTransient|services/anoSpotLogic|modules/settings/(AnoSpot|Bar)Config" "$RIG/qs.log" \
         | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then fail "QML warnings above"; fi
     kill "$QS" 2>/dev/null || true; for _ in $(seq 50); do kill -0 "$QS" 2>/dev/null || break; sleep 0.1; done; QS=""; }
 q() { qs ipc --pid "$QS" call "$@"; }
@@ -102,6 +107,7 @@ edge() { jq -r --arg s "$1" '.[] | select(.screen == $s) | .rect as $r | (($r.x 
 H1=HEADLESS-1 H2=HEADLESS-2
 base='{onboarding: {seen: true}, background: {hooks: []}, appearance: {theme: {appColorScheme: "dark"}}, bar: {style: "pill"}}'
 
+if [[ "${ONLY:-}" != bars ]]; then
 echo "== off"
 start_shell "$(jq -nc "$base + {anoSpot: {autoHide: false}}")"
 shown $H1 off; shown $H2 off
@@ -193,5 +199,37 @@ echo "== Settings → AnoSpot → Auto-hide"
 setc anoSpot.autoHide '"smart"'
 q settings reveal anoSpot.autoHide >/dev/null; sleep 3
 [[ -z "${SHOTS:-}" ]] || grim -o HEADLESS-1 "$RIG/settings-autohide.png"
+stop_shell
+fi
+[[ -n "$WIN" ]] || { foot --app-id=rigwin sh -c 'sleep 1000' >/dev/null 2>&1 & WIN=$!; until_ok "the rig window" bash -c "swaymsg -s '$SOCK' -t get_tree | grep -q '\"app_id\": \"rigwin\"'"; }
+place() { sw "[app_id=\"rigwin\"] resize set 400 300, move absolute position $1 $2"; sw '[app_id="rigwin"] mark --toggle rigmove'; }
+echo "== bars: the old bar.autoHide.enable is always; a top and a left bar decide alone"
+# bs <index> <jq>: true for that bar on HEADLESS-1.
+bs() { jq -e --argjson i "$1" ".[] | select(.screen == \"$H1\" and .index == \$i) | $2" <<<"$(q bar autoHide)" >/dev/null; }
+bshown() { until_ok "$3: bar $1 shown" bs "$1" '.hidden == false'; }
+bhidden() { until_ok "$3: bar $1 hidden" bs "$1" '.hidden == true'; }
+grp='[{id: "c", zone: "center", modules: ["clock"], attached: true}]'
+start_shell "$(jq -nc "$base + {bar: {style: \"classic\", autoHide: {enable: true}}, anoSpot: {enable: false},
+    bars: [{id: \"t\", edge: \"top\", groups: $grp}, {id: \"l\", edge: \"left\", autoHide: \"smart\", groups: $grp}]}")" bars
+sleep 1
+until_ok "config.json: enable moved to mode" jq -e '.bar.autoHide.mode == "always" and (.bar.autoHide | has("enable") | not)' "$CFG"
+bhidden 0 "always" x; bs 0 '.mode == "always" and .zone == 0' || fail "an always bar reserves no space"
+pm 640 0; sleep 0.05; pm 640 400; sleep 0.5; bs 0 '.hidden == true' || fail "a quick pass brought the bar out"
+pm 640 0; bshown 0 "resting on the top edge" x; pm 640 400; sleep 0.3
+bs 0 '.hidden == false' || fail "bar gone before its delay"; bhidden 0 "after bar.autoHide.delay" x
+q bar reveal; bshown 0 "bar reveal" x; bhidden 0 "bar reveal: back" x
+q bar touch in; bshown 0 "bar: swipe in" x; q bar touch out; bhidden 0 "bar: swipe out" x
+q bar toggleHide; bshown 0 "bar toggleHide" x; sleep 2; bs 0 '.hidden == false' || fail "bar toggleHide went back by itself"
+q bar toggleHide; bhidden 0 "bar toggleHide back" x
+# The left bar: smart (its own bars[].autoHide), the top one off.
+setc bar.autoHide.mode '"off"'
+bshown 0 "top bar off" x; bs 0 '.zone > 0' || fail "an off bar reserves its edge"
+bs 1 '.mode == "smart" and .zone == 0' || fail "the left bar is smart and reserves nothing"
+place 600 400; bshown 1 "left smart, the window away" x
+place 0 250; bhidden 1 "left smart, the window over it" x
+[[ -z "${SHOTS:-}" ]] || { sleep 1; grim -o HEADLESS-1 "$RIG/bars-left-tucked.png"; }
+bs 0 '.hidden == false' || fail "the top bar hid with the left one"
+place 600 400; bshown 1 "left smart, away again" x
+[[ -z "${SHOTS:-}" ]] || { sleep 1; grim -o HEADLESS-1 "$RIG/bars-shown.png"; q settings reveal bar.autoHide.mode >/dev/null; sleep 3; grim -o HEADLESS-1 "$RIG/settings-bar-autohide.png"; }
 stop_shell
 echo "pill auto-hide: ok"

@@ -8,6 +8,7 @@ import qs.services
 import qs.modules.anoScreen
 import "."
 import "BarLayout.js" as BarLayout
+import "root:services/anoSpotLogic.js" as AnoSpotLogic
 
 /**
  * BarWindow — A single bar instance on a given screen edge.
@@ -25,7 +26,8 @@ PanelWindow {
     readonly property bool isVertical: edge === "left" || edge === "right"
     readonly property bool isBottom: edge === "bottom"
     readonly property bool isRight: edge === "right"
-    readonly property bool autoHide: barConfig?.autoHide ?? Config.options?.bar?.autoHide?.enable ?? false
+    // bars[].autoHide (a mode, or the old true/false) over bar.autoHide.mode.
+    readonly property var autoHideSetting: barConfig?.autoHide ?? Config.options?.bar?.autoHide?.mode ?? "off"
     readonly property bool showBackground: barConfig?.showBackground ?? Config.options?.bar?.showBackground ?? true
     readonly property real globalMargin: Config.options?.appearance?.bezel ?? 0
 
@@ -53,34 +55,41 @@ PanelWindow {
     readonly property bool plainBody: bodies.length <= 1 && !(bodies[0]?.island ?? false)
         && form === "full" && formMargin < 0.5
 
-    // Auto-hide hover tracking: stays shown for bar.autoHide.delay after the
-    // pointer leaves, so brushing past the edge doesn't flicker it away.
-    // A hidden bar shows only once the pointer has rested at the edge for
-    // bar.autoHide.revealDelay (passing over it doesn't count).
-    property bool mustShow: _hoverShown || hideDelay.running || (barContentLoader.item?.dragging ?? false)
-    property bool _hoverShown: false
-    Timer {
-        id: hideDelay
-        interval: Config.options?.bar?.autoHide?.delay ?? 1000
+    // Auto-hide (EdgeAutoHide, shared with the pill): "always", or "smart"
+    // (tucked only while a window overlaps the bar). Out once the pointer has
+    // rested at the edge for bar.autoHide.revealDelay (passing over it doesn't
+    // count), for bar.autoHide.delay after it leaves, on a touch from the edge
+    // and briefly on events (bar.autoHide.revealOn). Each bar decides alone.
+    readonly property alias hide: edgeHide
+    EdgeAutoHide {
+        id: edgeHide
+        setting: barRoot.autoHideSetting
+        screenName: barRoot._screenName
+        edge: barRoot.edge
+        // The bar's window (it stays put; the content slides) in layout px.
+        restRect: ({ x: (barRoot.screen?.x ?? 0) + barRoot._origin.x, y: (barRoot.screen?.y ?? 0) + barRoot._origin.y,
+            w: barRoot.width, h: barRoot.height })
+        active: barRoot.visible && !barRoot.retired
+        fullscreen: barRoot.screenFullscreen
+        inUse: (barContentLoader.item?.dragging ?? false) || (barContentLoader.item?.editing ?? false)
+            || GlobalStates.popoutWindows.includes(barRoot) || GlobalStates.customizeSurface === "bar"
+        grace: Config.options?.bar?.autoHide?.delay ?? 1000
+        revealDelay: Config.options?.bar?.autoHide?.revealDelay ?? 150
+        revealOn: Config.options?.bar?.autoHide?.revealOn ?? ({})
     }
-    Timer {
-        id: revealRest
-        interval: Config.options?.bar?.autoHide?.revealDelay ?? 150
-        onTriggered: barRoot._hoverShown = hoverArea.containsMouse
-    }
+    // Hidden, the window's input is the edge strip only: the pointer there is
+    // the edge; shown, it is on the bar.
     Connections {
         target: hoverArea
         function onContainsMouseChanged() {
-            if (hoverArea.containsMouse) {
-                if (barRoot.effectiveHidden) revealRest.restart()
-                else barRoot._hoverShown = true
-            } else {
-                revealRest.stop()
-                if (barRoot._hoverShown) hideDelay.restart()
-                barRoot._hoverShown = false
-            }
+            if (!hoverArea.containsMouse) { edgeHide.edgeHovered = false; edgeHide.hovered = false }
+            else if (edgeHide.tucked) edgeHide.edgeHovered = true
+            else edgeHide.hovered = true
         }
     }
+    // Auto-hide (or toggleHide's "hidden") reserves no space: tiled windows
+    // reach the edge, and smart tucks the bar while they're under it.
+    readonly property bool _hideReserves: edgeHide.mode === "off" && edgeHide.override !== "hidden"
 
     // Hide the bar while a window is fullscreen on this bar's screen (unless the
     // pointer is over the bar). Compositor-agnostic via CompositorService. When
@@ -95,7 +104,7 @@ PanelWindow {
     // Treated exactly like auto-hide: revealed on hover, hidden otherwise.
     // Retired: pill-bar style took over (slides out like auto-hide).
     property bool retired: false
-    readonly property bool effectiveHidden: retired || ((autoHide || screenFullscreen) && !mustShow)
+    readonly property bool effectiveHidden: retired || edgeHide.tucked
 
     // In connected mode the AnoScreen frame shader paints this bar's fill, its
     // concave junction arcs into the screen frame, and the whole silhouette's M3
@@ -138,7 +147,7 @@ PanelWindow {
     readonly property bool laidOut: barContentLoader.item?._ready ?? false
     // The target margin, not the spring: an animating zone would make the
     // compositor re-lay out every tiled window on each frame.
-    exclusiveZone: _slidOut || !contentLoaded ? 0 : barThickness + globalMargin + _formMarginTarget
+    exclusiveZone: _slidOut || !contentLoaded || !_hideReserves ? 0 : barThickness + globalMargin + _formMarginTarget
 
     // Anchoring based on edge
     anchors {
@@ -177,7 +186,7 @@ PanelWindow {
         item: hoverMask
         // Auto-hide only: over a fullscreen window the strip would take its
         // clicks along that edge.
-        Region { intersection: Intersection.Combine; item: barRoot.effectiveHidden && barRoot.autoHide && !barRoot.screenFullscreen ? edgeStrip : null }
+        Region { intersection: Intersection.Combine; item: barRoot.effectiveHidden && !barRoot._hideReserves && !barRoot.screenFullscreen ? edgeStrip : null }
     }
     Region {
         id: bodyRegion
@@ -276,6 +285,23 @@ PanelWindow {
         // it eats every click before it reaches the modules nested inside
         // (workspaces, tray icons, sidebar buttons all became unclickable).
         acceptedButtons: Qt.NoButton
+
+        // Touchscreen: hidden, a tap on the edge strip or a swipe in from the
+        // edge brings it out; shown, any touch keeps a touch-revealed bar and
+        // a swipe toward the edge lets it go.
+        PointHandler {
+            acceptedDevices: PointerDevice.TouchScreen
+            readonly property point _at: point.scenePosition
+            property point _from
+            property point _last
+            property bool _fromHidden: false
+            on_AtChanged: if (active) _last = _at
+            onActiveChanged: {
+                if (active) { _from = point.scenePressPosition; _last = _at; _fromHidden = edgeHide.tucked; edgeHide.touching(); return }
+                const g = AnoSpotLogic.touchGesture(barRoot.edge, _last.x - _from.x, _last.y - _from.y)
+                if (_fromHidden || g === "out") edgeHide.touched(g)
+            }
+        }
 
         Item {
             id: hoverMask
