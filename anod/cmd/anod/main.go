@@ -768,6 +768,7 @@ func main() {
 	}
 	registerAtelier(srv, hb)
 	registerQuote(srv)
+	registerPrint(ctx, srv)
 	aiMgr := registerAI(ctx, srv)
 
 	// Settings → Home → Errors: the running shell's QML warnings and errors
