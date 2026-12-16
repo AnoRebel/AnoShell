@@ -15,6 +15,7 @@ Umbriel.
 |---|---|---|
 | `~/.config/anoshell/config.json` | the user's settings: a sparse delta over the defaults, only the keys they changed | **yes**: this is where changes go |
 | `~/.config/anoshell/{looks,themes,pieces,plugins,lockscreens,powermenus,desktop-themes}/` | the user's own packages (same format as the bundled ones) | yes |
+| `~/.config/anoshell/compositors/<wm>/` | the user's own compositor lines, loaded last by the bundled configs (`README.md` there lists them) | **yes**: compositor-specific additions go here |
 | `~/.config/quickshell/ano/` | the shell's checkout: QML, `config.json` defaults, bundled packages, `docs/` | **no**: read it, don't edit it (updates overwrite it) |
 | `~/.config/quickshell/ano/docs/` | the documentation; start with `configuration.md`, `cli.md`, `keybinds.md`, `compositors.md` | read |
 | `~/.local/bin/anos`, `~/.local/bin/anod` | the CLI and daemon | no |
@@ -70,9 +71,27 @@ effect once the user's config loads them, at its end.
   protocols give.
 
 The bundled configs in the checkout (`external/<compositor>/`) are the
-reference for what AnoShell expects; the user's own additions go in
-`local.conf` / `local.toml` (sway, mango, Umbriel), which the bundled
-files load last.
+reference for what AnoShell expects; never edit them (an edited checkout
+won't update). Where a user's own addition goes, first match wins:
+
+1. A startup app (any compositor): Settings → Services → Autostart
+   (`autostart.entries` in `config.json`: `{desktopId | command, enabled,
+   delayMs}`); anod starts them once per session on every compositor.
+2. A shared keybind: Settings → Keybinds (or `~/.config/anoshell/keybinds.json`
+   then `anos keybinds apply`).
+3. Anything else for one compositor, in
+   `$XDG_CONFIG_HOME/anoshell/compositors/` (`~/.config/anoshell/…`), loaded
+   last so it wins: Hyprland `hyprland/{env,execs,general,rules,colors,keybinds}.lua`
+   (`keybinds.lua` loads after the shared binds; `hl.unbind("SUPER + T")`
+   first to take a shared chord), niri `niri/custom.kdl`, sway
+   `sway/custom.conf`, mango `mango/custom.conf` (always `~/.config/…`),
+   Umbriel `umbriel/custom.toml` (can't change a key the bundled config sets,
+   e.g. `general.autostart`), labwc `labwc/custom-autostart` (sourced by sh)
+   and `labwc/custom.env` (`rc.xml` has no include). AnoShell created these
+   from commented templates and never overwrites them. Check with the
+   compositor's checker above. Older installs kept them in the checkout's
+   `external/hyprland/custom/` or `~/.config/<wm>/local.conf`; anod copies
+   those over once and `anos doctor` flags leftover edits.
 
 ## Commands
 

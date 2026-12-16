@@ -27,6 +27,14 @@ then runs the installer:
    to your compositor's startup (step 3 below).
 5. `anos doctor`.
 
+Along the way it creates `~/.config/anoshell/compositors/`, where your own
+compositor lines go (the bundled configs load them last), from commented
+templates; a file you already have is never overwritten, and edits from the
+older layout (`~/.config/hypr/Ano/custom/*.lua` inside the checkout, sway and
+mango `local.conf`, Umbriel `local.toml`) are copied there once. Startup apps
+for every compositor are Settings → Services → Autostart.
+See [Your own additions](configuration.md#your-own-additions).
+
 Without a terminal (or with any flag) it asks nothing and installs no packages
 unless you say so:
 
@@ -132,7 +140,11 @@ The bundled compositor configs already use it (and start just the shell when
 
 Each file's header says how to check it
 ([compositors](compositors.md#bundled-configs)). Their Super+Ctrl+R runs
-`anos restart`.
+`anos restart`. Don't edit them in the checkout (an update then refuses to
+run): startup apps go in Settings → Services → Autostart, and the rest in your
+own file under `~/.config/anoshell/compositors/`, which each bundled config
+loads last ([your own additions](compositors.md#your-own-additions)). anod
+creates any missing one at start.
 
 Your own compositor config: `hl.exec_cmd("anos start")` (Hyprland's Lua
 config; `exec-once = anos start` in hyprlang),
@@ -251,7 +263,8 @@ It asks first (on a terminal, as a small wizard), then:
 - removes the checkout (asking first if it has local changes or commits), anod,
   `anos`, the Settings launcher and the caches.
 
-Your settings and history stay (`~/.config/anoshell`, `~/.local/state/anoshell`,
+Your settings, history and compositor additions stay (`~/.config/anoshell`
+with its `compositors/` folder, listed at the end, `~/.local/state/anoshell`,
 `~/.local/share/anoshell`), so installing again picks them up; `--purge` removes
 them too, asking for each. Never touched: your `*.ano-backup*` and `*.bak-*`
 copies (listed at the end; they are yours to keep or delete), `~/.face`,

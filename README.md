@@ -648,7 +648,7 @@ qs -c ano ipc call <target> <method>
 
 ## Keybinds (Hyprland)
 
-Source files: `~/.config/hypr/Ano/hyprland/keybinds.conf` (defaults, tracked) and `~/.config/hypr/Ano/custom/keybinds.conf` (user overrides, sourced after defaults). Equivalent Niri bindings live at `~/.config/niri/ano.kdl`. Both are reachable via symlinks under `external/{niri,hyprland}/` inside this repo.
+The shared binds (the same chords on every compositor) are anod's generated file (`~/.config/hypr/ano-managed-binds.lua` on Hyprland), changed in Settings → Keybinds ([docs/keybinds.md](docs/keybinds.md)). Your own Hyprland binds: `~/.config/anoshell/compositors/hyprland/keybinds.lua`, loaded after them (`hl.unbind` takes a shared chord back).
 
 ### QuickShell UI Toggles
 | Key | Action |
@@ -993,7 +993,26 @@ ano/
 │   └── installer/                  # install.sh / uninstall.sh: served as <docs site>/i and /u, embedded in anos setup
 ├── plugins/                        # Launcher plugins (docs/plugins.md)
 ├── external/                       # Bundled compositor configs (Hyprland, niri, sway, mango, labwc, Umbriel)
+│   └── templates/                  # Commented starting points for your own additions (below)
 └── translations/                   # Future content
 ```
+
+Yours, outside the checkout (updates never touch it; uninstall keeps it unless `--purge`):
+
+```
+~/.config/anoshell/                 # $XDG_CONFIG_HOME/anoshell
+├── config.json                     # Your settings: only the keys you changed
+├── keybinds.json                   # Your keybind changes (Settings → Keybinds)
+└── compositors/                    # Your own compositor lines, loaded last by the bundled configs
+    ├── README.md                   # What each file is
+    ├── hyprland/                   # env.lua execs.lua general.lua rules.lua colors.lua keybinds.lua
+    ├── niri/custom.kdl
+    ├── sway/custom.conf
+    ├── mango/custom.conf
+    ├── umbriel/custom.toml
+    └── labwc/                      # custom-autostart custom.env
+```
+
+Startup apps for every compositor: Settings → Services → Autostart ([docs/configuration.md](docs/configuration.md#your-own-additions)).
 
 </details>

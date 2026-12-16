@@ -31,6 +31,41 @@ column of the error, and the last good config keeps applying.
 Check a hand-edited file with `anos config validate`, and bring an old one up
 to date with `anos config migrate` (see [The `anos` CLI](cli.md#config)).
 
+## Your own additions
+
+Everything of yours lives in `~/.config/anoshell` (`$XDG_CONFIG_HOME/anoshell`),
+never in the shell checkout, so updates never touch it and uninstalling keeps
+it (`--purge` removes it):
+
+```
+~/.config/anoshell/
+├── config.json          your settings (the delta above)
+├── keybinds.json        your keybind changes (Settings → Keybinds)
+└── compositors/         your own compositor lines, loaded last by the bundled configs
+    ├── README.md        what each file is (AnoShell's; refreshed on update)
+    ├── hyprland/        env.lua execs.lua general.lua rules.lua colors.lua keybinds.lua
+    ├── niri/custom.kdl
+    ├── sway/custom.conf
+    ├── mango/custom.conf
+    ├── umbriel/custom.toml
+    └── labwc/           custom-autostart custom.env
+```
+
+What goes where, first match wins:
+
+1. **Startup apps:** Settings → Services → Autostart. Add an app (from its
+   desktop entry) or a command, each with a delay and an on/off switch; anod
+   starts them once per session on every compositor (in a systemd scope when
+   there is a user manager). The compositor files are only for what a
+   compositor must start itself.
+2. **A shared keybind:** Settings → Keybinds changes it on every compositor.
+3. **Something only one compositor has** (a window rule, an extra bind, an
+   environment variable, a Hyprland option): that compositor's file in
+   `compositors/`. The installer and anod create each from a commented
+   template once and never overwrite it; `anos doctor` lists them. Details
+   per compositor, and what each can't do (Umbriel's main config keys, labwc's
+   `rc.xml`): [Compositors](compositors.md#your-own-additions).
+
 ## Settings
 
 ![Settings, General page](images/settings-general.webp)
