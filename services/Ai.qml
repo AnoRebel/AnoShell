@@ -227,7 +227,7 @@ Singleton {
     // _clear(c): a new chat with the same engine, mode and model in c's place.
     function _clear(c) {
         const m = c?.meta
-        root.newChat(m ? { engine: m.engine, mode: m.mode, model: m.model, folder: m.mode === "work" ? m.folder : undefined } : {}, null, c?.cid)
+        root.newChat(m ? { engine: m.engine, mode: m.mode, model: m.model, protection: m.protection, folder: m.mode === "work" ? m.folder : undefined } : {}, null, c?.cid)
     }
     // answerAsk(yes): the answer to closeAsk.
     function answerAsk(yes) {
@@ -282,7 +282,7 @@ Singleton {
         if (root._scratchStarting || root.scratchChat?.busy) return "The AI is still answering"
         if (root.scratchChat) { root._sendTo(root.scratchChat, text); return "Asking…" }
         root._scratchStarting = true
-        Anod.call("ai.new", {}, (r, e) => {
+        Anod.call("ai.new", { mode: "chat" }, (r, e) => {   // never work mode, whatever ai.defaultMode says
             root._scratchStarting = false
             if (e) { root.notice = e.message ?? "couldn't start a chat"; return }
             const c = root._chat(root._metaOf(r))
