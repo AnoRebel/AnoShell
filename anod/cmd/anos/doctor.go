@@ -277,6 +277,10 @@ func runChecks() []check {
 			r.Total, len(r.Entries)+r.Dropped, r.Errors, r.Log)
 	}
 	sock := ipc.DefaultSocketPath()
+	anodSupervising := false
+	if st, ok := anodStatus(); ok && st.Supervisor != nil {
+		anodSupervising = true
+	}
 	if res, err := ipc.Call(sock, "version", nil); err == nil {
 		add("ok", "anod", "running at %s %s", sock, res)
 		out = append(out, aiDaemonChecks(func(method string) (json.RawMessage, error) {
@@ -287,6 +291,7 @@ func runChecks() []check {
 	} else {
 		add("warn", "anod", "not running (%s): daemon features unavailable", sock)
 	}
+	out = append(out, serviceCheck(anodSupervising)...)
 	if st, err := openHistory().stats(); err == nil && st.Enable {
 		if st.Error != "" {
 			add("warn", "notification history", "can't write %s: %s (notifications.history.path)", st.Dir, st.Error)
@@ -752,6 +757,40 @@ func aiDaemonChecks(call func(method string) (json.RawMessage, error)) []check {
 			}
 			out = append(out, check{"ok", "AI sidebar: pi", fmt.Sprintf("%s (%s)", st.Pi.Path, v)})
 		}
+	}
+	return out
+}
+
+// serviceCheck: how AnoShell starts (the systemd user units or `anos start`),
+// and whether both would run.
+func serviceCheck(anodSupervising bool) []check {
+	if !serviceInstalled() {
+		return []check{{"info", "start", "from the compositor's autostart (`anos start`); `anos setup service enable` for systemd user units"}}
+	}
+	var out []check
+	enabled, active := serviceEnabled(), serviceActive()
+	st := map[bool]string{true: "enabled", false: "not enabled"}[enabled] + ", " + map[bool]string{true: "active", false: "inactive"}[active]
+	out = append(out, check{"ok", "start: systemd user service", "anoshell.service " + st})
+	for _, u := range serviceUnits {
+		b, err := os.ReadFile(filepath.Join(unitDir(), u))
+		if err != nil {
+			continue
+		}
+		for _, l := range strings.Split(string(b), "\n") {
+			if exe, ok := strings.CutPrefix(l, "ExecStart="); ok {
+				if f := strings.Fields(exe); len(f) > 0 && !fileExists(f[0]) {
+					out = append(out, check{"fail", "start: " + u, f[0] + " doesn't exist: run `anos setup service enable` again"})
+				}
+			}
+		}
+	}
+	switch {
+	case anodSupervising && (enabled || active):
+		// anod --supervise comes from `anos start` before the units were enabled, or from a
+		// compositor line that runs anod itself: two shells at the next login.
+		out = append(out, check{"warn", "start: twice", "the units are " + st + " but anod runs with --supervise (a compositor line runs anod or `anos start -d` started it): two start paths; keep `anos start` (it defers to the units) and remove the other line, or `anos setup service disable`"})
+	case !enabled && !active:
+		out = append(out, check{"warn", "start: systemd user service", "installed but not enabled: `anos setup service enable` or `anos setup service disable`"})
 	}
 	return out
 }

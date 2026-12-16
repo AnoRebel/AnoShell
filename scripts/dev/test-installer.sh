@@ -34,6 +34,8 @@ stub pacman 'case "$1" in -Si) exit 0 ;; -S) echo "$*" >> "'"$T"'/log/pacman-ins
 for s in paru yay apt-get apt-cache dnf zypper; do stub "$s" 'exit 1'; done
 stub gsettings '[[ "$1" == get ]] && echo "'"'"'Adwaita'"'"'"; exit 0'
 for s in qs hyprctl swaymsg loginctl systemd-run notify-send; do stub "$s" 'exit 1'; done
+# systemctl: logs every call; is-enabled answers yes once $T/enabled exists, is-active never.
+stub systemctl 'for a; do case "$a" in is-enabled) [[ -e "'"$T"'/enabled" ]]; exit ;; is-active) exit 3 ;; esac; done; exit 0'
 # A PATH without ~/.local/bin (the real anos/anod) and with the stubs first.
 P="$T/stubs:$H/.local/bin:$(printf '%s' "$PATH" | tr ':' '\n' | grep -vx "$HOME/.local/bin" | paste -sd:)"
 sb() { # sb CMD… — run in the sandbox
@@ -132,6 +134,31 @@ else bad "compositor checks:"; sed 's/^/       /' "$T/log/check.txt"; fi
 sb "$H/.local/bin/anos" doctor > "$T/log/doctor.txt" 2>&1; echo "  doctor exited $? (log: doctor.txt)"
 # anod's managed files aren't the installer's: drop them as anod's own removal would.
 
+# ── systemd user services ─────────────────────────────────────────────────
+echo "systemd user services"
+: > "$T/log/calls"
+install --service
+U="$C/systemd/user"
+[[ -f "$U/anod.service" && -f "$U/anoshell.service" ]] && ok "units written to \$XDG_CONFIG_HOME/systemd/user" || bad "units not written"
+grep -q "^ExecStart=$H/.local/bin/anod\$" "$U/anod.service" && ok "anod.service runs the installed anod" || bad "anod.service ExecStart: $(grep ExecStart "$U/anod.service")"
+grep -qE '^ExecStart=/.*/qs -c ano$' "$U/anoshell.service" && ok "anoshell.service runs qs -c ano" || bad "anoshell.service ExecStart"
+grep -qx 'systemctl --user daemon-reload' "$T/log/calls" && grep -qx 'systemctl --user enable anod.service anoshell.service' "$T/log/calls" \
+    && ok "daemon-reload and enable called" || bad "systemctl calls: $(cat "$T/log/calls")"
+if command -v systemd-analyze >/dev/null; then
+    # verify loads the units offline; ExecStart's binaries must exist (they do, in the sandbox).
+    sb env SYSTEMD_LOG_LEVEL=notice systemd-analyze --user verify "$U/anod.service" "$U/anoshell.service" > "$T/log/verify.txt" 2>&1 \
+        && [[ ! -s "$T/log/verify.txt" ]] && ok "systemd-analyze --user verify: clean" || { bad "systemd-analyze --user verify:"; sed 's/^/       /' "$T/log/verify.txt"; }
+fi
+# anos start with the units enabled starts them (with the session's environment), not a second shell.
+touch "$T/enabled"; : > "$T/log/calls"
+sb env WAYLAND_DISPLAY=wayland-9 XDG_CURRENT_DESKTOP=niri NIRI_SOCKET=/x "$H/.local/bin/anos" start > "$T/log/start.txt" 2>&1 || bad "anos start with the units: $(cat "$T/log/start.txt")"
+grep -q 'set-environment .*WAYLAND_DISPLAY=wayland-9.*NIRI_SOCKET=/x' "$T/log/calls" && grep -q 'unset-environment .*HYPRLAND_INSTANCE_SIGNATURE' "$T/log/calls" \
+    && grep -qx 'systemctl --user start anoshell.service' "$T/log/calls" && ok "anos start hands over the environment and starts anoshell.service" || bad "anos start calls: $(cat "$T/log/calls")"
+[[ -z "$(ls "$T/run/ano" 2>/dev/null)" ]] && ok "anos start started no anod of its own" || bad "anos start started anod"
+sb "$H/.local/bin/anos" doctor > "$T/log/doctor-service.txt" 2>&1
+grep -q 'anoshell.service enabled' "$T/log/doctor-service.txt" && ok "doctor reports the unit state" || bad "doctor: $(grep -i 'start' "$T/log/doctor-service.txt")"
+rm -f "$T/enabled"
+
 # ── Uninstall ─────────────────────────────────────────────────────────────
 echo "uninstall"
 sb bash "$repo/anod/installer/uninstall.sh" --dry-run > "$T/log/un-dry.txt" 2>&1 || bad "uninstall --dry-run exited $?"
@@ -144,6 +171,7 @@ want="$(echo "$before" | grep -vE '\.ano-backup-')"
 d="$(diff <(echo "$want") <(echo "$after") | grep '^[<>]' | grep -vE '^> \./[^ ]*/$' || true)"
 [[ -z "$d" ]] && ok "uninstall restored every file" || { bad "after uninstall, differs from before:"; echo "$d" | sed 's/^/       /'; }
 grep -q 'restored your' "$T/log/uninstall.txt" && ok "backups moved back" || bad "no config restored"
+grep -q 'systemctl --user disable --now anoshell.service' "$T/log/calls" && [[ ! -e "$C/systemd/user/anoshell.service" ]] && ok "units disabled and removed" || bad "units not disabled/removed"
 grep -c . "$T/log/calls" >/dev/null 2>&1 && grep -E '^(sudo|pacman) ' "$T/log/calls" | grep -v -- '-Si' | sed 's/^/  stub call: /' | head -5 || true
 
 echo

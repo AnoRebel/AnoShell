@@ -31,6 +31,9 @@
 #   --no-compositor        don't ask about compositor configs
 #   --no-includes          don't add AnoShell's include line to the end of your
 #                          own compositor configs (added by default, with a backup)
+#   --service              start AnoShell with systemd user units (anod.service,
+#                          anoshell.service, WantedBy graphical-session.target)
+#                          instead of the compositor's autostart (the default)
 #   --no-agent-skill       don't link the AnoShell agent skill for Claude Code,
 #                          Codex, Pi and ~/.agents
 #   --no-wizard            plain prompts even on a terminal (no `anos setup` wizard)
@@ -42,7 +45,7 @@ ANO_SITE_CHANNEL=stable
 
 REPO="${ANO_REPO:-https://github.com/AnoRebel/AnoShell.git}"
 RELEASES="https://github.com/AnoRebel/AnoShell/releases"
-channel="" version="" dir="" yes=0 deps=1 compositors=() ask_compositors=1 includes=1 agentskill=1 wizard=1 dry=0 flagged=0
+channel="" version="" dir="" yes=0 deps=1 compositors=() ask_compositors=1 includes=1 service=-1 agentskill=1 wizard=1 dry=0 flagged=0
 
 usage() { sed -n '2,/^set -euo/{/^#/s/^# \{0,1\}//p}' "${BASH_SOURCE[0]:-/dev/null}" 2>/dev/null || true; }
 while (( $# )); do
@@ -56,6 +59,7 @@ while (( $# )); do
         --compositor) compositors+=("${2:-}"); shift ;;
         --no-compositor) ask_compositors=0 ;;
         --no-includes) includes=0 ;;
+        --service) service=1 ;;
         --no-agent-skill) agentskill=0 ;;
         --no-wizard) wizard=0 ;;
         --dry-run) dry=1 ;;
@@ -345,6 +349,26 @@ if (( includes )); then
         have "${comp_cmd[$c]}" || continue
         add_includes "$c"
     done
+fi
+
+# ── How AnoShell starts ───────────────────────────────────────────────────
+# The compositor's autostart (`anos start`, in every bundled config) or systemd
+# user units started with the graphical session. With the units enabled,
+# `anos start` defers to them, so the autostart lines can stay.
+if (( service < 0 )); then
+    service=0
+    if (( tty_ok )) && have systemctl; then
+        note "AnoShell can start from your compositor's autostart (\`anos start\`) or as systemd user services."
+        ask "Start it as systemd user services (anod.service, anoshell.service)?" n && service=1
+    fi
+fi
+if (( service )); then
+    step "systemd user services"
+    if ! have systemctl; then warn "no systemctl: AnoShell starts from your compositor's autostart (\`anos start\`)"
+    elif (( dry )); then run "$bin/anos" setup service enable
+    elif "$bin/anos" setup service enable; then
+        record service "${XDG_CONFIG_HOME}/systemd/user/anoshell.service"
+    else warn "couldn't enable the services; AnoShell starts from your compositor's autostart"; fi
 fi
 
 # ── Agent skill ───────────────────────────────────────────────────────────

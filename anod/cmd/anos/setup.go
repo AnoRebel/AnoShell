@@ -39,6 +39,8 @@ const setupUsage = `usage: anos setup [<command> [flags]]   (no command on a ter
   wizard install|uninstall [--channel stable|dev] [--version vX.Y.Z]
                                       the install / uninstall questions, then the script with the answers
   script install|uninstall [flags]    run the embedded installer script as is (see its --help)
+  service enable|disable|status       start AnoShell as systemd user units (anod.service,
+                                      anoshell.service) with the graphical session, or stop doing so
 
   install, update and refresh take --dry-run (print the steps only),
   --no-restart (leave anod and the shell running as they are) and --prebuilt
@@ -68,6 +70,8 @@ func setupCmd(args []string) int {
 			return 2
 		}
 		return runInstallerScript(args[1], args[2:])
+	case "service":
+		return serviceCmd(args[1:])
 	case "wizard":
 		wf := flag.NewFlagSet("setup wizard", flag.ExitOnError)
 		ch := wf.String("channel", "stable", "stable or dev (install)")
@@ -381,6 +385,13 @@ func restartAnod(r *runner, supervise bool) error {
 	argv := []string{binPath("anod")}
 	if supervise {
 		argv = append(argv, "--supervise")
+	}
+	if serviceInstalled() && systemctlQuiet("is-active", "anod.service") {
+		fmt.Println("→ restart anod\n  $ systemctl --user restart anod.service")
+		if r.dry {
+			return nil
+		}
+		return systemctl("restart", "anod.service") // anoshell.service Requires= it: restarted too
 	}
 	fmt.Printf("→ restart anod\n  $ %s\n", strings.Join(argv, " "))
 	if r.dry {

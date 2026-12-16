@@ -99,6 +99,15 @@ ano_cmd=""
 for c in "$bin/anos" "$(command -v anos 2>/dev/null || true)" /usr/bin/anos "$bin/ano"; do [[ -n "$c" && -x "$c" ]] && { ano_cmd="$c"; break; }; done
 if [[ -n "$ano_cmd" ]]; then run "$ano_cmd" stop >/dev/null 2>&1 || true; note "stopped"; else note "anos not found; nothing to stop"; fi
 
+# The systemd user units (anos setup service enable): disabled, then removed.
+for u in anod.service anoshell.service; do
+    f="$C/systemd/user/$u"
+    [[ -f "$f" ]] && grep -q '^# Written by `anos setup service enable`' "$f" || continue
+    if have systemctl; then run systemctl --user disable --now "$u" >/dev/null 2>&1 || true; fi
+    rmf "$f"; units_removed=1
+done
+if [[ -n "${units_removed:-}" ]] && have systemctl; then run systemctl --user daemon-reload || true; fi
+
 # ── 2. Undo its changes to your files (while settings and ano still exist) ──
 step "Undoing AnoShell's changes to your files"
 # Keybinds: the include lines and moved binds in hyprland.lua / niri config.kdl.

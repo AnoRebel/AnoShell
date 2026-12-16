@@ -52,6 +52,17 @@ func startCmd(args []string) int {
 	detach := fs.Bool("d", false, "start in the background and return once it answers")
 	fs.Parse(args)
 
+	// The systemd user units (anos setup service enable) start AnoShell instead:
+	// never a second shell beside them.
+	if serviceInstalled() {
+		if serviceActive() {
+			fmt.Println("already running as the systemd user service (anoshell.service)")
+			return 0
+		}
+		if serviceEnabled() {
+			return startService()
+		}
+	}
 	if st, ok := anodStatus(); ok {
 		if st.Supervisor != nil {
 			fmt.Printf("already running (anod %d, shell %d)\n", st.PID, st.Supervisor.PID)
@@ -91,6 +102,14 @@ func startCmd(args []string) int {
 }
 
 func stopCmd() int {
+	if serviceInstalled() && (systemctlQuiet("is-active", "anoshell.service") || systemctlQuiet("is-active", "anod.service")) {
+		if err := systemctl(append([]string{"stop"}, serviceUnits...)...); err != nil {
+			fmt.Fprintln(os.Stderr, "anos: systemctl --user stop:", err)
+			return 1
+		}
+		fmt.Println("stopped (the systemd user service)")
+		return 0
+	}
 	stopped := false
 	if _, ok := anodStatus(); ok {
 		// anod stops the shell it supervises on the way out.
