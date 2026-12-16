@@ -136,7 +136,7 @@ func TestLive(t *testing.T) {
 	p := Profile{Home: home, Folder: proj, Write: []string{state},
 		Hide: []string{"~/.ssh", "~/secret.txt", "~/.pi/agent/auth*"}, Keep: []string{"~/.pi/agent/auth*"}}
 	run := func(script string) (string, error) {
-		argv, err := Wrap(p, []string{"/bin/sh", "-c", script})
+		argv, _, err := Wrap(p, []string{"/bin/sh", "-c", script})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -259,7 +259,7 @@ func TestLiveSockets(t *testing.T) {
 	p := Profile{Home: home, Folder: proj, Bind: []string{gate}}
 	self, _ := Helper()
 	dial := func(target string) (string, error) {
-		argv, err := Wrap(p, []string{self})
+		argv, _, err := Wrap(p, []string{self})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -285,7 +285,7 @@ func TestLiveSockets(t *testing.T) {
 		t.Errorf("a hidden socket in home: %v %q", err, out)
 	}
 	p.ABI = 0
-	argv, _ := Wrap(p, []string{"/bin/sh", "-c", "echo ${ANOSHELL_SANDBOX_EXEC:-none}${ANOSHELL_SANDBOX_UNIX:-none}"})
+	argv, _, _ := Wrap(p, []string{"/bin/sh", "-c", "echo ${ANOSHELL_SANDBOX_EXEC:-none}${ANOSHELL_SANDBOX_UNIX:-none}"})
 	if out, _ := exec.Command(argv[0], argv[1:]...).Output(); strings.TrimSpace(string(out)) != "nonenone" {
 		t.Errorf("the helper's variables leak to the command: %q", out)
 	}
@@ -350,6 +350,36 @@ func TestHint(t *testing.T) {
 	}
 }
 
+// The agent's values never reach bwrap's argv (world-readable in
+// /proc/<pid>/cmdline): they go in its environment; loader variables alone
+// are --setenv (never on the host-side bwrap); the helper's are dropped.
+func TestEnvOffArgv(t *testing.T) {
+	if _, err := exec.LookPath("bwrap"); err != nil {
+		t.Skip("no bwrap")
+	}
+	home, proj, _ := scratch(t)
+	p := Profile{Home: home, Folder: proj, ABI: MinABI + 10,
+		Env: [][2]string{{"API_KEY", "s3cr3t-value"}, {"LD_PRELOAD", "/x.so"}, {"ANOSHELL_SANDBOX_UNIX", "/evil"}}}
+	args, _ := p.Args()
+	argv, env, err := Wrap(p, []string{"/bin/true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range [][]string{args, argv} {
+		j := strings.Join(a, "\x00")
+		if strings.Contains(j, "s3cr3t-value") || !strings.Contains(j, "--setenv\x00LD_PRELOAD\x00/x.so") || strings.Contains(j, "/evil") {
+			t.Errorf("argv: %q", a)
+		}
+	}
+	e := strings.Join(env, "\n")
+	if !strings.Contains(e, "API_KEY=s3cr3t-value") || strings.Contains(e, "LD_PRELOAD") || strings.Contains(e, "/evil") {
+		t.Errorf("env: %s", e)
+	}
+	if !Unsafe("LD_AUDIT") || !Unsafe("GCONV_PATH") || Unsafe("GCONV_PATHX") || Unsafe("API_KEY") {
+		t.Error("Unsafe")
+	}
+}
+
 func TestHostEnv(t *testing.T) {
 	t.Setenv("LD_PRELOAD", "/x.so")
 	t.Setenv("GCONV_PATH", "/x")
@@ -393,7 +423,7 @@ func TestPrivateAndOver(t *testing.T) {
 
 func runIn(t *testing.T, p Profile, script string) string {
 	t.Helper()
-	argv, err := Wrap(p, []string{"/bin/sh", "-c", script})
+	argv, _, err := Wrap(p, []string{"/bin/sh", "-c", script})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -565,10 +565,9 @@ func (e *Engine) createTerm(ch *chat, t *turn, folder string, raw json.RawMessag
 		prof, _, _ := e.profile(ch, nil)
 		prof.Chdir, prof.Env = dir, env
 		var err error
-		if argv, err = sandbox.Wrap(prof, argv); err != nil {
+		if argv, cmdEnv, err = sandbox.Wrap(prof, argv); err != nil {
 			return nil, refused(err.Error())
 		}
-		cmdEnv = sandbox.HostEnv()
 	case o == approve.Allowed: // the safety net: as the card showed it
 		for _, kv := range env {
 			cmdEnv = append(cmdEnv, kv[0]+"="+kv[1])

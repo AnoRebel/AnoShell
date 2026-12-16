@@ -35,7 +35,6 @@ import (
 
 	"ano/anod/internal/ai"
 	"ano/anod/internal/ai/approve"
-	"ano/anod/internal/ai/sandbox"
 )
 
 // modelsTTL: how long `pi --list-models` is reused (refresh skips it).
@@ -247,7 +246,7 @@ func (e *Engine) spawnLocked(ch *chat) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(e.SessionDir, 0o700); err != nil {
+	if err := os.MkdirAll(e.sessionDir(ch), 0o700); err != nil {
 		return err
 	}
 	args := append([]string{"--mode", "rpc", "--no-tools"}, plainArgs(e.extensions())...)
@@ -262,7 +261,7 @@ func (e *Engine) spawnLocked(ch *chat) error {
 		}
 		env = append(os.Environ(), "ANOSHELL_AI_SOCK="+g.path)
 	}
-	args = append(append(args, "--session-dir", e.SessionDir), e.sessionArgs(ch)...)
+	args = append(append(args, "--session-dir", e.sessionDir(ch)), e.sessionArgs(ch)...)
 	if ch.model != "" {
 		args = append(args, "--model", ch.model)
 	}
@@ -271,12 +270,12 @@ func (e *Engine) spawnLocked(ch *chat) error {
 		ctx = context.Background()
 	}
 	if ch.work && ch.wall { // never a silent fall back to the safety net
-		argv, err := e.wall(ch, g, append([]string{bin}, args...))
+		argv, wenv, err := e.wall(ch, g, append([]string{bin}, args...))
 		if err != nil {
 			g.close()
 			return err
 		}
-		bin, args, env = argv[0], argv[1:], sandbox.HostEnv() // the socket's variable is set inside (Profile.Env)
+		bin, args, env = argv[0], argv[1:], wenv // the socket's variable goes inside (Profile.Env)
 	}
 	p, err := spawn(ctx, bin, args, ch.folder, env,
 		func(p *proc, typ string, line []byte) { e.onEvent(ch, p, typ, line) },
@@ -317,20 +316,36 @@ func (e *Engine) spawnLocked(ch *chat) error {
 // sessionArgs picks the chat's session: its own file in its folder, a fork of
 // its newest file into a new folder (the chat was moved), or a new session
 // with the chat's id.
+// A wall chat keeps its session in its own subfolder (sessionDir), the only
+// one its sandbox may write: it can't touch other chats' files.
 func (e *Engine) sessionArgs(ch *chat) []string {
 	files := e.sessionsOf(ch.id)
 	if len(files) == 0 {
 		return []string{"--session-id", ch.id}
 	}
-	if newest := files[0]; samePath(newest.Cwd, ch.folder) {
+	dir := e.sessionDir(ch)
+	if newest := files[0]; samePath(newest.Cwd, ch.folder) && samePath(filepath.Dir(newest.Path), dir) {
 		return []string{"--session", newest.Path}
 	}
 	for _, f := range files[1:] { // an older copy in the target folder would make pi refuse the id;
-		if samePath(f.Cwd, ch.folder) { // the newest copy was forked from it and holds all of it
+		if samePath(f.Cwd, ch.folder) && samePath(filepath.Dir(f.Path), dir) { // the newest copy was forked from it and holds all of it
 			os.Remove(f.Path)
 		}
 	}
 	return []string{"--fork", files[0].Path, "--session-id", ch.id}
+}
+
+// sessionDir: where the chat's pi writes its session: SessionDir, or behind
+// the wall SessionDir/wall/<chat id> (scan trusts a file there only for that id).
+func (e *Engine) sessionDir(ch *chat) string {
+	if ch.work && ch.wall {
+		return filepath.Join(e.SessionDir, "wall", ch.id)
+	}
+	return e.SessionDir
+}
+
+func validID(id string) bool {
+	return id != "" && id != "." && id != ".." && !strings.ContainsAny(id, "/\\\x00")
 }
 
 func samePath(a, b string) bool { return filepath.Clean(a) == filepath.Clean(b) }
@@ -830,15 +845,26 @@ func (e *Engine) scan() ([]sessionInfo, error) {
 		return nil, err
 	}
 	var out []sessionInfo
-	for _, ent := range ents {
-		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".jsonl") {
-			continue
+	read := func(dir, id string, ents []os.DirEntry) {
+		for _, ent := range ents {
+			if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".jsonl") {
+				continue
+			}
+			info, err := readHead(filepath.Join(dir, ent.Name()))
+			if err != nil || info.ID == "" || id != "" && info.ID != id { // a wall's file speaks only for its own chat
+				continue
+			}
+			out = append(out, info)
 		}
-		info, err := readHead(filepath.Join(e.SessionDir, ent.Name()))
-		if err != nil || info.ID == "" {
-			continue
+	}
+	read(e.SessionDir, "", ents)
+	walls, _ := os.ReadDir(filepath.Join(e.SessionDir, "wall"))
+	for _, w := range walls {
+		if w.IsDir() && validID(w.Name()) {
+			dir := filepath.Join(e.SessionDir, "wall", w.Name())
+			sub, _ := os.ReadDir(dir)
+			read(dir, w.Name(), sub)
 		}
-		out = append(out, info)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Mod.After(out[j].Mod) })
 	return out, nil

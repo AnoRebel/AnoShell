@@ -386,13 +386,17 @@ func (e *Engine) decide(ch *chat, tool string, input map[string]any) (bool, stri
 	return o == approve.Allowed, reason
 }
 
-// wall is argv (pi and its arguments) inside the security wall: home
-// read-only, the chat folder and AnoShell's pi sessions writable, the
+// wall is argv (pi and its arguments) inside the security wall, and bwrap's
+// environment: home read-only, the chat folder and its own pi session
+// folder writable (the shared one read-only: other chats' files), the
 // sensitive paths hidden except pi's own auth file (pi reads it to log in),
 // this chat's approval socket bound in. Our extension is bound at its real
 // path (pi reports that path and confirm compares it).
-func (e *Engine) wall(ch *chat, g *sockGate, argv []string) ([]string, error) {
-	prof := sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: []string{e.SessionDir}, Hide: approve.Rules{Sensitive: e.Sensitive}.SensitiveList(),
+func (e *Engine) wall(ch *chat, g *sockGate, argv []string) ([]string, []string, error) {
+	if !validID(ch.id) {
+		return nil, nil, errors.New(sandbox.Unavailable + "this chat's id can't name its session folder")
+	}
+	prof := sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: []string{e.sessionDir(ch)}, Read: []string{e.SessionDir}, Hide: approve.Rules{Sensitive: e.Sensitive}.SensitiveList(),
 		Keep: []string{filepath.Join(piAgentDir(), "auth*")}, Bind: []string{g.path},
 		Env: [][2]string{{"ANOSHELL_AI_SOCK", g.path}}}
 	for i := 1; i+1 < len(argv); i++ {
@@ -410,7 +414,7 @@ func (e *Engine) wall(ch *chat, g *sockGate, argv []string) ([]string, error) {
 		}
 	}
 	if err := sandbox.Available(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	return sandbox.Wrap(prof, argv)
 }

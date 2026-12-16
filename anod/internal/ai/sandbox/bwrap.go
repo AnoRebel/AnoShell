@@ -61,10 +61,28 @@ type Profile struct {
 	// Private: folders (existing) that get a fresh empty tmpfs inside: what
 	// the agent writes there never reaches the host.
 	Private []string
-	// Env: variables set inside only (--setenv), never on bwrap itself, which
-	// runs on the host: an agent's LD_PRELOAD must not load into it.
+	// Env: the agent's variables, for inside. Values never go on bwrap's
+	// argv (world-readable in /proc/<pid>/cmdline): Wrap passes them in
+	// bwrap's own environment, which bwrap hands to the command. Loader
+	// variables (Unsafe: LD_PRELOAD…) must not load into the host-side bwrap,
+	// so they alone go in as --setenv (callers refuse secrets with such
+	// names). ANOSHELL_SANDBOX_* are the helper's and are dropped.
 	Env [][2]string
 }
+
+// Unsafe: name is a variable that changes how a program on the host loads
+// (hostUnsafe): it can't ride in bwrap's environment.
+func Unsafe(name string) bool {
+	for _, u := range hostUnsafe {
+		if strings.HasPrefix(name+"=", u) {
+			return true
+		}
+	}
+	return false
+}
+
+// own: the helper's variables, never the agent's to set.
+func own(name string) bool { return strings.HasPrefix(name, "ANOSHELL_SANDBOX_") }
 
 // hostUnsafe: variables that change how a program on the host loads or
 // resolves (the dynamic loader's list for setuid programs, roughly).
@@ -125,28 +143,35 @@ func Available() error {
 }
 
 // Wrap is argv run inside the wall: bwrap, the profile, then the helper
-// (Landlock, no new privileges) which execs argv. Call Available first (once
-// per chat start); Wrap fails (never runs unwrapped) when the profile is
-// unsafe.
-func Wrap(p Profile, argv []string) ([]string, error) {
+// (Landlock, no new privileges) which execs argv, and the environment to
+// start bwrap with (HostEnv plus the profile's safe Env: the agent's values
+// stay off the argv). Call Available first (once per chat start); Wrap fails
+// (never runs unwrapped) when the profile is unsafe.
+func Wrap(p Profile, argv []string) ([]string, []string, error) {
 	bin, err := exec.LookPath("bwrap")
 	if err != nil {
-		return nil, errors.New(Unavailable + "bubblewrap (bwrap) isn't installed.")
+		return nil, nil, errors.New(Unavailable + "bubblewrap (bwrap) isn't installed.")
 	}
 	helper, err := Helper()
 	if err != nil {
-		return nil, errors.New(Unavailable + err.Error())
+		return nil, nil, errors.New(Unavailable + err.Error())
 	}
 	args, err := p.Args()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	env := slices.DeleteFunc(HostEnv(), func(kv string) bool { return own(kv) })
+	for _, kv := range p.Env {
+		if !Unsafe(kv[0]) && !own(kv[0]) {
+			env = append(env, kv[0]+"="+kv[1]) // bwrap's --setenv/--unsetenv still apply over these
+		}
 	}
 	var dirs []string
 	for _, s := range p.Bind {
 		dirs = append(dirs, filepath.Dir(s))
 	}
 	args = append(args, "--ro-bind", helper, helper, "--setenv", execEnv, "1", "--setenv", unixEnv, strings.Join(dirs, "\n"))
-	return append(append([]string{bin}, args...), append([]string{"--", helper}, argv...)...), nil
+	return append(append([]string{bin}, args...), append([]string{"--", helper}, argv...)...), env, nil
 }
 
 // Args is the bwrap options for p (without the program and "--").
@@ -223,8 +248,10 @@ func (p Profile) Args() ([]string, error) {
 	for _, v := range unset {
 		a = append(a, "--unsetenv", v)
 	}
-	for _, kv := range p.Env {
-		a = append(a, "--setenv", kv[0], kv[1])
+	for _, kv := range p.Env { // only loader variables (not secrets): the rest go in bwrap's environment
+		if Unsafe(kv[0]) {
+			a = append(a, "--setenv", kv[0], kv[1])
+		}
 	}
 	return a, nil
 }

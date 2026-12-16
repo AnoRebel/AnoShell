@@ -687,15 +687,18 @@ func (e *Engine) connect(ch *chat, t *turn) (*conn, bool, error) {
 			return nil, false, err
 		}
 		cleanup = done
-		for _, kv := range env { // its secrets go inside only, never on the host-side bwrap
+		for _, kv := range env { // its secrets go inside only, in bwrap's environment (never its argv)
 			k, v, _ := strings.Cut(kv, "=")
+			if sandbox.Unsafe(k) {
+				done()
+				return nil, false, fmt.Errorf("%s's variable %s changes how programs load, so it can't be passed into the sandbox: rename it in Settings → Services → AI: your agents, or use the safety net", a.Name, k)
+			}
 			prof.Env = append(prof.Env, [2]string{k, v})
 		}
-		if argv, err = sandbox.Wrap(prof, argv); err != nil {
+		if argv, env, err = sandbox.Wrap(prof, argv); err != nil {
 			done()
 			return nil, false, err
 		}
-		env = sandbox.HostEnv()
 	} else {
 		env = append(os.Environ(), env...)
 	}

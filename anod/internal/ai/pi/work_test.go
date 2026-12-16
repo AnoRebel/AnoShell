@@ -536,3 +536,36 @@ func TestWallRefuses(t *testing.T) {
 		t.Error("a process or socket was left")
 	}
 }
+
+// A wall chat's pi writes only its own session folder (SessionDir/wall/<id>):
+// the shared folder is read-only inside, a file there speaks only for its own
+// id, and sessionArgs never deletes another folder's copies.
+func TestWallSessionFolder(t *testing.T) {
+	r := newWallRig(t)
+	r.startWall(t, "w1", r.dir)
+	r.send(t, "w1", "hello")
+	r.waitEnd(t, 1)
+	own := filepath.Join(r.e.SessionDir, "wall", "w1")
+	if fs, _ := filepath.Glob(filepath.Join(own, "*.jsonl")); len(fs) != 1 {
+		t.Fatalf("the wall chat's session isn't in its own folder: %v", fs)
+	}
+	r.e.mu.Lock()
+	p := r.e.chats["w1"].p
+	r.e.mu.Unlock()
+	args := strings.Join(p.cmd.Args, " ")
+	if !strings.Contains(args, "--bind "+own+" "+own) || strings.Contains(args, "--bind "+r.e.SessionDir+" ") {
+		t.Errorf("wall binds: %s", args)
+	}
+	// A forged file in w1's folder claiming another chat's id is ignored,
+	// and the victim's own copy (same folder as the forged cwd) survives.
+	victim := filepath.Join(r.e.SessionDir, "victim.jsonl")
+	os.WriteFile(victim, []byte(`{"type":"session","id":"v","cwd":"`+r.dir+`"}`+"\n"), 0o600)
+	os.WriteFile(filepath.Join(own, "forged.jsonl"), []byte(`{"type":"session","id":"v","cwd":"/elsewhere"}`+"\n"), 0o600)
+	if fs := r.e.sessionsOf("v"); len(fs) != 1 || fs[0].Path != victim {
+		t.Fatalf("sessions of v: %+v", fs)
+	}
+	r.e.sessionArgs(&chat{id: "v", folder: r.dir}) // the victim, a safety-net chat
+	if _, err := os.Stat(victim); err != nil {
+		t.Error("sessionArgs deleted a copy outside the chat's session folder")
+	}
+}
