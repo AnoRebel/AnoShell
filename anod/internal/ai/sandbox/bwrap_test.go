@@ -359,38 +359,92 @@ func TestHostEnv(t *testing.T) {
 	}
 }
 
-// Private folders get a fresh tmpfs (nothing reaches the host); the chat
-// folder's .git hooks and config stay read-only.
-func TestPrivateAndGit(t *testing.T) {
+// Private folders get a fresh tmpfs and Over folders a host copy (nothing
+// reaches the real folder).
+func TestPrivateAndOver(t *testing.T) {
 	if err := Available(); err != nil {
 		t.Skip(err)
 	}
-	home, proj, _ := scratch(t)
-	snaps := filepath.Join(home, ".tool", "snaps")
-	os.MkdirAll(snaps, 0o700)
-	os.WriteFile(filepath.Join(snaps, "old"), []byte("host"), 0o600)
-	os.MkdirAll(filepath.Join(proj, ".git"), 0o700)
-	os.WriteFile(filepath.Join(proj, ".git", "config"), []byte("[core]\n"), 0o600)
-	p := Profile{Home: home, Folder: proj, Private: []string{snaps}}
-	argv, err := Wrap(p, []string{"/bin/sh", "-c", `
-		test ! -e ` + snaps + `/old && echo hidden
-		echo x > ` + snaps + `/new && echo private-ok
-		echo x > ` + proj + `/.git/hooks/pre-commit 2>/dev/null || echo hooks-ro
-		echo x >> ` + proj + `/.git/config 2>/dev/null || echo config-ro
-		echo x > ` + proj + `/.git/HEAD && echo git-rw`})
+	home, proj, state := scratch(t)
+	snaps, data := filepath.Join(home, ".tool", "snaps"), filepath.Join(home, ".tool", "data")
+	for _, d := range []string{snaps, data} {
+		os.MkdirAll(d, 0o700)
+		os.WriteFile(filepath.Join(d, "old"), []byte("host"), 0o600)
+	}
+	os.WriteFile(filepath.Join(state, "db"), []byte("copy"), 0o600)
+	p := Profile{Home: home, Folder: proj, Private: []string{snaps}, Over: [][2]string{{state, data}}}
+	out := runIn(t, p, `
+		test ! -e `+snaps+`/old && echo hidden
+		echo x > `+snaps+`/new && echo private-ok
+		test ! -e `+data+`/old && grep -q copy `+data+`/db && echo over-ok
+		echo x > `+data+`/db-wal && echo over-rw`)
+	for _, w := range []string{"hidden", "private-ok", "over-ok", "over-rw"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("missing %s: %s", w, out)
+		}
+	}
+	for _, f := range []string{filepath.Join(snaps, "new"), filepath.Join(data, "db-wal")} {
+		if _, err := os.Stat(f); err == nil {
+			t.Errorf("%s reached the real folder", f)
+		}
+	}
+}
+
+func runIn(t *testing.T, p Profile, script string) string {
+	t.Helper()
+	argv, err := Wrap(p, []string{"/bin/sh", "-c", script})
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput()
-	for _, w := range []string{"hidden", "private-ok", "hooks-ro", "config-ro", "git-rw"} {
-		if !strings.Contains(string(out), w) {
-			t.Errorf("missing %s: %v %s", w, err, out)
+	out, _ := exec.Command(argv[0], argv[1:]...).CombinedOutput()
+	return string(out)
+}
+
+// The chat folder's whole .git is read-only and can't be moved away; a
+// worktree's git folder and its common folder too; a core.hooksPath in the
+// folder too. Each line prints only when the write fails.
+func TestGitGuard(t *testing.T) {
+	if err := Available(); err != nil {
+		t.Skip(err)
+	}
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("no git")
+	}
+	home, proj, _ := scratch(t)
+	t.Setenv("HOME", home)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	sh := func(dir string, args ...string) {
+		if out, err := exec.Command(git, append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(snaps, "new")); err == nil {
-		t.Error("a private folder's write reached the host")
+	sh(proj, "init", "-q")
+	sh(proj, "config", "core.hooksPath", ".githooks")
+	sh(proj, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+	wt := filepath.Join(home, "wt")
+	sh(proj, "worktree", "add", "-q", wt)
+	out := runIn(t, Profile{Home: home, Folder: proj}, `
+		mv .git .git-old 2>/dev/null || echo mv-fails
+		echo x > .git/HEAD 2>/dev/null || echo head-ro
+		echo /tmp/evil > .git/commondir 2>/dev/null || echo commondir-main-ro
+		echo x > .git/hooks/pre-commit 2>/dev/null || echo hooks-ro
+		echo x > .githooks/pre-commit 2>/dev/null || echo hookspath-ro
+		mv .githooks gh 2>/dev/null || echo hookspath-mv-fails
+		echo x > ok && echo folder-rw`)
+	for _, w := range []string{"mv-fails", "head-ro", "commondir-main-ro", "hooks-ro", "hookspath-ro", "hookspath-mv-fails", "folder-rw"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("main repo: missing %s: %s", w, out)
+		}
 	}
-	if _, err := os.Stat(filepath.Join(proj, ".git", "hooks", "pre-commit")); err == nil {
-		t.Error("a hook was written")
+	gitdir := filepath.Join(proj, ".git", "worktrees", "wt")
+	out = runIn(t, Profile{Home: home, Folder: wt}, `
+		echo "gitdir: /tmp/x" > .git 2>/dev/null || echo dotgit-ro
+		echo x > `+gitdir+`/commondir 2>/dev/null || echo commondir-ro
+		echo x >> `+proj+`/.git/config 2>/dev/null || echo common-config-ro`)
+	for _, w := range []string{"dotgit-ro", "commondir-ro", "common-config-ro"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("worktree: missing %s: %s", w, out)
+		}
 	}
 }

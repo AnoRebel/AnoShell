@@ -31,6 +31,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,10 +60,11 @@ type Agent struct {
 	// home, settings, hooks and logins included, is read-only.
 	// ai.harnesses: stateDirs (State only).
 	State, Private []string
-	// DB: a SQLite file holding sessions and logins (OpenCode): written
-	// through with its -wal/-shm beside it; missing, its folder is private
-	// (log in outside the sandbox first).
-	DB string
+	// Copy: files in one folder that mix sessions with things the agent
+	// acts on (OpenCode's opencode.db: stored permissions, MCP commands,
+	// credentials, well-known sources): behind the wall that folder is a
+	// private copy holding just these files; nothing is written back.
+	Copy []string
 }
 
 // Presets are offered when their program is on PATH.
@@ -76,13 +78,13 @@ var Presets = []Agent{
 			"~/.claude/statsig/", "~/.claude/logs/", "~/.claude/session-env/", "~/.claude/file-history/",
 			"~/.claude/debug/", "~/.claude/paste-cache/"}},
 	{ID: "gemini", Name: "Gemini CLI", Argv: []string{"gemini", "--experimental-acp"}, Private: []string{"~/.gemini/tmp/"}},
-	{ID: "codex", Name: "Codex", Argv: []string{"codex-acp"}, State: []string{"~/.codex/sessions/", "~/.codex/history.jsonl"},
-		Private: []string{"~/.codex/log/"}},
-	// OpenCode runs git against snapshot/ and repos/ on the host: private.
-	{ID: "opencode", Name: "OpenCode", Argv: []string{"opencode", "acp"}, DB: "~/.local/share/opencode/opencode.db",
-		State: []string{"~/.local/share/opencode/auth.json"},
-		Private: []string{"~/.local/share/opencode/snapshot/", "~/.local/share/opencode/repos/", "~/.local/share/opencode/shell/",
-			"~/.local/share/opencode/log/", "~/.local/share/opencode/tool-output/", "~/.local/state/opencode/"}},
+	// Codex may restore a session's approval and sandbox policy on resume:
+	// its sessions are private too.
+	{ID: "codex", Name: "Codex", Argv: []string{"codex-acp"}, State: []string{"~/.codex/history.jsonl"},
+		Private: []string{"~/.codex/sessions/", "~/.codex/log/"}},
+	{ID: "opencode", Name: "OpenCode", Argv: []string{"opencode", "acp"}, Private: []string{"~/.local/state/opencode/"},
+		Copy: []string{"~/.local/share/opencode/opencode.db", "~/.local/share/opencode/opencode.db-wal",
+			"~/.local/share/opencode/opencode.db-shm", "~/.local/share/opencode/auth.json"}},
 }
 
 var idRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
@@ -343,11 +345,13 @@ func (e *Engine) PickModel(_ context.Context, want string) (string, string) {
 
 // profile is the security wall for ch: home read-only, its folder writable,
 // the sensitive paths hidden, and for its agent (nil for a terminal) the
-// agent's State written through and its Private folders fresh and empty.
-func (e *Engine) profile(ch *chat, a *Agent) sandbox.Profile {
-	p := sandbox.Profile{Home: e.Home, Folder: ch.folder, Hide: approve.Rules{Sensitive: e.Sensitive}.SensitiveList()}
+// agent's State written through, its Private folders fresh and empty and its
+// Copy folder a private copy (done: remove it when the agent has exited).
+func (e *Engine) profile(ch *chat, a *Agent) (p sandbox.Profile, done func(), err error) {
+	p = sandbox.Profile{Home: e.Home, Folder: ch.folder, Hide: approve.Rules{Sensitive: e.Sensitive}.SensitiveList()}
+	done = func() {}
 	if a == nil {
-		return p
+		return p, done, nil
 	}
 	state, private := a.State, a.Private
 	proj, projOK := claudeProject(ch.folder)
@@ -373,21 +377,69 @@ func (e *Engine) profile(ch *chat, a *Agent) sandbox.Profile {
 			p.Private = append(p.Private, path(s))
 		}
 	}
-	if strings.HasPrefix(a.DB, "~/") {
-		db := filepath.Join(e.Home, a.DB[2:])
-		if _, err := os.Stat(db); err == nil {
-			p.Write = append(p.Write, db)
-			for _, x := range []string{"-wal", "-shm"} { // SQLite makes these beside it: the folder is read-only inside
-				if f, err := os.OpenFile(db+x, os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
-					f.Close()
-				}
-				p.Write = append(p.Write, db+x)
-			}
-		} else if dirExists(filepath.Dir(filepath.Dir(db))) {
-			p.Private = append(p.Private, path("~/"+filepath.Dir(a.DB[2:])+"/"))
+	if len(a.Copy) > 0 && strings.HasPrefix(a.Copy[0], "~/") {
+		dir := filepath.Join(e.Home, filepath.Dir(a.Copy[0][2:]))
+		if !dirExists(dir) {
+			return p, done, nil
 		}
+		tmp, err := os.MkdirTemp("", "anoshell-wall-")
+		if err != nil {
+			return p, done, err
+		}
+		var files []string
+		for _, f := range a.Copy {
+			if strings.HasPrefix(f, "~/") && filepath.Dir(filepath.Join(e.Home, f[2:])) == dir {
+				files = append(files, filepath.Join(e.Home, f[2:]))
+			}
+		}
+		if err := copyFiles(tmp, files); err != nil {
+			os.RemoveAll(tmp)
+			return p, done, fmt.Errorf("%s's data couldn't be copied for the sandbox: %v", a.Name, err)
+		}
+		p.Over = append(p.Over, [2]string{tmp, dir})
+		done = func() { os.RemoveAll(tmp) }
 	}
-	return p
+	return p, done, nil
+}
+
+// copyFiles copies the files that exist into dst, again while any of them
+// changes during the copy (a SQLite file with its -wal/-shm must be taken
+// together).
+// ponytail: size+mtime stamps, not a SQLite backup; a writer that changes a
+// file within the same nanosecond and size goes unseen.
+func copyFiles(dst string, files []string) error {
+	stamp := func() string {
+		var b strings.Builder
+		for _, f := range files {
+			if fi, err := os.Stat(f); err == nil {
+				fmt.Fprintf(&b, "%d.%d;", fi.Size(), fi.ModTime().UnixNano())
+			} else {
+				b.WriteString("-;")
+			}
+		}
+		return b.String()
+	}
+	for try := 0; try < 5; try++ {
+		before := stamp()
+		for _, f := range files {
+			to := filepath.Join(dst, filepath.Base(f))
+			b, err := os.ReadFile(f)
+			if errors.Is(err, fs.ErrNotExist) {
+				os.Remove(to)
+				continue
+			} else if err != nil {
+				return err
+			}
+			if err := os.WriteFile(to, b, 0o600); err != nil {
+				return err
+			}
+		}
+		if stamp() == before {
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return errors.New("its files kept changing (is it running elsewhere? close it and try again)")
 }
 
 // claudeProject is folder as Claude Code names its projects/ entry: every
@@ -602,16 +654,22 @@ func (e *Engine) connect(ch *chat, t *turn) (*conn, bool, error) {
 		return nil, false, fmt.Errorf("AnoShell can't find %q for %s: install it or fix its command in Settings → AI → Harnesses", a.Argv[0], a.Name)
 	}
 	argv := append([]string{bin}, a.Argv[1:]...)
+	cleanup := func() {}
 	if ch.work && ch.wall { // never a silent fall back to the safety net
 		if err := sandbox.Available(); err != nil {
 			return nil, false, err
 		}
-		prof := e.profile(ch, &a)
+		prof, done, err := e.profile(ch, &a)
+		if err != nil {
+			return nil, false, err
+		}
+		cleanup = done
 		for _, kv := range env { // its secrets go inside only, never on the host-side bwrap
 			k, v, _ := strings.Cut(kv, "=")
 			prof.Env = append(prof.Env, [2]string{k, v})
 		}
 		if argv, err = sandbox.Wrap(prof, argv); err != nil {
+			done()
 			return nil, false, err
 		}
 		env = sandbox.HostEnv()
@@ -626,9 +684,10 @@ func (e *Engine) connect(ch *chat, t *turn) (*conn, bool, error) {
 	c, err = start(ctx, argv, ch.folder, env, handlers{
 		notify:  func(c *conn, m string, p json.RawMessage) { e.onNotify(ch, c, m, p) },
 		request: func(c *conn, m string, p json.RawMessage) (any, error) { return e.onRequest(ch, c, m, p) },
-		exit:    func(c *conn) { e.onExit(ch, c) },
+		exit:    func(c *conn) { e.onExit(ch, c); cleanup() },
 	})
 	if err != nil {
+		cleanup()
 		return nil, false, fmt.Errorf("%s didn't start: %s", a.Name, ai.Scrub(err.Error()))
 	}
 	e.mu.Lock()

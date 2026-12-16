@@ -1066,26 +1066,52 @@ func TestPresetProfiles(t *testing.T) {
 		t.Fatal(id)
 		return nil
 	}
+	prof := func(folder string, a *Agent) (sandbox.Profile, func()) {
+		p, done, err := e.profile(&chat{folder: folder}, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(done)
+		return p, done
+	}
 	has := func(l []string, s string) bool { return slices.Contains(l, filepath.Join(home, s)) }
-	p := e.profile(&chat{folder: "/home/u/my_app"}, preset("claude-code")) // "_": not confirmed, all of projects/ private
+	p, _ := prof("/home/u/my_app", preset("claude-code")) // "_": not confirmed, all of projects/ private
 	if !has(p.Private, ".claude/projects") || slices.ContainsFunc(p.Write, func(w string) bool { return strings.Contains(w, "projects") }) {
 		t.Errorf("claude, unconfirmed name: %v / %v", p.Write, p.Private)
 	}
-	p = e.profile(&chat{folder: "/home/u/.config/quickshell"}, preset("claude-code"))
+	p, _ = prof("/home/u/.config/quickshell", preset("claude-code"))
 	if !has(p.Write, ".claude/projects/-home-u--config-quickshell") || !has(p.Private, ".claude/projects/-home-u--config-quickshell/memory") ||
 		!has(p.Private, ".claude/shell-snapshots") || has(p.Write, ".claude/shell-snapshots") {
 		t.Errorf("claude: %v / %v", p.Write, p.Private)
 	}
-	p = e.profile(&chat{folder: "/p"}, preset("opencode"))
-	if !has(p.Private, ".local/share/opencode") || has(p.Write, ".local/share/opencode/opencode.db") {
-		t.Errorf("opencode without a db: %v / %v", p.Write, p.Private)
+	p, _ = prof("/p", preset("codex"))
+	if !has(p.Private, ".codex/sessions") || has(p.Write, ".codex/sessions") {
+		t.Errorf("codex: %v / %v", p.Write, p.Private)
 	}
-	os.WriteFile(filepath.Join(home, ".local/share/opencode/opencode.db"), nil, 0o600)
-	p = e.profile(&chat{folder: "/p"}, preset("opencode"))
-	if !has(p.Write, ".local/share/opencode/opencode.db-wal") || has(p.Private, ".local/share/opencode") || !has(p.Private, ".local/share/opencode/snapshot") {
-		t.Errorf("opencode: %v / %v", p.Write, p.Private)
+	data := filepath.Join(home, ".local/share/opencode")
+	os.WriteFile(filepath.Join(data, "opencode.db"), []byte("db"), 0o600)
+	os.WriteFile(filepath.Join(data, "auth.json"), []byte("{}"), 0o600)
+	os.MkdirAll(filepath.Join(data, "snapshot"), 0o700)
+	p, done := prof("/p", preset("opencode"))
+	if len(p.Over) != 1 || p.Over[0][1] != data || len(p.Write) != 0 {
+		t.Fatalf("opencode: %v / %v", p.Over, p.Write)
 	}
-	if p := e.profile(&chat{folder: "/p"}, nil); len(p.Write)+len(p.Private) != 0 {
+	got, _ := os.ReadDir(p.Over[0][0])
+	var names []string
+	for _, g := range got {
+		names = append(names, g.Name())
+	}
+	if strings.Join(names, ",") != "auth.json,opencode.db" {
+		t.Errorf("opencode copy: %v", names)
+	}
+	if _, err := os.Stat(filepath.Join(data, "opencode.db-wal")); err == nil {
+		t.Error("made a file in the real folder")
+	}
+	done()
+	if _, err := os.Stat(p.Over[0][0]); err == nil {
+		t.Error("the copy outlived the agent")
+	}
+	if p, _ := prof("/p", nil); len(p.Write)+len(p.Private)+len(p.Over) != 0 {
 		t.Errorf("a terminal got agent state: %v", p)
 	}
 }

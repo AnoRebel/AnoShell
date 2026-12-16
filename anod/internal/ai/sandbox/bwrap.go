@@ -36,6 +36,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -50,6 +51,10 @@ type Profile struct {
 	Bind   []string // sockets bound in at the same path (pi's approval socket)
 	Chdir  string   // where the command starts; "" = Folder
 	ABI    int      // the Landlock ABI to plan for; 0 = this kernel's (tests set it)
+	// Over: {host folder, folder inside} pairs: the inside folder (existing)
+	// is replaced by the host one, writable (an engine's private copy of an
+	// agent's state; nothing reaches the real folder).
+	Over [][2]string
 	// Private: folders (existing) that get a fresh empty tmpfs inside: what
 	// the agent writes there never reaches the host.
 	Private []string
@@ -180,17 +185,16 @@ func (p Profile) Args() ([]string, error) {
 			roots = append(roots, w)
 		}
 	}
-	// The folder's git hooks and config stay read-only: git outside the
-	// sandbox would run what the agent put there.
-	if fi, err := os.Lstat(filepath.Join(folder, ".git")); err == nil && fi.IsDir() {
-		hooks := filepath.Join(folder, ".git", "hooks")
-		os.Mkdir(hooks, 0o755) // missing, the agent could make it
-		for _, g := range []string{hooks, filepath.Join(folder, ".git", "config")} {
-			if fi, err := os.Lstat(g); err == nil && fi.Mode()&fs.ModeSymlink == 0 {
-				a = append(a, "--ro-bind", g, g)
-			}
+	for _, o := range p.Over {
+		if r, err := filepath.EvalSymlinks(o[1]); err == nil && inAny(roots, r) && !within(home, r) {
+			a = append(a, "--bind", o[0], r)
 		}
 	}
+	g, err := gitGuard(folder, home)
+	if err != nil {
+		return nil, err
+	}
+	a = append(a, g...)
 	for _, d := range p.Private {
 		if r, err := filepath.EvalSymlinks(d); err == nil && inAny(roots, r) {
 			if fi, err := os.Stat(r); err == nil && fi.IsDir() {
@@ -338,6 +342,65 @@ func realDir(d string) (string, error) {
 }
 
 // within: p is dir or inside it.
+// gitGuard keeps git from running, later and outside the sandbox, what the
+// agent wrote: the folder's whole .git is read-only (a mount point can't be
+// renamed or replaced either), so are the git folder a .git file points to
+// and its common folder (worktrees, inside home), and a core.hooksPath inside
+// the folder. A repo the agent makes (git init in a subfolder, a
+// submodule's .git file) isn't covered.
+func gitGuard(folder, home string) ([]string, error) {
+	dot := filepath.Join(folder, ".git")
+	fi, err := os.Lstat(dot)
+	if err != nil {
+		return nil, nil
+	}
+	if fi.Mode()&fs.ModeSymlink != 0 {
+		return nil, errors.New(Unavailable + "the chat folder's .git is a link, which it can't keep read-only")
+	}
+	a := []string{"--ro-bind", dot, dot}
+	ro := func(p string) {
+		if r, err := filepath.EvalSymlinks(p); err == nil && (within(r, home) || within(r, folder)) && !within(r, dot) {
+			a = append(a, "--ro-bind", r, r)
+		}
+	}
+	gitdir := dot
+	if !fi.IsDir() {
+		b, _ := os.ReadFile(dot)
+		if g, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir:"); ok {
+			if gitdir = strings.TrimSpace(g); !filepath.IsAbs(gitdir) {
+				gitdir = filepath.Join(folder, gitdir)
+			}
+			ro(gitdir)
+		}
+	}
+	if b, err := os.ReadFile(filepath.Join(gitdir, "commondir")); err == nil {
+		c := strings.TrimSpace(string(b))
+		if !filepath.IsAbs(c) {
+			c = filepath.Join(gitdir, c)
+		}
+		ro(c)
+	}
+	// core.hooksPath as git reads it (repo, global and system config; git
+	// config runs no hooks); relative paths are from the folder.
+	if git, err := exec.LookPath("git"); err == nil {
+		cmd := exec.Command(git, "-C", folder, "config", "--get", "core.hooksPath")
+		cmd.Env = slices.DeleteFunc(HostEnv(), func(kv string) bool { return strings.HasPrefix(kv, "GIT_") })
+		if out, err := cmd.Output(); err == nil {
+			h := strings.TrimSpace(string(out))
+			if rest, ok := strings.CutPrefix(h, "~/"); ok {
+				h = filepath.Join(home, rest)
+			} else if !filepath.IsAbs(h) {
+				h = filepath.Join(folder, h)
+			}
+			if h = filepath.Clean(h); within(h, folder) && !within(h, dot) {
+				os.MkdirAll(h, 0o755) // missing, the agent could make it
+				ro(h)
+			}
+		}
+	}
+	return a, nil
+}
+
 func within(p, dir string) bool {
 	return p == dir || dir == "/" || strings.HasPrefix(p, dir+"/")
 }

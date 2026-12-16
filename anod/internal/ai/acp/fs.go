@@ -562,7 +562,7 @@ func (e *Engine) createTerm(ch *chat, t *turn, folder string, raw json.RawMessag
 	cmdEnv := os.Environ()
 	switch {
 	case wall && o == approve.Allowed: // inside the wall too; the agent's variables only inside
-		prof := e.profile(ch, nil)
+		prof, _, _ := e.profile(ch, nil)
 		prof.Chdir, prof.Env = dir, env
 		var err error
 		if argv, err = sandbox.Wrap(prof, argv); err != nil {
