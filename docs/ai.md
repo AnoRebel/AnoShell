@@ -107,12 +107,13 @@ what it wants: the command in full, the file and the change, the address.
   anywhere. AnoShell's own secrets folder is always on the list.
 - **Keys:** Enter allows once, Esc denies, Ctrl+Enter (or the button) allows
   that exact command for the rest of this chat. "For this chat" is offered
-  only for pi, only for common build, test and read commands in plain words
-  (`make test`, `cargo build`, `ls src`; no pipes, `&&`, quotes or `$`), and
-  it holds only for byte for byte the same text, until anod stops. Anything
-  else can still be allowed once. A command with `sudo`, `doas`, `pkexec`, `su`
-  or `run0` always asks. Your own
-  agents' own requests show allow once or deny, never "always".
+  only on command cards (pi's commands, and your own agents' terminal
+  commands and command permission requests), only for common build, test and
+  read commands in plain words (`make test`, `cargo build`, `ls src`; no
+  pipes, `&&`, quotes or `$`), and it holds only for byte for byte the same
+  text, until the chat closes. Anything else can still be allowed once. A
+  command with `sudo`, `doas`, `pkexec`, `su` or `run0` always asks. Your own
+  agents' other requests show allow once or deny, never "always".
 - **Sidebar closed:** a waiting card also pops a notification; Open brings
   you to it. A shell reload keeps waiting cards. With no shell at all for 10
   minutes, they are denied and the turn stops.

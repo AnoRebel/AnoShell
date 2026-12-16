@@ -643,7 +643,7 @@ ColumnLayout {
                 "Reads inside your home or the chat's folder go ahead (links followed to where they point); reads elsewhere, and of sensitive files, ask.",
                 "Every command, write and edit asks. So does any other tool.",
                 "A command with sudo, doas, pkexec or su always asks and is never remembered.",
-                "\"Allow for this chat\" is for pi commands only: that exact command, in this chat, until it closes. Outside agents get only allow once or deny.",
+                "\"Allow for this chat\" is for plain build, test and read commands only (pi's, or an outside agent's): that exact command, in this chat, until it closes. Outside agents' other requests get only allow once or deny.",
                 "A card with nothing to show can only be denied.",
                 "Keys: Enter allows once, Esc denies, Ctrl+Enter (or a click) allows for the chat.",
                 "No shell for 10 minutes (AnoShell closed): waiting cards are denied and the turn stops."
