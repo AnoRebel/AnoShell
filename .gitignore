@@ -21,3 +21,4 @@ Thumbs.db
 
 # Python bytecode from dev scripts
 __pycache__/
+.superpowers/
