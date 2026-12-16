@@ -46,7 +46,7 @@ sb() { # sb CMD… — run in the sandbox
 }
 # The tree as a list of path, type and content hash (links: their target).
 snap() {
-    (cd "$H" && find . -mindepth 1 \( -path ./.cache -o -path ./.local/state/ano -o -path ./.config/go \) -prune -o -print | LC_ALL=C sort | while IFS= read -r f; do
+    (cd "$H" && find . -mindepth 1 \( -path ./.cache -o -path ./.local/state/ano -o -path ./.config/go -o -path ./.config/quickshell/ano/.git \) -prune -o -print | LC_ALL=C sort | while IFS= read -r f; do
         if [[ -L "$f" ]]; then printf '%s -> %s\n' "$f" "$(readlink "$f")"
         elif [[ -d "$f" ]]; then printf '%s/\n' "$f"
         else printf '%s %s\n' "$f" "$(sha256sum < "$f" | cut -c1-16)"; fi
@@ -91,7 +91,8 @@ echo "dependencies"
 sys="$T/sysbin"; mkdir -p "$sys"
 skip=" qs awww matugen jq brightnessctl nmcli cliphist wl-copy curl openssl ip notify-send python3 xdg-open "
 for f in /usr/bin/*; do n="${f##*/}"; [[ "$skip" == *" $n "* ]] || ln -s "$f" "$sys/$n"; done
-SB_PATH="$T/stubs:$sys" sb bash "$repo/anod/installer/install.sh" --dry-run --yes --no-compositor --no-includes > "$T/log/deps.txt" 2>&1 || true
+mkdir -p "$T/pm"; ln -sf "$T/stubs/sudo" "$T/stubs/pacman" "$T/pm/"
+SB_PATH="$T/pm:$sys" sb bash "$repo/anod/installer/install.sh" --dry-run --yes --no-compositor --no-includes > "$T/log/deps.txt" 2>&1 || true
 want="quickshell awww matugen jq brightnessctl networkmanager cliphist wl-clipboard curl openssl iproute2 libnotify python xdg-utils"
 got="$(grep -o 'sudo pacman -S --needed .*' "$T/log/deps.txt" | sed 's/.*--needed //' | sed 's/\x1b\[[0-9;]*m//g')"
 [[ "$got" == "$want" ]] && ok "pacman gets: $got" || bad "pacman gets '$got', want '$want'"

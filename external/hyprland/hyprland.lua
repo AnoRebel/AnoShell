@@ -1010,6 +1010,10 @@ end
 -- ╶ User overrides ────────────────────────────────────────────────────────────
 -- Loaded last so they win on any conflict with the defaults above. Each file
 -- is a no-op stub on first install — fill in to taste.
+-- Hyprland looks for modules next to the config file's real path; when this
+-- file is a link into the checkout (the installer's layout), Ano/ is in
+-- ~/.config/hypr, so look there too.
+package.path = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/?.lua;" .. package.path
 
 require("Ano.custom.env")
 require("Ano.custom.execs")
