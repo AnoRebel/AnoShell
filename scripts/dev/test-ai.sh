@@ -532,11 +532,11 @@ q ai newMenu >/dev/null
 until_st "the new-chat menu lists the agent" '.ui.menu != null and (.ui.menu | index("Chat (fake-acp)")) != null and (.ui.menu | index("Work (fake-acp), safety net")) != null and (.ui.menu | index("Work (fake-acp), sandbox")) != null'
 shot acp-new-menu
 q ai newChat acp chat >/dev/null   # a new tab closes the menu
-until_st "an agent tab" '.meta.engine == "acp" and .meta.model == "fake-acp" and (.ui.header | test("^Agent · chat"))'
+until_st "an agent tab" '.meta.engine == "acp" and .meta.model == "fake-acp" and (.ui.header | test("^Agent · chat.* · chat only$"))'
 run "hi"
 reply_is "Hello there"
 [[ "$(acp_in initialize | jq -c '.[-1].params.clientCapabilities')" == '{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false}' ]] || fail "chat capabilities: $(acp_in initialize)"
-jq -es --arg h "$HOME" --arg b "$RIG/fake-acp" '[.[] | select(.start)] | last | .start.argv == ["--stdio"] and .start.cwd == $h' "$RIG/acp.log" >/dev/null || fail "agent start: $(grep start "$RIG/acp.log" | tail -1)"
+jq -es --arg h "$HOME" --arg b "$RIG/fake-acp" '[.[] | select(.start)] | last | .start.argv == ["--stdio"] and .start.cwd != $h and (.start.cwd | test("/anoshell/ai/acp-chat/[^/]+$"))' "$RIG/acp.log" >/dev/null || fail "agent start (chat mode: its empty private folder, not home): $(grep start "$RIG/acp.log" | tail -1)"
 run "perm: rm -rf x"
 reply_is "outcome: selected r1"
 run "term: echo hi"

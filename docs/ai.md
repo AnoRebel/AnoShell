@@ -43,7 +43,9 @@ on.
 ## Chat and work
 
 - **Chat** (the default) is talking only. The model gets your messages and
-  nothing else: no files, no commands, no tools.
+  nothing else: no files, no commands, no tools. (An agent of your own is the
+  exception: AnoShell refuses its requests, but its own built-in tools may
+  still run, in an empty folder; see below.)
 - **Work** gives an agent (pi, or an agent of your own) a folder to work in:
   your home, or the folder you give it with `/cd /absolute/folder`. Moving a
   chat that has already started asks first: pi forks the conversation into the
@@ -71,7 +73,9 @@ on.
   (`claude-code-acp`), Gemini CLI, Codex (`codex-acp`) and OpenCode show in the
   new-chat menu when they are on your `PATH`; add others under Settings → Services
   → AI: your agents (`ai.harnesses`). Log each one in from a terminal first.
-  In chat mode the agent gets no files, terminal or permissions. In work mode
+  In chat mode (the header says "chat only") AnoShell refuses the agent's
+  requests; the agent's own built-in tools may still run, in an empty folder
+  (a private one per chat, removed when the chat closes, never your home). In work mode
   AnoShell serves its file reads, writes and commands through the same cards.
   **An agent decides what it asks about**: a tool it runs inside itself without
   asking isn't seen by AnoShell. Only pi's gate covers every tool.

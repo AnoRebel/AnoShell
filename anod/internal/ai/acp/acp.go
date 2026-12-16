@@ -272,6 +272,30 @@ type chat struct {
 	t                 *turn
 	terms             map[string]*term
 	nterm             int
+	private           string // chat mode: its empty private folder (chatDir), removed at Close
+}
+
+// chatDir makes a chat-mode chat's folder: empty and private (0700), never
+// home. AnoShell refuses the agent's requests; the agent's own built-in tools
+// may still run, in this empty folder. Under Dir its path stays the same for
+// the chat (its agent session can load again); it is emptied at Start and
+// removed at Close.
+func (e *Engine) chatDir(id string) (string, error) {
+	if e.Dir == "" || id == "" || id == "." || id == ".." || strings.ContainsAny(id, "/\\\x00") {
+		return os.MkdirTemp("", "anoshell-acp-chat-")
+	}
+	base := filepath.Join(e.Dir, "acp-chat")
+	if err := os.MkdirAll(base, 0o700); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(base, 0o700); err != nil {
+		return "", err
+	}
+	d := filepath.Join(base, id)
+	if err := os.RemoveAll(d); err != nil {
+		return "", err
+	}
+	return d, os.Mkdir(d, 0o700)
 }
 
 // turn is one session/prompt until the agent answers it.
@@ -493,11 +517,18 @@ func (e *Engine) gate() *approve.Approvals {
 
 func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
 	e.gate()
-	f := c.Folder
-	if f == "" {
-		f = e.Home
+	work := c.Mode == "work"
+	folder := c.Folder
+	if folder == "" {
+		folder = e.Home
 	}
-	if s, ok := e.session(c.ID); ok && (s.Agent != c.Model || filepath.Clean(s.Cwd) != filepath.Clean(f)) {
+	if !work { // never home: the agent's own built-in tools may still run in it
+		var err error
+		if folder, err = e.chatDir(c.ID); err != nil {
+			return fmt.Errorf("AnoShell couldn't make the chat's empty folder: %v", err)
+		}
+	}
+	if s, ok := e.session(c.ID); ok && (s.Agent != c.Model || filepath.Clean(s.Cwd) != filepath.Clean(folder)) {
 		e.dropSession(c.ID) // a new agent or folder (SetModel, Move): the next send starts a new session
 	}
 	e.mu.Lock()
@@ -506,15 +537,17 @@ func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
 		e.chats = map[string]*chat{}
 	}
 	e.ctx = ctx
-	folder := c.Folder
-	if folder == "" {
-		folder = e.Home
-	}
 	if old := e.chats[c.ID]; old != nil && old.c != nil { // restarted with a new agent or folder
 		go old.c.kill()
 	}
+	if old := e.chats[c.ID]; old != nil && old.private != "" && old.private != folder {
+		os.RemoveAll(old.private)
+	}
 	e.approvals.Forget(c.ID)
-	ch := &chat{id: c.ID, agent: c.Model, folder: folder, work: c.Mode == "work", wall: c.Wall()}
+	ch := &chat{id: c.ID, agent: c.Model, folder: folder, work: work, wall: c.Wall()}
+	if !work {
+		ch.private = folder
+	}
 	for _, m := range c.Messages {
 		if (m.Role == "user" || m.Role == "assistant") && strings.TrimSpace(m.Content) != "" {
 			ch.hist = append(ch.hist, ai.Message{Role: m.Role, Content: m.Content})
@@ -1054,6 +1087,9 @@ func (e *Engine) Close(chatID string) error {
 	}
 	if ch != nil {
 		e.killTerms(ch)
+		if ch.private != "" {
+			os.RemoveAll(ch.private)
+		}
 	}
 	e.gate().Forget(chatID) // "allow for this chat" lasts while the chat is open
 	return nil              // its session stays: reopened, the chat loads it again (Prune drops deleted chats')

@@ -15,7 +15,9 @@ Rectangle {
     required property var view          // AiChat, for its menu
     readonly property var meta: Ai.currentChat?.meta ?? null
     readonly property string engineName: ({ http: "HTTP", pi: "pi", acp: "Agent" })[meta?.engine] ?? (meta?.engine ?? "")
-    readonly property string summary: meta ? [engineName, meta.mode, meta.model || ({ pi: "pi's default model", acp: "no agent" })[meta.engine] || "no model"].concat(meta.mode === "work" ? [meta.folder] : []).concat(meta.mode === "work" ? [root.wall ? "sandbox" : "safety net"] : []).join(" · ") : ""
+    readonly property string summary: meta ? [engineName, meta.mode, meta.model || ({ pi: "pi's default model", acp: "no agent" })[meta.engine] || "no model"].concat(meta.mode === "work" ? [meta.folder] : []).concat(meta.mode === "work" ? [root.wall ? "sandbox" : "safety net"] : root.chatOnly ? ["chat only"] : []).join(" · ") : ""
+    // An ACP agent in chat mode: AnoShell refuses its requests, but its own built-in tools may run (in an empty folder).
+    readonly property bool chatOnly: meta?.engine === "acp" && meta?.mode !== "work"
     // A work chat behind the security wall (ai.protection "wall"; "sandbox" is its older name).
     readonly property bool wall: meta?.mode === "work" && (meta?.protection === "wall" || meta?.protection === "sandbox")
     implicitHeight: row.implicitHeight + 8
@@ -73,7 +75,7 @@ Rectangle {
 
         StyledText {
             visible: root.meta !== null
-            text: `${root.engineName} · ${root.meta?.mode ?? ""}${root.meta?.mode === "work" ? (root.wall ? " · sandbox" : " · safety net") : ""}`
+            text: `${root.engineName} · ${root.meta?.mode ?? ""}${root.meta?.mode === "work" ? (root.wall ? " · sandbox" : " · safety net") : root.chatOnly ? " · chat only" : ""}`
             font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
             color: Appearance?.colors.colSubtext ?? "#999"
         }

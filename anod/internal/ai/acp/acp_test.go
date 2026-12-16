@@ -245,15 +245,19 @@ func TestChatPromptStreamsAndMaps(t *testing.T) {
 		t.Fatalf("deltas %q thinking %q message %+v", deltas, thinking, m)
 	}
 	st := r.received(t)[0].Start
-	if !reflect.DeepEqual(st["argv"], []any{"--flag"}) || st["cwd"] != r.home {
+	private := filepath.Join(r.e.Dir, "acp-chat", "c1") // chat mode: an empty private folder, never home
+	if !reflect.DeepEqual(st["argv"], []any{"--flag"}) || st["cwd"] != private {
 		t.Fatalf("start: %v", st)
+	}
+	if fi, err := os.Stat(private); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Fatalf("the chat's private folder: %v %v", fi, err)
 	}
 	init := r.methods(t, "initialize")[0].Params
 	caps, _ := json.Marshal(init["clientCapabilities"])
 	if init["protocolVersion"] != 1.0 || string(caps) != `{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false}` {
 		t.Fatalf("initialize: %v", init)
 	}
-	if nw := r.methods(t, "session/new"); len(nw) != 1 || nw[0].Params["cwd"] != r.home {
+	if nw := r.methods(t, "session/new"); len(nw) != 1 || nw[0].Params["cwd"] != private {
 		t.Fatalf("session/new: %+v", nw)
 	}
 	p := r.methods(t, "session/prompt")[0].Params
@@ -271,6 +275,10 @@ func TestChatPromptStreamsAndMaps(t *testing.T) {
 	}
 	if b, _ := json.Marshal(plan); !strings.Contains(string(b), `"content":"Look around"`) {
 		t.Fatalf("plan: %s", b)
+	}
+	r.e.Close("c1")
+	if _, err := os.Stat(private); err == nil {
+		t.Error("the chat's private folder stayed after Close")
 	}
 }
 
@@ -601,10 +609,10 @@ func TestLoadSessionWhenOffered(t *testing.T) {
 	if m := r.lastMessage(); m.Content != "history: 2" {
 		t.Fatalf("after restart: %q", m.Content)
 	}
-	// Moved to another folder: a new session (seeded).
+	// Moved to another folder (work mode: chat mode's folder is its private one): a new session (seeded).
 	other := filepath.Join(r.home, "proj")
 	os.MkdirAll(other, 0o700)
-	r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "c", Model: "fake", Mode: "chat", Folder: other},
+	r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "c", Model: "fake", Mode: "work", Folder: other},
 		Messages: []ai.Message{{Role: "user", Content: "x"}}})
 	r.send(t, "c", "history")
 	r.waitEnd(t, 4)
@@ -614,7 +622,7 @@ func TestLoadSessionWhenOffered(t *testing.T) {
 	// Closed and reopened (Conversations): the moved chat's session loads again.
 	nLoad := len(r.methods(t, "session/load"))
 	r.e.Close("c")
-	r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "c", Model: "fake", Mode: "chat", Folder: other}})
+	r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "c", Model: "fake", Mode: "work", Folder: other}})
 	r.send(t, "c", "history")
 	r.waitEnd(t, 5)
 	if m := r.lastMessage(); m.Content != "history: 1" || len(r.methods(t, "session/load")) != nLoad+1 {

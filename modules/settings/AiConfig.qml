@@ -432,7 +432,7 @@ ColumnLayout {
         }
         StyledText {
             Layout.fillWidth: true; wrapMode: Text.Wrap
-            text: "An outside agent decides for itself what it asks you about: AnoShell shows its questions and answers them, but can't make it ask. In work mode it gets files and a terminal only through AnoShell's cards; it never gets \"allow always\"."
+            text: "An outside agent decides for itself what it asks you about: AnoShell shows its questions and answers them, but can't make it ask. In chat mode AnoShell refuses the agent's requests; the agent's own built-in tools may still run, in an empty folder. In work mode it gets files and a terminal only through AnoShell's cards; it never gets \"allow always\"."
             color: Appearance.colors.colSubtext
             font.pixelSize: Appearance.font.pixelSize.smaller
         }
