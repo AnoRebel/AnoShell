@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"ano/anod/internal/config"
 	"ano/anod/internal/keybinds"
@@ -131,15 +132,19 @@ func runCmd(args []string) int {
 		if own := ownFiles(comp, path, configHome(), config.ShellDir()); own != nil {
 			paths = own
 		}
-		editor := strings.Fields(os.Getenv("EDITOR"))
-		if len(editor) == 0 {
-			editor = []string{"nano"}
+		// In the terminal: the editor, then the compositor's checker.
+		self, err := os.Executable()
+		if err != nil {
+			self = "anos"
 		}
-		next := append(append([]string{"terminal", "-e"}, editor...), paths...)
+		next := append([]string{"terminal", "-e", self, "run", "edit-config", comp}, paths...)
 		if print {
 			next = append([]string{"--print"}, next...)
 		}
 		return runCmd(next)
+	}
+	if len(args) > 1 && args[0] == "edit-config" {
+		return editConfig(args[1], args[2:])
 	}
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "usage: anos run [--print] terminal|browser|files|launcher|config|PROGRAM [args…]")
@@ -223,4 +228,30 @@ func ownFiles(comp, path, cfgHome, shellDir string) []string {
 	}
 	files, _ := filepath.Glob(filepath.Join(overrides.Dir(cfgHome), comp, "*"))
 	return files
+}
+
+// editConfig (inside the terminal `anos run config` opens): $EDITOR (else
+// nano) on paths, then comp's checker; a failure is shown, notified and waits
+// for Enter, since a broken file can keep the compositor from loading the
+// config at the next login.
+func editConfig(comp string, paths []string) int {
+	editor := strings.Fields(os.Getenv("EDITOR"))
+	if len(editor) == 0 {
+		editor = []string{"nano"}
+	}
+	ed := exec.Command(editor[0], append(editor[1:], paths...)...)
+	ed.Stdin, ed.Stdout, ed.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if err := ed.Run(); err != nil {
+		fmt.Fprintln(os.Stderr, "anos:", err)
+	}
+	ran, ok, out := compCheck(comp, configHome(), 20*time.Second)
+	if !ran || ok {
+		return 0
+	}
+	fmt.Printf("\n%s's checker found a problem:\n%s\n\nFix it before you log in again. Press Enter to close.", comp, out)
+	if have("notify-send") {
+		exec.Command("notify-send", "-a", "AnoShell", "-u", "critical", comp+" config has an error", lastLines(out, 3)).Run()
+	}
+	fmt.Scanln()
+	return 1
 }

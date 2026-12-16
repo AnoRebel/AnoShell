@@ -134,24 +134,39 @@ a shared bind changes on every compositor in Settings → Keybinds. For what onl
 one compositor has, each bundled config loads your own file(s) last, from
 `$XDG_CONFIG_HOME/anoshell/compositors/<compositor>/` (`~/.config/anoshell/…`),
 outside the checkout, so updating the shell never touches them. The installer
-and anod create each from a commented template (`external/templates/`) and
-never overwrite one; `anos doctor` lists them. The folder's README.md says
-what goes where:
+and anod create each once from a commented template (`external/templates/`;
+one you delete stays deleted, one a later release adds still arrives, both
+recorded in `~/.local/state/anoshell/overrides-seeded`) and never overwrite
+one; `anos doctor` lists them and runs the session compositor's checker. Check
+after editing (`anos run config` does when the editor closes): a broken
+`custom.kdl` makes niri reject the whole config, which at login can leave the
+session without the shell and binds. The folder's README.md says what goes
+where and what a broken file does on each:
 
 | Compositor | Your files | Loaded |
 |---|---|---|
-| Hyprland | `hyprland/{env,execs,general,rules,colors,keybinds}.lua` | at the end of `hyprland.lua`, after the managed settings and shared binds (`hl.unbind` in `keybinds.lua` takes a shared chord back); a missing file is skipped, an error is reported |
+| Hyprland | `hyprland/{env,execs,general,rules,colors,keybinds}.lua` | at the end of `hyprland.lua`, after the managed settings and shared binds (`hl.unbind` in `keybinds.lua` takes a shared chord back); a missing file is skipped; a broken or unreadable one is reported after the others have loaded. `require("name")` finds `name.lua` there; the old `require("Ano.…")` paths and the commented `Ano.monitors`/`Ano.workspaces` hooks are gone (put such lines in `general.lua`) |
 | niri | `niri/custom.kdl` | `include optional=true`, last |
 | sway | `sway/custom.conf` | `include`, last |
-| mango | `mango/custom.conf` | `source_optional`, last; mango expands `~` but not `$XDG_CONFIG_HOME`, so it's always `~/.config/anoshell/…` |
+| mango | `mango/custom.conf` | `source_optional`, last; mango expands `~` but not `$XDG_CONFIG_HOME`, so it's always `~/.config/anoshell/…` (with `$XDG_CONFIG_HOME` elsewhere, link that path to yours; the installer and `anos doctor` say so) |
 | Umbriel | `umbriel/custom.toml` | `[include.optional]` after the shared binds; Umbriel applies the main file after its includes, so a key it sets (`general.autostart`) keeps its value |
 | labwc | `labwc/custom-autostart`, `labwc/custom.env` | sourced at the end of `autostart`; read as `~/.config/labwc/environment.d/anoshell-custom.env` (a link the installer makes). `rc.xml` has no include, so there is no file for it |
 
 Before this, the Hyprland files were `custom/*.lua` inside the checkout
-(`~/.config/hypr/Ano`), and sway, mango and Umbriel loaded
-`~/.config/<compositor>/local.conf` (`local.toml`). The installer and anod copy
-edited ones over once (never over a file you already have); the old local
-files are left where they are, no longer loaded.
+(`~/.config/hypr/Ano`, a link the installer now removes), and sway, mango and
+Umbriel loaded `~/.config/<compositor>/local.conf` (`local.toml`). The
+installer, `anos setup update` and anod copy edited ones over once, into a file
+that is missing or still the template (never over your own edits); that
+includes edits an older `anos setup update --force` put in the checkout's git
+stash (`anos doctor` lists those; the uninstaller keeps a checkout with a
+stash). The old local files are left where they are, no longer loaded; other
+files in `custom/` aren't copied (they wouldn't load).
+
+The bundled configs used to start `bauh-tray` (Hyprland, niri) and run
+`iio-sensor-proxy` as your user; they don't any more (it's a system service
+D-Bus starts). nm-applet, kdeconnectd, pyprland and iio-hyprland/iio-niri start
+only when installed. Anything else you want at login: Settings → Services →
+Autostart.
 
 The labwc
 autostart leaves `labwc-session.target` off: starting it ties

@@ -22,6 +22,7 @@ import (
 
 	"ano/anod/internal/config"
 	"ano/anod/internal/ipc"
+	"ano/anod/internal/overrides"
 )
 
 const defaultRepo = "https://github.com/AnoRebel/AnoShell.git"
@@ -39,6 +40,8 @@ const setupUsage = `usage: anos setup [<command> [flags]]   (no command on a ter
   wizard install|uninstall [--channel stable|dev] [--version vX.Y.Z]
                                       the install / uninstall questions, then the script with the answers
   script install|uninstall [flags]    run the embedded installer script as is (see its --help)
+  overrides [DIR]                     create your compositor additions (~/.config/anoshell/compositors)
+                                      from their templates and copy legacy edits there, once each
   service enable|disable|status       start AnoShell as systemd user units (anod.service,
                                       anoshell.service) with the graphical session, or stop doing so
 
@@ -72,6 +75,19 @@ func setupCmd(args []string) int {
 		return runInstallerScript(args[1], args[2:])
 	case "service":
 		return serviceCmd(args[1:])
+	case "overrides":
+		// The installer's step: your compositor additions, as anod does at start.
+		dir := config.ShellDir()
+		if len(args) > 1 {
+			dir = args[1] // the installer's --dir
+		}
+		cfgHome, stateHome := overrides.Homes()
+		res, err := overrides.Ensure(cfgHome, stateHome, dir)
+		overrides.Report(res, err, func(f string, a ...any) { fmt.Printf(f+"\n", a...) })
+		if err != nil {
+			return 1
+		}
+		return 0
 	case "wizard":
 		wf := flag.NewFlagSet("setup wizard", flag.ExitOnError)
 		ch := wf.String("channel", "stable", "stable or dev (install)")
@@ -288,6 +304,9 @@ func setupInstall(r *runner, repo, branch string) error {
 }
 
 func setupUpdate(r *runner, force bool) error {
+	if !r.dry {
+		keepLegacyEdits(r.dir)
+	}
 	dirty, err := git(r.dir, "status", "--porcelain")
 	if err != nil {
 		return fmt.Errorf("%s is not a git checkout", r.dir)
@@ -419,4 +438,26 @@ func binPath(name string) string {
 	}
 	h, _ := os.UserHomeDir()
 	return filepath.Join(h, ".local", "bin", name)
+}
+
+// keepLegacyEdits copies your edits in the checkout's old
+// external/hyprland/custom/*.lua (and any a --force update stashed) to
+// ~/.config/anoshell/compositors/hyprland, then puts each tracked file that
+// was copied back to the checkout's version, so it no longer blocks updates.
+func keepLegacyEdits(dir string) {
+	cfgHome, stateHome := overrides.Homes()
+	res, err := overrides.Ensure(cfgHome, stateHome, dir)
+	overrides.Report(res, err, func(f string, a ...any) { fmt.Printf(f+"\n", a...) })
+	changed, _ := git(dir, "diff", "--name-only", "HEAD", "--", "external/hyprland/custom")
+	for _, rel := range strings.Fields(changed) {
+		cur, err := os.ReadFile(filepath.Join(dir, rel))
+		if err != nil {
+			continue
+		}
+		if mine, err := os.ReadFile(filepath.Join(overrides.Dir(cfgHome), "hyprland", filepath.Base(rel))); err == nil && string(mine) == string(cur) {
+			if _, err := git(dir, "checkout", "HEAD", "--", rel); err == nil {
+				fmt.Printf("%s is in %s now; the checkout's copy is back to its version\n", rel, overrides.Dir(cfgHome))
+			}
+		}
+	}
 }

@@ -29,7 +29,7 @@ then runs the installer:
 
 Along the way it creates `~/.config/anoshell/compositors/`, where your own
 compositor lines go (the bundled configs load them last), from commented
-templates; a file you already have is never overwritten, and edits from the
+templates, each once; a file you already have is never overwritten, and edits from the
 older layout (`~/.config/hypr/Ano/custom/*.lua` inside the checkout, sway and
 mango `local.conf`, Umbriel `local.toml`) are copied there once. Startup apps
 for every compositor are Settings → Services → Autostart.
@@ -144,7 +144,9 @@ Each file's header says how to check it
 run): startup apps go in Settings → Services → Autostart, and the rest in your
 own file under `~/.config/anoshell/compositors/`, which each bundled config
 loads last ([your own additions](compositors.md#your-own-additions)). anod
-creates any missing one at start.
+creates any file a newer release adds at start (once: one you delete stays
+deleted). Check a file after editing it; Super+Shift+O does when you close the
+editor.
 
 Your own compositor config: `hl.exec_cmd("anos start")` (Hyprland's Lua
 config; `exec-once = anos start` in hyprlang),

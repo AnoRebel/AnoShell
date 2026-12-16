@@ -521,6 +521,14 @@ func runChecks() []check {
 	}
 
 	out = append(out, overridesChecks(configHome(), config.ShellDir())...)
+	// The session compositor's own checker over its config and your files.
+	if comp := keybinds.SessionCompositor(); comp != "" {
+		if ran, ok, msg := compCheck(comp, configHome(), 10*time.Second); ran && ok {
+			add("ok", comp+" config check", "valid, with your additions")
+		} else if ran {
+			add("warn", comp+" config check", "%s (fix it: a broken file can keep the compositor from loading your config at the next login)", lastLines(msg, 3))
+		}
+	}
 
 	// Competing wallpaper rotators.
 	if found := runningMatching(rotators); len(found) > 0 {
@@ -953,8 +961,20 @@ func overridesChecks(cfgHome, shellDir string) []check {
 			}
 		}
 		if len(edited) > 0 {
-			out = append(out, check{"warn", "legacy Hyprland custom/", fmt.Sprintf("%s has edits (%s) the bundled config no longer loads: they belong in %s (anod copies a file over when that one doesn't exist yet); then `git -C %s checkout -- external/hyprland/custom` lets updates through", legacy, strings.Join(edited, ", "), filepath.Join(dir, "hyprland"), shellDir)})
+			out = append(out, check{"warn", "legacy Hyprland custom/", fmt.Sprintf("%s has edits (%s) the bundled config no longer loads: they belong in %s (anod copies each over once); then `git -C %s checkout HEAD -- external/hyprland/custom` lets updates through", legacy, strings.Join(edited, ", "), filepath.Join(dir, "hyprland"), shellDir)})
 		}
+	}
+	// An older `anos setup update --force` stashed them.
+	if st := overrides.StashEdits(shellDir); len(st) > 0 {
+		var l []string
+		for _, e := range st {
+			l = append(l, e.Ref+":"+e.Name)
+		}
+		out = append(out, check{"warn", "legacy Hyprland custom/ in git stash", fmt.Sprintf("edits in %s's git stash (%s): anod copies each to %s once, when that file is missing or still the template; compare, then drop the stash entry (`git -C %s stash drop <ref>`). Uninstalling keeps a checkout with a stash", shellDir, strings.Join(l, ", "), filepath.Join(dir, "hyprland"), shellDir)})
+	}
+	// mango expands only ~ in source_optional: it reads ~/.config/anoshell/….
+	if h, _ := os.UserHomeDir(); filepath.Clean(cfgHome) != filepath.Join(h, ".config") {
+		out = append(out, check{"info", "mango additions", "mango reads ~/.config/anoshell/compositors/mango/custom.conf (it doesn't expand $XDG_CONFIG_HOME); link it to " + filepath.Join(dir, "mango", "custom.conf") + " if you use mango"})
 	}
 	return out
 }

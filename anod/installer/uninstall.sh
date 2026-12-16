@@ -291,8 +291,10 @@ step "Removing AnoShell"
 if (( ! packaged )) && [[ -d "$dir" ]]; then
     keep=0
     if [[ -d "$dir/.git" ]]; then
-        if [[ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]] || [[ -n "$(git -C "$dir" log --branches --not --remotes --oneline 2>/dev/null | head -1)" ]]; then
-            warn "the checkout has local changes or unpushed commits"
+        # A stash too: an older `anos setup update --force` put your edits there.
+        if [[ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]] || [[ -n "$(git -C "$dir" log --branches --not --remotes --oneline 2>/dev/null | head -1)" ]] \
+            || [[ -n "$(git -C "$dir" stash list 2>/dev/null | head -1)" ]]; then
+            warn "the checkout has local changes, unpushed commits or stashed changes (git stash list)"
             ask "Remove ${dir/#$HOME/\~} anyway?" n || keep=1
         fi
     fi

@@ -88,8 +88,10 @@ won't update). Where a user's own addition goes, first match wins:
    Umbriel `umbriel/custom.toml` (can't change a key the bundled config sets,
    e.g. `general.autostart`), labwc `labwc/custom-autostart` (sourced by sh)
    and `labwc/custom.env` (`rc.xml` has no include). AnoShell created these
-   from commented templates and never overwrites them. Check with the
-   compositor's checker above. Older installs kept them in the checkout's
+   once from commented templates and never overwrites them (a deleted one stays
+   deleted). **Always run the compositor's checker after editing one** (a
+   broken niri include rejects the whole config, which at login can leave the
+   session without the shell); `anos doctor` runs it too. Older installs kept them in the checkout's
    `external/hyprland/custom/` or `~/.config/<wm>/local.conf`; anod copies
    those over once and `anos doctor` flags leftover edits.
 

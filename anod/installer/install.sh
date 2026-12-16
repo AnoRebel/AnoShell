@@ -294,51 +294,34 @@ have git || die "git is needed to get the shell"
 # $XDG_CONFIG_HOME/anoshell/compositors/<wm>/: the bundled configs load these
 # last. Kept by uninstall.sh (only --purge removes them).
 ov="$XDG_CONFIG_HOME/anoshell/compositors"
+# What was seeded or migrated, once each (anod reads and writes it too).
+ov_state="$XDG_STATE_HOME/anoshell/overrides-seeded"
 # Before 0.3.1 the Hyprland files were external/hyprland/custom/*.lua in the
 # checkout (~/.config/hypr/Ano/custom): edits there kept the checkout from
-# updating. Each edited file is copied over (when that one doesn't exist yet)
-# and only then put back to the checkout's version; files git doesn't track
-# stay where they are.
+# updating. Each edited tracked file is copied over (when that one is missing
+# or still the template), recorded, and only then put back to the checkout's
+# version. Other files there are left alone: the bundled config loads only the
+# six names.
 migrate_hypr_custom() {
     [[ -d "$dir/.git" && -d "$dir/external/hyprland/custom" ]] || return 0
-    local line st p f dst
+    local line st p f dst name
     while IFS= read -r line; do
-        st="${line:0:2}" p="${line:3}"; f="$dir/$p"; dst="$ov/hyprland/${p##*/}"
+        st="${line:0:2}" p="${line:3}"; f="$dir/$p"; name="${p##*/}"; dst="$ov/hyprland/$name"
         [[ -f "$f" ]] || continue
-        if [[ ! -e "$dst" ]]; then
-            run mkdir -p "$ov/hyprland"; run cp -- "$f" "$dst"
+        if [[ "$st" == "??" ]]; then
+            note "${D}$p isn't loaded any more (only env, execs, general, rules, colors and keybinds.lua are, from ${ov/#$HOME/\~}/hyprland); left in the checkout: move its lines there, then remove it to let updates through${N}"
+            continue
+        fi
+        if [[ ! -e "$dst" ]] || git -C "$dir" show "HEAD:$p" 2>/dev/null | cmp -s - "$dst"; then
+            run mkdir -p "$ov/hyprland" "$(dirname "$ov_state")"; run cp -- "$f" "$dst"
+            (( dry )) || grep -qxF "legacy-hyprland/$name" "$ov_state" 2>/dev/null || echo "legacy-hyprland/$name" >> "$ov_state"
             note "your edited $p is now ${dst/#$HOME/\~} (the bundled Hyprland config loads it from there)"
         elif ! cmp -s -- "$f" "$dst"; then
             warn "your edited $p differs from ${dst/#$HOME/\~}: both kept; copy what you need into the latter (the checkout stays as it is)"
             continue
         fi
-        if [[ "$st" == "??" ]]; then note "${D}$p isn't tracked by git: left in the checkout (remove it to let updates through)${N}"
-        else run git -C "$dir" checkout --quiet HEAD -- "$p"; fi
+        run git -C "$dir" checkout --quiet HEAD -- "$p"
     done < <(git -C "$dir" status --porcelain --untracked-files=all -- external/hyprland/custom 2>/dev/null)
-}
-# Missing files from the templates; never over one that exists. The README is
-# AnoShell's and follows the checkout. The optional local files the bundled
-# sway, mango and Umbriel configs loaded before are copied over first.
-seed_overrides() {
-    local t="$dir/external/templates" f rel l created=0
-    [[ -d "$t" ]] || return 0
-    for l in sway/local.conf:sway/custom.conf mango/local.conf:mango/custom.conf umbriel/local.toml:umbriel/custom.toml; do
-        f="$XDG_CONFIG_HOME/${l%%:*}" rel="${l#*:}"
-        [[ -f "$f" && ! -e "$ov/$rel" ]] || continue
-        run mkdir -p "$(dirname "$ov/$rel")"; run cp -- "$f" "$ov/$rel"
-        note "your ${f/#$HOME/\~} is now ${ov/#$HOME/\~}/$rel (the bundled config loads it from there; the old one is left as it was)"
-    done
-    while IFS= read -r f; do
-        rel="${f#"$t"/}"
-        if [[ "$rel" == README.md ]]; then
-            cmp -s -- "$f" "$ov/$rel" || { run mkdir -p "$ov"; run cp -- "$f" "$ov/$rel"; }
-            continue
-        fi
-        [[ -e "$ov/$rel" || -L "$ov/$rel" ]] && continue
-        run mkdir -p "$(dirname "$ov/$rel")"; run cp -- "$f" "$ov/$rel"; created=$((created + 1))
-    done < <(find "$t" -type f | LC_ALL=C sort)
-    (( created )) && note "created $created file(s) for your own compositor additions in ${ov/#$HOME/\~} (see its README.md; never overwritten)"
-    return 0
 }
 
 # ── 2. The shell checkout ─────────────────────────────────────────────────
@@ -365,7 +348,12 @@ else
     fi
     record checkout "$dir"
 fi
-seed_overrides
+# A link to the checkout's hyprland folder from an older install
+# (~/.config/hypr/Ano): nothing loads it now. uninstall.sh still puts back
+# what it replaced.
+if [[ -L "$XDG_CONFIG_HOME/hypr/Ano" && "$(readlink -f "$XDG_CONFIG_HOME/hypr/Ano")" == "$(readlink -f "$dir")"/* ]]; then
+    run rm -f -- "$XDG_CONFIG_HOME/hypr/Ano"; note "removed the old ~/.config/hypr/Ano link (your additions are in ${ov/#$HOME/\~})"
+fi
 
 # ── 3. anod + anos ─────────────────────────────────────────────────────────
 step "anod and the anos command"
@@ -376,6 +364,14 @@ else
 fi
 bin="${PREFIX:-$HOME/.local}/bin"
 record file "$bin/anos"; record file "$bin/anod"
+# Your compositor additions: each template once, legacy edits (the git stash of
+# an older `anos setup update --force` too) copied over once; never over a
+# file of yours. anod does the same at every start.
+if (( dry )); then run "$bin/anos" setup overrides "$dir"
+else "$bin/anos" setup overrides "$dir" | sed 's/^compositor overrides: /    /' || warn "couldn't create your compositor additions; anod does when it starts"; fi
+if [[ "$XDG_CONFIG_HOME" != "$HOME/.config" ]]; then
+    note "${D}mango reads your additions from ~/.config/anoshell/compositors/mango/custom.conf (it doesn't expand \$XDG_CONFIG_HOME): link it to ${ov/#$HOME/\~}/mango/custom.conf if you use mango${N}"
+fi
 record file "${XDG_DATA_HOME:-$HOME/.local/share}/applications/anoshell-settings.desktop"
 
 # ── 4. Compositor configs ─────────────────────────────────────────────────

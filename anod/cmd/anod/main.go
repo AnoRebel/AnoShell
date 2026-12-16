@@ -71,19 +71,12 @@ func main() {
 		return
 	}
 	setupLog()
-	// The user's compositor additions (~/.config/anoshell/compositors): create a
-	// missing one from its template, never over one that exists, so an update
-	// that adds a file reaches existing installs; legacy edits are copied once.
-	if res, err := overrides.Ensure(filepath.Dir(filepath.Dir(config.UserPath())), config.ShellDir()); err != nil {
-		log.Printf("compositor overrides: %v", err)
-	} else {
-		for _, m := range res.Migrated {
-			log.Printf("compositor overrides: moved your edits to %s; the bundled configs load them from there now", m)
-		}
-		if len(res.Created) > 0 {
-			log.Printf("compositor overrides: created %v from templates", res.Created)
-		}
-	}
+	// The user's compositor additions (~/.config/anoshell/compositors): each
+	// template once (a later release's new one reaches existing installs; a file
+	// you deleted stays deleted), after copying legacy edits over once.
+	cfgHome, stateHome := overrides.Homes()
+	res, err := overrides.Ensure(cfgHome, stateHome, config.ShellDir())
+	overrides.Report(res, err, log.Printf)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

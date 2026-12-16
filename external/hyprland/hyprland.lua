@@ -662,18 +662,29 @@ pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
 -- ╶ Your own additions ──────────────────────────────────────────────────────
 -- $XDG_CONFIG_HOME/anoshell/compositors/hyprland/{env,execs,general,rules,
 -- colors,keybinds}.lua (outside this checkout; the installer and anod create
--- them from commented templates and never overwrite them). Last, so they win
--- over everything above, AnoShell's managed settings and shared binds
+-- each once from a commented template and never overwrite it). Last, so they
+-- win over everything above, AnoShell's managed settings and shared binds
 -- included: hl.unbind in keybinds.lua takes a shared chord back. Settings →
 -- Keybinds is the way to change a shared bind (on every compositor); startup
--- apps for every compositor: Settings → Services → Autostart. A missing file
--- is skipped; an error in one is reported.
+-- apps for every compositor: Settings → Services → Autostart.
+-- A missing file is skipped. A broken or unreadable one is reported (after the
+-- others have loaded, so one mistake doesn't drop the rest): check with
+-- `Hyprland --verify-config` after editing. require("name") in them loads
+-- name.lua from that folder (the old require("Ano.…") paths are gone).
 local ANO_USER = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/anoshell/compositors/hyprland/"
+package.path = ANO_USER .. "?.lua;" .. package.path
+local ano_user_errors = {}
 for _, name in ipairs({ "env", "execs", "general", "rules", "colors", "keybinds" }) do
 	local chunk, err = loadfile(ANO_USER .. name .. ".lua")
 	if chunk then
-		chunk()
-	elseif not err:find("cannot open", 1, true) then
-		error(err, 0)
+		local ok, run_err = pcall(chunk)
+		if not ok then
+			table.insert(ano_user_errors, tostring(run_err))
+		end
+	elseif not err:find("No such file or directory", 1, true) then
+		table.insert(ano_user_errors, err) -- a syntax error, or unreadable
 	end
+end
+if #ano_user_errors > 0 then
+	error(table.concat(ano_user_errors, "\n"), 0)
 end

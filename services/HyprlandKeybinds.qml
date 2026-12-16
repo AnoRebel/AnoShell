@@ -17,8 +17,9 @@ import Quickshell.Hyprland
 Singleton {
     id: root
     property string keybindParserPath: FileUtils.trimFileProtocol(`${Directories.scriptPath}/hyprland/get_keybinds.py`)
-    property string defaultKeybindConfigPath: FileUtils.trimFileProtocol(`${Directories.config}/hypr/Ano/hyprland/keybinds.conf`)
-    property string userKeybindConfigPath: FileUtils.trimFileProtocol(`${Directories.config}/hypr/Ano/custom/keybinds.conf`)
+    // Without anod only: AnoShell's generated shared binds and your own (both Lua).
+    property string defaultKeybindConfigPath: FileUtils.trimFileProtocol(`${Directories.config}/hypr/ano-managed-binds.lua`)
+    property string userKeybindConfigPath: FileUtils.trimFileProtocol(`${Directories.config}/anoshell/compositors/hyprland/keybinds.lua`)
     property var defaultKeybinds: { "children": [] }
     property var userKeybinds: { "children": [] }
     property var keybinds: ({

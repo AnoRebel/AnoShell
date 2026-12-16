@@ -2,7 +2,9 @@ package overrides
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -26,7 +28,7 @@ func read(t *testing.T, p string) string {
 }
 
 func TestEnsure(t *testing.T) {
-	cfg, shell := t.TempDir(), t.TempDir()
+	cfg, state, shell := t.TempDir(), t.TempDir(), t.TempDir()
 	tpl := Templates(shell)
 	write(t, filepath.Join(tpl, "README.md"), "readme v1")
 	write(t, filepath.Join(tpl, "hyprland", "env.lua"), "-- env template")
@@ -43,7 +45,7 @@ func TestEnsure(t *testing.T) {
 	dir := Dir(cfg)
 	write(t, filepath.Join(dir, "hyprland", "keybinds.lua"), "-- my binds")
 
-	res, err := Ensure(cfg, shell)
+	res, err := Ensure(cfg, state, shell)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,34 +71,86 @@ func TestEnsure(t *testing.T) {
 		t.Error("the legacy file changed")
 	}
 
-	// Again, with the user's files edited and a newer README: only the README changes.
+	// Again, with files edited, deleted and reset, and a newer README: only the README changes.
 	write(t, filepath.Join(dir, "niri", "custom.kdl"), "// mine now")
 	write(t, filepath.Join(legacy, "rules.lua"), "-- my rules, edited again")
+	os.Remove(filepath.Join(dir, "hyprland", "env.lua"))
+	write(t, filepath.Join(dir, "sway", "custom.conf"), "# sway template")
 	write(t, filepath.Join(tpl, "README.md"), "readme v2")
-	res, err = Ensure(cfg, shell)
+	// A later release adds a template: it arrives.
+	write(t, filepath.Join(tpl, "mango", "custom.conf"), "# mango template")
+	res, err = Ensure(cfg, state, shell)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Created)+len(res.Migrated) != 0 {
-		t.Errorf("second run did %+v", res)
+	if len(res.Migrated) != 0 || len(res.Created) != 1 || res.Created[0] != filepath.Join("mango", "custom.conf") {
+		t.Errorf("second run did %+v, want only the new mango template", res)
 	}
 	if read(t, filepath.Join(dir, "niri", "custom.kdl")) != "// mine now" || read(t, filepath.Join(dir, "hyprland", "rules.lua")) != "-- my rules" {
 		t.Error("an existing override was overwritten")
 	}
+	if _, err := os.Stat(filepath.Join(dir, "hyprland", "env.lua")); err == nil {
+		t.Error("a deleted override came back")
+	}
+	if read(t, filepath.Join(dir, "sway", "custom.conf")) != "# sway template" {
+		t.Error("the old local.conf was copied again")
+	}
 	if read(t, filepath.Join(dir, "README.md")) != "readme v2" {
 		t.Error("README not refreshed")
 	}
+}
 
-	// A file the user removed comes back from its template (an update that adds a file reaches them too).
-	os.Remove(filepath.Join(dir, "niri", "custom.kdl"))
-	if res, _ = Ensure(cfg, shell); len(res.Created) != 1 || read(t, filepath.Join(dir, "niri", "custom.kdl")) != "// niri template" {
-		t.Errorf("missing file not recreated: %+v", res)
+func TestEnsureFromStash(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	cfg, state, shell := t.TempDir(), t.TempDir(), t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", shell, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	git("init", "-q")
+	tpl := Templates(shell)
+	write(t, filepath.Join(tpl, "hyprland", "rules.lua"), "-- rules template")
+	write(t, filepath.Join(tpl, "hyprland", "env.lua"), "-- env template")
+	write(t, filepath.Join(shell, LegacyRel("rules.lua")), "-- rules template")
+	write(t, filepath.Join(shell, LegacyRel("env.lua")), "-- env template")
+	git("add", "-A")
+	git("commit", "-qm", "old release")
+	// Edited, then stashed by an older `anos setup update --force`; the update then removed custom/.
+	write(t, filepath.Join(shell, LegacyRel("rules.lua")), "-- my rules")
+	git("stash", "push", "-q", "-m", "anos setup update --force")
+	git("rm", "-rq", "external/hyprland/custom")
+	git("commit", "-qm", "new release")
+	// anod had seeded the template already.
+	write(t, filepath.Join(Dir(cfg), "hyprland", "rules.lua"), "-- rules template")
+
+	if e := StashEdits(shell); len(e) != 1 || e[0].Name != "rules.lua" || e[0].Ref != "stash@{0}" {
+		t.Fatalf("StashEdits = %+v", e)
+	}
+	res, err := Ensure(cfg, state, shell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(Dir(cfg), "hyprland", "rules.lua")); got != "-- my rules" {
+		t.Errorf("rules.lua = %q, want the stashed edit", got)
+	}
+	if len(res.Migrated) != 1 || !strings.Contains(res.Migrated[0], "git stash") {
+		t.Errorf("migrated %v", res.Migrated)
+	}
+	// Once: your later change stays.
+	write(t, filepath.Join(Dir(cfg), "hyprland", "rules.lua"), "-- rules template")
+	if res, _ := Ensure(cfg, state, shell); len(res.Migrated) != 0 {
+		t.Errorf("migrated again: %v", res.Migrated)
 	}
 }
 
 func TestEnsureNoTemplates(t *testing.T) {
 	cfg := t.TempDir()
-	if _, err := Ensure(cfg, t.TempDir()); err == nil {
+	if _, err := Ensure(cfg, t.TempDir(), t.TempDir()); err == nil {
 		t.Error("no error without templates")
 	}
 	if _, err := os.Stat(Dir(cfg)); err == nil {

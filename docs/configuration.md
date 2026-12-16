@@ -62,9 +62,18 @@ What goes where, first match wins:
 3. **Something only one compositor has** (a window rule, an extra bind, an
    environment variable, a Hyprland option): that compositor's file in
    `compositors/`. The installer and anod create each from a commented
-   template once and never overwrite it; `anos doctor` lists them. Details
-   per compositor, and what each can't do (Umbriel's main config keys, labwc's
-   `rc.xml`): [Compositors](compositors.md#your-own-additions).
+   template once (one you delete stays deleted) and never overwrite it;
+   `anos doctor` lists them. Details per compositor, and what each can't do
+   (Umbriel's main config keys, labwc's `rc.xml`):
+   [Compositors](compositors.md#your-own-additions).
+
+Check a compositor file after editing it: Super+Shift+O (`anos run config`)
+opens your files and runs the compositor's checker when you close the editor,
+and `anos doctor` runs it too. A broken file costs differently per compositor:
+Hyprland loads the other files and shows the error; niri rejects the whole
+config, so at the next login the session can come up without your config
+(no shell, no binds); Umbriel falls back to its defaults at login; sway and
+mango skip the bad lines. The folder's README.md has the commands.
 
 ## Settings
 

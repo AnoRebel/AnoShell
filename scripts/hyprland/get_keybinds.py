@@ -49,6 +49,8 @@ def parse_keybinds(filepath):
             continue
 
         # Section name comment: # Section Name
+        if stripped.startswith('--'):
+            stripped = '#' + stripped[2:]
         if stripped.startswith('#') and not re.match(r'^#\s*[═=]{3,}', stripped):
             comment_text = stripped.lstrip('#').strip()
 
@@ -67,6 +69,23 @@ def parse_keybinds(filepath):
                         continue
 
             last_comment = comment_text
+            continue
+
+        # Lua config (Hyprland 0.55+): hl.bind("MODS + KEY", action[, opts])
+        lua_match = re.match(r'^hl\.bind\(\s*"([^"]+)"\s*,\s*(.+)\)\s*$', stripped)
+        if lua_match:
+            keys = re.sub(r'\s*\+\s*', '+', lua_match.group(1)).replace('MAIN_MOD', 'SUPER')
+            action = re.sub(r',\s*\{.*\}$', '', lua_match.group(2)).strip()
+            desc = re.search(r'description\s*=\s*"([^"]*)"', lua_match.group(2))
+            if current_section is None:
+                current_section = {"name": "General", "children": []}
+                result["children"].append(current_section)
+            current_section["children"].append({
+                "keys": keys,
+                "action": action,
+                "description": desc.group(1) if desc else (last_comment or action)
+            })
+            last_comment = ""
             continue
 
         # Keybind line: bind[flags] = MOD, key, dispatcher, params

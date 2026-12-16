@@ -101,7 +101,7 @@ func execAction(cmd string) (string, []string) {
 	if m := qsIPCRE.FindStringSubmatch(cmd); m != nil {
 		return "shell", strings.Fields(m[1])
 	}
-	if cmd == "hyprshutdown" {
+	if cmd == "hyprshutdown" || cmd == hyprQuit {
 		return "session.quit", nil
 	}
 	return "exec", []string{cmd}

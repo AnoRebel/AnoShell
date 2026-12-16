@@ -237,7 +237,9 @@ func TestAIDaemonChecks(t *testing.T) {
 }
 
 func TestOverridesChecks(t *testing.T) {
-	cfg, shell := t.TempDir(), t.TempDir()
+	home, shell := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	cfg := filepath.Join(home, ".config")
 	tpl := filepath.Join(shell, "external", "templates", "hyprland")
 	legacy := filepath.Join(shell, "external", "hyprland", "custom")
 	for _, d := range []string{tpl, legacy, filepath.Join(cfg, "anoshell", "compositors", "niri")} {
@@ -254,5 +256,13 @@ func TestOverridesChecks(t *testing.T) {
 	c = overridesChecks(cfg, shell)
 	if len(c) != 2 || c[0].Level != "ok" || !strings.Contains(c[0].Msg, "niri/custom.kdl") || c[1].Level != "warn" || !strings.Contains(c[1].Msg, "env.lua") {
 		t.Fatalf("with a file and a legacy edit: %+v", c)
+	}
+}
+
+func TestOverridesChecksMovedConfig(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	c := overridesChecks(t.TempDir(), t.TempDir())
+	if len(c) != 2 || c[1].Name != "mango additions" {
+		t.Fatalf("XDG_CONFIG_HOME away from ~/.config: %+v", c)
 	}
 }

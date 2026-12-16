@@ -178,6 +178,10 @@ var dirs = map[string][2]string{ // direction → niri focus / move action
 	"down":  {"focus-window-or-workspace-down", "move-window-down-or-to-workspace-down"},
 }
 
+// hyprQuit: hyprshutdown (asks apps to close first) when installed, else
+// Hyprland's own exit (as Hyprland's example config does).
+const hyprQuit = "command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"
+
 // Catalogue is every neutral action. Ids are stable: they are what the
 // user's keybinds.json refers to.
 var Catalogue = map[string]Action{
@@ -205,7 +209,7 @@ var Catalogue = map[string]Action{
 	"window.resize.right": {Label: "Wider", Hypr: lit(`layout_bind({ scrolling = hl.dsp.layout("colresize +0.1"), default = hl.dsp.window.resize({ relative = true, x = 40, y = 0 }) })`), Niri: lit(`set-column-width "+10%"`)},
 	"window.resize.up":    {Label: "Shorter", Hypr: lit("hl.dsp.window.resize({ relative = true, x = 0, y = -40 })"), Niri: lit(`set-window-height "-10%"`)},
 	"window.resize.down":  {Label: "Taller", Hypr: lit("hl.dsp.window.resize({ relative = true, x = 0, y = 40 })"), Niri: lit(`set-window-height "+10%"`)},
-	"session.quit":        {Label: "Quit the compositor", Hypr: lit(`hl.dsp.exec_cmd("hyprshutdown")`), Niri: lit("quit")},
+	"session.quit":        {Label: "Quit the compositor", Hypr: lit(`hl.dsp.exec_cmd(` + luaStr(hyprQuit) + `)`), Niri: lit("quit")},
 	"workspace.focus": {Label: "Go to workspace", Arg: "workspace number",
 		Hypr: func(a []string) string { return "hl.dsp.focus({ workspace = " + arg(a, 0) + " })" },
 		Niri: func(a []string) string { return "focus-workspace " + arg(a, 0) }},

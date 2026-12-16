@@ -136,9 +136,13 @@ cmp -s "$OV/hyprland/keybinds.lua" "$repo/external/templates/hyprland/keybinds.l
 cmp -s "$OV/sway/custom.conf" "$C/sway/local.conf" && ok "sway/local.conf moved to sway/custom.conf (and left where it was)" || bad "sway/custom.conf isn't the old local.conf"
 [[ -e "$C/hypr/Ano" ]] && bad "~/.config/hypr/Ano linked (a folder users edited, in the checkout)" || ok "no ~/.config/hypr/Ano link"
 printf '// mine\nspawn-at-startup "true"\n' > "$OV/niri/custom.kdl"   # edited: a reinstall leaves it
+rm "$OV/mango/custom.conf"                                            # deleted: it stays deleted
+cp "$repo/external/templates/sway/custom.conf" "$OV/sway/custom.conf"  # reset: local.conf isn't copied again
 first="$(snap)"; m1="$(wc -l < "$H/.local/state/anoshell/install-manifest")"
 install --compositor niri
 [[ "$(cat "$OV/niri/custom.kdl")" == $'// mine\nspawn-at-startup "true"' ]] && ok "reinstall left your edited niri/custom.kdl alone" || bad "reinstall changed niri/custom.kdl"
+[[ ! -e "$OV/mango/custom.conf" ]] && ok "a deleted addition stays deleted" || bad "reinstall recreated mango/custom.conf"
+cmp -s "$OV/sway/custom.conf" "$repo/external/templates/sway/custom.conf" && ok "the old sway/local.conf is copied once" || bad "sway/local.conf copied again"
 [[ "$(snap | grep -v '\.ano-backup-')" == "$(echo "$first" | grep -v '\.ano-backup-')" ]] && ok "reinstall changed nothing" || bad "reinstall changed: $(diff <(echo "$first") <(snap) | head -8)"
 m2="$(wc -l < "$H/.local/state/anoshell/install-manifest")"
 [[ "$m1" == "$m2" ]] && ok "manifest unchanged on reinstall ($m1 lines)" || bad "manifest grew $m1 → $m2 lines on reinstall"
@@ -276,12 +280,22 @@ cmp -s "$OV/hyprland/env.lua" "$T/env-before" && ok "an unedited legacy file lea
 printf -- '-- my rules, edited again\n' > "$L/external/hyprland/custom/rules.lua"
 sb bash "$repo/anod/installer/install.sh" --no-deps --no-compositor --no-includes --no-agent-skill --dir "$L" > "$T/log/legacy2.txt" 2>&1
 [[ "$(cat "$OV/hyprland/rules.lua")" == "-- my rules" ]] && ok "the migration happens once (your copy wins afterwards)" || bad "rules.lua migrated again"
-# anod does the same at start (go test ./internal/overrides).
+# Edits an older `anos setup update --force` stashed (then reset the checkout):
+# copied from the stash once; uninstall keeps a checkout with a stash.
+printf -- '-- my execs\n' > "$L/external/hyprland/custom/execs.lua"
+git -C "$L" -c user.name=t -c user.email=t@t stash push --quiet -m "anos setup update --force" -- external/hyprland/custom/execs.lua
+rm -f "$OV/hyprland/execs.lua"
+sb bash "$repo/anod/installer/install.sh" --no-deps --no-compositor --no-includes --no-agent-skill --dir "$L" > "$T/log/legacy-stash.txt" 2>&1
+[[ "$(cat "$OV/hyprland/execs.lua" 2>/dev/null)" == "-- my execs" ]] && grep -q 'git stash' "$T/log/legacy-stash.txt" && ok "an edit in the checkout's git stash is copied to your additions" || bad "execs.lua from the stash: $(cat "$OV/hyprland/execs.lua" 2>&1)"
+printf -- '-- mine, changed\n' > "$OV/hyprland/execs.lua"
+sb "$H/.local/bin/anos" setup overrides "$L" > /dev/null 2>&1
+[[ "$(cat "$OV/hyprland/execs.lua")" == "-- mine, changed" ]] && ok "the stash is copied once" || bad "the stash was copied again"
 
 # ── --purge removes your additions ────────────────────────────────────────
 echo "purge"
 sb bash "$repo/anod/installer/uninstall.sh" --yes --purge --dir "$L" > "$T/log/purge.txt" 2>&1 || bad "uninstall --purge exited $?"
 [[ ! -e "$C/anoshell" ]] && ok "--purge removes ~/.config/anoshell with your compositor additions" || bad "--purge left $(ls "$C/anoshell")"
+[[ -d "$L" ]] && grep -q 'stashed changes' "$T/log/purge.txt" && ok "a checkout with a git stash is kept" || bad "the checkout with a stash was removed"
 
 # ── Only HOME and XDG_* moved: nothing reaches the real session ───────────
 echo "HOME-only run"
