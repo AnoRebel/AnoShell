@@ -11,6 +11,7 @@ import (
 
 	"ano/anod/internal/config"
 	"ano/anod/internal/keybinds"
+	"ano/anod/internal/overrides"
 )
 
 // runKinds maps `anos run <kind>` to its apps.* key.
@@ -118,24 +119,51 @@ func runCmd(args []string) int {
 	}
 	if len(args) > 0 && args[0] == "config" {
 		// The session's main compositor config in $EDITOR (else nano), in the terminal.
-		path := sessionConfig(keybinds.SessionCompositor(), configHome())
+		comp := keybinds.SessionCompositor()
+		path := sessionConfig(comp, configHome())
 		if path == "" {
 			fmt.Fprintln(os.Stderr, "anos: run config: can't tell this session's compositor")
 			return 1
+		}
+		// The bundled config is a link into the checkout: an edit there would keep
+		// it from updating, so your own files for that compositor open instead.
+		paths := []string{path}
+		if own := ownFiles(comp, path, configHome(), config.ShellDir()); own != nil {
+			paths = own
 		}
 		editor := strings.Fields(os.Getenv("EDITOR"))
 		if len(editor) == 0 {
 			editor = []string{"nano"}
 		}
-		next := append(append([]string{"terminal", "-e"}, editor...), path)
+		next := append(append([]string{"terminal", "-e"}, editor...), paths...)
 		if print {
 			next = append([]string{"--print"}, next...)
 		}
 		return runCmd(next)
 	}
-	if len(args) == 0 || runKinds[args[0]] == "" {
-		fmt.Fprintln(os.Stderr, "usage: anos run [--print] terminal|browser|files|launcher|config [args…]")
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "usage: anos run [--print] terminal|browser|files|launcher|config|PROGRAM [args…]")
 		return 2
+	}
+	if runKinds[args[0]] == "" {
+		// Any other program: run it when installed, else say so (binds for apps
+		// that aren't AnoShell's dependencies use this, so a missing one notifies).
+		if print {
+			fmt.Println(strings.Join(args, " "))
+			return 0
+		}
+		path, err := exec.LookPath(args[0])
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "anos: %s isn't installed\n", args[0])
+			if have("notify-send") {
+				exec.Command("notify-send", "-a", "AnoShell", args[0]+" isn't installed",
+					"Install it, or change this bind in Settings → Keybinds.").Run()
+			}
+			return 1
+		}
+		err = syscall.Exec(path, args, os.Environ())
+		fmt.Fprintln(os.Stderr, "anos:", err)
+		return 1
 	}
 	key := runKinds[args[0]]
 	m, err := config.Effective()
@@ -177,4 +205,22 @@ func sessionConfig(comp, cfg string) string {
 		return ""
 	}
 	return filepath.Join(cfg, rel)
+}
+
+// ownFiles: when the session's config is the bundled one (a link into the
+// shell checkout), the user's own files for comp under
+// anoshell/compositors/<comp>/; nil otherwise or when there are none.
+func ownFiles(comp, path, cfgHome, shellDir string) []string {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil
+	}
+	if sd, err := filepath.EvalSymlinks(shellDir); err == nil {
+		shellDir = sd
+	}
+	if !strings.HasPrefix(real, shellDir+string(filepath.Separator)) {
+		return nil
+	}
+	files, _ := filepath.Glob(filepath.Join(overrides.Dir(cfgHome), comp, "*"))
+	return files
 }

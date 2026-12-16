@@ -378,7 +378,7 @@
       "chord": "Super+Period",
       "action": "exec",
       "args": [
-        "wofi-emoji"
+        "anos run wofi-emoji"
       ]
     },
     {
@@ -441,7 +441,7 @@
       "chord": "Super+Shift+C",
       "action": "exec",
       "args": [
-        "hyprpicker -a && notify-send -a AnoShell \"Colour picked\" \"$(wl-paste)\""
+        "if command -v hyprpicker >/dev/null; then hyprpicker -a && notify-send -a AnoShell \"Colour picked\" \"$(wl-paste)\"; else anos run hyprpicker; fi"
       ]
     },
     {
@@ -475,7 +475,7 @@
       "chord": "Ctrl+Alt+T",
       "action": "exec",
       "args": [
-        "ghostty"
+        "anos run terminal"
       ]
     },
     {
@@ -496,56 +496,56 @@
       "chord": "Super+D",
       "action": "exec",
       "args": [
-        "vicinae toggle"
+        "command -v vicinae >/dev/null && exec vicinae toggle; exec anos run launcher"
       ]
     },
     {
       "chord": "Ctrl+Alt+B",
       "action": "exec",
       "args": [
-        "neovide --neovim-bin avim"
+        "anos run neovide"
       ]
     },
     {
       "chord": "Ctrl+Alt+G",
       "action": "exec",
       "args": [
-        "brave"
+        "anos run brave"
       ]
     },
     {
       "chord": "Ctrl+Alt+W",
       "action": "exec",
       "args": [
-        "libreoffice"
+        "anos run libreoffice"
       ]
     },
     {
       "chord": "Ctrl+Alt+V",
       "action": "exec",
       "args": [
-        "code"
+        "anos run code"
       ]
     },
     {
       "chord": "Super+F5",
       "action": "exec",
       "args": [
-        "gimp"
+        "anos run gimp"
       ]
     },
     {
       "chord": "Ctrl+Shift+Escape",
       "action": "exec",
       "args": [
-        "anos run terminal -e btop"
+        "command -v btop >/dev/null && exec anos run terminal -e btop; exec anos run terminal -e top"
       ]
     },
     {
       "chord": "Ctrl+Alt+U",
       "action": "exec",
       "args": [
-        "pavucontrol"
+        "anos run pavucontrol"
       ]
     },
     {
@@ -559,9 +559,8 @@
       "chord": "Super+F1",
       "action": "exec",
       "args": [
-        "~/.config/hypr/scripts/gamemode"
-      ],
-      "only": "hyprland"
+        "qs -c ano ipc call performance toggle"
+      ]
     },
     {
       "chord": "Super+Shift+T",
@@ -1339,9 +1338,9 @@
       "chord": "XF86TouchpadToggle",
       "action": "exec",
       "args": [
-        "~/.config/hypr/scripts/touchpad-toggle.sh"
+        "swaymsg input type:touchpad events toggle enabled disabled"
       ],
-      "only": "hyprland",
+      "only": "sway",
       "locked": true
     },
     {

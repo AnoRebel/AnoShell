@@ -22,6 +22,10 @@ chords in a generated block of the bundled `rc.xml`, but not your edits.
   mango no tabs or column pull in/out; Umbriel no fit-to-screen; labwc (stacking)
   no directional focus, floating toggle, centring, tabs or columns. A mango
   command can't contain a comma; such a bind is left out with a comment.
+  XF86TouchpadToggle is bound on sway only (`swaymsg input type:touchpad events
+  toggle enabled disabled`): the other compositors have no runtime touchpad
+  switch AnoShell can call (niri, labwc), or none checked yet (Hyprland, mango,
+  Umbriel).
   `go test ./internal/keybinds -run TestParityTable` with `ANO_PARITY_OUT=file`
   writes the full table of which chord is bound where.
 - **Compositor-only actions:** a niri column operation or a Hyprland global
@@ -67,7 +71,9 @@ era replaced by the shell, and one meaning per chord on every compositor.
 | Super+Alt+P | live pin: keep part of a window on screen (Hyprland) |
 | Super+Ctrl+C | Clock: alarms, world clocks, timer, stopwatch |
 | Super+Comma, Super+Slash | Settings, cheatsheet |
-| Super+Return, Super+E, Super+Z, Super+D | terminal, files, browser (your default apps), vicinae |
+| Super+Return, Super+E, Super+Z, Super+D | terminal, files, browser (your default apps), vicinae (your launcher when vicinae isn't installed) |
+| Super+F1 | performance mode ([extras](extras.md#performance-mode)) |
+| Ctrl+Alt+T / B / G / W / V / U, Super+F5, Super+Period | terminal; neovide, brave, libreoffice, code, pavucontrol, gimp, wofi-emoji when installed (`anos run PROGRAM` notifies when one isn't); Ctrl+Shift+Esc: btop (else top) in your terminal |
 | Super+R (Hyprland) | launcher: AnoShell's, or your own command ([Default applications](configuration.md#default-applications)) |
 | Super+Q, Super+Shift+Q | close |
 | Super+F / Super+Alt+F | maximize / fullscreen |

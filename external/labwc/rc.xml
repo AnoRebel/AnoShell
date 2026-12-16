@@ -60,7 +60,7 @@
     <keybind key="A-S-Tab"><action name="Execute" command="sh -c 'qs -c ano ipc call altSwitcher prev'" /></keybind>
     <keybind key="W-l"><action name="Execute" command="sh -c 'qs -c ano ipc call lock lock'" /></keybind>
     <keybind key="C-A-k"><action name="Execute" command="sh -c 'qs -c ano ipc call lock lock'" /></keybind>
-    <keybind key="W-period"><action name="Execute" command="sh -c 'wofi-emoji'" /></keybind>
+    <keybind key="W-period"><action name="Execute" command="sh -c 'anos run wofi-emoji'" /></keybind>
     <keybind key="Print" allowWhenLocked="yes"><action name="Execute" command="sh -c 'qs -c ano ipc call screenshot screen || grim - | swappy -f -'" /></keybind>
     <keybind key="S-Print"><action name="Execute" command="sh -c 'qs -c ano ipc call screenshot region || grim -g &quot;$(slurp)&quot; - | swappy -f -'" /></keybind>
     <keybind key="C-Print" allowWhenLocked="yes"><action name="Execute" command="sh -c 'qs -c ano ipc call screenshot window || grim - | wl-copy'" /></keybind>
@@ -68,22 +68,23 @@
     <keybind key="W-S-x"><action name="Execute" command="sh -c 'qs -c ano ipc call screenshot ocr || grim -g &quot;$(slurp)&quot; - | tesseract - - 2&gt;/dev/null | wl-copy'" /></keybind>
     <keybind key="W-S-r" allowWhenLocked="yes"><action name="Execute" command="sh -c 'qs -c ano ipc call recorder toggle'" /></keybind>
     <keybind key="W-A-S-r" allowWhenLocked="yes"><action name="Execute" command="sh -c 'qs -c ano ipc call recorder toggleScreen audio'" /></keybind>
-    <keybind key="W-S-c"><action name="Execute" command="sh -c 'hyprpicker -a &amp;&amp; notify-send -a AnoShell &quot;Colour picked&quot; &quot;$(wl-paste)&quot;'" /></keybind>
+    <keybind key="W-S-c"><action name="Execute" command="sh -c 'if command -v hyprpicker &gt;/dev/null; then hyprpicker -a &amp;&amp; notify-send -a AnoShell &quot;Colour picked&quot; &quot;$(wl-paste)&quot;; else anos run hyprpicker; fi'" /></keybind>
     <keybind key="W-minus"><action name="Execute" command="sh -c 'qs -c ano ipc call zoom zoomOut'" /></keybind>
     <keybind key="W-equal"><action name="Execute" command="sh -c 'qs -c ano ipc call zoom zoomIn'" /></keybind>
     <keybind key="W-Return"><action name="Execute" command="sh -c 'anos run terminal'" /></keybind>
-    <keybind key="C-A-t"><action name="Execute" command="sh -c 'ghostty'" /></keybind>
+    <keybind key="C-A-t"><action name="Execute" command="sh -c 'anos run terminal'" /></keybind>
     <keybind key="W-e"><action name="Execute" command="sh -c 'anos run files ~/Downloads'" /></keybind>
     <keybind key="W-z"><action name="Execute" command="sh -c 'anos run browser'" /></keybind>
-    <keybind key="W-d"><action name="Execute" command="sh -c 'vicinae toggle'" /></keybind>
-    <keybind key="C-A-b"><action name="Execute" command="sh -c 'neovide --neovim-bin avim'" /></keybind>
-    <keybind key="C-A-g"><action name="Execute" command="sh -c 'brave'" /></keybind>
-    <keybind key="C-A-w"><action name="Execute" command="sh -c 'libreoffice'" /></keybind>
-    <keybind key="C-A-v"><action name="Execute" command="sh -c 'code'" /></keybind>
-    <keybind key="W-F5"><action name="Execute" command="sh -c 'gimp'" /></keybind>
-    <keybind key="C-S-Escape"><action name="Execute" command="sh -c 'anos run terminal -e btop'" /></keybind>
-    <keybind key="C-A-u"><action name="Execute" command="sh -c 'pavucontrol'" /></keybind>
+    <keybind key="W-d"><action name="Execute" command="sh -c 'command -v vicinae &gt;/dev/null &amp;&amp; exec vicinae toggle; exec anos run launcher'" /></keybind>
+    <keybind key="C-A-b"><action name="Execute" command="sh -c 'anos run neovide'" /></keybind>
+    <keybind key="C-A-g"><action name="Execute" command="sh -c 'anos run brave'" /></keybind>
+    <keybind key="C-A-w"><action name="Execute" command="sh -c 'anos run libreoffice'" /></keybind>
+    <keybind key="C-A-v"><action name="Execute" command="sh -c 'anos run code'" /></keybind>
+    <keybind key="W-F5"><action name="Execute" command="sh -c 'anos run gimp'" /></keybind>
+    <keybind key="C-S-Escape"><action name="Execute" command="sh -c 'command -v btop &gt;/dev/null &amp;&amp; exec anos run terminal -e btop; exec anos run terminal -e top'" /></keybind>
+    <keybind key="C-A-u"><action name="Execute" command="sh -c 'anos run pavucontrol'" /></keybind>
     <keybind key="W-S-o"><action name="Execute" command="sh -c 'anos run config'" /></keybind>
+    <keybind key="W-F1"><action name="Execute" command="sh -c 'qs -c ano ipc call performance toggle'" /></keybind>
     <keybind key="W-S-t"><action name="Execute" command="sh -c 'qs -c ano ipc call dropTerminal toggle'" /></keybind>
     <keybind key="W-C-i"><action name="Execute" command="sh -c 'qs -c ano ipc call infiniteDesktop toggle'" /></keybind>
     <keybind key="W-q"><action name="Close" /></keybind>

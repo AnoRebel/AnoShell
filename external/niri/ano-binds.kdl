@@ -36,7 +36,7 @@ binds {
     Mod+L { spawn-sh "qs -c ano ipc call lock lock"; }
     Ctrl+Alt+K { spawn-sh "qs -c ano ipc call lock lock"; }
     Mod+Shift+M { spawn-sh "qs -c ano ipc call minimize minimize"; }
-    Mod+Period { spawn-sh "wofi-emoji"; }
+    Mod+Period { spawn-sh "anos run wofi-emoji"; }
     Print allow-when-locked=true { spawn-sh "qs -c ano ipc call screenshot screen || grim - | swappy -f -"; }
     Shift+Print { spawn-sh "qs -c ano ipc call screenshot region || grim -g \"$(slurp)\" - | swappy -f -"; }
     Ctrl+Print allow-when-locked=true { spawn-sh "qs -c ano ipc call screenshot window || grim - | wl-copy"; }
@@ -44,22 +44,23 @@ binds {
     Mod+Shift+X { spawn-sh "qs -c ano ipc call screenshot ocr || grim -g \"$(slurp)\" - | tesseract - - 2>/dev/null | wl-copy"; }
     Mod+Shift+R allow-when-locked=true { spawn-sh "qs -c ano ipc call recorder toggle"; }
     Mod+Alt+Shift+R allow-when-locked=true { spawn-sh "qs -c ano ipc call recorder toggleScreen audio"; }
-    Mod+Shift+C { spawn-sh "hyprpicker -a && notify-send -a AnoShell \"Colour picked\" \"$(wl-paste)\""; }
+    Mod+Shift+C { spawn-sh "if command -v hyprpicker >/dev/null; then hyprpicker -a && notify-send -a AnoShell \"Colour picked\" \"$(wl-paste)\"; else anos run hyprpicker; fi"; }
     Mod+Minus { spawn-sh "qs -c ano ipc call zoom zoomOut"; }
     Mod+Equal { spawn-sh "qs -c ano ipc call zoom zoomIn"; }
     Mod+Return { spawn-sh "anos run terminal"; }
-    Ctrl+Alt+T { spawn-sh "ghostty"; }
+    Ctrl+Alt+T { spawn-sh "anos run terminal"; }
     Mod+E { spawn-sh "anos run files ~/Downloads"; }
     Mod+Z { spawn-sh "anos run browser"; }
-    Mod+D { spawn-sh "vicinae toggle"; }
-    Ctrl+Alt+B { spawn-sh "neovide --neovim-bin avim"; }
-    Ctrl+Alt+G { spawn-sh "brave"; }
-    Ctrl+Alt+W { spawn-sh "libreoffice"; }
-    Ctrl+Alt+V { spawn-sh "code"; }
-    Mod+F5 { spawn-sh "gimp"; }
-    Ctrl+Shift+Escape { spawn-sh "anos run terminal -e btop"; }
-    Ctrl+Alt+U { spawn-sh "pavucontrol"; }
+    Mod+D { spawn-sh "command -v vicinae >/dev/null && exec vicinae toggle; exec anos run launcher"; }
+    Ctrl+Alt+B { spawn-sh "anos run neovide"; }
+    Ctrl+Alt+G { spawn-sh "anos run brave"; }
+    Ctrl+Alt+W { spawn-sh "anos run libreoffice"; }
+    Ctrl+Alt+V { spawn-sh "anos run code"; }
+    Mod+F5 { spawn-sh "anos run gimp"; }
+    Ctrl+Shift+Escape { spawn-sh "command -v btop >/dev/null && exec anos run terminal -e btop; exec anos run terminal -e top"; }
+    Ctrl+Alt+U { spawn-sh "anos run pavucontrol"; }
     Mod+Shift+O { spawn-sh "anos run config"; }
+    Mod+F1 { spawn-sh "qs -c ano ipc call performance toggle"; }
     Mod+Shift+T { spawn-sh "qs -c ano ipc call dropTerminal toggle"; }
     Mod+Ctrl+I { spawn-sh "qs -c ano ipc call infiniteDesktop toggle"; }
     Mod+Alt+G { spawn-sh "qs -c ano ipc call infiniteDesktop panKeysToggle"; }

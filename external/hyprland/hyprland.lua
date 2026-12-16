@@ -28,8 +28,14 @@ local ANO_START = ANO .. '; [ -x "$A" ] && exec "$A" start; '
 -- Primary modifier key for window-management binds.
 local MAIN_MOD = "SUPER"
 
--- pypr CLI for scratchpad / minimized / lost-windows dispatchers.
-local PYPR = "/usr/bin/pypr-client"
+-- pypr CLI for scratchpad / minimized / lost-windows dispatchers (pyprland,
+-- optional): its binds do nothing without it.
+local PYPR = "[ -x /usr/bin/pypr-client ] && /usr/bin/pypr-client"
+
+-- A program that isn't one of AnoShell's dependencies: run only when installed.
+local function if_installed(cmd)
+	return "command -v " .. cmd:match("^%S+") .. " >/dev/null && exec " .. cmd
+end
 
 -- Concise IPC-call builder.
 local function qs_ipc(target, ...)
@@ -119,8 +125,9 @@ hl.on("hyprland.start", function()
 	--   general { lock_cmd = qs -c ano ipc call lock lock; before_sleep_cmd = loginctl lock-session }
 	-- (loginctl lock-session reaches the shell too).
 	-- hl.exec_cmd("hypridle")
-	hl.exec_cmd("/usr/lib/iio-sensor-proxy &")
-	hl.exec_cmd("iio-hyprland")
+	-- Screen rotation from the accelerometer (iio-sensor-proxy is a system
+	-- service that D-Bus starts).
+	hl.exec_cmd(if_installed("iio-hyprland"))
 	hl.exec_cmd("hyprpm reload")
 
 	-- Authentication agent
@@ -146,16 +153,17 @@ hl.on("hyprland.start", function()
 	-- `anos wallpaper next`). A separate randomize script would fight it.
 
 	-- System tray apps
-	hl.exec_cmd("nm-applet --indicator")
+	hl.exec_cmd(if_installed("nm-applet --indicator"))
 
 	-- Notifications: ano is the notification daemon (a second daemon such as
 	-- swaync would take org.freedesktop.Notifications first).
 	-- FocusTime's tracker is started and stopped by ano itself (focusTime.enable).
 
-	-- Extras
-	hl.exec_cmd("pypr")
-	hl.exec_cmd("kdeconnectd")
-	hl.exec_cmd("bauh-tray")
+	-- Extras, when installed: pyprland (minimize, lost windows) and KDE Connect
+	-- for AnoShell's Phone module (kdeConnect.enable). Other startup apps:
+	-- Settings → Services → Autostart.
+	hl.exec_cmd(if_installed("pypr"))
+	hl.exec_cmd(if_installed("kdeconnectd"))
 end)
 
 -- ╶ General / layout / decoration / animations / input / misc ─────────────────
@@ -401,7 +409,7 @@ if hl.plugin and hl.plugin.scrolloverview then
 			enabled = true,
 			range = 50,
 			render_power = 3,
-			color = SHADOW_BLACK,
+			color = "rgba(00000027)", -- the window shadow's colour (decoration.shadow)
 		},
 	})
 end
@@ -531,9 +539,9 @@ hl.window_rule({ match = { class = "^(anoshell-settings)$" }, float = true, cent
 -- GNOME Settings
 hl.window_rule({ match = { class = [[org\.gnome\.Settings]] }, float = true, size = "70% 80%", center = true })
 
--- yad icon browser sized like pulseaudio
+-- yad icon browser (pavucontrol has its own rule above: one size, centred)
 hl.window_rule({
-	match = { class = [[org\.pulseaudio\.pavucontrol|yad-icon-browser]] },
+	match = { class = [[^yad-icon-browser$]] },
 	float = true,
 	size = "60% 70%",
 	center = true,
@@ -626,7 +634,7 @@ hl.bind("Num_Lock", hl.dsp.global("quickshell:lockKeys"), { release = true, lock
 hl.bind(MAIN_MOD .. " + SHIFT + G", hl.dsp.global("quickshell:regionSearch"))
 hl.bind(MAIN_MOD .. " + ALT + SPACE", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(MAIN_MOD .. " + apostrophe", hl.dsp.layout("splitratio +0.1"), { repeating = true })
-hl.bind(MAIN_MOD .. " + P", hl.dsp.exec_cmd("celluloid"))
+hl.bind(MAIN_MOD .. " + P", hl.dsp.exec_cmd(if_installed("celluloid")))
 -- pypr (scratchpads, minimize, lost windows)
 hl.bind(MAIN_MOD .. " + SHIFT + minus", hl.dsp.exec_cmd(PYPR .. " toggle_special minimized"))
 hl.bind("CTRL + " .. MAIN_MOD .. " + L", hl.dsp.exec_cmd(PYPR .. " lost_windows"))

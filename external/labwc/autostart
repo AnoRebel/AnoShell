@@ -16,13 +16,15 @@ pkill -x waybar; pkill -x swaync; pkill -x swayosd
 ( A=$(command -v anos || echo "$HOME/.local/bin/anos"); [ -x "$A" ] && exec "$A" start; ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano ) >/dev/null 2>&1 &
 # the shell is the polkit agent (polkit.enable); a second agent takes the prompts first. With polkit.enable off, start one here:
 # systemctl --user start hyprpolkitagent >/dev/null 2>&1 &
-nm-applet --indicator >/dev/null 2>&1 &
+# nm-applet and kdeconnectd only when installed (not dependencies)
+command -v nm-applet >/dev/null && { nm-applet --indicator >/dev/null 2>&1 & }
 # Clipboard history (with QS IPC update)
 wl-paste --type text --watch bash -c 'cliphist store && qs -c ano ipc call cliphistService update' >/dev/null 2>&1 &
 wl-paste --type image --watch bash -c 'cliphist store && qs -c ano ipc call cliphistService update' >/dev/null 2>&1 &
 # Wallpaper: awww draws it; rotation, colours and hooks are anod's.
 awww-daemon >/dev/null 2>&1 &
-kdeconnectd >/dev/null 2>&1 &
+# KDE Connect for AnoShell's Phone module (kdeConnect.enable)
+command -v kdeconnectd >/dev/null && { kdeconnectd >/dev/null 2>&1 & }
 # Your own startup lines, last: $XDG_CONFIG_HOME/anoshell/compositors/labwc/custom-autostart
 # (the installer and anod create it). Startup apps for every compositor:
 # Settings → Services → Autostart.

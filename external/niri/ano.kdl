@@ -203,11 +203,13 @@ spawn-sh-at-startup "systemctl --user import-environment WAYLAND_DISPLAY XDG_CUR
 // the shell is the polkit agent (polkit.enable); a second agent takes the prompts first. With polkit.enable off, start one here:
 //spawn-at-startup "systemctl" "--user" "start" "hyprpolkitagent"
 
-spawn-at-startup "/usr/lib/iio-sensor-proxy &"
-spawn-at-startup "iio-niri" "listen" "--monitor" "eDP-1"
+// Screen rotation from the accelerometer (iio-niri; iio-sensor-proxy is a
+// system service that D-Bus starts): only when installed.
+spawn-sh-at-startup "command -v iio-niri >/dev/null && exec iio-niri listen --monitor eDP-1"
 
 // System tray applet
-spawn-at-startup "nm-applet" "--indicator"
+// (each only when installed: not one of AnoShell's dependencies)
+spawn-sh-at-startup "command -v nm-applet >/dev/null && exec nm-applet --indicator"
 
 // Clipboard history (with QS IPC update)
 spawn-sh-at-startup "wl-paste --type text --watch bash -c 'cliphist store && qs -c ano ipc call cliphistService update'"
@@ -217,9 +219,9 @@ spawn-sh-at-startup "wl-paste --type image --watch bash -c 'cliphist store && qs
 // (background.randomize / background.hooks; `anos wallpaper next`).
 spawn-at-startup "awww-daemon"
 
-// Additional services
-spawn-at-startup "kdeconnectd"
-spawn-at-startup "bauh-tray"
+// KDE Connect for AnoShell's Phone module (kdeConnect.enable), when installed.
+// Other startup apps: Settings → Services → Autostart.
+spawn-sh-at-startup "command -v kdeconnectd >/dev/null && exec kdeconnectd"
 
 // ─── Key Bindings ────────────────────────────────────────────────────────────
 

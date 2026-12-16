@@ -680,10 +680,10 @@ The shared binds (the same chords on every compositor) are anod's generated file
 | `Ctrl+Super+R` | Restart QuickShell |
 | `Super+R` | Launcher: AnoShell's, or your own command (Settings → Modules → Default Applications → Launcher; `anos run launcher`) |
 
-### Pyprland
+### Pyprland (optional; these binds do nothing without it)
 | Key | Action |
 |-----|--------|
-| `Super+Shift+T` | Dropdown terminal |
+| `Super+Shift+T` | Dropdown terminal (AnoShell's own, every compositor: [docs/extras.md](docs/extras.md#dropdown-terminal)) |
 | `Super+M` | Toggle minimized workspace |
 | `Super+Shift+-` | Minimize/restore window |
 | `Ctrl+Super+L` | Fetch lost windows |
