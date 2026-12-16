@@ -397,6 +397,37 @@ func gitGuard(folder, home string) ([]string, error) {
 				ro(h)
 			}
 		}
+		// config files git reads that live in the folder (include.path /
+		// includeIf targets): read-only, or the agent could plant
+		// core.fsmonitor there. A missing include target is made empty first.
+		cmd = exec.Command(git, "-C", folder, "config", "--show-origin", "--get-regexp", `^include(if\..*)?\.path$`)
+		cmd.Env = slices.DeleteFunc(HostEnv(), func(kv string) bool { return strings.HasPrefix(kv, "GIT_") })
+		if out, err := cmd.Output(); err == nil {
+			for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+				origin, rest, ok := strings.Cut(line, "\t")
+				if !ok {
+					continue
+				}
+				_, val, _ := strings.Cut(rest, " ")
+				val = strings.TrimSpace(val)
+				if r, ok := strings.CutPrefix(val, "~/"); ok {
+					val = filepath.Join(home, r)
+				} else if !filepath.IsAbs(val) {
+					o := strings.TrimPrefix(origin, "file:")
+					if !filepath.IsAbs(o) {
+						o = filepath.Join(folder, o)
+					}
+					val = filepath.Join(filepath.Dir(o), val)
+				}
+				if val = filepath.Clean(val); within(val, folder) && !within(val, dot) {
+					if _, err := os.Lstat(val); err != nil {
+						os.MkdirAll(filepath.Dir(val), 0o755)
+						os.WriteFile(val, nil, 0o644)
+					}
+					ro(val)
+				}
+			}
+		}
 	}
 	return a, nil
 }

@@ -421,6 +421,7 @@ func TestGitGuard(t *testing.T) {
 	}
 	sh(proj, "init", "-q")
 	sh(proj, "config", "core.hooksPath", ".githooks")
+	sh(proj, "config", "include.path", "../inc.cfg")
 	sh(proj, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
 	wt := filepath.Join(home, "wt")
 	sh(proj, "worktree", "add", "-q", wt)
@@ -431,8 +432,9 @@ func TestGitGuard(t *testing.T) {
 		echo x > .git/hooks/pre-commit 2>/dev/null || echo hooks-ro
 		echo x > .githooks/pre-commit 2>/dev/null || echo hookspath-ro
 		mv .githooks gh 2>/dev/null || echo hookspath-mv-fails
+		echo x >> inc.cfg 2>/dev/null || echo include-ro
 		echo x > ok && echo folder-rw`)
-	for _, w := range []string{"mv-fails", "head-ro", "commondir-main-ro", "hooks-ro", "hookspath-ro", "hookspath-mv-fails", "folder-rw"} {
+	for _, w := range []string{"mv-fails", "head-ro", "commondir-main-ro", "hooks-ro", "hookspath-ro", "hookspath-mv-fails", "include-ro", "folder-rw"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("main repo: missing %s: %s", w, out)
 		}
