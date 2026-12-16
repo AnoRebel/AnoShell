@@ -372,9 +372,12 @@ Singleton {
             root.sendReply(id, text)
             return "ok"
         }
-        function list(): string { return JSON.stringify(root.list.map(n => ({ id: n.notificationId, app: n.appName, summary: n.summary, body: n.body, canReply: n.canReply }))) }
+        // body and invoke are test aids (scripts/dev/test-ai.sh sets ANOSHELL_AI_TEST=1): off in normal use.
+        function list(): string { return JSON.stringify(root.list.map(n => Object.assign({ id: n.notificationId, app: n.appName, summary: n.summary, canReply: n.canReply },
+            Quickshell.env("ANOSHELL_AI_TEST") === "1" ? { body: n.body } : {}))) }
         // Invoke one of a notification's actions (as a click on it would; "default" = the body).
         function invoke(id: int, action: string): string {
+            if (Quickshell.env("ANOSHELL_AI_TEST") !== "1") return "error: a test aid (ANOSHELL_AI_TEST=1)"
             if (!root.list.some(x => x.notificationId === id)) return "error: no such notification"
             root.attemptInvokeAction(id, action)
             return "ok"
