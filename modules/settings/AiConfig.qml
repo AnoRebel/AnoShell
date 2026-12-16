@@ -564,7 +564,7 @@ ColumnLayout {
         }
         StyledText {
             Layout.fillWidth: true; wrapMode: Text.Wrap
-            text: "Security wall: the same cards, and the agent runs in a sandbox: your home and the system read-only, only the chat's project folder writable, your secrets, SSH and browser profiles hidden, no desktop sockets. The network stays on, including services on this computer (dev servers, Ollama). It needs a project folder (/cd in the chat), not your home. Git and the project files the agent writes can still run later, when you use the folder outside: review the changes first. Claude Code may not work inside (its ~/.claude.json is read-only there)."
+            text: "Security wall: the same cards, and the agent runs in a sandbox: your home and the system read-only, only the chat's project folder writable, your secrets, SSH and browser profiles hidden, no desktop sockets. The network stays on, including services on this computer (dev servers, Ollama). It needs a project folder (/cd in the chat), not your home. Git and the project files the agent writes can still run later, when you use the folder outside: review the changes first. Claude Code may not work inside (its ~/.claude.json is read-only there), and pi 1.10 doesn't start there (it locks files in ~/.pi/agent): use the safety net for those."
             font.pixelSize: Appearance.font.pixelSize.smaller
         }
         RippleButton {
