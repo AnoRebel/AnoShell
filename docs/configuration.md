@@ -673,7 +673,7 @@ motion it is a still picture.
 - `harnesses` (`[]`): your own ACP agents, `[{id, name, command, args,
   envSecrets, stateDirs}]`. `command` is the program (or quoted words), never
   run through a shell. `envSecrets` names variables whose values anod keeps in
-  `secrets/ai-env-<NAME>` and sets only for the agent. `stateDirs` are `~/…`
+  `secrets/ai-env-<name>` (the variable's name in lower case) and sets only for the agent. `stateDirs` are `~/…`
   folders the agent may write behind the security wall (its sessions).
 - `piExtensions` (`[]`): your pi extensions allowed in work mode, each a source
   pi's `-e` takes. They run with your permissions, around the cards.

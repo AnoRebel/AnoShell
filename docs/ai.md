@@ -84,7 +84,7 @@ in `config.json`, a log or a command line. Set it in Settings → Services → A
 providers, or with `/key <provider> <key>` in a chat. The key goes from the
 panel straight to anod and isn't shown again; Settings only says whether one
 is set. Values for your own agents' variables (`envSecrets`) are kept the same
-way, in `secrets/ai-env-<NAME>`. pi and the ACP agents keep their own logins.
+way, in `secrets/ai-env-<name>` (the variable's name in lower case). pi and the ACP agents keep their own logins.
 
 ## Approvals
 
@@ -106,8 +106,8 @@ what it wants: the command in full, the file and the change, the address.
   only for pi, only for common build, test and read commands in plain words
   (`make test`, `cargo build`, `ls src`; no pipes, `&&`, quotes or `$`), and
   it holds only for byte for byte the same text, until anod stops. Anything
-  else can still be allowed once. A command with `sudo`, `doas`, `pkexec` or
-  `su` always asks. Your own
+  else can still be allowed once. A command with `sudo`, `doas`, `pkexec`, `su`
+  or `run0` always asks. Your own
   agents' own requests show allow once or deny, never "always".
 - **Sidebar closed:** a waiting card also pops a notification; Open brings
   you to it. A shell reload keeps waiting cards. With no shell at all for 10
@@ -150,7 +150,9 @@ signals out, no `sudo`.
   and that repo's hooks run when you use git there.
 - **Claude Code**: its session files for the folder are written through, so a
   session you resume outside runs unsandboxed with whatever the agent put in
-  it.
+  it. Claude Code may also not work inside the wall at all: its
+  `~/.claude.json` is read-only there. Log in and use it outside, or use the
+  safety net.
 - The agents' own settings and logins in your home are read-only inside, so a
   login that needs a refresh fails there: log in again outside. Most of an
   agent's other state (logs, snapshots, memory) is private to the chat and
