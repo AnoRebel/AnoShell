@@ -381,7 +381,7 @@ func runChecks() []check {
 		if have(a.Argv[0]) {
 			add("ok", "AI sidebar agent: "+a.Name, "%s found", a.Argv[0])
 		} else {
-			add("warn", "AI sidebar agent: "+a.Name, "%s not found: its chats can't start (fix its command in Settings → AI → Harnesses)", a.Argv[0])
+			add("warn", "AI sidebar agent: "+a.Name, "%s not found: its chats can't start (fix its command in Settings → Services → AI: your agents)", a.Argv[0])
 		}
 	}
 	var onPath []string

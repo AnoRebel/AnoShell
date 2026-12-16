@@ -81,7 +81,7 @@ func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 		log.Printf("ai: %v", err)
 	}
 	m.Serve(srv)
-	// Settings → AI: providers (key set or not, never the key; cached model
+	// Settings → Services → AI: providers (key set or not, never the key; cached model
 	// lists: ai.models with refresh fetches and tests one), pi and the wall.
 	srv.Handle("ai.providers", func(json.RawMessage) (any, error) { return he.ProviderList(), nil })
 	srv.HandleSlow("ai.status", func(json.RawMessage) (any, error) { return aiStatus(ctx, pe), nil })

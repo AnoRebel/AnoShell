@@ -368,7 +368,7 @@ func (e *Engine) PickModel(ctx context.Context, want string) (string, string) {
 			}
 		}
 	}
-	return "", note(want, why+", and no provider with a key or local server (Ollama, LM Studio) answered: add a key in Settings → AI.")
+	return "", note(want, why+", and no provider with a key or local server (Ollama, LM Studio) answered: add a key in Settings → Services → AI.")
 }
 
 // note: only a model the user asked for (configured or requested) that

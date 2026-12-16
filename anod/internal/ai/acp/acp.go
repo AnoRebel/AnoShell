@@ -314,9 +314,9 @@ func (e *Engine) agent(id string) (Agent, error) {
 		}
 	}
 	if id == "" {
-		return Agent{}, errors.New("this chat has no agent: set one up in Settings → AI → Harnesses (ai.harnesses), or install one AnoShell knows (claude-code-acp, gemini, codex-acp, opencode), then pick it in the model menu")
+		return Agent{}, errors.New("this chat has no agent: set one up in Settings → Services → AI: your agents (ai.harnesses), or install one AnoShell knows (claude-code-acp, gemini, codex-acp, opencode), then pick it in the model menu")
 	}
-	return Agent{}, fmt.Errorf("there's no agent %q any more: set it up in Settings → AI → Harnesses (ai.harnesses) or pick another in the model menu", id)
+	return Agent{}, fmt.Errorf("there's no agent %q any more: set it up in Settings → Services → AI: your agents (ai.harnesses) or pick another in the model menu", id)
 }
 
 // Models lists the agents' ids (provider is ignored).
@@ -337,7 +337,7 @@ func (e *Engine) PickModel(_ context.Context, want string) (string, string) {
 		}
 	}
 	if len(list) == 0 {
-		return "", "No agent is set up: add one in Settings → AI → Harnesses (ai.harnesses), or install one AnoShell knows (claude-code-acp, gemini, codex-acp, opencode)."
+		return "", "No agent is set up: add one in Settings → Services → AI: your agents (ai.harnesses), or install one AnoShell knows (claude-code-acp, gemini, codex-acp, opencode)."
 	}
 	if want != "" && !strings.Contains(want, "/") { // a "provider/model" default is http's, not a missing agent
 		return list[0].ID, fmt.Sprintf("There's no agent %q; using %s.", want, list[0].Name)
@@ -668,13 +668,13 @@ func (e *Engine) connect(ch *chat, t *turn) (*conn, bool, error) {
 			v, err = e.Secret("env-" + strings.ToLower(n))
 		}
 		if err != nil || v == "" {
-			return nil, false, fmt.Errorf("%s needs %s, which isn't saved: add it in Settings → AI → Harnesses", a.Name, n)
+			return nil, false, fmt.Errorf("%s needs %s, which isn't saved: add it in Settings → Services → AI: your agents", a.Name, n)
 		}
 		env = append(env, n+"="+v)
 	}
 	bin, err := exec.LookPath(a.Argv[0])
 	if err != nil {
-		return nil, false, fmt.Errorf("AnoShell can't find %q for %s: install it or fix its command in Settings → AI → Harnesses", a.Argv[0], a.Name)
+		return nil, false, fmt.Errorf("AnoShell can't find %q for %s: install it or fix its command in Settings → Services → AI: your agents", a.Argv[0], a.Name)
 	}
 	argv := append([]string{bin}, a.Argv[1:]...)
 	cleanup := func() {}

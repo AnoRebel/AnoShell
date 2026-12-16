@@ -274,11 +274,11 @@ func (t *turn) emitStats() {
 func (t *turn) stream(ctx context.Context) error {
 	pid, model, ok := strings.Cut(t.model, "/")
 	if !ok || model == "" {
-		return errors.New("No model picked for this chat: add a provider key in Settings → AI, then start a new chat")
+		return errors.New("No model picked for this chat: add a provider key in Settings → Services → AI, then start a new chat")
 	}
 	p, ok := t.e.provider(pid)
 	if !ok {
-		return fmt.Errorf("Provider %q isn't set up in Settings → AI", pid)
+		return fmt.Errorf("Provider %q isn't set up in Settings → Services → AI", pid)
 	}
 	key, err := t.e.key(p)
 	if err != nil {
@@ -361,7 +361,7 @@ func (e *Engine) key(p Provider) (string, error) {
 		}
 	}
 	if k == "" && p.NeedsKey {
-		return "", fmt.Errorf("%s has no key: add one in Settings → AI or with /key", p.Name)
+		return "", fmt.Errorf("%s has no key: add one in Settings → Services → AI or with /key", p.Name)
 	}
 	return k, nil
 }

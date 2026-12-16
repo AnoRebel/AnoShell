@@ -32,7 +32,7 @@ Rectangle {
         if (Ai.modelsLoading) items.push({ label: "Listing models…", icon: "hourglass_top" })
         else if (Ai.modelsError) items.push({ label: Ai.modelsError, icon: "error" })
         else if (!Ai.models.length) items.push({ label: Ai.modelsEngine === "pi" ? "No models: log pi in (pi auth in a terminal)"
-            : Ai.modelsEngine === "acp" ? "No agents: set one up in Settings → AI → Harnesses"
+            : Ai.modelsEngine === "acp" ? "No agents: set one up in Settings → Services → AI: your agents"
             : "No models: add a provider key (/key) or start Ollama", icon: "info" })
         for (const m of Ai.models)
             items.push({ label: m, icon: m === cur ? "check_circle" : "neurology", checked: m === cur,
@@ -52,7 +52,7 @@ Rectangle {
             { label: `Chat (${a})`, icon: "smart_toy", run: () => Ai.newChat({ engine: "acp", mode: "chat", model: a }) },
             { label: `Work (${a}), safety net`, icon: "construction", run: () => Ai.newChat({ engine: "acp", mode: "work", model: a, protection: "net" }) },
             { label: `Work (${a}), sandbox`, icon: "shield", run: () => Ai.newChat({ engine: "acp", mode: "work", model: a, protection: "wall" }) })
-        if (!Ai.agents.length) items.push({ label: "Your agent: none set up (Settings → AI → Harnesses)", icon: "info" })
+        if (!Ai.agents.length) items.push({ label: "Your agent: none set up (Settings → Services → AI: your agents)", icon: "info" })
         root.view.openMenu(items, newBtn)
     }
     // A list that arrives while its menu is open fills it in.
