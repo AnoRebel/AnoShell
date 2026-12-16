@@ -345,7 +345,7 @@ func TestHideWalks(t *testing.T) {
 }
 
 func TestHint(t *testing.T) {
-	if Hint("x") != "x" || !strings.Contains(Hint("open auth.json: read-only file system"), "log in again outside the sandbox") {
+	if !strings.Contains(Hint("pi stopped: code: 'EROFS'"), "log in again outside") || Hint("x") != "x" || !strings.Contains(Hint("open auth.json: read-only file system"), "log in again outside the sandbox") {
 		t.Fatal(Hint("open auth.json: read-only file system"))
 	}
 }

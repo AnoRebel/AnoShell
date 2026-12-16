@@ -162,6 +162,12 @@ signals out, no `sudo`.
   it. Claude Code may also not work inside the wall at all: its
   `~/.claude.json` is read-only there. Log in and use it outside, or use the
   safety net.
+- **pi 1.10 doesn't start inside the wall.** It takes a lock next to its
+  settings, login and trust files (`~/.pi/agent/<file>.lock`) before reading
+  them, and `~/.pi/agent` is read-only inside, so it stops at once
+  (`EROFS … trust.json.lock`) and the chat says so; nothing is sent. Use the
+  safety net for pi work chats for now. (Checked against a real, logged-in
+  pi 1.10.0: the gate extension itself loads and connects inside the wall.)
 - The agents' own settings and logins in your home are read-only inside, so a
   login that needs a refresh fails there: log in again outside. Most of an
   agent's other state (logs, snapshots, memory) is private to the chat and
@@ -210,6 +216,9 @@ Common messages:
 - **"pi isn't installed"**: install pi or put it in `~/.local/bin`, then `pi auth`.
 - **A pi work chat refuses to run**: the approval extension is missing or
   didn't load (`anos doctor`); nothing was sent to the model.
+- **A pi wall chat stops with `EROFS` and a `.lock` path in `~/.pi/agent`**:
+  pi can't lock its files in the read-only home (see the security wall);
+  use the safety net for that chat.
 - **"The sandbox isn't available: …"**: the reason follows (no `bwrap`, user
   namespaces off, a kernel older than 6.12). Switch that chat to the safety
   net or fix what it names.

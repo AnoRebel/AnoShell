@@ -425,7 +425,12 @@ func (e *Engine) confirm(p *proc, g *sockGate) error {
 	end := time.Now().Add(e.loadTimeout())
 	r, err := p.callWait(map[string]any{"type": "get_commands"}, time.Until(end))
 	if err != nil {
-		return err
+		select {
+		case <-p.done: // pi exited: say what it printed (a read-only login inside the wall…)
+			return errors.New(p.exitText())
+		default:
+			return err
+		}
 	}
 	var d struct {
 		Commands []struct {

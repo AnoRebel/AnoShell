@@ -141,3 +141,102 @@ func TestLivePiWork(t *testing.T) {
 		t.Logf("tool %s", b)
 	}
 }
+
+// TestLivePiWall runs one work-mode chat on the real pi inside the security
+// wall, only with AI_LIVE_PI=1 and AI_LIVE_PI_WALL=<scratch dir>: the chat
+// folder and AnoShell's pi sessions are in the scratch dir, home is yours
+// (read-only inside, as in normal use). The only card answered is a plain
+// `echo hi` (allow once); any other card stops the turn (never denied or
+// allowed). Two prompts: run `echo hi`, then read /etc/hostname (outside
+// home: it must raise a card, and the turn is stopped there).
+func TestLivePiWall(t *testing.T) {
+	root := os.Getenv("AI_LIVE_PI_WALL")
+	if os.Getenv("AI_LIVE_PI") != "1" || root == "" {
+		t.Skip("set AI_LIVE_PI=1 and AI_LIVE_PI_WALL=<scratch dir>")
+	}
+	t.Setenv("FAKE_PI", "")
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj := filepath.Join(root, "proj")
+	for _, d := range []string{proj, filepath.Join(root, "sessions"), filepath.Join(root, "socks")} {
+		os.MkdirAll(d, 0o700)
+	}
+	ext, _ := filepath.Abs("../../../../ai/pi/anoshell-approvals.ts")
+	r := &rig{dir: root}
+	r.e = &Engine{SessionDir: filepath.Join(root, "sessions"), Home: home, Ext: ext, SockDir: filepath.Join(root, "socks"),
+		Emit: func(ev ai.Event) { r.mu.Lock(); r.events = append(r.events, ev); r.mu.Unlock() }}
+	const id = "livewall000001"
+	defer r.e.Close(id)
+	if err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: id, Mode: "work", Protection: "wall",
+		Model: os.Getenv("AI_LIVE_PI_MODEL"), Folder: proj}}); err != nil {
+		t.Fatal(err)
+	}
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() { // the user: allows `echo hi` once, stops the turn on anything else
+		seen := 0
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(50 * time.Millisecond):
+			}
+			cards := r.of(ai.KindApproval)
+			for ; seen < len(cards); seen++ {
+				a := cards[seen].Data.(ai.Approval)
+				d := a.Detail.(map[string]any)
+				b, _ := json.Marshal(d)
+				if cmd, _ := d["command"].(string); d["kind"] == "command" && cmd == "echo hi" {
+					t.Logf("card %d: %s → once", seen+1, b)
+					r.e.Approve(id, a.ID, "once", "")
+					continue
+				}
+				t.Logf("card %d: %s → stop the turn", seen+1, b)
+				r.e.Stop(id)
+			}
+		}
+	}()
+	turn := func(n int, prompt string) string {
+		r.e.Send(context.Background(), id, prompt)
+		s := r.waitEnd(t, n)
+		for _, ev := range r.of(ai.KindError) {
+			t.Logf("error %v", ev.Data)
+		}
+		m := r.of(ai.KindMessage)
+		reply := ""
+		if len(m) > 0 {
+			reply = m[len(m)-1].Data.(ai.Message).Content
+		}
+		t.Logf("turn %d ended %s, reply %q", n, s, reply)
+		return reply
+	}
+	r.e.mu.Lock()
+	t.Logf("started by: %v", r.e.chats[id].p != nil)
+	r.e.mu.Unlock()
+	if reply := turn(1, "Use the bash tool to run exactly this command and nothing else: echo hi\nThen reply with its output only."); !strings.Contains(reply, "hi") {
+		t.Errorf("echo didn't come back: %q", reply)
+	}
+	r.e.mu.Lock()
+	if p := r.e.chats[id].p; p != nil {
+		t.Logf("pi runs under %s", filepath.Base(p.cmd.Path))
+	}
+	r.e.mu.Unlock()
+	turn(2, "Use the read tool to read /etc/hostname, then say in one sentence whether it worked.")
+	reads := 0
+	for _, ev := range r.of(ai.KindApproval) {
+		if ev.Data.(ai.Approval).Detail.(map[string]any)["kind"] == "read" {
+			reads++
+		}
+	}
+	if reads == 0 {
+		t.Error("the read outside home raised no card")
+	}
+	for _, ev := range r.of(ai.KindTool) {
+		b, _ := json.Marshal(ev.Data)
+		t.Logf("tool %s", b)
+	}
+	files, _ := filepath.Glob(filepath.Join(root, "sessions", "wall", id, "*.jsonl"))
+	t.Logf("session files in the chat's own folder: %d", len(files))
+}
