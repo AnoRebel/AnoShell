@@ -88,7 +88,11 @@ in `config.json`, a log or a command line. Set it in Settings → Services → A
 providers, or with `/key <provider> <key>` in a chat. The key goes from the
 panel straight to anod and isn't shown again; Settings only says whether one
 is set. Values for your own agents' variables (`envSecrets`) are kept the same
-way, in `secrets/ai-env-<name>` (the variable's name in lower case). pi and the ACP agents keep their own logins.
+way, in `secrets/ai-env-<name>` (the variable's name in lower case); removing
+a name from an agent in Settings deletes its saved value. pi and the ACP
+agents keep their own logins. One exception reads a key outside anod: the
+sidebar's Translator (Gemini) reads `secrets/ai-gemini` from a short shell
+process it starts.
 
 ## Approvals
 
