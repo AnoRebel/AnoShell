@@ -309,7 +309,7 @@ sent. The engine itself has Go tests
   until Settings opens; keys turn the pages (→ ← PgDn Home 1–9/0, Esc closes) with never more
   than two spreads alive, even on a jump; a chapter's page shows only its cards; 0 frames open
   and still; a switch on a right page writes its key; Ctrl+K turns to the bar chapter; the
-  binding follows HUD, Mainframe and Neon Noir; reduced motion turns at once; `settings book`
+  binding follows HUD, Mainframe and Neon Noir (Broadsheet's isn't checked); reduced motion turns at once; `settings book`
   opens it once. `scripts/dev/test-book-chapters.js` checks its contents and search lookup.
 - `scripts/dev/test-desktop-theme-effect.sh` and `scripts/dev/test-desktop-layer-stack.sh`
   (nested Hyprland, through `lib-nested-ws.sh`): the baked screen effect replaces your screen

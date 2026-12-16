@@ -289,7 +289,7 @@ You can edit the user file directly if you prefer JSON over the GUI. The shell w
 **Semantics**
 
 - Plain objects merge recursively (your `bar.layout.height` doesn't wipe `bar.actions`).
-- Arrays and scalars replace entirely (setting `enabledPanels: [...]` replaces the whole list).
+- Arrays and scalars replace entirely (setting `disabledPanels: [...]` replaces the whole list).
 - A malformed JSON file fires a desktop notification with the line/column of the parse error and the last-known-good config keeps applying — the shell never crashes on a stray comma.
 - Removing a key from the user file reverts that key to the bundle default on the next reload.
 
@@ -302,10 +302,10 @@ The Settings UI has 15 pages, opening on Home, each owning a set of top-level co
 | Home         | `user`                                                                                   | Quick settings (dark/light, patterns, rounded corners, text size, wallpaper), presets, export/import, backup & restore (through anod, same archives as `anos backup`), avatar picker, system info, the shell's QML errors (Errors card; their count shows on Home in the page list), credits, global "Reset every setting" card |
 | Player       | —                                                                                        | Your level, rank, XP, streak, live HP/MP/stamina/lives, equipment and trophies; change your picture (`~/.face`) |
 | General      | `audio`, `battery`, `time`, `notifications`, `interactions`, `sounds.*` (but `theme`), `session` | Volume protection, battery thresholds (with ordering warning), clock/date format with live preview, notification timeout/silent/max popups and per-app rules, logout & shutdown confirmation, scroll speed |
-| Modules      | `enabledPanels`, `panelFamily`, `osd`, `screenCorners`, `revolver`, `pet`, `altSwitcher`, `apps`, `focusTime`, `taskView`, `media`, `compositor`, `displayManager`, `display.primaryMonitor`, `sounds.theme`, `bar.morphingPanels`, `search` | Searchable + categorised module enable/disable, OSD indicators, hot corners, app launcher options, launcher style (list, wheel and its face, app tree and its branches, card catalogue), compositor fallback, panel-family picker, advanced toggles |
+| Modules      | `disabledPanels`, `panelFamily`, `osd`, `screenCorners`, `revolver`, `pet`, `altSwitcher`, `apps`, `focusTime`, `taskView`, `media`, `compositor`, `displayManager`, `display.primaryMonitor`, `sounds.theme`, `bar.morphingPanels`, `search` | Searchable + categorised module enable/disable, OSD indicators, hot corners, app launcher options, launcher style (list, wheel and its face, app tree and its branches, card catalogue), compositor fallback, panel-family picker, advanced toggles |
 | Bar          | `bar`, `bars`, `tray`                                                                    | A live preview of the bar, pill and dock you drag things in; edge picker, per-group module chips, click/scroll actions, layout sliders, weather, tray pinning |
 | Dock         | `dock`                                                                                   | Position, style (pill/macOS), sizing, hover-reveal, window previews, pinned apps and their order |
-| Sidebars     | `sidebar`                                                                                | Behavior toggles (instant open, keep loaded), which edge each sidebar opens from, right-sidebar widget picker with empty-state warning, quick-slider sub-toggles |
+| Sidebars     | `sidebar`                                                                                | Behavior toggles (instant open, keep loaded), which edge each sidebar opens from, Sidebar Panels (the same arrangement as the sidebars' edit mode, as a list), quick-slider sub-toggles, productivity toggles |
 | AnoSpot      | `anoSpot`                                                                                | Position, per-widget visibility, click bindings, event border animation, drag/drop config + custom drop actions |
 | Appearance   | `appearance`, `background`, `animations`, `desktopTheme`                                                 | Desktop theme (HUD, Mainframe, Neon Noir, Broadsheet; a switch per part, screen effect strength), Theme source (Material You / static) with hover-preview, Corners (on/off, roundness, a size per place), Fonts (six families, text size, a font per place), bezel preview, animation speed, wallpaper rotation |
 | Overview     | `overview`, `scrolling`                                                                  | AnoView layout selector (11 cards); scrolling workspaces; infinite desktop |
@@ -567,7 +567,7 @@ All of the following are **disabled by default**. Enable from Settings → Servi
 `appearance.theme.source = "static"` activates the StaticThemeLoader, which reads `assets/themes/<name>.json` (or `~/.config/anoshell/themes/<name>.json` to override). 75 themes ship in the bundle (Catppuccin, Dracula, Nord, Tokyo Night, Gruvbox, Kanagawa, Rosé Pine, Ayu, Eldritch, Noctalia, Aurora, Inir, Angel, Crystal Neuo's six materials — most with dark/light variants).
 
 ### Module Enable/Disable
-Every module is toggleable via the `enabledPanels` array (empty = all) or the Modules settings page, in every panel family. A module loads only when its family hosts it, you haven't switched it off, its own feature key (e.g. `dock.enable`, `focusTime.enable`) is on, and the compositor supports it — see `modules/common/PanelGate.qml`. Disabled modules are never even compiled.
+Every module is toggleable via the `disabledPanels` array (the modules you've switched off; an old `enabledPanels` list is still read) or the Modules settings page, in every panel family. A module loads only when its family hosts it, you haven't switched it off, its own feature key (e.g. `dock.enable`, `focusTime.enable`) is on, and the compositor supports it — see `modules/common/PanelGate.qml`. Disabled modules are never even compiled.
 
 ### Keeping settings wired (developers)
 - Every key lives in the schema (`modules/common/Config.qml`), the bundled defaults (`config.json`) and is read by runtime code outside `modules/settings/`.
@@ -649,8 +649,8 @@ Source files: `~/.config/hypr/Ano/hyprland/keybinds.conf` (defaults, tracked) an
 | `Super` (tap) | Search/launcher |
 | `Super+Tab` | Overview (AnoView) |
 | `Super+`` ` | Task view |
-| `Super+B` | Left sidebar (AI/notifications) |
-| `Super+N` | Right sidebar (controls) |
+| `Super+B` | AI sidebar (AI chat, notifications; either edge, [docs/sidebars.md](docs/sidebars.md)) |
+| `Super+N` | Controls sidebar (either edge) |
 | `Super+A` | App search |
 | `Super+I` | Control panel |
 | `Super+,` | Settings |
@@ -732,7 +732,7 @@ Source files: `~/.config/hypr/Ano/hyprland/keybinds.conf` (defaults, tracked) an
 | `python3` | Scripts (general + AnoSpot LocalSend discovery/send) |
 | `xdg-utils` (`xdg-open`) | AnoSpot Open / Reveal actions |
 
-Sway (1.12+), Mango (0.18), labwc (0.20) and Umbriel (1.0; the bundled config needs 1.1) sessions have their own backends and bundled configs (`external/sway/ano.conf`, `external/mango/ano.conf`, `external/labwc/`, `external/umbriel/ano.toml`); see [docs/compositors.md](docs/compositors.md). Sway needs `swaymsg` (part of sway), Umbriel its `umbriel` CLI (part of umbriel); Mango and labwc need nothing extra (labwc users with a `<privilegedInterfaces>` block must allow the protocols listed there).
+Sway (1.12+), Mango (0.18), labwc (0.20) and Umbriel (1.1; the backend also runs on 1.0) sessions have their own backends and bundled configs (`external/sway/ano.conf`, `external/mango/ano.conf`, `external/labwc/`, `external/umbriel/ano.toml`); see [docs/compositors.md](docs/compositors.md). Sway needs `swaymsg` (part of sway), Umbriel its `umbriel` CLI (part of umbriel); Mango and labwc need nothing extra (labwc users with a `<privilegedInterfaces>` block must allow the protocols listed there).
 
 For the Niri session specifically, **niri ≥ 26.04** is required — `~/.config/niri/ano.kdl` uses the `background-effect { blur }` and window-rule `popups { … }` blocks introduced in 26.04 for visual parity with Hyprland-Ano.
 
@@ -846,7 +846,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Fingerprint unlock (niri lock; `lock.fingerprint.enable`, off by default) | `fprintd` (`fprintd-list`, `pam_fprintd.so`) and at least one enrolled print (`fprintd-enroll`); the shell's own `modules/lock/pam/fprint` service, no faillock | password only |
 | Launcher styles and faces (`search.style`, `search.face`) | nothing new (the wheel, app tree and catalogue are drawn by the shell; the faces' fonts come from the bundled lock screens); the Neon, Ensō and Luopan faces' lettering: the system's Noto Sans CJK JP, Noto Serif CJK JP and Noto Serif CJK SC (`noto-fonts-cjk`), `anos doctor` reports them (info) | another font stands in for those characters; a face that doesn't load gives way to the plain one |
 | Launcher plugins (`search.userPlugins`; bundled `clipboard`, `websearch`, `files`, `kaomoji`, `unicode`, `keybinds`, `windows`) | nothing for the loader; `clipboard` needs `cliphist`; `files` needs `fd`; `kaomoji`, `unicode` and `keybinds` copy with `wl-copy` (`wl-clipboard`); `keybinds` needs anod | that plugin shows nothing (keybinds says anod isn't running) |
-| Scratchpad & Pins (`scratchpad.enable`, off by default) | `wl-clipboard` (copy), `libnotify` (`notify-send`: failed background commands), a terminal (Settings → Default apps) for terminal pins; `??` needs an AI provider (left sidebar) | no copy / no failure notice / terminal pins don't open / `??` says no provider |
+| Scratchpad & Pins (`scratchpad.enable`, off by default) | `wl-clipboard` (copy), `libnotify` (`notify-send`: failed background commands), a terminal (Settings → Default apps) for terminal pins; `??` needs an AI provider (the AI sidebar) | no copy / no failure notice / terminal pins don't open / `??` says no provider |
 | Text recognition (Super+Shift+X, `screenshot ocr`) | `tesseract` and the data for each of `screenshot.ocrLanguages` (`tesseract-data-eng` by default); on Hyprland and other wlroots: `grim` + `slurp`; `wl-clipboard` | a notification names what's missing |
 | Screenshot editor (the card's Edit, `screenshot edit <path|last>`; `screenshot.editor`) | built-in: `wl-clipboard` (`wl-copy`) for Copy; Delete: `gio` (glib2) or `trash-cli` (`trash-put`); optional: `satty` or `swappy` when `screenshot.editor` names them | Copy does nothing; Delete asks before deleting for good; a missing satty or swappy opens the built-in editor |
 | Clock panel alarms and world clocks (middle-click the bar clock, `qs ipc call clock toggle`) | `libnotify` (`notify-send` ≥ 0.7.10: the Snooze/Dismiss actions), `pipewire` (`pw-play`) and a sound theme with `alarm-clock-elapsed` (`sound-theme-freedesktop`) for `clock.alarmSound`; world clocks: `coreutils` (`date`, `test`) and `tzdata` (`/usr/share/zoneinfo`) | no alarm notification / a silent alarm / "Unknown time zone" |
@@ -920,17 +920,18 @@ ano/
 │   │   ├── BarWindow.qml           # PanelWindow on any edge
 │   │   ├── BarContent.qml          # Spacing/padding/click/scroll actions
 │   │   ├── BarGroup.qml            # Rounded pill container
-│   │   └── modules/                # 17 bar modules (see Bar Modules list)
+│   │   └── modules/                # 22 bar modules (see Bar Modules list)
 │   │
 │   ├── overview/                   # AnoView with 11 layout algorithms
 │   ├── taskView/                   # Current-workspace window view
 │   ├── altSwitcher/                # Alt-Tab switcher with thumbnails
 │   ├── search/                     # App launcher: the list style + providers
 │   ├── launcher/                   # The launcher's stage, wheel, app tree and card catalogue
-│   ├── sidebarLeft/                # AI Chat | Notifications | Translator
+│   ├── sidebars/                   # The sidebars' panel host: tabs, movable panels, edit mode (Arrange), widths
+│   ├── sidebarLeft/                # The AI chat and Translator panels
 │   ├── sidebarRight/               # The controls panels (see Sidebar panels)
 │   ├── controlPanel/               # Floating notification-shade
-│   ├── settings/                   # 10-page settings system + SettingsKeyHandler + SettingsPageHeader + SettingsCommandPalette (Ctrl+K) + SettingsRegistry (dynamic search index)
+│   ├── settings/                   # 15-page settings system (book/: the Style Book) + SettingsKeyHandler + SettingsPageHeader + SettingsCommandPalette (Ctrl+K) + SettingsRegistry (dynamic search index)
 │   ├── osd/                        # 6-indicator on-screen display
 │   ├── hud/                        # Heads-up display
 │   ├── session/                    # Power menu: the built-in ring (press twice to confirm) and the host for power menu packages
@@ -955,13 +956,21 @@ ano/
 │   ├── calendar/                   # Standalone calendar with event dots
 │   └── anoSpot/                    # Dynamic-island pill + drag/drop stash + workspace hover-preview
 │
-├── services/                       # 42 service singletons (see Services section)
+├── services/                       # 97 service singletons (see Services section)
 │
 ├── assets/themes/                  # 75 bundled static themes
 ├── layouts/                        # 11 overview layout algorithms
 ├── launcher-faces/                 # The launcher wheel's faces (face.json + Face.qml + preview.webp)
 ├── lockscreens/                    # Lock screen packages (lockscreen.json + QML, fonts/ with licences)
 ├── powermenus/                     # Power menu packages (powermenu.json + QML)
+├── desktop-themes/                 # Desktop theme packages (theme.json + layer, clock, effect; docs/desktop-themes.md)
+├── pieces/                         # Desktop pieces (docs/pieces.md)
+├── looks/                          # The four looks (Liquid, Ink, Neo-tech, Clay) and their schema
+├── presets/                        # Bundled presets (Settings → Home → Presets)
+├── ai/                             # pi integration (the approvals gate extension)
+├── agent-skill/                    # An agent skill for managing AnoShell
+├── docs/                           # The documentation (also the docs site's content)
+├── docs-site/                      # The docs site (Nuxt), rendering docs/*.md
 │
 ├── scripts/
 │   ├── colors/applycolor.sh                # app colours (an anod wallpaper hook)
@@ -972,7 +981,7 @@ ano/
 │
 ├── anod/                           # Go daemon (anod) and CLI (anos); install.sh builds both
 │   └── installer/                  # install.sh / uninstall.sh: served as <docs site>/i and /u, embedded in anos setup
-├── plugins/                        # C++ extension point placeholder
+├── plugins/                        # Launcher plugins (docs/plugins.md)
 ├── external/                       # Bundled compositor configs (Hyprland, niri, sway, mango, labwc, Umbriel)
 └── translations/                   # Future content
 ```

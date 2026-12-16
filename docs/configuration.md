@@ -46,14 +46,15 @@ bundled Hyprland and niri configs float it.
 | Page | Config keys it owns |
 |---|---|
 | Home | `user` |
+| Player | none (your level, stats, equipment and trophies; see [Game layer](game.md)) |
 | General | `audio`, `battery`, `time`, `notifications`, `interactions`, `sounds.battery`, `sounds.volume`, `sounds.login`, `sounds.notifications`, `sounds.panels`, `sounds.alerts`, `sounds.alertThreshold`, `sounds.alertGap`, `session` |
 | Modules | `disabledPanels`, `panelFamily`, `familyTransitionAnimation`, `osd`, `screenCorners`, `revolver`, `altSwitcher`, `apps`, `focusTime`, `taskView`, `media`, `compositor`, `hacks`, `displayManager`, `display.primaryMonitor`, `sounds.theme`, `bar.morphingPanels` |
 | Bar | `bar`, `bars`, `tray` |
 | Dock | `dock` |
 | Sidebars | `sidebar` |
 | AnoSpot | `anoSpot` |
-| Appearance | `appearance`, `background`, `animations`, `settings.softenWallpaper`, `settings.style` |
-| Overview | `overview` |
+| Appearance | `appearance`, `background`, `animations`, `settings.softenWallpaper`, `settings.style`, `terminal`, `desktopTheme` |
+| Overview | `overview`, `scrolling` |
 | Services | `ai`, `autostart`, `gameMode`, `performance`, `powerProfiles`, `network`, `vpn`, `nightLight`, `lyrics`, `calendar`, `resources`, `light`, `shell`, `weather` |
 | Displays | `cursor`, `icons` |
 | Keybinds | `keyboard` |

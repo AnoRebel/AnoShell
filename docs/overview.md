@@ -3,9 +3,10 @@
 AnoShell is a desktop shell for Wayland built on
 [Quickshell](https://quickshell.org): bars, sidebars, a dock, notifications,
 an overview, a lock screen, settings and more, written in QML. It runs on
-**Hyprland** and **niri**, and picks the compositor backend at runtime
-(`compositor.backend` is `auto` by default; set it to `hyprland`, `niri` or
-`generic` to force one).
+**Hyprland**, **niri**, **sway**, **mango**, **labwc** and **Umbriel** (and,
+experimentally, any other compositor through the generic backend), and picks
+the compositor backend at runtime (`compositor.backend` is `auto` by default;
+set it to a backend's name to force one; see [Compositors](compositors.md)).
 
 The shell runs as the Quickshell config `anos` (`qs -c ano`) from
 `~/.config/quickshell/ano`. Next to it, an optional companion daemon,

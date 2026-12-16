@@ -53,7 +53,7 @@ Installing never changes your setup; **Apply** is a separate button:
   [Desktop themes](desktop-themes.md). A catalog theme is code (QML), so installing one
   shows the audit first, as for pieces.
 
-  ![Settings → Atelier → Desktop themes: HUD, Mainframe and Neon Noir](images/settings-atelier-desktop-themes.webp)
+  ![Settings → Atelier → Desktop themes: Broadsheet, HUD, Mainframe and Neon Noir](images/settings-atelier-desktop-themes.webp)
 - **Launcher faces**: **Use** sets `search.face`, the face the launcher's wheel style draws
   (**In use** on the one in use). While a desktop theme's Launcher face part is on, the theme's
   face wins and the card says so. See [Launcher](launcher.md#faces). A catalog face is code (QML),
