@@ -37,8 +37,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"ano/anod/internal/ai"
@@ -382,7 +384,8 @@ func (e *Engine) profile(ch *chat, a *Agent) (p sandbox.Profile, done func(), er
 		if !dirExists(dir) {
 			return p, done, nil
 		}
-		tmp, err := os.MkdirTemp("", "anoshell-wall-")
+		sweepCopies()
+		tmp, err := os.MkdirTemp("", fmt.Sprintf("anoshell-wall-%d-", os.Getpid()))
 		if err != nil {
 			return p, done, err
 		}
@@ -400,6 +403,26 @@ func (e *Engine) profile(ch *chat, a *Agent) (p sandbox.Profile, done func(), er
 		done = func() { os.RemoveAll(tmp) }
 	}
 	return p, done, nil
+}
+
+// sweepCopies removes our private copies (logins among them) left by an anod
+// that died without cleaning up: anoshell-wall-<pid>-* of a pid that's gone.
+func sweepCopies() {
+	dirs, _ := filepath.Glob(filepath.Join(os.TempDir(), "anoshell-wall-*"))
+	for _, d := range dirs {
+		fi, err := os.Lstat(d)
+		if err != nil || !fi.IsDir() {
+			continue
+		}
+		if st, ok := fi.Sys().(*syscall.Stat_t); !ok || st.Uid != uint32(os.Getuid()) {
+			continue
+		}
+		pid, _ := strconv.Atoi(strings.SplitN(strings.TrimPrefix(filepath.Base(d), "anoshell-wall-"), "-", 2)[0])
+		if pid == os.Getpid() || (pid > 0 && syscall.Kill(pid, 0) != syscall.ESRCH) {
+			continue // ours now, or a live anod's
+		}
+		os.RemoveAll(d)
+	}
 }
 
 // copyFiles copies the files that exist into dst, again while any of them

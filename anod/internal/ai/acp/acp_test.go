@@ -1115,3 +1115,25 @@ func TestPresetProfiles(t *testing.T) {
 		t.Errorf("a terminal got agent state: %v", p)
 	}
 }
+
+func TestSweepCopies(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	dead := exec.Command("true")
+	dead.Run()
+	stale := filepath.Join(os.TempDir(), fmt.Sprintf("anoshell-wall-%d-x", dead.Process.Pid))
+	live := filepath.Join(os.TempDir(), fmt.Sprintf("anoshell-wall-%d-y", os.Getppid()))
+	mine := filepath.Join(os.TempDir(), fmt.Sprintf("anoshell-wall-%d-z", os.Getpid()))
+	for _, d := range []string{stale, live, mine} {
+		os.MkdirAll(d, 0o700)
+		os.WriteFile(filepath.Join(d, "auth.json"), nil, 0o600)
+	}
+	sweepCopies()
+	if _, err := os.Stat(stale); err == nil {
+		t.Error("a dead anod's copy stayed")
+	}
+	for _, d := range []string{live, mine} {
+		if _, err := os.Stat(d); err != nil {
+			t.Errorf("removed a live copy %s", d)
+		}
+	}
+}
