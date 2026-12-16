@@ -21,6 +21,7 @@ import (
 	"ano/anod/internal/game"
 	"ano/anod/internal/gpu"
 	"ano/anod/internal/ipc"
+	"ano/anod/internal/keybinds"
 	"ano/anod/internal/shelllog"
 	"ano/anod/internal/supervisor"
 )
@@ -381,6 +382,8 @@ func runChecks() []check {
 			add("warn", "optional: "+f.Name, "missing %s", strings.Join(missing, ", "))
 		}
 	}
+
+	out = append(out, sessionChecks(comp, config.Bool(eff, "polkit.enable", true))...)
 
 	// The AI sidebar's own harnesses (ACP agents): each configured one's program,
 	// then the presets found on PATH.
@@ -793,4 +796,96 @@ func serviceCheck(anodSupervising bool) []check {
 		out = append(out, check{"warn", "start: systemd user service", "installed but not enabled: `anos setup service enable` or `anos setup service disable`"})
 	}
 	return out
+}
+
+// sessionChecks: what makes this compositor's session the same AnoShell as on
+// the others (docs/compositors.md, "What differs per compositor"): the shared
+// binds and anod's managed file loaded, one polkit agent and one notification
+// daemon, and a portal for screen sharing.
+func sessionChecks(comp string, polkit bool) []check {
+	var out []check
+	add := func(level, name, format string, a ...any) {
+		out = append(out, check{level, name, fmt.Sprintf(format, a...)})
+	}
+	kp := keybinds.DefaultPaths()
+	cfg := filepath.Dir(filepath.Dir(kp.Overrides))
+	switch comp {
+	case "hyprland", "niri", "sway", "mango", "umbriel":
+		if keybinds.Included(kp, comp) {
+			add("ok", "session: shared keybinds", "%s loads AnoShell's binds", comp)
+		} else {
+			add("warn", "session: shared keybinds", "your %s config doesn't load AnoShell's binds (ano-managed-binds): use the bundled config, or `anos keybinds migrate`", comp)
+		}
+	case "labwc":
+		add("info", "session: shared keybinds", "labwc: the bundled rc.xml carries the default binds (your Settings → Keybinds changes don't reach labwc)")
+	}
+	if main := map[string]string{"hyprland": "hypr/hyprland.lua", "niri": "niri/config.kdl", "sway": "sway/config", "mango": "mango/config.conf"}[comp]; main != "" {
+		b, err := os.ReadFile(filepath.Join(cfg, main))
+		switch {
+		case err != nil:
+			add("warn", "session: managed settings", "%s: %v", main, err)
+		case managedIncludeRE.Match(b):
+			add("ok", "session: managed settings", "%s loads anod's ano-managed file (displays, cursor, layouts, desktop theme)", main)
+		default:
+			add("warn", "session: managed settings", "%s doesn't load anod's ano-managed file: Settings → Displays, the cursor, keyboard layouts and window styling don't reach %s (the installer adds the line; docs/installation.md)", main, comp)
+		}
+	}
+	if polkit {
+		if other := runningMatching([]string{"hyprpolkitagent", "polkit-gnome-authentication-agent", "polkit-kde-authentication-agent", "lxqt-policykit-agent", "polkit-mate-authentication-agent"}); len(other) > 0 {
+			add("warn", "session: polkit agent", "%s also running: it takes the password prompts before AnoShell's (polkit.enable); remove it from your compositor's autostart", strings.Join(other, ", "))
+		}
+	}
+	if other := runningMatching([]string{"swaync", "mako", "dunst", "fnott", "notification-daemon", "xfce4-notifyd"}); len(other) > 0 {
+		add("warn", "session: notifications", "%s running: only one notification daemon gets org.freedesktop.Notifications; AnoShell is one", strings.Join(other, ", "))
+	}
+	// The portal backend for screen sharing / screenshots, as xdg-desktop-portal picks it.
+	if desk := strings.Split(os.Getenv("XDG_CURRENT_DESKTOP"), ":")[0]; desk != "" {
+		be, from := portalBackend(cfg, strings.ToLower(desk))
+		switch {
+		case be == "" && from == "":
+			add("info", "session: portal", "no %s-portals.conf: xdg-desktop-portal picks a backend itself", strings.ToLower(desk))
+		case be == "":
+			add("info", "session: portal", "%s names no ScreenCast or default backend: xdg-desktop-portal picks one itself", from)
+		case fileExists("/usr/share/xdg-desktop-portal/portals/" + be + ".portal"):
+			add("ok", "session: portal", "screen sharing through xdg-desktop-portal-%s (%s)", be, from)
+		default:
+			add("warn", "session: portal", "%s wants xdg-desktop-portal-%s for screen sharing and screenshots, which isn't installed", from, be)
+		}
+	} else if comp != "" && !strings.HasPrefix(comp, "generic") {
+		add("warn", "session: XDG_CURRENT_DESKTOP", "not set: portals and the shell's backend choice need it")
+	}
+	return out
+}
+
+var managedIncludeRE = regexp.MustCompile(`ano-managed\.(lua|kdl|con)`)
+
+// portalBackend reads <desktop>-portals.conf (yours first) for the ScreenCast
+// backend: its own line, else default's first entry.
+func portalBackend(cfg, desk string) (backend, from string) {
+	for _, dir := range []string{filepath.Join(cfg, "xdg-desktop-portal"), "/usr/share/xdg-desktop-portal"} {
+		f := filepath.Join(dir, desk+"-portals.conf")
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		def := ""
+		for _, l := range strings.Split(string(b), "\n") {
+			k, v, ok := strings.Cut(strings.TrimSpace(l), "=")
+			if !ok {
+				continue
+			}
+			first := strings.TrimSpace(strings.Split(v, ";")[0])
+			switch strings.TrimSpace(k) {
+			case "org.freedesktop.impl.portal.ScreenCast":
+				return first, f
+			case "default":
+				def = first
+			}
+		}
+		if def == "*" || def == "none" {
+			def = ""
+		}
+		return def, f
+	}
+	return "", ""
 }
