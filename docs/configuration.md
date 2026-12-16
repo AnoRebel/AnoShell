@@ -297,12 +297,23 @@ You can also rearrange the bar where it is, on any form and edge:
 
 [Watch a module and a group dragged along the bar (WebM)](images/bar-drag.webm)
 
-The window title and the media title have a longest length. Right-click a
-group and pick **Resize modules**: a handle appears on their edge; drag it
-(window title 80–600 px, default 300; media 60–400 px, default 150). **Done resizing** hides the
-handles. The lengths are saved per bar in `moduleWidths`
-(`"moduleWidths": { "activeWindow": 240 }`). Handles show on horizontal bars
-only.
+Groups and some modules can be made longer or shorter. Right-click a group
+and pick **Resize**; **Done resizing** hides the handles. On a vertical bar
+every length below is a height.
+
+- **A group**: a handle just past its inner edge (end groups grow towards the
+  centre; a centre group grows both ways). Its content stays centred and its
+  background, body and connected frame follow. At least its content, at most
+  60% of the bar; double-click the handle to go back to the content's length.
+  Saved per group as `length` (`{ "id": "e", "zone": "end", …, "length": 320 }`).
+  On a shorter bar or screen the lengths shrink alike down to their content,
+  so the groups never run past the bar.
+- **The window title and the media title** have a longest length, with a
+  handle on their inner edge (window title 80–600 px, default 300, or 160 on a
+  vertical bar; media 60–400 px, default 150). Saved per bar in `moduleWidths`
+  (`"moduleWidths": { "activeWindow": 240 }`), the length along that bar.
+
+**Reset sizes** under Settings → Bar → Bar layout drops both.
 
 Bar modules: `sidebarButton`, `activeWindow`, `workspaces`, `clock`,
 `weather`, `battery`, `network`, `bluetooth`, `volume` (hover: the volume

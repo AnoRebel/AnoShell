@@ -344,7 +344,9 @@ read from the screen edge inwards. Full reference:
 A bar without `groups` still reads its older `modules.left/center/right`
 lists. `bar.style: "pill"` (the default in the Ano family) makes the pill the
 bar instead. Edit groups on Settings → Bar (drag chips between groups, detach a
-group) or right-click a group on the bar.
+group) or right-click a group on the bar. **Resize** there puts handles on
+the groups and on the window and media titles, on any edge (lengths along the
+bar: heights on a vertical one; see docs/configuration.md).
 
 Bar modules: `sidebarButton`, `activeWindow`, `workspaces`, `clock`, `weather`, `battery`, `network`, `bluetooth`, `volume`, `tray`, `media`, `resources`, `keyboard` (alias `keyboardLayout`), `notifications`, `idle`, `privacy`, `gameMode`, plus the ones listed in the add menu (drives, downloads, updates, KDE Connect…).
 
