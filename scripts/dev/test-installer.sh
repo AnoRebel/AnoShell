@@ -244,13 +244,13 @@ grep -q 'skipped: anos setup service enable' "$T/log/home-only-install.txt" && g
     gate "moved=0 live=1"
     gate "moved=0 live=1" HOME="$HOME/"
     gate "moved=0 live=1" HOME="$T/homelink"
-    gate "moved=1 live=0" XDG_CONFIG_HOME="$T/x"
-    gate "moved=1 live=0" XDG_DATA_HOME="$T/x"
-    gate "moved=1 live=0" XDG_STATE_HOME="$T/x"
-    gate "moved=1 live=0" XDG_CACHE_HOME="$T/x"
-    gate "moved=1 live=0" XDG_RUNTIME_DIR="$T/run"
-    gate "moved=1 live=1" HOME="$H2" XDG_RUNTIME_DIR="$T/run" DBUS_SESSION_BUS_ADDRESS="unix:path=$T/run/bus" TMPDIR="$T/tmp"
-    gate "moved=1 live=0" HOME="$H2" XDG_RUNTIME_DIR="$T/run" DBUS_SESSION_BUS_ADDRESS="unix:abstract=/tmp/dbus-x" TMPDIR="$T/tmp"
+    gate "moved=0 live=1" XDG_CONFIG_HOME="$T/x"                                  # where config lives doesn't matter
+    gate "moved=0 live=1" XDG_DATA_HOME="$T/x" XDG_STATE_HOME="$T/x" XDG_CACHE_HOME="$T/x"
+    gate "moved=0 live=1" DBUS_SESSION_BUS_ADDRESS="unix:abstract=/tmp/dbus-x"    # abstract, the rest real
+    gate "moved=0 live=0" XDG_RUNTIME_DIR="$T/run"
+    gate "moved=1 live=0" HOME="$H2"
+    gate "moved=1 live=1" HOME="$H2" XDG_RUNTIME_DIR="$T/run" DBUS_SESSION_BUS_ADDRESS="unix:path=$T/run/bus"
+    gate "moved=1 live=0" HOME="$H2" XDG_RUNTIME_DIR="$T/run" DBUS_SESSION_BUS_ADDRESS="unix:abstract=/tmp/dbus-x"
 fi
 
 echo

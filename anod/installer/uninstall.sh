@@ -27,12 +27,12 @@
 #   --dir PATH  the checkout (default ~/.config/quickshell/ano)
 #   --dry-run   print what would be done, change nothing
 #
-# With HOME (or an XDG_*_HOME / XDG_RUNTIME_DIR) pointing somewhere other than
-# your login user's, while XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS (a path,
-# not unix:abstract) or TMPDIR are still the real session's, it skips
+# Steps that act on the running session run when HOME, XDG_RUNTIME_DIR and
+# DBUS_SESSION_BUS_ADDRESS are all the login's, or all moved (a sandbox); for
+# a mix (e.g. only HOME moved) it skips
 # gsettings, systemctl, `anos stop` (qs kill), `anos keybinds migrate --revert`
 # (it reloads the compositor) and the runtime-dir cleanup, and says so;
-# $ZDOTDIR outside that HOME is ignored.
+# $ZDOTDIR outside a moved HOME is ignored.
 set -euo pipefail
 
 yes=0 purge=0 dry=0 dir=""
@@ -59,33 +59,24 @@ manifest="$XDG_STATE_HOME/anoshell/install-manifest"
 if [[ -t 1 ]]; then B=$'\e[1m' D=$'\e[2m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' N=$'\e[0m'; else B='' D='' G='' Y='' R='' N=''; fi
 step() { printf '\n%s==>%s %s%s%s\n' "$G" "$N" "$B" "$*" "$N"; }
 note() { printf '    %s\n' "$*"; }
-# A moved tree (a test run, someone else's files): HOME isn't the login home,
-# or an XDG_* directory isn't the login user's default. While the session's
-# runtime paths are still the real ones, the user manager, dconf, the running
-# shell and its runtime files belong to the real session, so those steps are
-# skipped (and said so). A run with every runtime path moved too
-# (XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS as a path, TMPDIR) does them,
-# against whatever that PATH has.
 passwd_home="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6 || true)"
 [[ -n "$passwd_home" ]] || passwd_home="$(awk -F: -v u="$(id -u)" '$3 == u { print $6; exit }' /etc/passwd 2>/dev/null || true)"
 real_run="/run/user/$(id -u)"
 same_dir() { [[ "$1" == "$2" || "$1" -ef "$2" ]]; }   # -ef: trailing slashes, symlinked spellings
-moved=0 live=1
-if [[ -n "$passwd_home" ]]; then
-    same_dir "$HOME" "$passwd_home" || moved=1
-    for pair in "XDG_CONFIG_HOME:$passwd_home/.config" "XDG_DATA_HOME:$passwd_home/.local/share" \
-                "XDG_STATE_HOME:$passwd_home/.local/state" "XDG_CACHE_HOME:$passwd_home/.cache" "XDG_RUNTIME_DIR:$real_run"; do
-        name="${pair%%:*}" val="${!name:-}"
-        if [[ -n "$val" ]] && ! same_dir "$val" "${pair#*:}"; then moved=1; fi
-    done
-fi
-if (( moved )); then
-    # unix:abstract=… names no path: it can't be told from the real bus.
-    if [[ -z "${XDG_RUNTIME_DIR:-}" ]] || same_dir "$XDG_RUNTIME_DIR" "$real_run" || [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" \
-          || "$DBUS_SESSION_BUS_ADDRESS" == *"$real_run"* || "$DBUS_SESSION_BUS_ADDRESS" == *abstract=* || -z "${TMPDIR:-}" || "${TMPDIR%/}" == /tmp ]]; then live=0; fi
-fi
+moved=0 live=0
+[[ -n "$passwd_home" ]] && ! same_dir "$HOME" "$passwd_home" && moved=1
+# The session these steps act on: the real one (HOME, XDG_RUNTIME_DIR and the
+# bus are the login's; an abstract bus counts as the login's), or a fully
+# isolated one (all three moved, the bus a path inside the moved runtime).
+# Where config lives (XDG_CONFIG_HOME and friends) doesn't matter. A mix is
+# neither: the real session can't be told apart, so the steps are skipped.
+run_real=0; [[ -z "${XDG_RUNTIME_DIR:-}" ]] || same_dir "$XDG_RUNTIME_DIR" "$real_run" && run_real=1
+bus="${DBUS_SESSION_BUS_ADDRESS:-}"
+bus_real=0; [[ -z "$bus" || "$bus" == *abstract=* || "$bus" == *"$real_run"* ]] && bus_real=1
+if (( ! moved && run_real && bus_real )); then live=1
+elif (( moved && ! run_real && ! bus_real )) && [[ "$bus" == *"$XDG_RUNTIME_DIR"* ]]; then live=1; fi
 if [[ "${ANO_INSTALLER_GATE:-}" == print ]]; then echo "moved=$moved live=$live"; exit 0; fi   # scripts/dev/test-installer.sh
-skipped() { note "${D}skipped: $* (a moved HOME or XDG directory, but the runtime paths are the real session's)${N}"; }
+skipped() { note "${D}skipped: $* (HOME, XDG_RUNTIME_DIR and the session bus aren't all the real session's or all moved)${N}"; }
 warn() { printf '%s  ! %s%s\n' "$Y" "$*" "$N" >&2; }
 die() { printf '%s  ✗ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 tty_ok=0; { exec 3</dev/tty; } 2>/dev/null && tty_ok=1
@@ -310,7 +301,7 @@ rmf "$XDG_DATA_HOME/applications/anoshell-settings.desktop"
 rmf "$XDG_CACHE_HOME/anoshell"; rmf "$XDG_CACHE_HOME/quickshell/anoshell"; rmf "$XDG_CACHE_HOME/anospot"
 # The shell's temp images: Directories.qml uses /tmp/quickshell-anoshell (only
 # the real session's: never from a moved HOME), and TMPDIR's in older builds.
-(( moved )) || rmf /tmp/quickshell-anoshell
+(( moved || ! live )) || rmf /tmp/quickshell-anoshell
 if (( live )); then
     rmf "${TMPDIR:-/tmp}/quickshell-anoshell"
     if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
