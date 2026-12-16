@@ -1,0 +1,4 @@
+data: {"id":"c1","choices":[{"index":0,"delta":{"content":"Hello "}}]}
+
+data: {"error":{"code":429,"message":"Rate limit exceeded upstream"}}
+

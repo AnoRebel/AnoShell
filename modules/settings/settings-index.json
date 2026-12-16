@@ -4144,33 +4144,6 @@
  },
  {
   "page": 10,
-  "card": "AI Chat",
-  "label": "AI Chat",
-  "sublabel": "Model configuration, API keys, system prompt, and temperature",
-  "keys": [
-   "ai"
-  ]
- },
- {
-  "page": 10,
-  "card": "",
-  "label": "Default model ID",
-  "sublabel": "One of:",
-  "keys": [
-   "ai.defaultModel"
-  ]
- },
- {
-  "page": 10,
-  "card": "",
-  "label": "Temperature",
-  "sublabel": "Creativity/randomness: 0 = deterministic, 2 = very creative",
-  "keys": [
-   "ai.temperature"
-  ]
- },
- {
-  "page": 10,
   "card": "Resources Monitor",
   "label": "Resources Monitor",
   "sublabel": "CPU, RAM, GPU, network: sampling rate, history and which GPU",
@@ -4817,6 +4790,109 @@
    "shell.preferred"
   ],
   "advanced": true
+ },
+ {
+  "page": 10,
+  "card": "AI chat",
+  "label": "AI chat",
+  "sublabel": "What a new chat in the sidebar's AI tab starts with: engine, mode, model, temperature, system prompt",
+  "keys": [
+   "ai.defaultEngine",
+   "ai.defaultMode",
+   "ai.defaultModel",
+   "ai.temperature",
+   "ai.systemPrompt"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "Default engine",
+  "sublabel": "HTTP: chat with a provider below (an API key or a local server). pi: the pi coding agent, with its own logins. Your agent: an outside (ACP) agent like Claude Code or Gemini.",
+  "keys": [
+   "ai.defaultEngine"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "Default mode",
+  "sublabel": "Chat: talk only. Work: the agent reads, edits and runs commands, and asks you first (HTTP chats are always chat).",
+  "keys": [
+   "ai.defaultMode"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "Temperature",
+  "sublabel": "HTTP chats: 0 = the same answer each time, 2 = very creative",
+  "keys": [
+   "ai.temperature"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "AI chat providers",
+  "label": "AI chat providers",
+  "sublabel": "Where HTTP chats go: add a provider, paste its API key, test the connection, refresh its models",
+  "keys": [
+   "ai.providers"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "pi",
+  "label": "pi",
+  "sublabel": "The pi coding agent for AI chats: found or not, its version, logging in, the AnoShell skill, and which of your pi extensions work chats load",
+  "keys": [
+   "ai.piChatExtensions",
+   "ai.piExtensions"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "Use my pi extensions and skills in chat",
+  "sublabel": "Off: pi chat runs plain (no extensions, skills or context files). On: they load in pi chat, with any models only they provide.",
+  "keys": [
+   "ai.piChatExtensions"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "AI: your agents (harnesses)",
+  "label": "AI: your agents (harnesses)",
+  "sublabel": "Outside coding agents the sidebar talks to over ACP (Claude Code, Gemini, Codex, OpenCode, or your own command)",
+  "keys": [
+   "ai.harnesses"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "AI work mode protection",
+  "label": "AI work mode protection",
+  "sublabel": "Work chats: a safety net of approval cards, or the security wall (a bubblewrap sandbox as well); sensitive files",
+  "keys": [
+   "ai.protection",
+   "ai.sensitivePaths"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "Protection for new work chats",
+  "sublabel": "The new-chat menu can pick either for one chat",
+  "keys": [
+   "ai.protection"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "AI approval rules",
+  "label": "AI approval rules",
+  "sublabel": "When a work chat asks you to approve commands, reads, writes and edits (the rules, not settings)",
+  "keys": []
  },
  {
   "page": 10,

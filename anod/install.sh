@@ -61,6 +61,8 @@ else
     base="$(sed -n 's/^var Version = "\(.*\)"/\1/p' internal/version/version.go)"
     ver="$base+$(git describe --always --dirty 2>/dev/null || echo dev)"
     for cmd in anod anos; do
+        # CGO_ENABLED=0 keeps anod static: it runs itself inside the AI security
+        # wall (bwrap) as its Landlock helper, which must need no loader or libraries.
         CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X ano/anod/internal/version.Version=$ver" -o "$bin/$cmd" "./cmd/$cmd"
     done
     echo "installed anod + anos $ver to $bin"

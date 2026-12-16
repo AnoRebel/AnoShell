@@ -222,7 +222,7 @@ ColumnLayout {
             // The AI's answer, over the tab.
             Rectangle {
                 anchors.fill: parent
-                visible: root.showAnswer && Scratchpad.answer !== null
+                visible: root.showAnswer && (Scratchpad.answer !== null || Scratchpad.asking)
                 radius: Appearance.rounding.normal
                 color: Appearance.m3colors.m3surfaceContainerHigh
                 border.width: Appearance.borders.width; border.color: Appearance.borders.color
@@ -234,12 +234,12 @@ ColumnLayout {
                         MaterialSymbol { text: "neurology"; iconSize: 18; color: Appearance.colors.colPrimary }
                         StyledText {
                             Layout.fillWidth: true
-                            text: Scratchpad.answer?.done ? "Answer" : "Answering…"
+                            text: Scratchpad.answerDone ? (Scratchpad.answer.state === "error" ? "The answer broke off" : "Answer") : "Answering…"
                             font.weight: Font.DemiBold
                         }
                         ToolbarButton { iconName: "content_copy"; iconSize: 16; toolTipText: "Copy"; enabled: !!Scratchpad.answer?.content
                             onClicked: { Scratchpad.copy(Scratchpad.answer.content); root.say("Copied") } }
-                        ToolbarButton { iconName: "note_add"; iconSize: 16; toolTipText: "Save as note"; enabled: !!Scratchpad.answer?.done
+                        ToolbarButton { iconName: "note_add"; iconSize: 16; toolTipText: "Save as note"; enabled: Scratchpad.answerDone
                             onClicked: { Notepad.addTab(); Notepad.setText(Notepad.current, Scratchpad.answer.content); root.showAnswer = false; root.tab = 0 } }
                         ToolbarButton { iconName: "close"; iconSize: 16; toolTipText: "Dismiss"; onClicked: root.showAnswer = false }
                     }
@@ -251,7 +251,7 @@ ColumnLayout {
                         TextEdit {
                             id: answerText
                             width: parent.width
-                            text: Scratchpad.answer?.content ?? ""
+                            text: (Scratchpad.answer?.content ?? "") + (Scratchpad.answer?.error ? `\n\n${Scratchpad.answer.error}` : "")
                             readOnly: true; selectByMouse: true
                             wrapMode: TextEdit.Wrap
                             textFormat: TextEdit.PlainText

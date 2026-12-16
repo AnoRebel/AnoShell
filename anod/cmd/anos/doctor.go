@@ -1,6 +1,7 @@
 package main
 
 import (
+	"debug/elf"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"ano/anod/internal/ai/acp"
+	"ano/anod/internal/ai/sandbox"
 	"ano/anod/internal/config"
 	"ano/anod/internal/desktoptheme"
 	"ano/anod/internal/game"
@@ -40,6 +43,7 @@ var features = []feature{
 	{"launcher calculator", "search.plugins.calculator.enable", []string{"qalc"}},
 	{"launcher package search", "search.plugins.packages.enable", []string{"paru|yay"}},
 	{"translator (else AI fallback)", "", []string{"trans"}},
+	{"AI sidebar pi engine, chat and work (optional; anod also finds ~/.local/bin/pi; log in with pi auth)", "", []string{"pi"}},
 	{"screen recording", "", []string{"gpu-screen-recorder|wl-screenrec|wf-recorder"}},
 	{"recording extras (finish thumbnail, discard to trash, system + mic mix)", "", []string{"ffmpeg", "gio", "pactl"}},
 	{"screenshots (Hyprland and other wlroots; niri uses its own)", "", []string{"grim", "slurp"}},
@@ -236,6 +240,13 @@ func runChecks() []check {
 		add("warn", "power menu: busctl", "not found: hibernate can't be offered in power menu packages")
 	}
 
+	// pi work mode in the AI sidebar needs AnoShell's approval extension (it ships with the shell).
+	if gate := filepath.Join(config.ShellDir(), "ai", "pi", "anoshell-approvals.ts"); fileExists(gate) {
+		add("ok", "AI sidebar: pi work mode approvals", "%s", gate)
+	} else {
+		add("warn", "AI sidebar: pi work mode approvals", "%s is missing: pi work chats refuse to run (chat mode still works)", gate)
+	}
+
 	// Fonts of the lock screens, desktop themes and launcher faces ported from dhrruvsharma that their
 	// packages can't bundle.
 	for _, f := range lockFonts {
@@ -267,6 +278,9 @@ func runChecks() []check {
 	sock := ipc.DefaultSocketPath()
 	if res, err := ipc.Call(sock, "version", nil); err == nil {
 		add("ok", "anod", "running at %s %s", sock, res)
+		out = append(out, aiDaemonChecks(func(method string) (json.RawMessage, error) {
+			return ipc.CallTimeout(sock, method, nil, 5*time.Second)
+		})...)
 	} else if strings.Contains(err.Error(), ipc.CodeVersion) {
 		add("fail", "anod", "%v", err)
 	} else {
@@ -360,6 +374,40 @@ func runChecks() []check {
 		if len(missing) > 0 {
 			add("warn", "optional: "+f.Name, "missing %s", strings.Join(missing, ", "))
 		}
+	}
+
+	// The AI sidebar's own harnesses (ACP agents): each configured one's program,
+	// then the presets found on PATH.
+	hv, _ := config.Get(eff, "ai.harnesses")
+	harnesses := acp.ParseAgents(hv)
+	for _, a := range harnesses {
+		if have(a.Argv[0]) {
+			add("ok", "AI sidebar agent: "+a.Name, "%s found", a.Argv[0])
+		} else {
+			add("warn", "AI sidebar agent: "+a.Name, "%s not found: its chats can't start (fix its command in Settings → Services → AI: your agents)", a.Argv[0])
+		}
+	}
+	var onPath []string
+	for _, a := range acp.Available(harnesses)[len(harnesses):] {
+		onPath = append(onPath, a.Name+" ("+strings.Join(a.Argv, " ")+")")
+	}
+	if len(onPath) > 0 {
+		add("info", "AI sidebar agents on PATH", "%s", strings.Join(onPath, ", "))
+	} else if len(harnesses) == 0 {
+		add("info", "AI sidebar agents", "none set up or found (optional: claude-code-acp, gemini, codex-acp, opencode)")
+	}
+
+	// The AI sidebar's security wall (ai.protection "wall"): bwrap present and able to start a
+	// sandbox here (`bwrap --ro-bind / / true`; no agent, no network), and the kernel's Landlock ABI.
+	if err := sandbox.Available(); err == nil {
+		add("ok", "AI sidebar: security wall (bubblewrap)", "bwrap works; Landlock ABI %d (needs %d; %d+ also blocks path sockets without a walk of home)", sandbox.ABI(), sandbox.MinABI, sandbox.ResolveUnixABI)
+		if bin, err := anodPath(); err == nil && !staticELF(bin) {
+			add("warn", "AI sidebar: security wall helper", "%s is dynamically linked: anod runs itself inside the sandbox as its Landlock helper; rebuild it with CGO_ENABLED=0 (install.sh does)", bin)
+		}
+	} else if config.String(eff, "ai.protection", "net") == "wall" {
+		add("warn", "AI sidebar: security wall (bubblewrap)", "%s Work chats set to the wall refuse to run.", strings.TrimPrefix(err.Error(), sandbox.Unavailable))
+	} else {
+		add("info", "AI sidebar: security wall (bubblewrap)", "optional, unavailable: %s", strings.TrimPrefix(err.Error(), sandbox.Unavailable))
 	}
 
 	// GPU figures: AMD and Intel come from sysfs and /proc; NVIDIA needs nvidia-smi.
@@ -647,4 +695,62 @@ func fontCheck(family, use string) check {
 		return check{"ok", name, "found"}
 	}
 	return check{"info", name, "not installed: " + use + " fall back to another font"}
+}
+
+// staticELF: no program interpreter (built with CGO_ENABLED=0).
+func staticELF(path string) bool {
+	f, err := elf.Open(path)
+	if err != nil {
+		return true // not ours to judge
+	}
+	defer f.Close()
+	for _, p := range f.Progs {
+		if p.Type == elf.PT_INTERP {
+			return false
+		}
+	}
+	return true
+}
+
+// aiDaemonChecks asks a running anod about the AI sidebar: whether it answers,
+// the configured providers that still need a key (names only: anod never sends
+// a key), and pi's version. pi not found is the features table's row.
+func aiDaemonChecks(call func(method string) (json.RawMessage, error)) []check {
+	res, err := call("ai.providers")
+	if err != nil {
+		return []check{{"warn", "AI sidebar (anod)", fmt.Sprintf("anod doesn't answer ai.providers: %v", err)}}
+	}
+	out := []check{{"ok", "AI sidebar (anod)", "answering"}}
+	var provs []struct {
+		Name       string
+		Configured bool
+		HasKey     bool
+	}
+	json.Unmarshal(res, &provs)
+	var noKey []string
+	for _, p := range provs {
+		if p.Configured && !p.HasKey {
+			noKey = append(noKey, p.Name)
+		}
+	}
+	if len(noKey) > 0 {
+		out = append(out, check{"warn", "AI sidebar: provider keys", "no key set for " + strings.Join(noKey, ", ") + " (Settings → Services → AI: providers, or /key in a chat)"})
+	}
+	if res, err := call("ai.status"); err == nil {
+		var st struct {
+			Pi struct {
+				Found         bool
+				Path, Version string
+			}
+		}
+		json.Unmarshal(res, &st)
+		if st.Pi.Found {
+			v := st.Pi.Version
+			if v == "" {
+				v = "version unknown"
+			}
+			out = append(out, check{"ok", "AI sidebar: pi", fmt.Sprintf("%s (%s)", st.Pi.Path, v)})
+		}
+	}
+	return out
 }

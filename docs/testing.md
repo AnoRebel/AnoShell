@@ -357,6 +357,66 @@ sent. The engine itself has Go tests
   the launcher closed and with each style open ("ca" typed, 3 s after opening), all styles in
   turn per round, 13 rounds, medians compared (the table in [launcher](launcher.md#memory)).
 
+## AI sidebar
+
+- `scripts/dev/test-ai.sh` (headless sway, its own D-Bus session and HOME, `TZ=UTC`, a real anod
+  built from the tree on the rig's runtime dir): the only provider is
+  `scripts/dev/fixtures/fake-ai`, a small Go server on 127.0.0.1 that speaks the OpenAI style
+  (`slow` streams 60 words 150 ms apart, `boom` breaks off with an error, `think` sends reasoning
+  first; it logs each request's model and message count). It's a custom http provider on
+  loopback, so no key; the Ollama and LM Studio presets point at a closed port. Checks: anod down
+  is shown; a typed message opens a tab and streams; Stop keeps the partial reply "stopped"; an
+  error keeps the partial text; a model note; the model picker; Fork from here (the provider sees
+  the history up to that message); stats with "—" for what isn't reported; `/key` lands only in
+  anod's secrets file; closing a working tab asks; Conversations reopens a closed chat; tabs come
+  back after a shell restart; an anod restart mid-turn leaves the chat "interrupted"; an approval
+  card's layout and keys (`ANOSHELL_AI_TEST=1` lets `qs ipc … call ai testApproval '<json>'` put
+  one in the chat; anod refuses the answer, as nothing is pending); 0 frames with the sidebar
+  closed. `qs ipc … call ai state` prints the panel's state as JSON. Shots land in
+  `$RIG/shots/`.
+- The rig puts a fake `pi` first on `PATH`: the pi engine's test binary (`go test -c
+  ./internal/ai/pi`) run with `FAKE_PI=1`, replaying the recorded RPC fixtures in
+  `anod/internal/ai/pi/testdata` (shapes in `docs/superpowers/notes/pi-rpc-shapes.md`). The
+  real pi never runs in the rig; the pi step checks a pi chat's argv (`--mode rpc --no-tools`),
+  reply, thinking and model picker.
+- pi work mode in the rig: the fake pi also plays AnoShell's gate extension when it is given an
+  `-e …/anoshell-approvals.ts` (connects to `ANOSHELL_AI_SOCK`, says hello, lists the command); a
+  prompt `bash: <cmd>`, `read: <path>`, `write: <path>`, `edit: <path>` or `web: <url>` makes one
+  tool call through the gate. It never runs anything: it answers "allowed" or "blocked: <reason>"
+  and logs each gate answer (`{"gate": …}` in `$RIG/pi.log`). The rig checks the cards end to end
+  (Esc, Enter, Ctrl+Enter remembering one exact command, sudo asking every time, a 60-line
+  command whole, a read outside home), a shell reload mid-approval (the card comes back, nothing
+  answered), the notification with the sidebar closed (its Open is invoked with `qs ipc … call
+  notifications invoke <id> default`) and `/cd` on a started chat (the move card, then pi forks
+  into the folder).
+- Your own harness (ACP) in the rig: `anod/internal/ai/acp/testdata/fakeagent`, a scripted ACP v1
+  agent in Go (built by the rig and by the acp tests; it never calls a model and runs nothing
+  itself). It is the only `ai.harnesses` entry. A prompt picks what it does (`hi`, `perm: <cmd>`,
+  `read: <path>`, `write: <path> <text>`, `term: <cmd> [args]`, `slow`, `crash`, `echo`… listed in
+  its header); it logs every message it receives to `$RIG/acp.log` (`FAKE_ACP_LOG`). The rig
+  checks the new-chat menu, chat mode refusing, work-mode cards for a terminal, a read and the
+  agent's own permission request (never answered with allow_always), Stop → `session/cancel`, and
+  no agent left with the sidebar closed. Real agents are never run; the presets found on your PATH
+  only show in the menu.
+- anod: `go test ./internal/ai/...` (no network, no real keys; the pi tests use the same fake pi;
+  `internal/ai/approve` has the approval rules' table test).
+  `AI_LIVE_PI=1 AI_LIVE_PI_SESSIONS=<scratch dir>` runs one chat turn and a fork against your
+  real pi (chat mode, no tools; sessions only in that folder).
+  `AI_LIVE_PI=1 AI_LIVE_PI_WORK=<scratch dir>` runs two work-mode turns on your real pi with the
+  real gate: the chat folder and the rules' home are inside the scratch dir, and the test answers
+  every card itself (allow once only a plain `echo` or `ls` of that folder, deny the rest).
+  `AI_LIVE_PI=1 AI_LIVE_PI_WALL=<scratch dir>` runs one work chat on your real pi inside the
+  security wall (chat folder and sessions in the scratch dir, your home read-only as in normal
+  use, `~/.pi/agent` behind its throwaway layer): it allows only `echo hi` once, denies the
+  read of `/etc/hostname` (which must raise a card) and stops the turn at any other card.
+  Compare a listing of `~/.pi/agent` with mtimes before and after: it must be unchanged.
+- The gate extension on the real pi with no model and no login: `node ai/pi/test-approvals.mjs
+  <scratch dir>` points pi (scratch `HOME` and `PI_CODING_AGENT_DIR`, offline, no session) at a
+  local fake OpenAI-style server through a scripted provider extension and plays anod on the
+  socket. It checks the load check (hello + the command from our file), deny/allow, no socket →
+  blocked, the gate sees an earlier extension's in-place input change (it is loaded last), and a
+  socket closing mid-approval blocks. Only `echo`/`touch` inside the scratch dir ever run.
+
 ## Safety rules
 
 - **Never engage a real session lock to test, and never type a wrong password

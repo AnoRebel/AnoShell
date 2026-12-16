@@ -1,0 +1,7 @@
+provider       model                        context  max-out  thinking  images
+opencode-go    beam-contributor             1.0M     131.1K   yes       no    
+opencode-go    claude-haiku-5-5             1M       128K     yes       yes   
+opencode-go    deepseek-v4-pro              1M       384K     yes       no    
+opencode-go    deepseek-v4.1-flash          1M       384K     yes       yes   
+openai         chat-latest                  400K     128K     yes       yes   
+openai         gpt-4.1                      1.0M     32.8K    no        yes   

@@ -2038,12 +2038,41 @@ Singleton {
             }
 
             // AI assistant
+            // AI sidebar, served by anod (internal/ai). Keys never live here:
+            // anod keeps them in secrets/ai-<providerId>.
             property JsonObject ai: JsonObject {
-                property string defaultModel: "gemini-2.5-flash"
+                property string defaultEngine: "http"   // http | pi | acp
+                property string defaultMode: "chat"     // chat | work
+                // "<providerId>/<modelId>"; "" (pick automatically), an old bare
+                // id or a provider without a key falls back to the first model
+                // of the first provider with a key (anod says which at ai.new)
+                property string defaultModel: ""
+                // work mode: "net" (safety net: approval cards) | "wall" (also inside a
+                // bubblewrap sandbox; needs bwrap and a project folder)
+                property string protection: "net"
+                property var providers: []              // [{id, type: openai|anthropic|gemini, name, baseUrl}]
+                // ACP agents ("your own harness"): [{id, name, command, args[], envSecrets[], stateDirs[]}]
+                // (stateDirs: "~/x" paths it may write inside the security wall; "~/x/" a folder);
+                // command is a list (argv) or a string split into words (quotes, no shell);
+                // envSecrets names come from secrets/ai-env-<name in lower case>. Presets
+                // (claude-code-acp, gemini --experimental-acp, codex-acp, opencode acp) are
+                // added when on PATH.
+                property var harnesses: []
+                property var piExtensions: []           // extension sources enabled for pi work mode
+                // work mode: reads here always ask, even inside home (and are never
+                // remembered); "~/x" paths (folders cover what's in them, * globs) or
+                // bare file names matched anywhere. AnoShell's secrets always count.
+                property var sensitivePaths: ["~/.ssh", "~/.gnupg", "~/.pi/agent/auth*", "~/.netrc", "~/.aws", "~/.config/gh",
+                    "~/.docker/config.json", "~/.local/share/keyrings", "~/.password-store",
+                    "~/.mozilla", "~/.zen", "~/.config/chromium", "~/.config/google-chrome",
+                    "~/.config/BraveSoftware", "~/.config/vivaldi", ".env", ".env.*"]
+                property bool piChatExtensions: false   // pi chat mode loads your pi extensions, skills, context files (and their models)
+                property bool showStats: false
+                property var tabs: []                   // open chat ids, in tab order
                 property real temperature: 0.5
                 property string systemPrompt: "You are a helpful assistant integrated into a Linux desktop shell called Ano. Be concise and use markdown formatting."
-                property var models: ({})
-                property var extraModels: [] // user-added model entries
+                property var models: ({})               // old client: still parsed, unused
+                property var extraModels: []            // old client: still parsed, unused
             }
 
             // AnoSpot floating media/status pill

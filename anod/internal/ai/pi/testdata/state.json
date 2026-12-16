@@ -1,0 +1,60 @@
+{
+ "model": {
+  "compat": {
+   "supportsStore": false,
+   "supportsStrictMode": true,
+   "maxTokensField": "max_tokens"
+  },
+  "id": "glm-5.3-flash",
+  "name": "GLM-5.3-Flash",
+  "api": "openai-completions",
+  "provider": "opencode-go",
+  "baseUrl": "https://opencode.ai/inference/go/openai/v1",
+  "reasoning": true,
+  "input": [
+   "text",
+   "image"
+  ],
+  "cost": {
+   "input": 0.15,
+   "output": 0.5,
+   "cacheRead": 0.03,
+   "cacheWrite": 0
+  },
+  "contextWindow": 1000000,
+  "maxTokens": 131072,
+  "thinkingLevelMap": {
+   "off": null,
+   "minimal": null,
+   "low": "low",
+   "medium": null,
+   "high": "high",
+   "xhigh": null,
+   "max": "max"
+  },
+  "inputLimits": {
+   "images": {
+    "resize": {
+     "maxWidth": 2000,
+     "maxHeight": 2000,
+     "maxBytes": 4718592,
+     "jpegQuality": 80
+    }
+   }
+  },
+  "type": "chat",
+  "headers": {
+   "x-opencode-plugin": "opencode-console/0.1.18"
+  }
+ },
+ "thinkingLevel": "high",
+ "isStreaming": false,
+ "isCompacting": false,
+ "steeringMode": "one-at-a-time",
+ "followUpMode": "one-at-a-time",
+ "sessionFile": "/work/sessions/x.jsonl",
+ "sessionId": "x",
+ "autoCompactionEnabled": true,
+ "messageCount": 6,
+ "pendingMessageCount": 0
+}

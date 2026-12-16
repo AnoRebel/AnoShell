@@ -3,6 +3,7 @@
 package main
 
 import (
+	"ano/anod/internal/ai/sandbox"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -51,6 +52,7 @@ import (
 )
 
 func main() {
+	sandbox.MaybeExec() // inside an AI sidebar sandbox: restrict, then run the agent (never returns there)
 	supervise := flag.Bool("supervise", false, "start `qs -c ano` and restart it after crashes")
 	socket := flag.String("socket", ipc.DefaultSocketPath(), "control socket path")
 	showVersion := flag.Bool("version", false, "print the version and exit")
@@ -766,6 +768,7 @@ func main() {
 	}
 	registerAtelier(srv, hb)
 	registerQuote(srv)
+	aiMgr := registerAI(ctx, srv)
 
 	// Settings → Home → Errors: the running shell's QML warnings and errors
 	// from Quickshell's log ({pid?}: the asking shell's own process id).
@@ -1182,6 +1185,7 @@ func main() {
 		return true, nil
 	})
 	srv.OnDisconnect = func(conn uint64) {
+		aiMgr.Drop(conn)
 		statsHub.Drop(conn)
 		gm.drop(conn)
 		evs.Drop(conn)

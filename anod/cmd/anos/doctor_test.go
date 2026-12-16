@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -153,5 +155,83 @@ func TestDoctorReportsLockFonts(t *testing.T) {
 				t.Fatalf("bundled font %s still checked: %+v", f, c)
 			}
 		}
+	}
+}
+
+// Each configured ACP agent's program is checked; presets on PATH are listed.
+func TestDoctorReportsAgents(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	cfg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	os.MkdirAll(filepath.Join(cfg, "anoshell"), 0o755)
+	os.WriteFile(filepath.Join(cfg, "anoshell", "config.json"), []byte(`{"ai":{"harnesses":[{"id":"mine","name":"Mine","command":"my-agent --acp"}]}}`), 0o644)
+	bin := t.TempDir()
+	os.WriteFile(filepath.Join(bin, "codex-acp"), []byte("#!/bin/sh\n"), 0o755)
+	t.Setenv("PATH", bin)
+	rows := map[string]check{}
+	for _, c := range runChecks() {
+		rows[c.Name] = c
+	}
+	if c := rows["AI sidebar agent: Mine"]; c.Level != "warn" || !strings.Contains(c.Msg, "my-agent not found") {
+		t.Fatalf("missing agent: %+v", c)
+	}
+	if c := rows["AI sidebar agents on PATH"]; c.Level != "info" || c.Msg != "Codex (codex-acp)" {
+		t.Fatalf("presets: %+v", c)
+	}
+	os.WriteFile(filepath.Join(bin, "my-agent"), []byte("#!/bin/sh\n"), 0o755)
+	for _, c := range runChecks() {
+		if c.Name == "AI sidebar agent: Mine" && c.Level != "ok" {
+			t.Fatalf("found agent: %+v", c)
+		}
+	}
+}
+
+func TestStaticELF(t *testing.T) {
+	if staticELF("/usr/bin/true") { // dynamically linked on every distro AnoShell targets
+		t.Error("/usr/bin/true seen as static")
+	}
+}
+
+// With anod running: it answers, providers without a key are named (never a key), pi's version.
+func TestAIDaemonChecks(t *testing.T) {
+	rows := func(c []check) map[string]check {
+		m := map[string]check{}
+		for _, x := range c {
+			m[x.Name] = x
+		}
+		return m
+	}
+	down := rows(aiDaemonChecks(func(string) (json.RawMessage, error) { return nil, errors.New("unknown method") }))
+	if c := down["AI sidebar (anod)"]; c.Level != "warn" {
+		t.Fatalf("not answering: %+v", c)
+	}
+	r := rows(aiDaemonChecks(func(m string) (json.RawMessage, error) {
+		if m == "ai.status" {
+			return json.RawMessage(`{"pi":{"found":true,"path":"/usr/bin/pi","version":"0.9.1"}}`), nil
+		}
+		return json.RawMessage(`[{"id":"openai","name":"OpenAI","configured":true,"hasKey":false},
+			{"id":"groq","name":"Groq","configured":false,"hasKey":false},
+			{"id":"ollama","name":"Ollama","configured":true,"hasKey":true}]`), nil
+	}))
+	if c := r["AI sidebar (anod)"]; c.Level != "ok" {
+		t.Fatalf("answering: %+v", c)
+	}
+	if c := r["AI sidebar: provider keys"]; c.Level != "warn" || !strings.Contains(c.Msg, "no key set for OpenAI (") {
+		t.Fatalf("keys: %+v", c)
+	}
+	if c := r["AI sidebar: pi"]; c.Level != "ok" || c.Msg != "/usr/bin/pi (0.9.1)" {
+		t.Fatalf("pi: %+v", c)
+	}
+	r = rows(aiDaemonChecks(func(m string) (json.RawMessage, error) {
+		if m == "ai.status" {
+			return json.RawMessage(`{"pi":{"found":false}}`), nil
+		}
+		return json.RawMessage(`[{"name":"Ollama","configured":true,"hasKey":true}]`), nil
+	}))
+	if _, ok := r["AI sidebar: provider keys"]; ok {
+		t.Fatal("keys row with every key set")
+	}
+	if _, ok := r["AI sidebar: pi"]; ok {
+		t.Fatal("pi row without pi (the features table reports it)")
 	}
 }

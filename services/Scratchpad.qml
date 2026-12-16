@@ -134,18 +134,12 @@ Singleton {
         return true
     }
 
-    // "?? text": the AI chat's current model (the same conversation as the
-    // sidebar). The answer is the newest assistant message.
-    property string answerId: ""
-    readonly property var answer: root.answerId ? (Ai.messageByID[root.answerId] ?? null) : null
-    function ask(q) {
-        if (Ai.pendingRequest) return "The AI is still answering"
-        if (!Ai.currentModelId || !Ai.models[Ai.currentModelId]) return "No AI model chosen (left sidebar → AI)"
-        if (!Ai.currentModelHasApiKey) return "No AI provider set up (left sidebar → AI: /key)"
-        Ai.sendUserMessage(q)
-        root.answerId = Ai.messageIDs[Ai.messageIDs.length - 1] ?? ""
-        return "Asking…"
-    }
+    // "?? text": asked in a chat of its own through anod (services/Ai.qml ask(); listed in
+    // the sidebar's Conversations as "Scratchpad"). The answer is that chat's newest reply.
+    readonly property var answer: Ai.scratchAnswer
+    readonly property bool asking: Ai._scratchStarting || (Ai.scratchChat?.busy ?? false)
+    readonly property bool answerDone: !!root.answer && root.answer.state !== "streaming" && !root.asking
+    function ask(q) { return Ai.ask(q) }
 
     IpcHandler {
         target: "scratchpad"

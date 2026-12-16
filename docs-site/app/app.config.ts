@@ -38,6 +38,7 @@ export default defineAppConfig({
       { slug: "looks", group: "guide", title: "Looks and colours", description: "Liquid, Ink, Neo-tech, Clay; your own looks; colour modes." },
       { slug: "atelier", group: "guide", title: "The Atelier", description: "Themes, looks, pieces, plugins, lock screens, power menus, desktop themes, wallpapers and rices: built-in, yours and from catalogs." },
       { slug: "sidebars", group: "guide", title: "Sidebars", description: "Which edge each sidebar opens from; moving panels between tabs, sidebars and the shelf; resizing within limits." },
+      { slug: "ai", group: "guide", title: "AI sidebar", description: "Chats with HTTP providers, pi or your own agents; work mode, approval cards, keys and the security wall." },
       { slug: "pieces", group: "guide", title: "Pieces", description: "Desktop widgets: pages, the grid, writing your own." },
       { slug: "scratchpad", group: "guide", title: "Scratchpad & Pins", description: "Notes, to-do, clipboard and calendar in one panel, pinned commands and the prompt bar." },
       { slug: "actions", group: "guide", title: "Actions", description: "Macros: steps that launch apps, set the volume, apply a look or wallpaper, wait, run a command; the ring and IPC." },

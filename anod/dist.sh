@@ -12,6 +12,8 @@ rm -rf dist; mkdir -p dist
 for arch in amd64 arm64; do
     out="dist/linux-$arch"; mkdir -p "$out"
     for cmd in anod anos; do
+        # CGO_ENABLED=0 keeps anod static: it runs itself inside the AI security
+        # wall (bwrap) as its Landlock helper, which must need no loader or libraries.
         CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w -X ano/anod/internal/version.Version=$ver" -o "$out/$cmd" "./cmd/$cmd"
     done
     echo "$ver" > "$out/VERSION"

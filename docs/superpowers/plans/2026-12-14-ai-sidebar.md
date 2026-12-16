@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Engines: `http` (chat only, default), `pi` (chat, work), `acp` (chat, work). Modes: `chat`, `work`. Protection (work only): `net` (safety net, default), `sandbox`.
+- Engines: `http` (chat only, default), `pi` (chat, work), `acp` (chat, work). Modes: `chat`, `work`. Protection (work only): `net` (safety net, default), `wall` (sandbox).
 - Config (`ai.*`): `defaultEngine` = "http", `defaultMode` = "chat", `defaultModel` = "<providerId>/<modelId>", `protection` = "net", `providers[]` {`id`,`type` ∈ openai|anthropic|gemini,`name`,`baseUrl`} — never a key, `harnesses[]` {`id`,`name`,`command`,`args[]`,`envSecrets[]`}, `piExtensions[]` (enabled extension sources, default []), `showStats` = false, `temperature`, `systemPrompt` kept. Old `ai.models`/`ai.extraModels` still parse, unused.
 - Keys: `$XDG_DATA_HOME/anoshell/secrets/ai-<providerId>` (0600), written by anod only; old keys file migrated once. anod never logs `ai.*` params. No key in config, URL, argv or env of a shell string.
 - Presets: OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, Ollama (no key), LM Studio (no key). Model lists fetched (`GET {base}/models`, Anthropic `GET /v1/models`, Gemini `GET /v1beta/models`), cached 24 h; typed ids allowed. No hard-coded model list.
@@ -87,7 +87,10 @@
 
 **Files:** Create `anod/internal/ai/approve/{rules.go,cards.go}` + tests, `ai/pi/anoshell-approvals.ts` (talks to anod over `$ANOSHELL_AI_SOCK` per chat), `anod/internal/ai/pi/work.go`; modify `modules/sidebarLeft/aiChat/AiApprovalCard.qml`, notification hook (shell-side from `ai_event` kind `approval` when sidebar closed).
 
-**Interfaces:** Produces `Rules.Check(kind, input, chatFolder) Decision{Allow|Ask, Reason}`; `Approvals.Request(chat, Card) Answer`; cards `{id,kind: command|read|write|edit|tool|outside, title, command, path, diff, raw}`.
+**Interfaces (as built):** package `anod/internal/ai/approve`:
+- `Rules{Home string; Sensitive func() []string; WriteGuard []string}`; `r.Check(tool string, input map[string]any, folder string, remembered []string) Decision{Verdict: Allow|Ask, Reason}` (tool names as pi's: bash, read, write, edit, ls, grep, find; anything else asks); `Privileged(cmd)`, `Hidden(cmd)`, `Rememberable(cmd)`; `Resolve`/`ResolveNew(p, cwd, home)`.
+- `r.Card(tool, input, folder, Decision) Card{Options []string /* ⊂ once|chat|deny */, Detail map[string]any}`; Detail: `kind` (command|read|write|edit|tool), `title?`, `note?`, then `command`+`cwd`, or `path`+`content`/`diff`+`cwd`+`real?`, or `path`+`tool`+`real?`, or `tool`+`text`; other fields render as "name: value" lines.
+- `Approvals{Rules, Emit func(ai.Event), Decorate func(tool, folder string, detail map[string]any)}`; `p.Request(ctx, chatID, tool, input, folder) (allow bool, reason string)` blocks until answered (emits `approval` + state `waiting`, then `working`); ctx done → withdrawn (`approval_done` with answer "") and denied; `p.Answer(chatID, approvalID, answer, note) error` (the engine's `ai.Approver.Approve`); `p.Forget(chatID)`.
 
 - [ ] **Step 1:** Go tests (Review Focus 2, 3): in-home and in-folder reads allowed; `/etc/x`, `~/../x`, a symlink in `$HOME` pointing to `/etc` → ask; sudo/doas/pkexec/`su ` → ask and never remembered; remembered command matches byte-exact only (`ls` ≠ `ls `, ≠ `ls; rm x`); nothing displayable → deny-only card; 10-min detach denies.
 - [ ] **Step 2:** Extension tests with a fake `tool_call` driver (no real bash): every pi tool call reaches anod; extension load failure → work mode refuses (fail closed); `ai.piExtensions` entries load with `-e`, others don't.
@@ -98,12 +101,14 @@
 
 **Files:** Create `anod/internal/ai/acp/{acp.go,client.go,fs.go}` + tests; fake ACP agent `anod/internal/ai/acp/testdata/fakeagent/` (Go, scripted).
 
-**Interfaces:** Consumes Tasks 1, 5. Harness presets when on PATH: Claude Code `claude-code-acp`, Gemini CLI `gemini --experimental-acp`, Codex `codex-acp`, OpenCode `opencode acp`. Env values from `secrets/` via `envSecrets`.
+**Interfaces:** Consumes Tasks 1, 5: one `approve.Approvals` per engine; each fs/terminal/permission request goes through `Request(ctx=the turn's, chatID, tool, input, folder)` with tool mapped to pi's names where it fits (fs read → `read {path}`, fs write → `write {path, content}`, terminal → `bash {command}`; anything else under its own name → generic card), `Approve` → `Answer`. Harness presets when on PATH: Claude Code `claude-code-acp`, Gemini CLI `gemini --experimental-acp`, Codex `codex-acp`, OpenCode `opencode acp`. Env values from `secrets/` via `envSecrets`.
 
 - [ ] **Step 1:** Tests with the fake agent: initialize/new(cwd)/prompt/update mapping; chat mode advertises no fs/terminal and rejects every permission request; work mode serves fs read/write through Rules (outside read asks; write shows diff); permission options mapped to once/reject only; `session/cancel` on Stop; `session/load`/`list`/fork used only when offered, else fork hidden and reopen read-only; agent crash → `error` + `interrupted`.
 - [ ] **Step 2:** RED → implement → GREEN. **Step 3:** Commit.
 
 ### Task 7: Sandbox protection
+
+**Interfaces (as built):** `ai.protection` = `net` | `wall` (old `sandbox` read as `wall`; `ChatMeta.Wall()`). Package `anod/internal/ai/sandbox`: `Profile{Home, Folder, Write, Read, Hide, Keep, Bind, Chdir}`, `p.Args()` (bwrap options; refuses a folder that is home or above it), `Wrap(p, argv)` (`Available()` first: bwrap on PATH and `bwrap --ro-bind / / true`; errors start with `sandbox.Unavailable` = "The sandbox isn't available: "), `HostRun(ctx, command, dir, timeout) string`. `approve.Approvals.Ask(ctx, chat, tool, input, folder, outside bool) (Denied|Allowed|Outside, reason)`: with outside, command cards add the option `outside` (never remembered, never Enter); `Request` = `Ask(…, false)`. pi: the whole work pi runs inside `Wrap` (gate socket bound in, our extension bound and passed at its real path, `SessionDir` writable, pi's `auth*` kept readable); an `outside` answer → `HostRun` and the call is blocked with the output as its reason (no extension change, no "run on the desktop" tool). ACP: the agent runs inside `Wrap` (preset `Agent.State` dirs writable) and so does each allowed terminal; `outside` runs the terminal unwrapped.
 
 **Files:** Create `anod/internal/ai/sandbox/{bwrap.go,hostrun.go}` + tests; modify pi/acp launchers to wrap when protection = sandbox; extension adds tool "run on the desktop" when `$ANOSHELL_AI_HOSTRUN` is set.
 
