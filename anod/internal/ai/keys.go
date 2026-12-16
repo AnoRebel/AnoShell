@@ -59,10 +59,12 @@ func oldKeyFiles() []string {
 
 // migrateKeys copies keys from the old keys files into per-preset secrets,
 // never overwriting one already set (so the first file wins a key both have).
-// The old files are left alone. A read error is returned (retried next start);
-// a malformed file is logged and skipped (not retried).
+// secrets/ai-keys.json is removed once every key in it is stored as is (the
+// old client's file in the config folder is left alone). A read error is
+// returned (retried next start); a malformed file is logged and skipped (not
+// retried).
 func migrateKeys(logf func(string, ...any)) error {
-	for _, f := range oldKeyFiles() {
+	for i, f := range oldKeyFiles() {
 		b, err := os.ReadFile(f)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -75,17 +77,29 @@ func migrateKeys(logf func(string, ...any)) error {
 			logf("ai: old keys file %s isn't a JSON object; skipped", filepath.Base(f))
 			continue
 		}
+		all := true // every key in the file is stored as is
 		for oldID, v := range old {
 			key, _ := v.(string)
 			id, ok := oldKeyIDs[oldID]
-			if !ok || key == "" {
+			if key == "" {
+				continue // not a key
+			}
+			if !ok {
+				all = false // a key AnoShell has no place for: the file stays
 				continue
 			}
-			if cur, err := Key(id); err != nil || cur != "" {
+			cur, err := Key(id)
+			if err != nil || cur != "" {
+				all = all && err == nil && cur == key
 				continue
 			}
 			if err := SetKey(id, key); err != nil {
 				return err
+			}
+		}
+		if i == 0 && all {
+			if err := os.Remove(f); err == nil {
+				logf("ai: moved the keys from %s to per-provider secrets; removed it", filepath.Base(f))
 			}
 		}
 	}

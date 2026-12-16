@@ -414,7 +414,14 @@ ColumnLayout {
         configKeys: ["ai.harnesses"]
 
         readonly property var list: Array.from(page.ai.harnesses ?? [])
-        function save(l) { Config.setNestedValue("ai.harnesses", l); refreshSoon.restart() }
+        function save(l) {
+            // a secret name no agent uses any more: its saved value (secrets/ai-env-<name>) goes too
+            const names = x => x.flatMap(h => (h.envSecrets ?? []).map(n => String(n).toLowerCase()))
+            const kept = names(l)
+            for (const n of new Set(names(agentCard.list)))
+                if (kept.indexOf(n) < 0) Anod.call("ai.setKey", { provider: "env-" + n, key: "" }, () => {})
+            Config.setNestedValue("ai.harnesses", l); refreshSoon.restart()
+        }
         function set(i, key, value) { agentCard.save(agentCard.list.map((x, j) => j === i ? Object.assign({}, x, { [key]: value }) : x)) }
         function words(s) { return String(s).split(/[\s,]+/).filter(w => w) }
         // command (a string or a list) and args as one line of words; quoted when needed

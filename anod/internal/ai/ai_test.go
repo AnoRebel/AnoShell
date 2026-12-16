@@ -542,6 +542,13 @@ func TestMalformedKeysFileMigratesOnceAndBothFilesRead(t *testing.T) {
 	if k, _ := Key("anthropic"); k != "a-fake" {
 		t.Errorf("anthropic = %q", k)
 	}
+	// Every key of secrets/ai-keys.json stored: it is removed; the old client's file stays.
+	if _, err := os.Stat(filepath.Join(os.Getenv("XDG_DATA_HOME"), "anoshell", "secrets", "ai-keys.json")); err == nil {
+		t.Error("the fully migrated ai-keys.json stayed")
+	}
+	if _, err := os.Stat(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "quickshell", "ano", "api_keys.json")); err != nil {
+		t.Error("the old client's keys file was removed")
+	}
 	// Malformed: migration still marked done.
 	e2 := setup(t, func(e *env) {
 		dir := filepath.Join(os.Getenv("XDG_DATA_HOME"), "anoshell", "secrets")
