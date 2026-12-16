@@ -70,6 +70,9 @@ backend is picked from the session at start.
   Hyprland, KDE Connect, screen time
   with limits, screenshots (freeze-frame regions, an editor to mark them up before saving), text recognition (OCR) and screen recording,
   song recognition, lyrics ([extras](docs/extras.md), [configuration](docs/configuration.md)).
+- **AI sidebar:** chats with HTTP providers (local Ollama and LM Studio too), pi
+  or your own ACP agents; work mode with an approval card for each command and
+  write, and an optional sandbox ([AI sidebar](docs/ai.md)).
 - **anod and `anos`:** the companion daemon (wallpapers, hooks, keybinds,
   displays, backups, the Atelier, the reader backend) and its CLI: `anos doctor`,
   `anos backup`, `anos atelier`, `anos keybinds` ([anod](docs/anod.md), [CLI](docs/cli.md)).
@@ -209,7 +212,7 @@ Service singletons sit under `services/` and are auto-loaded by `import "service
 | `Weather` | wttr.in API client with optional GPS, fetched only while something showing the weather is up; official warnings from anod and a rain-soon notice (`bar.weather.alerts`). |
 | `Notifications` | DBus notification server with persistent storage and popup management: inline replies, per-app rules (normal / silent / blocked), Do Not Disturb that still lets critical ones pop up. |
 | `CalendarSync` | iCal/CalDAV pull from configured URLs. Opt-in. |
-| `Ai` | AI chat across OpenAI, Gemini, Anthropic, Mistral, OpenRouter, Ollama. Streaming + Anthropic thinking blocks. |
+| `Ai` | The AI sidebar's side of anod's chats: tabs, streaming, approval cards, slash commands ([AI sidebar](docs/ai.md)). |
 | `Notepad` / `Todo` | Notepad tabs (JSON) and the to-do list (a `todo.txt` synced both ways). Opt-in. |
 | `CalendarEvents` / `Holidays` | Your own events with recurrence and reminders; public holidays per country. |
 | `Pomodoro` | Pomodoro, stopwatch and countdown. Opt-in. |
@@ -525,8 +528,8 @@ Layouts: `smartgrid`, `justified`, `bands`, `masonry`, `hero`, `spiral`, `satell
 
 `overview.liveThumbnails` (Settings → Overview): `off` (default, one still frame per window), `hovered` (only the hovered or selected window streams) or `all` (the first 12 stream). Covers the overview, the task view and the Alt+Tab list, and streams only while the view is open; the fan switcher is always live.
 
-### AI Chat
-Providers: **Gemini** (2.5 Flash, 3 Flash), **Anthropic** (Claude Sonnet 4, Haiku 3.5), **OpenAI** (GPT-4.1 Mini), **Mistral** (Medium 3), **OpenRouter** (dynamic free models), **Ollama** (local auto-detect). Commands: `/model`, `/key`, `/temp`, `/prompt`, `/save`, `/load`, `/clear`
+### AI sidebar
+Chats as tabs, run by anod: HTTP providers (OpenAI, Anthropic, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, local Ollama and LM Studio, or your own), pi, and your own ACP agents. Work mode lets an agent act in a folder with an approval card per step, optionally inside a sandbox. Commands: `/model`, `/key`, `/clear`, `/temp`, `/prompt`, `/save`, `/load`, `/engine`, `/mode`, `/cd`. See [docs/ai.md](docs/ai.md).
 
 ### Optional services
 All of the following are **disabled by default**. Enable from Settings → Services or by editing `config.json` directly.
@@ -720,7 +723,7 @@ Source files: `~/.config/hypr/Ano/hyprland/keybinds.conf` (defaults, tracked) an
 | `brightnessctl` | Screen backlight |
 | `NetworkManager` (`nmcli`) | WiFi/Ethernet, USB/Bluetooth tethering, mobile broadband, VPN/WireGuard connections (a VPN plugin such as `networkmanager-openvpn` for its type) |
 | `cliphist` + `wl-clipboard` | Clipboard, AnoSpot Copy-path action |
-| `curl` | HTTP (weather, AI chat, AnoSpot LocalSend send) |
+| `curl` | HTTP (weather, AnoSpot LocalSend send) |
 | `openssl` | Random fingerprint for AnoSpot LocalSend |
 | `iproute2` (`ip`) | Network introspection for AnoSpot LocalSend discovery; the default route (which wired/tether link carries traffic) |
 | `libnotify` | Notifications, AnoSpot LocalSend status messages |
@@ -797,6 +800,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Infinite desktop (Super+Ctrl tap on Hyprland, Super+Ctrl+I) | Hyprland, niri, sway, mango or Umbriel (their own IPC; sway: `swaymsg`, Umbriel: `umbriel`); edge push: Hyprland | unavailable on labwc |
 | Desktop pet (`pet`) | nothing for the pet itself; window-top floors: Hyprland or sway; walking to the pointer: Hyprland; `sound`: `pipewire` (`pw-play`) | it stays on the bottom edge / doesn't follow the pointer / silent |
 | Corner revolver (`revolver`) | `loginctl` (systemd-logind) for Lock; Shuffle wallpaper: anod's rotation, else `find` in the rotation folder; the other chambers use the shell's own panels and services | Lock does nothing |
+| AI sidebar: HTTP chats | anod running (HTTP in Go, no extra binaries); network access to the provider's API, or none for Ollama / LM Studio on this computer; a key per provider in anod's secrets folder (`secrets/ai-<id>`, never in config); model lists cached in `$XDG_CACHE_HOME/anoshell/ai` for a day | the panel says anod isn't running / the reply ends with the provider's error ("… has no key", a network error) |
 | AI sidebar: pi chats | `pi` (the pi coding agent) on PATH or in `~/.local/bin`, logged in with `pi auth`; anod keeps these chats' sessions in `$XDG_STATE_HOME/anoshell/ai/pi-sessions` | choosing pi says it isn't installed; HTTP chats still work |
 | AI sidebar: pi work mode (approval cards) | `pi` as above; AnoShell's approval extension `ai/pi/anoshell-approvals.ts` (ships with the shell; pi loads it with `-e`); a socket per chat in `$XDG_RUNTIME_DIR/ano/ai` (must be yours and 0700, else a private temp folder); reads in `ai.sensitivePaths` (`~/.ssh`, keyrings, browser profiles, `.env`…) always ask; pi's `shellCommandPrefix` (its `settings.json`) is shown on command cards; your own pi extensions only when switched on (`ai.piExtensions`); with the sidebar closed a card also pops a notification (`notify-send`; `gdbus` closes it once answered) | a work chat refuses to run and says why (nothing is sent to the model); chat mode still works / the notification stays until dismissed |
 | AI sidebar: your own harness (ACP agents) | any agent that speaks the Agent Client Protocol, started from its command: your `ai.harnesses` entries (command as a list or quoted words, never through a shell; `envSecrets` values from `secrets/ai-env-<name>`), plus Claude Code (`claude-code-acp`), Gemini CLI (`gemini --experimental-acp`), Codex (`codex-acp`) and OpenCode (`opencode acp`) when on PATH; log the agent in from a terminal first. Chat mode gives the agent no files, terminal or permissions; work mode serves its file reads/writes and commands through the approval cards (same rules as pi) and turns its own permission requests into cards. **The agent decides what it asks about**: tools it runs inside itself without asking aren't gated (only pi's gate covers every tool). `anos doctor` lists the agents | the new-chat menu lists no agents / a chat with a missing agent says which program it can't find |

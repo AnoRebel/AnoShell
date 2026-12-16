@@ -653,3 +653,39 @@ motion it is a still picture.
 - `quiet` (off), `quietFrom` / `quietTo` (`"22:00"`–`"07:00"`): in quiet
   hours both go to the notification history without a popup; extreme
   warnings still pop up.
+
+## AI sidebar
+
+`ai` (Settings → Services → AI; what each part does is in [the AI sidebar](ai.md)):
+
+- `defaultEngine` (`"http"`): what a new chat uses, `"http"`, `"pi"` or `"acp"`.
+- `defaultMode` (`"chat"`): `"chat"` or `"work"` (pi and your own agents only).
+- `defaultModel` (`""`): `"<provider>/<model>"`, e.g. `"openai/gpt-4.1-mini"`;
+  empty (or a provider with no key): anod picks the first model of the first
+  provider with a key, else of a local server that answers, and says so in the
+  chat.
+- `protection` (`"net"`): for work chats, `"net"` (the safety net: approval
+  cards) or `"wall"` (the cards plus the sandbox). The new-chat menu can pick
+  either per chat.
+- `providers` (`[]`): HTTP providers, `[{id, type, name, baseUrl}]`, `type` one
+  of `"openai"`, `"anthropic"`, `"gemini"`. Never a key: keys are in anod's
+  secrets folder (`secrets/ai-<id>`).
+- `harnesses` (`[]`): your own ACP agents, `[{id, name, command, args,
+  envSecrets, stateDirs}]`. `command` is the program (or quoted words), never
+  run through a shell. `envSecrets` names variables whose values anod keeps in
+  `secrets/ai-env-<NAME>` and sets only for the agent. `stateDirs` are `~/…`
+  folders the agent may write behind the security wall (its sessions).
+- `piExtensions` (`[]`): your pi extensions allowed in work mode, each a source
+  pi's `-e` takes. They run with your permissions, around the cards.
+- `piChatExtensions` (off): let pi load your extensions in chat mode too.
+- `sensitivePaths`: places where a read always asks (`~/…` paths and globs; a
+  plain name like `.env` matches anywhere). Unset, the default list:
+  `~/.ssh`, `~/.gnupg`, pi's logins, `~/.netrc`, `~/.aws`, `~/.config/gh`,
+  Docker's login, keyrings, the password store, browser profiles, `.env`,
+  `.env.*`. Settings can reset it.
+- `showStats` (off): the stats strip under the header.
+- `temperature` (0.5) and `systemPrompt`: for HTTP chats (`/temp`, `/prompt`).
+- `tabs`: the open tabs (chat ids), kept by the panel.
+
+The old `ai.models` and `ai.extraModels` are still read without an error, and
+not used: model lists now come from the providers.

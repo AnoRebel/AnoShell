@@ -20,7 +20,8 @@ edge. Keybinds and IPC names stay the same whichever side they are on.
 
 Each sidebar is a set of **tabs**, each tab a scrolling column of **panels**
 (AI chat, Translator, Notifications, Media, Quick toggles, Calendar, System
-info, To-do and so on). Panels you don't want wait on a **shelf**.
+info, To-do and so on). Panels you don't want wait on a **shelf**. The AI chat
+panel has [a page of its own](ai.md).
 
 Press the pencil at the top of a sidebar (or run
 `qs -c ano ipc call sidebarLeft arrange`, `sidebarRight arrange`): both
