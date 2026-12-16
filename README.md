@@ -732,7 +732,7 @@ Source files: `~/.config/hypr/Ano/hyprland/keybinds.conf` (defaults, tracked) an
 | `python3` | Scripts (general + AnoSpot LocalSend discovery/send) |
 | `xdg-utils` (`xdg-open`) | AnoSpot Open / Reveal actions |
 
-Sway (1.12+), Mango (0.18), labwc (0.20) and Umbriel (1.0; the bundled config needs 1.1) sessions have their own backends and bundled configs (`external/sway/ano.conf`, `external/mango/ano.conf`, `external/labwc/`, `external/umbriel/ano.toml`); see [docs/compositors.md](docs/compositors.md). Sway needs `swaymsg` (part of sway), Umbriel its `umbriel` CLI (part of umbriel); Mango and labwc need nothing extra (labwc users with a `<privilegedInterfaces>` block must allow the protocols listed there).
+Sway (1.12+), Mango (0.18), labwc (0.20) and Umbriel (1.1) sessions have their own backends and bundled configs (`external/sway/ano.conf`, `external/mango/ano.conf`, `external/labwc/`, `external/umbriel/ano.toml`); see [docs/compositors.md](docs/compositors.md). Sway needs `swaymsg` (part of sway), Umbriel its `umbriel` CLI (part of umbriel); Mango and labwc need nothing extra (labwc users with a `<privilegedInterfaces>` block must allow the protocols listed there).
 
 For the Niri session specifically, **niri ≥ 26.04** is required — `~/.config/niri/ano.kdl` uses the `background-effect { blur }` and window-rule `popups { … }` blocks introduced in 26.04 for visual parity with Hyprland-Ano.
 

@@ -12,7 +12,7 @@ backend from the session, or from `compositor.backend` when you force one
 | `sway` | `SWAYSOCK` | supported (sway ≥ 1.12) |
 | `mango` | `MANGO_INSTANCE_SIGNATURE` | supported (mango ≥ 0.18) |
 | `labwc` | `LABWC_PID` | supported (labwc ≥ 0.20) |
-| `umbriel` | `UMBRIEL_SOCKET` | supported (umbriel ≥ 1.0; bundled config ≥ 1.1) |
+| `umbriel` | `UMBRIEL_SOCKET` | supported (umbriel ≥ 1.1) |
 | `generic` | anything else | experimental |
 
 `UMBRIEL_SOCKET` with `XDG_CURRENT_DESKTOP=umbriel` comes before everything,
@@ -37,7 +37,7 @@ Hyprland, niri, sway, mango and Umbriel (labwc keeps its bundled binds). What ea
 |---|---|---|---|---|
 | Display settings (overlay, Settings → Displays) | `niri msg output` | `output …`; kept in `~/.config/sway/ano-managed.conf` (the installer adds the include at the end of your sway config) | — | `umbriel config set 'output."NAME".…'` overrides through anod, with the "Keep?" prompt and profiles; overrides end with umbriel, so anod reapplies the saved profile when it starts (no managed file) |
 | Screen-sharing indicator | `CastsChanged` events | — | — | — |
-| Shaped blur (ext-background-effect-v1) | yes | — | — | yes (umbriel ≥ 1.0) |
+| Shaped blur (ext-background-effect-v1) | yes | — | — | yes |
 | Reserved space (`reservedOf`) | — | yes | — | `usable_area` |
 | Pointer position (pet chasing) | — | — | `get cursorpos` | — |
 | Outer gaps (connected mode) | — | `gaps outer` | `setoption gap_outer_*` | struts: outer = `layout.gap` + strut |
@@ -75,6 +75,34 @@ for ext-image-capture first. Their reply parsing is tested against recorded repl
 
 `generic` (any other compositor) shows an "experimental" badge in Settings
 and `anos doctor`: it has only what the shared protocols give.
+
+## What differs per compositor
+
+With the bundled configs, every compositor starts the same shell with the
+same keybinds, panels, lock screen, idle actions, clipboard history,
+screenshots, notifications and polkit prompts: those are the shell's own
+(all six have session lock, idle notify, screencopy, data control and gamma
+control). What stays different is each compositor's own:
+
+| | Hyprland | niri | sway | mango | labwc | Umbriel |
+|---|---|---|---|---|---|---|
+| Shared keybinds | `ano-managed-binds.lua` | `ano-managed-binds.kdl` | `ano-managed-binds.conf` | `ano-managed-binds.conf` | defaults in `rc.xml` (your edits don't reach it) | `ano-managed-binds.toml` |
+| Binds left out | — | — | maximize, column actions | tabs, column pull in/out | directional focus/move, floating, centring, tabs, columns (stacking) | fit-to-screen |
+| Extra binds of its own | Caps/Num Lock OSD, Super tap search, region search, pyprland | — | Super tap search, mode_toggle, sticky, splits, scratchpad | global, minimize, layouts, tagmon, scratchpad | Super tap search, snap to edges, always on top | Super tap search, pinned, wheel workspaces, scratchpads |
+| Workspaces | numbered, shared | dynamic, per output | numbered, shared | tags 1–9 per output | 9 desktops | numbered, per output |
+| Scrolling layout | built-in | always | — | scroller tags | — | its own (per workspace) |
+| Displays, cursor, keyboard layouts (anod) | managed file, live | managed file (niri reloads) | managed file, live (`swaymsg`) | — (its own config) | — | outputs at runtime (`umbriel config set`) |
+| Window styling of a desktop theme | most | most, no dimming | border colours | shadow, dimming, colours | — | colours, shadow |
+| Blur behind the shell | layer rules | layer rules | — | one global switch | — | ext-background-effect |
+| Screen-share portal | `-hyprland` | `-gnome` | `-wlr` | `-wlr` | `-wlr` | `-umbriel` |
+| Activation environment | the config imports it | the config / niri-session | `/etc/sway/config.d` | mango itself | labwc itself | Umbriel itself |
+| Reaches graphical-session.target (for `anos setup service`; where it doesn't, the config's `anos start` starts the services) | yes (`hyprland-session.target`, Hyprland 0.57; or uwsm) | as `niri-session` | no | yes (`mango-session.target`) | only with the commented `labwc-session.target` line in `autostart` | as `start-umbriel` |
+| Screen effects, cursor zoom | yes | — | — | — | — | — |
+| Window thumbnails | yes | — | — | — | — | — |
+
+`anos doctor` checks the session's part of this: the shared binds and anod's
+managed file are loaded, no second polkit agent or notification daemon runs,
+and the portal backend for screen sharing is installed.
 
 ## Bundled configs
 
@@ -162,14 +190,14 @@ Written against mango 0.18.3 ([IPC](https://mangowm.github.io/docs/ipc/),
 
 ## Umbriel
 
-Written against umbriel 1.0.0 (`umbriel --help`, `umbriel msg --help`,
-`umbriel config schema --json`, [docs](https://github.com/noctalia-dev/umbriel/tree/v1.0.0/docs/user)),
-run nested in Hyprland, and checked against 1.1.0.
+Written against umbriel 1.1.0 (`umbriel --help`, `umbriel msg --help`,
+`umbriel config schema --json`, [docs](https://github.com/noctalia-dev/umbriel/tree/v1.1.0/docs/user)),
+run nested in Hyprland.
 
 - The bundled config needs umbriel 1.1 or newer: the dropdown terminal's
   scratchpad (`anodrop`) sets `capture_launches = false`, so an app launched
   while the dropdown is shown opens as a normal window instead of inside the
-  dropdown's pad. Umbriel 1.0 refuses the key; delete that line to use 1.0.
+  dropdown's pad. Older Umbriel refuses the key, so the bundled config needs 1.1.
   Your own `main` scratchpad keeps Umbriel's default (launches go into it
   while it's shown).
 - 1.1 also fixes workspace switching across several monitors, keeps
@@ -220,7 +248,7 @@ run nested in Hyprland, and checked against 1.1.0.
   there (earlier values stay) and a notification says why.
 - Outputs (`outputs` event) feed the display overlay; `reservedOf` is each
   output's `usable_area` inside its position and logical size.
-- Blur: Umbriel 1.0 implements ext-background-effect-v1 while
+- Blur: Umbriel 1.1 implements ext-background-effect-v1 while
   `appearance.blur.enabled` and `appearance.blur.client_requests` are on (the
   bundled config sets the latter), so surfaces that send a blur region
   (notification cards, the connected frame, the reader) get shaped blur, and

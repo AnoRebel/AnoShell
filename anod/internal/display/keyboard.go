@@ -29,6 +29,11 @@ func hyprKeyboard(k Keyboard) string {
 
 // niriKeyboard merges into the user's input section (niri merges included
 // sections field by field).
+// swayKeyboard: every keyboard, as sway's input command takes it (also live through swaymsg).
+func swayKeyboard(k Keyboard) string {
+	return fmt.Sprintf("input type:keyboard {\n    xkb_layout %q\n    xkb_variant %q\n}", k.Layouts, k.Variants)
+}
+
 func niriKeyboard(k Keyboard) string {
 	return fmt.Sprintf("input {\n    keyboard {\n        xkb {\n            layout %q\n            variant %q\n        }\n    }\n}\n", k.Layouts, k.Variants)
 }
@@ -43,9 +48,16 @@ func (s *Service) SetKeyboard(k Keyboard) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.keyboard = &k
-	if s.Backend.Name() == "hyprland" {
+	switch s.Backend.Name() {
+	case "hyprland":
 		if err := s.exec("hyprctl", "eval", hyprKeyboard(k)); err != nil {
 			s.logf("hyprctl eval keyboard: %v", err)
+		}
+	case "sway":
+		for _, cmd := range []string{fmt.Sprintf("input type:keyboard xkb_layout %q", k.Layouts), fmt.Sprintf("input type:keyboard xkb_variant %q", k.Variants)} {
+			if err := s.exec("swaymsg", cmd); err != nil {
+				s.logf("swaymsg keyboard: %v", err)
+			}
 		}
 	}
 	cur := s.previous

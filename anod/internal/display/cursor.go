@@ -168,7 +168,12 @@ func validCursor(c Cursor) error {
 	return nil
 }
 
-// SetCursor applies the cursor live (Hyprland: hyprctl setcursor; niri reads
+// swayCursor: every seat's pointer theme and size.
+func swayCursor(c Cursor) string {
+	return fmt.Sprintf("seat * xcursor_theme %q %d", c.Theme, c.Size)
+}
+
+// SetCursor applies the cursor live (Hyprland: hyprctl setcursor; sway: swaymsg; niri reads
 // it from the managed file), exports it for apps (gsettings, GTK
 // settings.ini keys that already exist; XCURSOR_* through the managed file
 // for apps started later) and persists it.
@@ -180,9 +185,14 @@ func (s *Service) SetCursor(c Cursor) error {
 	defer s.mu.Unlock()
 	s.cursor = &c
 	run := s.exec
-	if s.Backend.Name() == "hyprland" {
+	switch s.Backend.Name() {
+	case "hyprland":
 		if err := run("hyprctl", "setcursor", c.Theme, strconv.Itoa(c.Size)); err != nil {
 			s.logf("hyprctl setcursor: %v", err)
+		}
+	case "sway":
+		if err := run("swaymsg", swayCursor(c)); err != nil {
+			s.logf("swaymsg cursor: %v", err)
 		}
 	}
 	run("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", c.Theme)

@@ -106,6 +106,9 @@ hl.on("hyprland.start", function()
 	-- installed, just the shell (with more than the default 1024 open files).
 	-- With the systemd user units on (anos setup service enable) it starts
 	-- those instead (with this session's environment), or does nothing if they run.
+	-- Legacy bars/notifiers out of the way (as in the other bundled configs): a
+	-- second notification daemon would take org.freedesktop.Notifications.
+	hl.exec_cmd("pkill -x waybar; pkill -x swaync; pkill -x swayosd; true")
 	hl.exec_cmd(ANO_START)
 
 	-- Core components
