@@ -75,3 +75,60 @@ function shelf(pins, shots, clips, n) {
         out.push({ key: "clip:" + c.info.id, src: "clip", line: c.line, info: c.info })
     return out
 }
+
+// ── Auto-hide (modules/anoSpot: anoSpot.autoHide) ─────────────────────────
+
+// The mode from the config value: "off", "always" or "smart". true (the old
+// switch) is "always". Smart needs window geometry (`geometry`: the
+// compositor reports where windows are); without it, it is "always".
+function hideMode(v, geometry) {
+    const m = v === true || v === "true" ? "always" : (v === "always" || v === "smart") ? v : "off"
+    return m === "smart" && !geometry ? "always" : m
+}
+
+// The pill's resting box in layout px. (ox, oy): its window's origin on the
+// screen; (ww, wh): the window's size (the pill is centred along its edge in
+// it); (sx, sy): the screen's position in the layout; len, thick: the resting
+// pill's length along the edge and its thickness.
+function restRect(edge, ox, oy, ww, wh, sx, sy, len, thick) {
+    const vertical = edge === "left" || edge === "right"
+    const w = vertical ? thick : len, h = vertical ? len : thick
+    const x = edge === "left" ? 0 : edge === "right" ? ww - w : (ww - w) / 2
+    const y = edge === "top" ? 0 : edge === "bottom" ? wh - h : (wh - h) / 2
+    return { x: sx + ox + x, y: sy + oy + y, w: w, h: h }
+}
+
+// Some window overlaps the box r ({ x, y, w, h }); windows are
+// { x, y, width, height } in layout px.
+function covered(windows, r) {
+    return (windows || []).some(w => w && w.width > 0 && w.height > 0
+        && w.x < r.x + r.w && w.x + w.width > r.x && w.y < r.y + r.h && w.y + w.height > r.y)
+}
+
+// A touch on the edge strip or the pill, by its travel (dx, dy px) on the
+// pill's edge: "tap" (hardly moved), "in" (a swipe away from the edge:
+// bring it out), "out" (toward the edge: tuck it), "" (along the edge, or
+// too short to count).
+function touchGesture(edge, dx, dy) {
+    if (Math.hypot(dx, dy) < 10) return "tap"
+    const inward = ({ top: dy, bottom: -dy, left: dx, right: -dx })[edge] ?? 0
+    const along = edge === "left" || edge === "right" ? Math.abs(dy) : Math.abs(dx)
+    if (Math.abs(inward) < 24 || along > Math.abs(inward)) return ""
+    return inward > 0 ? "in" : "out"
+}
+
+// Whether an event briefly brings a hidden pill out. kind: "notification",
+// "track", "workspace", "volume", "brightness"; o: { mode, on (that event's
+// switch), fullscreen (a fullscreen window has the focus on this screen),
+// critical (a critical notification) }.
+function eventReveals(kind, o) {
+    if (!o || o.mode === "off" || !o.on) return false
+    return !o.fullscreen || (kind === "notification" && !!o.critical)
+}
+
+// toggleHide: the override that flips what is shown now ("shown" or
+// "hidden"), or "" when that is what the pill would do by itself anyway.
+function toggleOverride(tuckedNow, autoTucked) {
+    const want = tuckedNow ? "shown" : "hidden"
+    return (want === "hidden") === autoTucked ? "" : want
+}

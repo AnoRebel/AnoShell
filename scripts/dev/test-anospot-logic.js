@@ -65,3 +65,45 @@ a(S.shelf(pins, shots, clips, 0).length === 3, 'n = 0: pins only')
 a(S.shelf(null, null, null, 8).length === 0, 'empty')
 
 console.log('anoSpotLogic: ok')
+
+// Auto-hide
+const H = new Function(src + ';return {hideMode, restRect, covered, touchGesture, eventReveals, toggleOverride};')()
+a(H.hideMode(true, true) === 'always' && H.hideMode(false, true) === 'off', 'the old switch: true is always, false off')
+a(H.hideMode(undefined, true) === 'off' && H.hideMode('bogus', true) === 'off', 'unknown is off')
+a(H.hideMode('smart', true) === 'smart' && H.hideMode('smart', false) === 'always', 'smart without window geometry is always')
+a(H.hideMode('always', false) === 'always', 'always is always')
+
+let r = H.restRect('bottom', 0, 0, 820, 600, 0, 0, 400, 36)
+a(r.x === 210 && r.y === 564 && r.w === 400 && r.h === 36, 'bottom: centred, on the edge')
+r = H.restRect('top', 20, 6, 820, 600, 1920, 0, 400, 36)
+a(r.x === 1920 + 20 + 210 && r.y === 6 && r.w === 400, 'top, on a second screen, past an inset')
+r = H.restRect('left', 0, 100, 600, 820, 0, 0, 300, 36)
+a(r.x === 0 && r.y === 100 + 260 && r.w === 36 && r.h === 300, 'left: vertical')
+r = H.restRect('right', 1300, 0, 600, 820, 0, 0, 300, 36)
+a(r.x === 1300 + 564 && r.w === 36, 'right: vertical, on the far side')
+
+const pill = { x: 760, y: 1044, w: 400, h: 36 }
+a(!H.covered([], pill) && !H.covered(null, pill), 'no windows: not covered')
+a(H.covered([{ x: 0, y: 0, width: 1920, height: 1080 }], pill), 'a maximised window covers it')
+a(!H.covered([{ x: 0, y: 0, width: 1920, height: 1044 }], pill), 'a window that stops at its edge does not')
+a(!H.covered([{ x: 1160, y: 900, width: 300, height: 300 }], pill), 'one just beside it does not')
+a(H.covered([{ x: 1159, y: 900, width: 300, height: 300 }], pill), 'one pixel in does')
+a(!H.covered([{ x: 760, y: 1044, width: 0, height: 0 }], pill), 'an empty window does not')
+
+for (const [edge, ix, iy] of [['top', 0, 1], ['bottom', 0, -1], ['left', 1, 0], ['right', -1, 0]]) {
+    a(H.touchGesture(edge, ix * 60, iy * 60) === 'in', `${edge}: a swipe away from the edge brings it out`)
+    a(H.touchGesture(edge, -ix * 60, -iy * 60) === 'out', `${edge}: a swipe toward the edge tucks it`)
+    a(H.touchGesture(edge, ix * 4, iy * 4) === 'tap', `${edge}: hardly moved is a tap`)
+    a(H.touchGesture(edge, ix * 20, iy * 20) === '', `${edge}: 20 px is too short for a swipe`)
+    a(H.touchGesture(edge, iy * 80 + ix * 30, ix * 80 + iy * 30) === '', `${edge}: mostly along the edge is neither`)
+}
+
+const ev = (k, o) => H.eventReveals(k, Object.assign({ mode: 'smart', on: true, fullscreen: false, critical: false }, o))
+a(ev('track') && ev('workspace') && ev('volume'), 'events reveal a hidden pill')
+a(!ev('track', { mode: 'off' }) && !ev('track', { on: false }), 'not with hiding off, or the event switched off')
+a(!ev('volume', { fullscreen: true }) && !ev('notification', { fullscreen: true }), 'never over a focused fullscreen window')
+a(ev('notification', { fullscreen: true, critical: true }) && !ev('track', { fullscreen: true, critical: true }), 'except a critical notification')
+
+a(H.toggleOverride(true, true) === 'shown' && H.toggleOverride(false, true) === '', 'hidden by itself: out, then back to automatic')
+a(H.toggleOverride(false, false) === 'hidden' && H.toggleOverride(true, false) === '', 'shown by itself: in, then back to automatic')
+console.log('anoSpotLogic auto-hide: ok')
