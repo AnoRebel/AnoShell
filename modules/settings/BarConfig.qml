@@ -350,6 +350,21 @@ ColumnLayout {
                     StyledText { text: "Add group"; font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12; Layout.rightMargin: 10 }
                 }
             }
+            // Sizes set on the bar (right-click a group → Resize): group and module lengths.
+            RippleButton {
+                visible: root.groups.some(g => g.length !== undefined) || Object.keys(root.barConfig0?.moduleWidths ?? {}).length > 0
+                implicitHeight: 32
+                buttonRadius: Appearance?.rounding.small ?? 8
+                onClicked: {
+                    if (root.groups.some(g => g.length !== undefined)) root.setGroups(BarEdit.resetLengths(root.groups))
+                    Config.setNestedValue("bars.0.moduleWidths", {})
+                }
+                contentItem: RowLayout {
+                    spacing: 4
+                    MaterialSymbol { text: "restart_alt"; iconSize: 16; Layout.leftMargin: 10 }
+                    StyledText { text: "Reset sizes"; font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12; Layout.rightMargin: 10 }
+                }
+            }
             StyledText {
                 text: "Tip: right-click a group on the bar to detach it or open these settings."
                 font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12

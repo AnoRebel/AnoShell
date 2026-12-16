@@ -7,7 +7,9 @@
 # there; a group dragged by the space between its modules moves whole; a drop off the bar, or with
 # a popout open, writes nothing and leaves no drag; a drag closes the bar's popouts; one write per
 # drop; edit mode shows a width handle on the window title that resizes it live within its limits
-# and writes once on release (a click on it writes nothing).
+# and writes once on release (a click on it writes nothing); a handle on every group sets its
+# length (live, once on release, clamped to 60 % of the bar, content centred, double-click resets);
+# on a vertical bar both set heights.
 # Run: bash scripts/dev/test-bar-drag.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
@@ -238,6 +240,74 @@ until_ok "the title stops short of the centre group" lj '(.groups[] | select(.id
 q bar done >/dev/null
 until_ok "done hides the handles" lj '[.groups[].modules[] | .handle] | all(. == null)'
 echo "ok: the width clamps to its limits (80-600); done hides the handles"
+stop_shell
+
+# ── 2b. Edit mode: group lengths (horizontal) ──
+ghandle() { echo ".groups[] | select(.id == \"$1\") | .handle"; }
+gfield() { lay | jq ".groups[] | select(.id == \"$1\") | .$2"; }
+lsaves() { grep -c '\[bar\] length saved' "$RIG/qs.log" || true; }
+start_shell "$(conf full top)"
+ready
+calibrate
+lj '[.groups[].handle] | all(. == null)' >/dev/null || fail "group handles shown outside edit mode"
+q bar edit >/dev/null
+until_ok "edit mode shows a handle on every group" lj '[.groups[].handle] | all(. != null)'
+n0=$(gfield e natural)
+read -r hx hy < <(pt "$(ghandle e)")
+# The end group grows towards the centre: its handle is on its start side.
+(( hx < $(lay | jq '.groups[] | select(.id == "e") | .rect[0]') )) || fail "the end group's handle isn't on its inner edge"
+pm move "$hx" "$hy"; sleep 0.15; pm down
+for i in $(seq 1 10); do pm move $((hx - i * 12)) "$hy"; sleep 0.04; done
+sleep 0.3
+l1=$(gfield e len)
+(( l1 >= n0 + 100 )) || fail "the end group doesn't follow its handle while held ($n0 -> $l1)"
+[[ "$(lsaves)" == 0 ]] || fail "a length was written before the release"
+pm up; sleep 0.6
+until_ok "length written once" bash -c "jq -e '(.bars[0].groups[] | select(.id == \"e\") | .length) >= $n0 + 110' '$CFG'"
+[[ "$(lsaves)" == 1 ]] || fail "$(lsaves) length writes for one resize"
+# Its modules stay centred in it, its body follows.
+until_ok "modules centred in the longer group" lj '(.groups[] | select(.id == "e")) as $g | ([$g.modules[].rect | .[0]] | min) as $a | ([$g.modules[].rect | .[0] + .[2]] | max) as $b | (($a + $b) / 2 - ($g.rect[0] + $g.rect[2] / 2) | fabs) <= 3'
+echo "ok: the end group's handle lengthens it live ($n0 -> $l1 px), writes once, content centred"
+shot group-length-h
+# Past 60 % of the bar: clamped.
+read -r hx hy < <(pt "$(ghandle s)")
+drag "$hx" "$hy" 1270 "$hy"
+until_ok "clamped to 60 % of the bar" bash -c "jq -e '(.bars[0].groups[] | select(.id == \"s\") | .length) == 768' '$CFG'"
+until_ok "the long start group stops short of the centre" lj '(.groups[] | select(.id == "c") | .rect[0]) as $c | (.groups[] | select(.id == "s") | .rect[0] + .rect[2]) <= $c'
+echo "ok: a group's length clamps to 60 % of the bar and still gives way to the centre"
+# A double-click on the handle drops the length.
+read -r hx hy < <(pt "$(ghandle e)")
+pm move "$hx" "$hy"; sleep 0.15; pm down; pm up; pm down; pm up; sleep 0.6
+until_ok "double-click resets" bash -c "jq -e '(.bars[0].groups[] | select(.id == \"e\") | has(\"length\")) | not' '$CFG'"
+until_ok "back to its content" lj "(.groups[] | select(.id == \"e\") | .len) <= $n0 + 1"
+[[ "$(saves)" == 0 ]] || fail "resizing moved groups"
+echo "ok: a double-click on a group's handle resets its length"
+q bar done >/dev/null
+until_ok "done hides the group handles" lj '[.groups[].handle] | all(. == null)'
+stop_shell
+
+# ── 2c. Edit mode on a vertical bar: the title's height and a group's ──
+start_shell "$(conf full left)"
+until_ok "vertical bar laid out" lj '.ready and .edge == "left" and (.groups | length) == 3'
+sleep 1
+calibrate
+q bar edit >/dev/null
+until_ok "vertical: the title's handle" lj "$(mod activeWindow | sed 's/.rect$/.handle/') != null"
+h0=$(lay | jq '.groups[].modules[] | select(.id == "activeWindow") | .rect[3]')
+(( h0 >= 155 && h0 <= 165 )) || fail "vertical title isn't its default 160 px long in edit mode ($h0)"
+read -r hx hy < <(pt '.groups[].modules[] | select(.id == "activeWindow") | .handle')
+drag "$hx" "$hy" "$hx" $((hy + 80))
+until_ok "vertical: height written" bash -c "jq -e '.bars[0].moduleWidths.activeWindow >= 230 and .bars[0].moduleWidths.activeWindow <= 250' '$CFG'"
+until_ok "vertical: the title is taller" lj '(.groups[].modules[] | select(.id == "activeWindow") | .rect[3]) >= 225'
+echo "ok: vertical: the title's handle sets its height ($h0 -> $(jq '.bars[0].moduleWidths.activeWindow' "$CFG") px)"
+n0=$(gfield e natural)
+read -r hx hy < <(pt "$(ghandle e)")
+drag "$hx" "$hy" "$hx" $((hy - 100))
+until_ok "vertical: group length written" bash -c "jq -e '(.bars[0].groups[] | select(.id == \"e\") | .length) >= $n0 + 90' '$CFG'"
+until_ok "vertical: the end group is taller" lj "(.groups[] | select(.id == \"e\") | .rect[3]) >= $n0 + 90"
+echo "ok: vertical: a group's handle sets its height ($n0 -> $(gfield e len) px)"
+shot group-length-v
+[[ "$(saves)" == 0 ]] || fail "resizing moved groups"
 stop_shell
 
 # ── 3. Islands (the pill form) ──

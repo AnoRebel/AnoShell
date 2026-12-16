@@ -76,7 +76,7 @@ g=E.patch(g,'end',{attached:false}); a(g[2].attached===false && g[0].attached===
 console.log('bar edit ok');
 
 // In-bar drag (BarContent): a gap's slot, moving a group, a new group at a gap, module widths.
-const D=new Function('BarLayout',esrc+';return {gapSlot,moveGroup,spawnGroup,dropEmpty,clampWidth,WIDTHS};')(B);
+const D=new Function('BarLayout',esrc+';return {gapSlot,moveGroup,spawnGroup,dropEmpty,clampWidth,defWidth,WIDTHS};')(B);
 const rects=[{gid:'s1',zone:'start',from:8,to:100},{gid:'s2',zone:'start',from:108,to:200},
   {gid:'c',zone:'center',from:600,to:680},{gid:'e',zone:'end',from:1100,to:1272}];
 let s=D.gapSlot(rects,104,1280); a(s.zone==='start'&&s.before==='s2','gap between two start groups: before the second');
@@ -107,4 +107,44 @@ m=D.dropEmpty([{id:'x',modules:[]},{id:'y',modules:['q']}],'x'); a(m.length===1&
 a(D.dropEmpty([{id:'y',modules:['q']}],'y').length===1,'dropEmpty keeps a group with modules');
 a(D.clampWidth('activeWindow',5000)===D.WIDTHS.activeWindow.max&&D.clampWidth('activeWindow',1)===D.WIDTHS.activeWindow.min,'widths clamp');
 a(D.clampWidth('clock',100)===null,'no width option: null');
+a(D.defWidth('activeWindow',true)===160&&D.defWidth('activeWindow',false)===300&&D.defWidth('media',true)===150,'default length per orientation');
 console.log('bar drag ok');
+
+// Group lengths: clamp to content…60 % of the bar, fit the bar by shrinking extras alike, reset.
+const L=new Function('BarLayout',esrc+';return {clampLength,fitLengths,resetLengths,patch};')(B);
+a(L.clampLength(10,120,1000)===120&&L.clampLength(900,120,1000)===600&&L.clampLength(300.4,120,1000)===300,'group length clamps to content and 60 %');
+a(L.clampLength(900,700,1000)===700,'content past the cap: the content');
+const fo={length:1000,padding:8,spacing:8};
+let f=L.fitLengths(fo,[{id:'s',natural:100,length:300},{id:'c',natural:80},{id:'e',natural:100,length:50}]);
+a(f.s===200&&f.c===0&&f.e===0,'room: a group grows to its length, shorter lengths are ignored');
+f=L.fitLengths(fo,[{id:'s',natural:100,length:600},{id:'e',natural:100,length:600}]);
+// used = 16 + 8 + 200 = 224, room 776 for 1000 of extra: both shrink alike
+a(f.s===f.e&&f.s===388,'overflow: extras shrink alike to fit');
+f=L.fitLengths({length:200,padding:8,spacing:8},[{id:'s',natural:100,length:120},{id:'e',natural:100,length:120}]);
+a(f.s===0&&f.e===0,'no room at all: back to content');
+f=L.fitLengths(fo,[{id:'x',natural:0,length:300}]); a(f.x===undefined,'an empty group takes no length');
+const R=L.resetLengths([{id:'a',length:200,zone:'start'},{id:'b'}]);
+a(R[0].length===undefined&&!('length' in R[0])&&R[0].zone==='start'&&R[1].id==='b','reset drops every length');
+a(!('length' in L.patch([{id:'a',length:3}],'a',{length:undefined})[0]),'patch with undefined removes the key');
+// A long centre group (as _doRelayout): its extra goes first, so it never overlaps a neighbour,
+// and with a pill hole the layout settles (it used to hide, un-hide and hide the centre forever).
+const relayout=(gs,hole,passes)=>{let prev=null,t,ex;
+  for(let i=0;i<passes;i++){ex=L.fitLengths(fo0,gs);
+    t=B.place({...fo0,form:'full',hole},gs.map(g=>({id:g.id,zone:g.zone,len:g.natural+(ex[g.id]??0),flex:ex[g.id]??0,extra:g.zone==='center'?(ex[g.id]??0):0})));
+    const k=JSON.stringify(t); if(k===prev) return {t,ex,settled:i}; prev=k;}
+  return {t,ex,settled:-1};};
+const fo0={length:1280,padding:8,spacing:8};
+const lg=[{id:'s',zone:'start',natural:300,length:0},{id:'c',zone:'center',natural:100,length:768},{id:'e',zone:'end',natural:200,length:0}];
+const shown=(r,g)=>g.natural+(r.ex[g.id]??0)-((r.t.$squeeze||{})[g.id]??0);
+let rr=relayout(lg,null,5);
+a(rr.settled>=0&&rr.settled<=1,'long centre: settles');
+a(rr.t.s+300<=rr.t.c-8&&rr.t.c+shown(rr,lg[1])<=rr.t.e-8,'long centre: no overlap with start or end ('+JSON.stringify(rr.t)+')');
+a(shown(rr,lg[1])>100,'long centre: keeps what fits');
+rr=relayout(lg,[540,740],5);
+a(rr.settled>=0&&rr.settled<=1&&!rr.t.$hideCenter,'long centre + pill hole: settles within 2 passes, centre shown');
+const cs=shown(rr,lg[1]);
+a((rr.t.c+cs<=540-8||rr.t.c>=740+8)&&rr.t.s+300<=rr.t.c-8&&rr.t.c+cs<=rr.t.e-8,'long centre + hole: beside the hole, no overlap ('+JSON.stringify(rr.t)+' '+cs+')');
+// No room for even the content: hidden, and stays hidden.
+const big=[{id:'s',zone:'start',natural:500,length:0},{id:'c',zone:'center',natural:100,length:600},{id:'e',zone:'end',natural:500,length:0}];
+rr=relayout(big,[540,740],5); a(rr.settled>=0&&rr.settled<=1&&rr.t.$hideCenter===true,'no room: centre hidden, stably');
+console.log('group lengths ok');

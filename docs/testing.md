@@ -296,10 +296,13 @@ sent. The engine itself has Go tests
   desktopTheme`) opens Settings on Appearance; the layer on both screens, booted and then idle (no
   redraws for 5 s), its player read once from `game.profile`, never the live lease; the theme
   clock, Keep this clock, widget dressing; the bundled packages (every part, fonts, previews);
-  Broadsheet: the layer gets the screen's wallpaper (a seeded ImageMagick plasma) and a `grim`
-  pixel check finds the halftone print over it and plain newsprint with none, each part's switch,
-  on and off byte-identical, its Pss against just before it (budget 30 MB; one shell's change is
-  noisy, the nested-rig rounds below are the real measure), the front page's dateline;
+  Broadsheet (with a test anod on the rig's runtime dir for that part, wallpaper changes as its
+  `wallpaper_changed` broadcasts): the layer gets the screen's wallpaper (a seeded ImageMagick
+  plasma), shows anod's cached print of it with no shader loaded, and a `grim` pixel check finds the
+  halftone; a 16:9 disc prints round and the last print stays while the next renders; back to the
+  first wallpaper, the same cached file; plain newsprint (the paper's colour) with anod stopped and with no wallpaper; each part's switch,
+  on and off byte-identical, its Pss against just before it (a 100 MB sanity ceiling only: one shell's change swings by tens of MB
+  here; the 30 MB budget is the nested-rig rounds below), the front page's dateline;
   broken and missing packages logged and counted as no theme; no QML warnings from the files it
   touches.
 - `scripts/dev/test-settings-book.sh`: the Style Book (`settings.style = book`): nothing loaded
@@ -313,7 +316,10 @@ sent. The engine itself has Go tests
   filter and gives it back; the layer stays above the wallpaper and under the shell's desktop
   surfaces whatever maps first.
 - anod: `go test ./internal/display ./internal/desktoptheme ./cmd/anod` (each compositor's
-  managed-file lines for a theme's `window` block, part off, palette change, unknown roles),
+  managed-file lines for a theme's `window` block, part off, palette change, unknown roles;
+  `theme.print` over the socket), `./internal/press` (Broadsheet's print: the same input prints the
+  same bytes, paper, black, cyan and halftone spread; the cache key; the cache and pruning, stale temp
+  files; refused: videos, FIFOs, over 16384 device px a side or 70 MP),
   `./internal/atelier` (the `desktop-themes` Atelier type), `./cmd/anos` (the doctor's font rows);
   `node scripts/dev/test-desktop-theme-tone.js` (the tone transform, one test vector for Go and
   JS); `node scripts/dev/test-settings-search.js` (search finds the Desktop theme card from
@@ -323,13 +329,22 @@ sent. The engine itself has Go tests
   `Rss` and `Pss` from `/proc/<pid>/smaps_rollup`. No theme and the themes run in turns in
   the same session, six or seven rounds, and the paired differences are compared (one run
   alone is ±3 to 7 MB). The budget is 30 MB over no theme.
-  Broadsheet hasn't been measured there yet. In the headless sway rig (`WLR_RENDERER=pixman`,
-  1280×800, fresh shells, 3 rounds, 25 s, the same wallpaper for both) it sits 35 MB over Neon Noir
-  (630 against 595 MB Pss), all of it anonymous memory; a JPEG wallpaper instead of a PNG
-  (+39) and `MALLOC_ARENA_MAX=1` (+35) don't change it, so it isn't the decode or malloc
-  arenas. With no wallpaper it matches Neon Noir. Absolute numbers in that rig include the
+  Broadsheet (anod running in every case, a 1280×800 plasma PNG, static `ano-dark`), two sessions of six
+  rounds each, Pss in MB: no theme 371.5, Neon Noir 397.8, Broadsheet 405.3, and Broadsheet as it was
+  before anod printed it (the layer loading the wallpaper and keeping a still copy for the shader)
+  406.5. Paired: Broadsheet − none +33.9 (+20.3 to +61.9; +28.3 without the cold first round, which
+  also renders the print), Broadsheet − Neon Noir +7.6 (+3.1 without round 1), Neon Noir − none
+  +26.3; the old Broadsheet − none +35.0 in the same session. The other session (the paper shader
+  still loaded while the print faded in): Broadsheet − none +34.6 (+29.0), the old one +43.4 (+45.6),
+  new − old −8.8. An earlier session measured the old one at +48.9 (+39.0 without round 1). anod
+  itself stays at 22 MB Pss once the print is cached (31 MB just after rendering one). In the headless
+  sway rig (`WLR_RENDERER=pixman`, 1280×800, fresh shells, 3 rounds, 25 s, the same wallpaper for
+  both) the old Broadsheet sat 35 MB over Neon Noir (630 against 595 MB Pss), all of it anonymous
+  memory; with anod's print (a test anod, the print cached) Broadsheet is 19 MB over Neon Noir (630
+  against 611), the old layer 39 MB (650) in the same session. Absolute numbers in that rig include the
   software renderer's memory (textures and JIT-compiled shaders live in the process's heap),
-  so only differences between themes mean anything there.
+  so only differences between themes mean anything there; the rig test's single before-and-after
+  reading there swings by tens of MB either way.
 - **Docs pictures and clips** of the themes come from the same nested Hyprland rig with a
   test anod for window styling. Its runtime dir needs a short path: a unix socket path holds
   at most 107 bytes, and under a long scratch path `hyprctl` can't connect (exit 4). anod reads
