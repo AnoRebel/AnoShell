@@ -115,6 +115,7 @@ type check struct {
 }
 
 func doctor(args []string) int {
+	systemctlTimeout = 2 * time.Second // a report, not a start decision
 	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
 	asJSON := fs.Bool("json", false, "machine-readable output")
 	fs.Parse(args)

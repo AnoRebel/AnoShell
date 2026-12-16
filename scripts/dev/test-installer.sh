@@ -216,7 +216,7 @@ echo "HOME-only run"
 [[ "$(getent passwd "$(id -u)" | cut -d: -f6)" == "$HOME" ]] || { echo "  (skipped: HOME isn't the passwd home here)"; skip_home_only=1; }
 if [[ -z "${skip_home_only:-}" ]]; then
 H2="$T/home2"; mkdir -p "$H2" "$T/live"
-for s in systemctl gsettings qs anos-live; do
+for s in systemctl gsettings qs hyprctl; do
     printf '#!/usr/bin/env bash\necho "%s $*" >> "%s/log/live-calls"\nexit 0\n' "$s" "$T" > "$T/live/$s"; chmod +x "$T/live/$s"
 done
 : > "$T/log/live-calls"
@@ -226,10 +226,31 @@ home_only() { # the caller's environment, HOME and XDG_*_HOME moved; runtime pat
         GOTOOLCHAIN=local GOFLAGS=-mod=mod ANO_REPO="$T/origin.git" ZDOTDIR="${ZDOTDIR:-$HOME}" "$@"
 }
 home_only bash "$repo/anod/installer/install.sh" --no-deps --no-wizard --compositor niri --service > "$T/log/home-only-install.txt" 2>&1 || bad "HOME-only install exited $?"
+mkdir -p "$H2/.config/anoshell"; echo '{}' > "$H2/.config/anoshell/keybinds-migration.json"   # a migration to revert (it reloads the compositor)
 home_only bash "$repo/anod/installer/uninstall.sh" --yes > "$T/log/home-only-uninstall.txt" 2>&1 || bad "HOME-only uninstall exited $?"
-[[ ! -s "$T/log/live-calls" ]] && ok "no systemctl, gsettings or qs call with only HOME moved" || bad "live calls with only HOME moved: $(cat "$T/log/live-calls")"
+grep -q 'skipped: anos keybinds migrate --revert' "$T/log/home-only-uninstall.txt" && ok "keybinds revert (and its reload) skipped with only HOME moved" || bad "keybinds revert not skipped"
+[[ ! -s "$T/log/live-calls" ]] && ok "no systemctl, gsettings, qs or hyprctl call with only HOME moved" || bad "live calls with only HOME moved: $(cat "$T/log/live-calls")"
 grep -q 'skipped: anos setup service enable' "$T/log/home-only-install.txt" && grep -q 'skipped: anos stop' "$T/log/home-only-uninstall.txt" \
     && grep -q 'skipped: gsettings' "$T/log/home-only-uninstall.txt" && ok "the skipped steps are named" || bad "skips not reported"
+    # Which environments count as moved, and which may still reach the session.
+    ln -sfn "$HOME" "$T/homelink"
+    gate() { # gate WANT ENV… — both scripts decide WANT ("moved=… live=…")
+        local want="$1"; shift
+        for sc in install.sh uninstall.sh; do
+            got="$(env "$@" ANO_INSTALLER_GATE=print bash "$repo/anod/installer/$sc" --dry-run 2>/dev/null | tail -1)"
+            [[ "$got" == "$want" ]] && ok "$sc: ${*:-the real environment} → $want" || bad "$sc: ${*:-the real environment} → $got, want $want"
+        done
+    }
+    gate "moved=0 live=1"
+    gate "moved=0 live=1" HOME="$HOME/"
+    gate "moved=0 live=1" HOME="$T/homelink"
+    gate "moved=1 live=0" XDG_CONFIG_HOME="$T/x"
+    gate "moved=1 live=0" XDG_DATA_HOME="$T/x"
+    gate "moved=1 live=0" XDG_STATE_HOME="$T/x"
+    gate "moved=1 live=0" XDG_CACHE_HOME="$T/x"
+    gate "moved=1 live=0" XDG_RUNTIME_DIR="$T/run"
+    gate "moved=1 live=1" HOME="$H2" XDG_RUNTIME_DIR="$T/run" DBUS_SESSION_BUS_ADDRESS="unix:path=$T/run/bus" TMPDIR="$T/tmp"
+    gate "moved=1 live=0" HOME="$H2" XDG_RUNTIME_DIR="$T/run" DBUS_SESSION_BUS_ADDRESS="unix:abstract=/tmp/dbus-x" TMPDIR="$T/tmp"
 fi
 
 echo

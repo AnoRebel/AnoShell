@@ -62,10 +62,15 @@ func systemctl(args ...string) error {
 	return c.Run()
 }
 
-// systemctlQuiet asks the user manager a yes/no question, giving up after 2 s
-// (a manager that doesn't answer would hold doctor ~25 s per question).
+// systemctlTimeout bounds systemctlQuiet: long for start/stop/restart (a busy
+// manager at login must not read as "not active" and start a second shell),
+// 2 s for doctor (which sets it), where a silent manager would hold each
+// question ~25 s.
+var systemctlTimeout = 15 * time.Second
+
+// systemctlQuiet asks the user manager a yes/no question.
 func systemctlQuiet(args ...string) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), systemctlTimeout)
 	defer cancel()
 	return exec.CommandContext(ctx, "systemctl", append([]string{"--user", "--quiet"}, args...)...).Run() == nil
 }

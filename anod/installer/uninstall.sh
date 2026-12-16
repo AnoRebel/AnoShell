@@ -27,10 +27,12 @@
 #   --dir PATH  the checkout (default ~/.config/quickshell/ano)
 #   --dry-run   print what would be done, change nothing
 #
-# With HOME pointing somewhere other than your login home but XDG_RUNTIME_DIR,
-# DBUS_SESSION_BUS_ADDRESS or TMPDIR still the real session's, it skips
-# gsettings, systemctl, `anos stop` (qs kill) and the runtime-dir cleanup, and
-# says so; $ZDOTDIR outside that HOME is ignored.
+# With HOME (or an XDG_*_HOME / XDG_RUNTIME_DIR) pointing somewhere other than
+# your login user's, while XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS (a path,
+# not unix:abstract) or TMPDIR are still the real session's, it skips
+# gsettings, systemctl, `anos stop` (qs kill), `anos keybinds migrate --revert`
+# (it reloads the compositor) and the runtime-dir cleanup, and says so;
+# $ZDOTDIR outside that HOME is ignored.
 set -euo pipefail
 
 yes=0 purge=0 dry=0 dir=""
@@ -57,21 +59,33 @@ manifest="$XDG_STATE_HOME/anoshell/install-manifest"
 if [[ -t 1 ]]; then B=$'\e[1m' D=$'\e[2m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' N=$'\e[0m'; else B='' D='' G='' Y='' R='' N=''; fi
 step() { printf '\n%s==>%s %s%s%s\n' "$G" "$N" "$B" "$*" "$N"; }
 note() { printf '    %s\n' "$*"; }
-# HOME moved (a test run, someone else's tree) while the session's runtime
-# paths are still the real ones: the user manager, dconf, the running shell and
-# its runtime files belong to the real session, so those steps are skipped
-# (and said so). A run with every runtime path moved too (XDG_RUNTIME_DIR,
-# DBUS_SESSION_BUS_ADDRESS, TMPDIR) does them, against whatever that PATH has.
+# A moved tree (a test run, someone else's files): HOME isn't the login home,
+# or an XDG_* directory isn't the login user's default. While the session's
+# runtime paths are still the real ones, the user manager, dconf, the running
+# shell and its runtime files belong to the real session, so those steps are
+# skipped (and said so). A run with every runtime path moved too
+# (XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS as a path, TMPDIR) does them,
+# against whatever that PATH has.
 passwd_home="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6 || true)"
 [[ -n "$passwd_home" ]] || passwd_home="$(awk -F: -v u="$(id -u)" '$3 == u { print $6; exit }' /etc/passwd 2>/dev/null || true)"
 real_run="/run/user/$(id -u)"
+same_dir() { [[ "$1" == "$2" || "$1" -ef "$2" ]]; }   # -ef: trailing slashes, symlinked spellings
 moved=0 live=1
-if [[ -n "$passwd_home" && "$HOME" != "$passwd_home" ]]; then
-    moved=1
-    if [[ -z "${XDG_RUNTIME_DIR:-}" || "$XDG_RUNTIME_DIR" == "$real_run" || -z "${DBUS_SESSION_BUS_ADDRESS:-}" \
-          || "$DBUS_SESSION_BUS_ADDRESS" == *"$real_run"* || -z "${TMPDIR:-}" || "${TMPDIR%/}" == /tmp ]]; then live=0; fi
+if [[ -n "$passwd_home" ]]; then
+    same_dir "$HOME" "$passwd_home" || moved=1
+    for pair in "XDG_CONFIG_HOME:$passwd_home/.config" "XDG_DATA_HOME:$passwd_home/.local/share" \
+                "XDG_STATE_HOME:$passwd_home/.local/state" "XDG_CACHE_HOME:$passwd_home/.cache" "XDG_RUNTIME_DIR:$real_run"; do
+        name="${pair%%:*}" val="${!name:-}"
+        if [[ -n "$val" ]] && ! same_dir "$val" "${pair#*:}"; then moved=1; fi
+    done
 fi
-skipped() { note "${D}skipped: $* (HOME isn't your login home, but the runtime paths are the real session's)${N}"; }
+if (( moved )); then
+    # unix:abstract=… names no path: it can't be told from the real bus.
+    if [[ -z "${XDG_RUNTIME_DIR:-}" ]] || same_dir "$XDG_RUNTIME_DIR" "$real_run" || [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" \
+          || "$DBUS_SESSION_BUS_ADDRESS" == *"$real_run"* || "$DBUS_SESSION_BUS_ADDRESS" == *abstract=* || -z "${TMPDIR:-}" || "${TMPDIR%/}" == /tmp ]]; then live=0; fi
+fi
+if [[ "${ANO_INSTALLER_GATE:-}" == print ]]; then echo "moved=$moved live=$live"; exit 0; fi   # scripts/dev/test-installer.sh
+skipped() { note "${D}skipped: $* (a moved HOME or XDG directory, but the runtime paths are the real session's)${N}"; }
 warn() { printf '%s  ! %s%s\n' "$Y" "$*" "$N" >&2; }
 die() { printf '%s  ✗ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 tty_ok=0; { exec 3</dev/tty; } 2>/dev/null && tty_ok=1
@@ -134,7 +148,9 @@ if [[ -n "${units_removed:-}" ]] && (( live )) && have systemctl; then run syste
 step "Undoing AnoShell's changes to your files"
 # Keybinds: the include lines and moved binds in hyprland.lua / niri config.kdl.
 if [[ -f "$C/anoshell/keybinds-migration.json" ]]; then
-    if [[ -n "$ano_cmd" ]]; then
+    # It reloads the running compositor (hyprctl reload): the real session's.
+    if (( ! live )); then skipped "anos keybinds migrate --revert (and its compositor reload)"
+    elif [[ -n "$ano_cmd" ]]; then
         if (( dry )); then note "would run: anos keybinds migrate --revert"
         elif "$ano_cmd" keybinds migrate --revert; then :
         elif ask "Your compositor config changed since the keybinds were moved. Revert anyway (your edited copy is kept as *.edited-<time>)?" n; then
