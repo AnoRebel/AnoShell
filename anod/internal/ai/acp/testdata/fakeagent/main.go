@@ -16,6 +16,7 @@
 //	write: <path> <s>  fs/write_text_file → "wrote" or "error: <message>"
 //	term: <cmd> [args] terminal/create (command + args), wait, output, release → "exit <code>: <output>"
 //	termline: <line>   terminal/create with the whole line as the command, no args
+//	termpreload: <so> <line>  termline with LD_PRELOAD=<so> in its env
 //	readrange: <line> <limit> <path>  fs/read_text_file with line and limit (any integers)
 //	termenv: <cmd>     terminal/create with env CI=1 and cwd /
 //	termkill           terminal/create "sleep 30", kill, wait, release, then output → "killed <signal>; after release: <error>"
@@ -296,11 +297,15 @@ func prompt(sid, text string, cancelled chan struct{}) string {
 			break
 		}
 		say("wrote")
-	case "term", "termline":
+	case "term", "termline", "termpreload":
 		params := map[string]any{"sessionId": sid, "command": arg}
 		if verb == "term" {
 			w := strings.Fields(arg)
 			params["command"], params["args"] = w[0], w[1:]
+		}
+		if verb == "termpreload" { // "<lib.so> <line>": the line with LD_PRELOAD set
+			so, line, _ := strings.Cut(arg, " ")
+			params["command"], params["env"] = line, []any{map[string]any{"name": "LD_PRELOAD", "value": so}}
 		}
 		r := call("terminal/create", params)
 		if e := errText(r); e != "" {

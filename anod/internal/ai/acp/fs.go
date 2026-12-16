@@ -550,7 +550,8 @@ func (e *Engine) createTerm(ch *chat, t *turn, folder string, raw json.RawMessag
 	e.mu.Lock()
 	wall := ch.wall
 	e.mu.Unlock()
-	o, reason, _ := e.gate().Ask(t.ctx, ch.id, "bash", map[string]any{"command": line}, folder, wall)
+	// Outside is offered only without the agent's variables: they'd run on the host unsandboxed.
+	o, reason, _ := e.gate().Ask(t.ctx, ch.id, "bash", map[string]any{"command": line}, folder, wall && len(env) == 0)
 	if o == approve.Denied {
 		return nil, refused(reason)
 	}
@@ -564,20 +565,24 @@ func (e *Engine) createTerm(ch *chat, t *turn, folder string, raw json.RawMessag
 	if p.Cwd != "" {
 		dir = p.Cwd
 	}
-	if wall && o == approve.Allowed { // inside the wall too; "outside" runs it on the desktop, this once
+	cmdEnv := os.Environ()
+	switch {
+	case wall && o == approve.Allowed: // inside the wall too; the agent's variables only inside
 		prof := e.profile(ch)
-		prof.Chdir = dir
+		prof.Chdir, prof.Env = dir, env
 		var err error
 		if argv, err = sandbox.Wrap(prof, argv); err != nil {
 			return nil, refused(err.Error())
 		}
-	}
+		cmdEnv = sandbox.HostEnv()
+	case o == approve.Allowed: // the safety net: as the card showed it
+		for _, kv := range env {
+			cmdEnv = append(cmdEnv, kv[0]+"="+kv[1])
+		}
+	} // Outside: anod's own environment, nothing of the agent's (none was offered with any)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = dir
-	cmd.Env = os.Environ()
-	for _, kv := range env {
-		cmd.Env = append(cmd.Env, kv[0]+"="+kv[1])
-	}
+	cmd.Env = cmdEnv
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	limit := 1 << 20
 	if p.OutputByteLimit != nil && *p.OutputByteLimit >= 0 {

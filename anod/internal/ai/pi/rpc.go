@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -58,8 +57,8 @@ func spawn(ctx context.Context, bin string, args []string, dir string, env []str
 	onEvent func(p *proc, typ string, line []byte), onExit func(p *proc)) (*proc, error) {
 	cmd := exec.Command(bin, args...) // argv only, never a shell string
 	cmd.Dir = dir
-	if env != nil {
-		cmd.Env = append(os.Environ(), env...)
+	if env != nil { // the whole environment (nil: anod's)
+		cmd.Env = env
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
 	cmd.WaitDelay = 2 * time.Second // a descendant holding stderr can't stall Wait

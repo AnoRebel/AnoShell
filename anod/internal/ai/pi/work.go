@@ -393,7 +393,8 @@ func (e *Engine) decide(ch *chat, tool string, input map[string]any) (bool, stri
 // path (pi reports that path and confirm compares it).
 func (e *Engine) wall(ch *chat, g *sockGate, argv []string) ([]string, error) {
 	prof := sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: []string{e.SessionDir}, Hide: approve.Rules{Sensitive: e.Sensitive}.SensitiveList(),
-		Keep: []string{filepath.Join(piAgentDir(), "auth*")}, Bind: []string{g.path}}
+		Keep: []string{filepath.Join(piAgentDir(), "auth*")}, Bind: []string{g.path},
+		Env: [][2]string{{"ANOSHELL_AI_SOCK", g.path}}}
 	for i := 1; i+1 < len(argv); i++ {
 		if argv[i] != "-e" {
 			continue

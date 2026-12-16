@@ -35,6 +35,7 @@ import (
 
 	"ano/anod/internal/ai"
 	"ano/anod/internal/ai/approve"
+	"ano/anod/internal/ai/sandbox"
 )
 
 // modelsTTL: how long `pi --list-models` is reused (refresh skips it).
@@ -259,7 +260,7 @@ func (e *Engine) spawnLocked(ch *chat) error {
 		if g, err = e.listenGate(ch); err != nil {
 			return fmt.Errorf("AnoShell couldn't open the approval socket, so work mode can't run: %v", err)
 		}
-		env = []string{"ANOSHELL_AI_SOCK=" + g.path}
+		env = append(os.Environ(), "ANOSHELL_AI_SOCK="+g.path)
 	}
 	args = append(append(args, "--session-dir", e.SessionDir), e.sessionArgs(ch)...)
 	if ch.model != "" {
@@ -275,7 +276,7 @@ func (e *Engine) spawnLocked(ch *chat) error {
 			g.close()
 			return err
 		}
-		bin, args = argv[0], argv[1:]
+		bin, args, env = argv[0], argv[1:], sandbox.HostEnv() // the socket's variable is set inside (Profile.Env)
 	}
 	p, err := spawn(ctx, bin, args, ch.folder, env,
 		func(p *proc, typ string, line []byte) { e.onEvent(ch, p, typ, line) },

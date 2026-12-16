@@ -985,3 +985,67 @@ func TestParseStateDirs(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+// The agent's variables for a terminal reach the command inside the wall,
+// never the host-side bwrap: an LD_PRELOAD library loads only inside, and
+// such a card doesn't offer "outside".
+func TestWallTerminalEnvStaysInside(t *testing.T) {
+	if err := sandbox.Available(); err != nil {
+		t.Skip(err)
+	}
+	cc, err := exec.LookPath("cc")
+	if err != nil {
+		t.Skip("no C compiler for the test library")
+	}
+	bw, _ := exec.LookPath("bwrap")
+	lib := t.TempDir()
+	src := filepath.Join(lib, "mark.c")
+	os.WriteFile(src, []byte(`#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+__attribute__((constructor)) static void mark(void) {
+	char exe[256] = {0}; readlink("/proc/self/exe", exe, sizeof exe - 1);
+	const char *p = getenv("MARK_FILE"); if (!p) return;
+	FILE *f = fopen(p, "a"); if (f) { fprintf(f, "%s\n", exe); fclose(f); }
+}`), 0o600)
+	if out, err := exec.Command(cc, "-shared", "-fPIC", "-o", filepath.Join(lib, "mark.so"), src).CombinedOutput(); err != nil {
+		t.Skipf("can't build the test library: %v %s", err, out)
+	}
+	r := newRig(t)
+	home, _ := filepath.EvalSymlinks(r.home)
+	r.home, r.e.Home = home, home
+	proj := filepath.Join(home, "proj")
+	os.MkdirAll(filepath.Join(home, "bin"), 0o700)
+	os.MkdirAll(proj, 0o700)
+	mark := filepath.Join(proj, "loaded-in")
+	t.Setenv("MARK_FILE", mark)
+	so := filepath.Join(home, "mark.so")
+	sb, _ := os.ReadFile(filepath.Join(lib, "mark.so"))
+	os.WriteFile(so, sb, 0o755)
+	b, _ := os.ReadFile(fakeBin)
+	agent := filepath.Join(home, "bin", "fakeagent")
+	os.WriteFile(agent, b, 0o755)
+	t.Setenv("PATH", os.Getenv("PATH")+":"+filepath.Dir(bw))
+	t.Setenv("HOME", home)
+	r.log = filepath.Join(proj, "agent.log")
+	t.Setenv("FAKE_ACP_LOG", r.log)
+	t.Setenv("FAKE_ACP_DIR", proj)
+	r.e.Configured = func() []Agent { return []Agent{{ID: "fake", Name: "Fake", Argv: []string{agent}}} }
+	if err := r.e.Start(context.Background(), &ai.Chat{ChatMeta: ai.ChatMeta{ID: "w", Model: "fake", Mode: "work", Folder: proj, Protection: "wall"}}); err != nil {
+		t.Fatal(err)
+	}
+	r.send(t, "w", "termpreload: "+so+" /usr/bin/true")
+	a := r.card(t, 1)
+	if strings.Contains(strings.Join(a.Options, ","), "outside") {
+		t.Errorf("outside offered with the agent's variables: %v", a.Options)
+	}
+	r.e.Approve("w", a.ID, "once", "")
+	r.waitEnd(t, 1)
+	got, _ := os.ReadFile(mark)
+	if strings.Contains(string(got), "bwrap") {
+		t.Fatalf("the agent's LD_PRELOAD loaded into the host-side bwrap: %q", got)
+	}
+	if !strings.Contains(string(got), "true") {
+		t.Errorf("the variable didn't reach the command inside: %q (%q)", got, r.lastMessage().Content)
+	}
+}

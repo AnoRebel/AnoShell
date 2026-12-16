@@ -539,9 +539,17 @@ func (e *Engine) connect(ch *chat, t *turn) (*conn, bool, error) {
 		if err := sandbox.Available(); err != nil {
 			return nil, false, err
 		}
-		if argv, err = sandbox.Wrap(e.profile(ch, a.State...), argv); err != nil {
+		prof := e.profile(ch, a.State...)
+		for _, kv := range env { // its secrets go inside only, never on the host-side bwrap
+			k, v, _ := strings.Cut(kv, "=")
+			prof.Env = append(prof.Env, [2]string{k, v})
+		}
+		if argv, err = sandbox.Wrap(prof, argv); err != nil {
 			return nil, false, err
 		}
+		env = sandbox.HostEnv()
+	} else {
+		env = append(os.Environ(), env...)
 	}
 	ctx := e.ctx
 	if ctx == nil {

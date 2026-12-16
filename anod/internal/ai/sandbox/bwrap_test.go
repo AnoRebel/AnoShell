@@ -347,3 +347,13 @@ func TestHint(t *testing.T) {
 		t.Fatal(Hint("open auth.json: read-only file system"))
 	}
 }
+
+func TestHostEnv(t *testing.T) {
+	t.Setenv("LD_PRELOAD", "/x.so")
+	t.Setenv("GCONV_PATH", "/x")
+	t.Setenv("KEEP_ME", "1")
+	j := strings.Join(HostEnv(), "\n")
+	if strings.Contains(j, "LD_PRELOAD") || strings.Contains(j, "GCONV_PATH") || !strings.Contains(j, "KEEP_ME=1") {
+		t.Errorf("%s", j)
+	}
+}

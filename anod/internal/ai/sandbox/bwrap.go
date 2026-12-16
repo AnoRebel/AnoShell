@@ -43,6 +43,33 @@ type Profile struct {
 	Bind   []string // sockets bound in at the same path (pi's approval socket)
 	Chdir  string   // where the command starts; "" = Folder
 	ABI    int      // the Landlock ABI to plan for; 0 = this kernel's (tests set it)
+	// Env: variables set inside only (--setenv), never on bwrap itself, which
+	// runs on the host: an agent's LD_PRELOAD must not load into it.
+	Env [][2]string
+}
+
+// hostUnsafe: variables that change how a program on the host loads or
+// resolves (the dynamic loader's list for setuid programs, roughly).
+var hostUnsafe = []string{"LD_", "GCONV_PATH=", "GLIBC_TUNABLES=", "NLSPATH=", "HOSTALIASES=", "LOCALDOMAIN=",
+	"RES_OPTIONS=", "MALLOC_TRACE=", "LOCPATH=", "TZDIR="}
+
+// HostEnv is anod's environment without loader variables: what the
+// host-side bwrap of a wall runs with (the agent's own variables go in
+// Profile.Env).
+func HostEnv() []string {
+	var out []string
+	for _, kv := range os.Environ() {
+		ok := true
+		for _, u := range hostUnsafe {
+			if strings.HasPrefix(kv, u) {
+				ok = false
+			}
+		}
+		if ok {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // unset: variables that point at sockets or folders outside the wall.
@@ -160,6 +187,9 @@ func (p Profile) Args() ([]string, error) {
 		"--setenv", "XDG_CACHE_HOME", "/tmp/.cache") // build caches in the private /tmp (home's are read-only)
 	for _, v := range unset {
 		a = append(a, "--unsetenv", v)
+	}
+	for _, kv := range p.Env {
+		a = append(a, "--setenv", kv[0], kv[1])
 	}
 	return a, nil
 }
