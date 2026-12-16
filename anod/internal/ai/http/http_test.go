@@ -737,3 +737,35 @@ func TestKeylessLANProvider(t *testing.T) {
 		t.Fatalf("%+v", o.Messages[1])
 	}
 }
+
+func TestProviderListForSettings(t *testing.T) {
+	f := newFake(t)
+	f.lists["/models"] = `{"data":[{"id":"gpt-x"},{"id":"gpt-y"}]}`
+	r := setup(t, Provider{ID: "openai", BaseURL: f.srv.URL}, Provider{ID: "mine", Name: "Mine", BaseURL: "https://example.invalid/v1"})
+	ai.SetKey("openai", testKey)
+	if _, err := r.e.Models(context.Background(), "openai", false); err != nil {
+		t.Fatal(err)
+	}
+	hits := f.hit("/models")
+	list := r.e.ProviderList()
+	if f.hit("/models") != hits {
+		t.Fatal("ProviderList went to the network")
+	}
+	by := map[string]ProviderInfo{}
+	for _, p := range list {
+		by[p.ID] = p
+	}
+	if o := by["openai"]; !o.Configured || !o.HasKey || fmt.Sprint(o.Models) != "[gpt-x gpt-y]" || o.Fetched == 0 {
+		t.Fatalf("openai: %+v", o)
+	}
+	if m := by["mine"]; !m.Configured || m.HasKey || !m.NeedsKey || m.Models == nil || m.Name != "Mine" {
+		t.Fatalf("custom: %+v", m)
+	}
+	if g := by["groq"]; g.Configured || g.HasKey || g.BaseURL == "" {
+		t.Fatalf("preset not offered: %+v", g)
+	}
+	b, _ := json.Marshal(list)
+	if strings.Contains(string(b), testKey) {
+		t.Fatal("key in the provider list")
+	}
+}

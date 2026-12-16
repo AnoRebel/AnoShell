@@ -102,6 +102,36 @@ func (e *Engine) Providers() []Provider {
 	return out
 }
 
+// ProviderInfo is one row of Settings' provider list (ai.providers). Never a key.
+type ProviderInfo struct {
+	Provider
+	Configured bool     `json:"configured"` // listed in ai.providers (else an unused preset)
+	HasKey     bool     `json:"hasKey"`     // usable: a key is set, or none is needed
+	Models     []string `json:"models"`     // the cached model list (local servers: never cached)
+	Fetched    int64    `json:"fetched"`    // when that list was fetched (unix s; 0 = none)
+}
+
+// ProviderList is every provider (configured, then the other presets) with
+// its key state and cached model list. It never goes to the network.
+func (e *Engine) ProviderList() []ProviderInfo {
+	conf := map[string]bool{}
+	for _, c := range e.settings().Providers {
+		conf[c.ID] = true
+	}
+	out := []ProviderInfo{}
+	for _, p := range e.Providers() {
+		i := ProviderInfo{Provider: p, Configured: conf[p.ID], HasKey: e.hasKey(p), Models: []string{}}
+		if c, ok := e.readCache(p.ID); ok {
+			i.Fetched = c.Fetched
+			for _, m := range c.Models {
+				i.Models = append(i.Models, m.ID)
+			}
+		}
+		out = append(out, i)
+	}
+	return out
+}
+
 func (e *Engine) provider(id string) (Provider, bool) {
 	for _, p := range e.Providers() {
 		if p.ID == id {

@@ -15,7 +15,7 @@ Rectangle {
     required property var view          // AiChat, for its menu
     readonly property var meta: Ai.currentChat?.meta ?? null
     readonly property string engineName: ({ http: "HTTP", pi: "pi", acp: "Agent" })[meta?.engine] ?? (meta?.engine ?? "")
-    readonly property string summary: meta ? [engineName, meta.mode, meta.model || ({ pi: "pi's default model", acp: "no agent" })[meta.engine] || "no model"].concat(meta.mode === "work" ? [meta.folder] : []).concat(root.wall ? ["sandbox"] : []).join(" · ") : ""
+    readonly property string summary: meta ? [engineName, meta.mode, meta.model || ({ pi: "pi's default model", acp: "no agent" })[meta.engine] || "no model"].concat(meta.mode === "work" ? [meta.folder] : []).concat(meta.mode === "work" ? [root.wall ? "sandbox" : "safety net"] : []).join(" · ") : ""
     // A work chat behind the security wall (ai.protection "wall"; "sandbox" is its older name).
     readonly property bool wall: meta?.mode === "work" && (meta?.protection === "wall" || meta?.protection === "sandbox")
     implicitHeight: row.implicitHeight + 8
@@ -45,11 +45,13 @@ Rectangle {
         const items = [
             { label: "Chat (HTTP provider)", icon: "chat", run: () => Ai.newChat({ engine: "http", mode: "chat" }) },
             { label: "Chat (pi)", icon: "chat", run: () => Ai.newChat({ engine: "pi", mode: "chat" }) },
-            { label: "Work (pi)", icon: "construction", run: () => Ai.newChat({ engine: "pi", mode: "work" }) }
+            { label: "Work (pi), safety net", icon: "construction", run: () => Ai.newChat({ engine: "pi", mode: "work", protection: "net" }) },
+            { label: "Work (pi), sandbox", icon: "shield", run: () => Ai.newChat({ engine: "pi", mode: "work", protection: "wall" }) }
         ]
         for (const a of Ai.agents) items.push(
             { label: `Chat (${a})`, icon: "smart_toy", run: () => Ai.newChat({ engine: "acp", mode: "chat", model: a }) },
-            { label: `Work (${a})`, icon: "construction", run: () => Ai.newChat({ engine: "acp", mode: "work", model: a }) })
+            { label: `Work (${a}), safety net`, icon: "construction", run: () => Ai.newChat({ engine: "acp", mode: "work", model: a, protection: "net" }) },
+            { label: `Work (${a}), sandbox`, icon: "shield", run: () => Ai.newChat({ engine: "acp", mode: "work", model: a, protection: "wall" }) })
         if (!Ai.agents.length) items.push({ label: "Your agent: none set up (Settings → AI → Harnesses)", icon: "info" })
         root.view.openMenu(items, newBtn)
     }
@@ -71,7 +73,7 @@ Rectangle {
 
         StyledText {
             visible: root.meta !== null
-            text: `${root.engineName} · ${root.meta?.mode ?? ""}${root.wall ? " · sandbox" : ""}`
+            text: `${root.engineName} · ${root.meta?.mode ?? ""}${root.meta?.mode === "work" ? (root.wall ? " · sandbox" : " · safety net") : ""}`
             font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
             color: Appearance?.colors.colSubtext ?? "#999"
         }

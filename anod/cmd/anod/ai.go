@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"ano/anod/internal/ai"
@@ -14,6 +16,7 @@ import (
 	"ano/anod/internal/ai/approve"
 	aihttp "ano/anod/internal/ai/http"
 	aipi "ano/anod/internal/ai/pi"
+	"ano/anod/internal/ai/sandbox"
 	"ano/anod/internal/config"
 	"ano/anod/internal/ipc"
 )
@@ -41,13 +44,14 @@ func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 			}
 		},
 	}
-	m.AddEngine("http", &aihttp.Engine{
+	he := &aihttp.Engine{
 		Emit:     m.Emit,
 		Key:      ai.Key,
 		CacheDir: filepath.Join(xdgCache(), "anoshell", "ai"),
 		Settings: httpSettings,
-	})
-	m.AddEngine("pi", &aipi.Engine{
+	}
+	m.AddEngine("http", he)
+	pe := &aipi.Engine{
 		Emit:       m.Emit,
 		SessionDir: filepath.Join(xdgState(), "anoshell", "ai", "pi-sessions"),
 		Home:       home,
@@ -61,7 +65,8 @@ func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 		WriteGuard: []string{config.ShellDir(), filepath.Dir(config.UserPath())},
 		Extensions: piExtensions,
 		SockDir:    runtimeSub("ano", "ai"),
-	})
+	}
+	m.AddEngine("pi", pe)
 	m.AddEngine("acp", &acp.Engine{
 		Emit:       m.Emit,
 		Home:       home,
@@ -76,7 +81,23 @@ func registerAI(ctx context.Context, srv *ipc.Server) *ai.Manager {
 		log.Printf("ai: %v", err)
 	}
 	m.Serve(srv)
+	// Settings → AI: providers (key set or not, never the key; cached model
+	// lists: ai.models with refresh fetches and tests one), pi and the wall.
+	srv.Handle("ai.providers", func(json.RawMessage) (any, error) { return he.ProviderList(), nil })
+	srv.HandleSlow("ai.status", func(json.RawMessage) (any, error) { return aiStatus(ctx, pe), nil })
 	return m
+}
+
+// aiStatus is ai.status: pi (found, version, skill, extensions) and whether
+// the security wall can go up here (the same probe as anos doctor).
+func aiStatus(ctx context.Context, pe *aipi.Engine) map[string]any {
+	sb := map[string]any{"available": true, "problem": "", "landlockAbi": sandbox.ABI(), "minAbi": sandbox.MinABI}
+	_, err := exec.LookPath("bwrap")
+	sb["bwrap"] = err == nil
+	if err := sandbox.Available(); err != nil {
+		sb["available"], sb["problem"] = false, strings.TrimPrefix(err.Error(), sandbox.Unavailable)
+	}
+	return map[string]any{"pi": pe.Status(ctx), "sandbox": sb}
 }
 
 // runtimeSub is a folder under $XDG_RUNTIME_DIR ("" when that isn't set: the
