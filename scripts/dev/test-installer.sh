@@ -178,7 +178,7 @@ printf 'true &\n' > "$OV/labwc/custom-autostart"; printf 'ANO_TEST=1\n' > "$OV/l
 checkcfg active && ok "every config passes its checker with your additions active" || { bad "with your additions active:"; sed 's/^/       /' "$T/log/check-active.txt"; }
 printf 'hl.nope()\n' >> "$OV/hyprland/rules.lua"; printf 'nope\n' >> "$OV/niri/custom.kdl"; printf 'nope\n' >> "$OV/sway/custom.conf"
 printf 'nope=1\n' >> "$OV/mango/custom.conf"; printf '[nope]\nx = 1\n' >> "$OV/umbriel/custom.toml"; printf 'if\n' >> "$OV/labwc/custom-autostart"; printf 'not a variable\n' >> "$OV/labwc/custom.env"
-checkcfg broken
+checkcfg broken || true
 for w in "Hyprland: hypr/hyprland.lua" "niri: niri/config.kdl" "sway: sway/config" "mango: mango/config.conf" "Umbriel: umbriel/config.toml" "labwc: anoshell/compositors/labwc/custom-autostart" "labwc: environment.d/anoshell-custom.env"; do
     c="${w%%:*}"; case "$c" in Umbriel) c=umbriel ;; labwc) c=sh ;; esac
     command -v "$c" >/dev/null || { echo "  (skipped: $c not installed)"; continue; }
