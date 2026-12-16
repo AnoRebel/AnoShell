@@ -494,6 +494,7 @@ func (e *Engine) toolEvent(ch *chat, t *turn, typ string, line []byte) {
 			d["status"] = "failed"
 		}
 		text, _ := (&piMessage{Content: r.Result.Content}).texts()
+		text = ai.Scrub(ai.RedactKeys(text)) // as ACP's: a stored key a command printed never reaches the panel
 		if rs := []rune(text); len(rs) > 2000 {
 			text = string(rs[:2000]) + "…"
 		}
