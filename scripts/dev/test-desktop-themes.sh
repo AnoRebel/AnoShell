@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rig test for the desktop theme override layer (services/DesktopThemes.qml): a headless sway with
-# its own shell, XDG dirs, D-Bus session, HOME, TZ=UTC and no anod. The fixture packages
+# its own shell, XDG dirs, D-Bus session, HOME, TZ=UTC and no anod (but for Broadsheet's print). The fixture packages
 # (scripts/dev/fixtures/desktop-themes/) are copied into the rig's ~/.config/anoshell/desktop-themes/.
 # Checks: test-theme's values win (panels square, its lock screen, power menu and bar font, the Look
 # paused); each part off brings your own value back; on -> off leaves config.json byte-identical; a
@@ -13,7 +13,7 @@
 # clock piece (pieces off, nothing saved), "Keep this clock" adds clock-faces at its spot, which then
 # shows the theme face; a theme naming a clock-faces face (test-theme-b: Terminal);
 # widget dressing (frame, meter, art, wording and type reach the clock, media, system and lyrics pieces; none
-# with the Dressing part or the theme off); the bundled packages (hud, mainframe, neon-noir and broadsheet: every part, its fonts, idle layer, preview, the auto clock fitting its card with pieces on and off, the dressed system rows and uptime; hud: a palette change recolouring the layer and clock; broadsheet: the layer gets the wallpaper and prints it in halftone, plain newsprint with none (grim pixel check), each part's switch, config unchanged, Pss within 30 MB, the front page clock's dateline); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
+# with the Dressing part or the theme off); the bundled packages (hud, mainframe, neon-noir and broadsheet: every part, its fonts, idle layer, preview, the auto clock fitting its card with pieces on and off, the dressed system rows and uptime; hud: a palette change recolouring the layer and clock; broadsheet: with a test anod for that part, the layer shows anod's cached halftone print of the wallpaper with no shader loaded, keeps it while the next renders, plain newsprint without anod and with no wallpaper (grim pixel checks), each part's switch, config unchanged, Pss within 30 MB, the front page clock's dateline); broken-theme is logged and counts as no theme; no QML warnings from the touched files.
 # Run: bash scripts/dev/test-desktop-themes.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 # Its own D-Bus session that activates nothing (fixtures/rig-session-bus.conf).
@@ -47,9 +47,9 @@ export HOME="$RIG/home" USER=tester LOGNAME=tester TZ=UTC
 export WAYLAND_DISPLAY=wayland-rig ANOSHELL_NO_LIVE=1 QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
 unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET DISPLAY SWAYSOCK
 
-SWAY="" QS="" SET="" FAKE=""
+SWAY="" QS="" SET="" FAKE="" ANOD=""
 source "$(dirname "$0")/lib-reap.sh"
-cleanup() { for p in $FAKE $SET $QS $SWAY; do kill "$p" 2>/dev/null || true; done; reap_pids $FAKE $SET $QS $SWAY;
+cleanup() { for p in $FAKE $ANOD $SET $QS $SWAY; do kill "$p" 2>/dev/null || true; done; reap_pids $FAKE $ANOD $SET $QS $SWAY;
     rig_bus_stop
 }
 trap cleanup EXIT
@@ -502,11 +502,30 @@ cfg reset bar.style
 cfg set desktopTheme.id '""'
 expect fonts '[]' "neon-noir off: its fonts let go"
 echo "ok: bundled packages (neon-noir): no errors, every part, fonts loaded, layer idle (frames $F1), neon tone $TONED in the layer, street cred, no tag on a hidden module, preview"
-# Broadsheet: the layer gets the screen's wallpaper (read-only `wallpaper`) and prints it in halftone
-# on newsprint; with none, plain paper. Pixel check on the first screen, right of the pieces left on
-# by the tests above and over the byline: the print is dots (a high spread), the paper is even and cream.
+# Broadsheet: the layer gets the screen's wallpaper (read-only `wallpaper`) and shows anod's print of
+# it (theme.print: halftone on newsprint, rendered once and cached), a plain image, no shader; with
+# none, or without anod, plain paper. A test anod on the rig's runtime dir for this part; wallpaper
+# changes then come as its wallpaper_changed broadcasts (with anod the shell takes those, not the
+# config). Pixel check on the first screen, right of the pieces left on by the tests above and over
+# the byline: the print is dots (a high spread), the paper is even and cream.
 [[ -f "$RIG/wall.png" ]] || magick -size 1280x800 -seed 7 plasma:"#2b4a6f"-"#c98a5a" -blur 0x18 "$RIG/wall.png"
 cfg set background.wallpaperPath "\"$RIG/wall.png\""
+(cd "$ROOT/anod" && CGO_ENABLED=0 go build -o "$RIG/anod" ./cmd/anod) || fail "anod didn't build"
+mkdir -p "$RIG/run/ano"
+setsid "$RIG/anod" >>"$RIG/anod.log" 2>&1 &
+ANOD=$!
+for _ in $(seq 100); do [[ -S "$RIG/run/ano/anod.sock" ]] && break; sleep 0.1; done
+[[ -S "$RIG/run/ano/anod.sock" ]] || fail "anod didn't start"
+anod_wall() { # anod_wall <path>: anod announces a new wallpaper on every screen
+    python3 -I -c 'import json,socket,sys
+s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1])
+s.sendall((json.dumps({"v":1,"id":1,"method":"event.emit","params":{"event":"wallpaper_changed","data":{"wallpaper":sys.argv[2]}}})+"\n").encode())
+r=json.loads(s.makefile().readline()); sys.exit(1 if r.get("error") else 0)' "$RIG/run/ano/anod.sock" "$1" || fail "anod: no wallpaper_changed for $1"
+}
+# The shell connects and does what it does with anod (its own memory moves) before the baseline.
+for _ in $(seq 100); do [[ "$(qs ipc --pid "$QS" call anod status 2>/dev/null | jq -r .available)" == true ]] && break; sleep 0.1; done
+[[ "$(qs ipc --pid "$QS" call anod status 2>/dev/null | jq -r .available)" == true ]] || fail "the shell didn't connect to anod"
+sleep 3
 settle
 H0=$(sha256sum < "$CFG")
 cfg set desktopTheme.id '"broadsheet"'
@@ -516,6 +535,7 @@ expect active '""' "broadsheet: off"
 settle
 [[ "$(sha256sum < "$CFG")" == "$H0" ]] || fail "broadsheet: config.json changed across on -> off: $(cat "$CFG")"
 echo "ok: broadsheet on -> off leaves config.json byte-identical"
+sleep 5 # the first switch-on's own growth (fonts, the lock and power packages) settles before the baseline
 P0=$(awk '/^Pss:/ {print $2}' "/proc/$QS/smaps_rollup")
 package_checks broadsheet
 expect windowRounding 0 "broadsheet: square corners"
@@ -532,14 +552,15 @@ const T=new Function(s+";return {tone};")();const t=T.tone("print",JSON.parse(pr
     "$ROOT/services/desktopThemes/tone.js" "$(field palette)")
 expect ' | [.accent, .accent2]' "$TONED" "broadsheet: accents are the print tone of the palette"
 expect_ly '[.[].wallpaper]' "[\"$RIG/wall.png\",\"$RIG/wall.png\"]" "broadsheet: the layer gets the screen's wallpaper"
-expect_ly '[.[].info.printed]' '[true,true]' "broadsheet: the wallpaper is printed" 5
+expect_ly '[.[].info.printed]' '[true,true]' "broadsheet: the wallpaper is printed" 10
+expect_ly '[.[].info.print | startswith("'"$RIG"'/cache/anoshell/prints/")]' '[true,true]' "broadsheet: anod's cached print"
 expect_ly '[.[].info.byline]' '["By tester, Copy Runner  —  circulation 120","By tester, Copy Runner  —  circulation 120"]' "broadsheet: byline from game.profile"
 expect gameHolds 0 "broadsheet: no game lease"
 inspect() { # inspect <png>: mean and spread of a patch clear of the pieces and the byline
     magick "$1" -crop 240x200+980+120 -colorspace sRGB -format '%[fx:mean] %[fx:standard_deviation] %[fx:mean.r] %[fx:mean.b]' info:
 }
-# The plate keeps the copy; the wallpaper's Image is let go once it's taken, and the print stays.
-expect_ly '[.[].info.imageLoaded]' '[false,false]' "broadsheet: the wallpaper image let go once printed" 5
+# Once booted, the print is all there is: the paper shader under it is let go.
+expect_ly '[.[].info.shaderLoaded]' '[false,false]' "broadsheet: no shader once printed" 5
 sleep 0.5
 WAYLAND_DISPLAY=wayland-rig grim -o HEADLESS-1 "$RIG/broadsheet-print.png" || fail "broadsheet: grim failed"
 read -r M SD R B <<<"$(inspect "$RIG/broadsheet-print.png")"
@@ -549,34 +570,27 @@ echo "ok: broadsheet prints the wallpaper in halftone (patch mean $M, spread $SD
 P1=$(awk '/^Pss:/ {print $2}' "/proc/$QS/smaps_rollup")
 (( P1 - P0 < 30720 )) || fail "broadsheet: Pss grew $(( (P1 - P0) / 1024 )) MB with the theme on (budget 30)"
 echo "ok: broadsheet Pss change $(( (P1 - P0) / 1024 )) MB (budget +30)"
-# No wallpaper (a solid colour): plain paper, no print.
-cfg set background.wallpaperPath '""'
-expect_ly '[.[].wallpaper]' '["",""]' "broadsheet: no wallpaper"
-expect_ly '[.[].info.printed]' '[false,false]' "broadsheet: nothing to print"
-sleep 0.5
-WAYLAND_DISPLAY=wayland-rig grim -o HEADLESS-1 "$RIG/broadsheet-paper.png" || fail "broadsheet: grim failed"
-read -r M SD R B <<<"$(inspect "$RIG/broadsheet-paper.png")"
-awk -v sd="$SD" -v r="$R" -v b="$B" 'BEGIN { exit !(sd < 0.03 && r > 0.82 && r > b) }' || fail "broadsheet: no plain newsprint without a wallpaper (spread $SD, red $R, blue $B)"
-echo "ok: broadsheet without a wallpaper: plain newsprint (patch mean $M, spread $SD)"
-cfg set background.wallpaperPath "\"$RIG/wall.png\""
-expect_ly '[.[].info.printed]' '[true,true]' "broadsheet: printed again" 5
 # Cropped to the screen's shape, not stretched: a 16:9 wallpaper with a black disc in the middle,
-# on the 16:10 rig, prints the disc round. The print stays while the new wallpaper loads (no paper in between).
+# on the 16:10 rig, prints the disc round. The print stays while the next renders and loads (no paper in between).
 [[ -f "$RIG/disc.png" ]] || magick -size 1600x900 xc:white -fill black -draw "circle 800,450 800,150" "$RIG/disc.png"
 PE=$(qs ipc --pid "$QS" call config get pieces.enable)
 cfg set pieces.enable false
-cfg set background.wallpaperPath "\"$RIG/disc.png\""
-for _ in $(seq 20); do [[ "$(lyq '[.[].info.printed]')" == '[true,true]' ]] || fail "broadsheet: blank paper while the next wallpaper loaded"; sleep 0.02; done
+WALLPRINT=$(lyq '.[0].info.print')
+anod_wall "$RIG/disc.png"
+for _ in $(seq 20); do [[ "$(lyq '[.[].info.printed]')" == '[true,true]' ]] || fail "broadsheet: blank paper while the next wallpaper printed"; sleep 0.02; done
+for _ in $(seq 100); do [[ "$(lyq '.[0].info.print')" != "$WALLPRINT" ]] && break; sleep 0.1; done
+[[ "$(lyq '.[0].info.print')" != "$WALLPRINT" ]] || fail "broadsheet: no new print for the disc"
 sleep 1.5
-expect_ly '[.[].info.imageLoaded]' '[false,false]' "broadsheet: the disc image let go once printed" 5
 WAYLAND_DISPLAY=wayland-rig grim -o HEADLESS-1 "$RIG/broadsheet-disc.png" || fail "broadsheet: grim failed"
 # Its width across the middle rows, its height down the middle columns (clear of the clock clipping).
 disc() { magick "$RIG/broadsheet-disc.png" -crop "$1" +repage -colorspace gray -blur 0x8 -threshold 40% -negate -format '%@' info:; }
 DW=$(disc 760x200+260+300 | sed -E 's/x.*//'); DH=$(disc 200x660+540+70 | sed -E 's/^[0-9]+x([0-9]+).*/\1/'); BOX="${DW}x${DH}"
 awk -v w="$DW" -v h="$DH" 'BEGIN { r = w / h; exit !(r > 0.96 && r < 1.04 && h > 480 && h < 590) }' || fail "broadsheet: the disc prints $BOX, not round (stretched?)"
-echo "ok: broadsheet crops a 16:9 wallpaper to the 16:10 screen (disc $BOX), and keeps the print while the next loads"
-cfg set background.wallpaperPath "\"$RIG/wall.png\""
+echo "ok: broadsheet crops a 16:9 wallpaper to the 16:10 screen (disc $BOX), and keeps the print while the next renders"
+# Back to the first: the same print from anod's cache.
+anod_wall "$RIG/wall.png"
 cfg set pieces.enable "$PE"
+expect_ly '.[0].info.print' "$WALLPRINT" "broadsheet: the first print again, from the cache" 5
 expect_ly '[.[].info.printed]' '[true,true]' "broadsheet: the fixture printed again" 5
 # Each part's switch: that part is yours again, the theme's when back on.
 part() { # part <part> <field> <theme's value>
@@ -598,6 +612,26 @@ cfg set desktopTheme.parts.layer false
 expect_ly 'length' '0' "broadsheet: layer part off"
 cfg reset desktopTheme.parts.layer
 expect_ly '[.[].loaded]' '[true,true]' "broadsheet: layer part back on" 8
+expect_ly '[.[].info.printed]' '[true,true]' "broadsheet: printed again with the layer back" 5
+# Without anod: plain newsprint, whatever the wallpaper (no print, nothing of the wallpaper loaded).
+kill "$ANOD"; reap_pids "$ANOD"; ANOD=""
+expect_ly '[.[].info.printed]' '[false,false]' "broadsheet: no anod, no print" 5
+expect_ly '[.[].info.shaderLoaded]' '[true,true]' "broadsheet: no anod, the paper"
+sleep 0.5
+WAYLAND_DISPLAY=wayland-rig grim -o HEADLESS-1 "$RIG/broadsheet-noanod.png" || fail "broadsheet: grim failed"
+read -r M SD R B <<<"$(inspect "$RIG/broadsheet-noanod.png")"
+awk -v sd="$SD" -v r="$R" -v b="$B" 'BEGIN { exit !(sd < 0.03 && r > 0.82 && r > b) }' || fail "broadsheet: no plain newsprint without anod (spread $SD, red $R, blue $B)"
+echo "ok: broadsheet without anod: plain newsprint (patch mean $M, spread $SD)"
+# No wallpaper (a solid colour): plain paper, no print.
+cfg set background.wallpaperPath '""'
+expect_ly '[.[].wallpaper]' '["",""]' "broadsheet: no wallpaper"
+expect_ly '[.[].info.printed]' '[false,false]' "broadsheet: nothing to print"
+sleep 0.5
+WAYLAND_DISPLAY=wayland-rig grim -o HEADLESS-1 "$RIG/broadsheet-paper.png" || fail "broadsheet: grim failed"
+read -r M SD R B <<<"$(inspect "$RIG/broadsheet-paper.png")"
+awk -v sd="$SD" -v r="$R" -v b="$B" 'BEGIN { exit !(sd < 0.03 && r > 0.82 && r > b) }' || fail "broadsheet: no plain newsprint without a wallpaper (spread $SD, red $R, blue $B)"
+echo "ok: broadsheet without a wallpaper: plain newsprint (patch mean $M, spread $SD)"
+cfg set background.wallpaperPath "\"$RIG/wall.png\""
 cfg set desktopTheme.id '""'
 expect fonts '[]' "broadsheet off: its fonts let go"
 echo "ok: bundled packages (broadsheet): no errors, every part and its switch, fonts loaded, layer idle (frames $F1), print tone $TONED, newspaper lock and broadsheet power menu, preview"

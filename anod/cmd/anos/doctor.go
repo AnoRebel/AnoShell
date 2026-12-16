@@ -46,6 +46,7 @@ var features = []feature{
 	{"AI sidebar pi engine, chat and work (optional; anod also finds ~/.local/bin/pi; log in with pi auth)", "", []string{"pi"}},
 	{"screen recording", "", []string{"gpu-screen-recorder|wl-screenrec|wf-recorder"}},
 	{"recording extras (finish thumbnail, discard to trash, system + mic mix)", "", []string{"ffmpeg", "gio", "pactl"}},
+	{"Broadsheet desktop theme: the wallpaper printed in halftone (anod renders it)", "desktopTheme.id=broadsheet", []string{"ffmpeg"}},
 	{"screenshots (Hyprland and other wlroots; niri uses its own)", "", []string{"grim", "slurp"}},
 	{"text recognition (Super+Shift+X; language data: tesseract-data-*)", "", []string{"tesseract"}},
 	{"screenshot editor (Copy; Delete to the trash: gio or trash-cli)", "", []string{"wl-copy", "gio|trash-put"}},
