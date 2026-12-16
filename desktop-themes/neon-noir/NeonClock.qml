@@ -36,15 +36,15 @@ Item {
     SequentialAnimation {
         id: glitch
         PropertyAction { target: root; property: "jolt"; value: 1 }
-        PauseAnimation { duration: 60 }
+        PauseAnimation { duration: AnimationConfig.scaledDuration(60) }
         PropertyAction { target: root; property: "jolt"; value: -0.7 }
-        PauseAnimation { duration: 50 }
+        PauseAnimation { duration: AnimationConfig.scaledDuration(50) }
         PropertyAction { target: root; property: "jolt"; value: 0 }
-        PauseAnimation { duration: 90 }
+        PauseAnimation { duration: AnimationConfig.scaledDuration(90) }
         PropertyAction { target: root; property: "jolt"; value: 0.5 }
-        PauseAnimation { duration: 40 }
+        PauseAnimation { duration: AnimationConfig.scaledDuration(40) }
         PropertyAction { target: root; property: "jolt"; value: -0.3 }
-        PauseAnimation { duration: 60 }
+        PauseAnimation { duration: AnimationConfig.scaledDuration(60) }
         PropertyAction { target: root; property: "jolt"; value: 0 }
     }
 

@@ -320,7 +320,8 @@ Scope {
             id: bootAnim
             target: host; property: "boot"; from: 0; to: 1
             duration: AnimationConfig.scaledDuration(1100)
-            easing.type: Easing.OutCubic
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
         }
         Loader {
             id: layerLoader
