@@ -120,7 +120,7 @@ install --compositor hyprland --compositor niri --compositor sway --compositor m
 for f in hypr/hyprland.lua hypr/Ano niri/config.kdl sway/config mango/config.conf labwc/rc.xml labwc/autostart labwc/shutdown labwc/environment umbriel/config.toml; do
     [[ -L "$C/$f" ]] || bad "$f not linked after installing all six"
 done
-for f in sway/ano-managed-binds.conf mango/ano-managed-binds.conf umbriel/ano-managed-binds.toml; do [[ -f "$C/$f" ]] && ok "$f seeded" || bad "$f not seeded"; done
+for f in hypr/ano-managed-binds.lua niri/ano-managed-binds.kdl sway/ano-managed-binds.conf mango/ano-managed-binds.conf umbriel/ano-managed-binds.toml; do [[ -f "$C/$f" ]] && ok "$f seeded" || bad "$f not seeded"; done
 install --compositor hyprland --compositor niri --compositor sway --compositor mango --compositor labwc --compositor umbriel
 [[ "$(grep -c . "$H/.local/state/anoshell/install-manifest")" == "$(sort -u "$H/.local/state/anoshell/install-manifest" | grep -c .)" ]] \
     && ok "manifest has no duplicate lines" || bad "manifest has duplicates"

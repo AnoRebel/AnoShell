@@ -49,15 +49,16 @@ func eq(a, b Bind) bool {
 	return string(ja) == string(jb)
 }
 
-// Rendering the bundled binds and reading them back gives the same binds.
+// Rendering the bundled binds (the shared set, as the bundled configs load it)
+// and reading them back gives the same binds.
 func TestBundledRoundTrip(t *testing.T) {
 	needLua(t)
-	hp := filepath.Join(bundled, "hyprland", "hyprland.lua")
+	hp := filepath.Join(bundled, "hyprland", "ano-binds.lua")
 	h, err := ReadHyprland(hp)
 	if err != nil {
 		t.Fatal(err)
 	}
-	n, err := ReadNiri(filepath.Join(bundled, "niri", "ano.kdl"))
+	n, err := ReadNiri(filepath.Join(bundled, "niri", "ano-binds.kdl"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,6 +170,19 @@ func TestMigrateAndRevert(t *testing.T) {
 	kdl, _ := os.ReadFile(filepath.Join(bundled, "niri", "ano.kdl"))
 	os.WriteFile(filepath.Join(cfg, "niri", "config.kdl"), kdl, 0o644)
 	p := DefaultPaths()
+	// The bundled configs include the generated binds already, so migrate
+	// refuses them (it would edit the checkout through the installer's links):
+	if _, err := Migrate(p, Defaults{}, time.Now(), true); err == nil || !strings.Contains(err.Error(), "already includes") {
+		t.Fatalf("migrate on the bundled config: %v, want already includes", err)
+	}
+	if !Included(p, "hyprland") || !Included(p, "niri") || Included(p, "") {
+		t.Error("Included: the bundled configs include the binds")
+	}
+	// A config of your own: the bundled ones without the include lines.
+	for f, line := range map[string]string{p.HyprMain: IncludeHyprland, p.NiriMain: IncludeNiri} {
+		b, _ := os.ReadFile(f)
+		os.WriteFile(f, []byte(strings.Replace(string(b), line+"\n", "", 1)), 0o644)
+	}
 	before := map[string]string{p.HyprMain: sum(t, p.HyprMain), p.NiriMain: sum(t, p.NiriMain),
 		filepath.Join(cfg, "hypr", "custom", "keybinds.lua"): sum(t, filepath.Join(cfg, "hypr", "custom", "keybinds.lua"))}
 

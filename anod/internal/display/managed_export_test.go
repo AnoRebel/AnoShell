@@ -28,15 +28,15 @@ func TestExportManaged(t *testing.T) {
 	sc := &Scrolling{Workspaces: []ScrollWorkspace{{ID: 2, Direction: "right"}}, ColumnWidth: 0.5, Apps: []ScrollApp{{App: "kitty", Width: 0.4}}}
 	for _, name := range []string{"hyprland", "niri", "sway"} {
 		s := &Service{
-			Backend:  &named{name: name},
-			HyprFile: filepath.Join(out, "hypr", "ano-managed.lua"),
-			NiriFile: filepath.Join(out, "niri", "ano-managed.kdl"),
-			SwayFile: filepath.Join(out, "sway", "ano-managed.conf"),
-			Cursor:   func() *Cursor { return &Cursor{Theme: "Adwaita", Size: 24} },
-			Keyboard: func() *Keyboard { return &Keyboard{Layouts: "us,fr", Variants: ",azerty"} },
-			Terminal: func() *TerminalLook { return &TerminalLook{Translucent: true, Blur: false} },
+			Backend:   &named{name: name},
+			HyprFile:  filepath.Join(out, "hypr", "ano-managed.lua"),
+			NiriFile:  filepath.Join(out, "niri", "ano-managed.kdl"),
+			SwayFile:  filepath.Join(out, "sway", "ano-managed.conf"),
+			Cursor:    func() *Cursor { return &Cursor{Theme: "Adwaita", Size: 24} },
+			Keyboard:  func() *Keyboard { return &Keyboard{Layouts: "us,fr", Variants: ",azerty"} },
+			Terminal:  func() *TerminalLook { return &TerminalLook{Translucent: true, Blur: false} },
 			Scrolling: func() *Scrolling { return sc },
-			Effects:  func() *Effects { return e },
+			Effects:   func() *Effects { return e },
 		}
 		if err := s.writeManaged([]Output{edp}); err != nil {
 			t.Fatal(name, err)

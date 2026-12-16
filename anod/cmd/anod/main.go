@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -585,8 +586,8 @@ func main() {
 	srv.Handle("reader.status", func(json.RawMessage) (any, error) { return rd.Status(), nil })
 	srv.Handle("reader.stop", func(json.RawMessage) (any, error) { rd.StopPlayback(); return true, nil })
 
-	// sway / mango: the bundled configs include the generated binds; write
-	// them on first start so a first login has the shared set.
+	// The bundled configs include the generated binds; write the missing ones
+	// on first start so a first login has the shared set.
 	go func() {
 		d, err := keybinds.LoadDefaults()
 		if err != nil {
@@ -594,7 +595,7 @@ func main() {
 		}
 		p := keybinds.DefaultPaths()
 		o, _ := keybinds.LoadOverrides(p.Overrides)
-		if wrote, err := keybinds.EnsureTiling(p, keybinds.Effective(d, o)); err != nil {
+		if wrote, err := keybinds.EnsureBinds(p, keybinds.Effective(d, o), keybinds.AllHelpers(d, o)); err != nil {
 			log.Printf("keybinds: %v", err)
 		} else if wrote {
 			_ = keybinds.Reload()
@@ -636,7 +637,7 @@ func main() {
 		for _, b := range keybinds.Effective(d, o) {
 			rows = append(rows, row{b, b.On("hyprland"), b.On("niri"), b.Describe()})
 		}
-		return map[string]any{"binds": rows, "overrides": o, "migrated": keybinds.Migrated(keybinds.DefaultPaths())}, nil
+		return map[string]any{"binds": rows, "overrides": o, "migrated": keybinds.Included(keybinds.DefaultPaths(), keybinds.SessionCompositor())}, nil
 	})
 	srv.Handle("keybinds.set", func(p json.RawMessage) (any, error) {
 		var req struct {
@@ -716,7 +717,7 @@ func main() {
 			}
 			return out
 		}
-		return map[string]any{"binds": label(binds), "unbound": label(unbound), "migrated": keybinds.Migrated(keybinds.DefaultPaths())}, nil
+		return map[string]any{"binds": label(binds), "unbound": label(unbound), "migrated": keybinds.Included(keybinds.DefaultPaths(), req.Compositor)}, nil
 	})
 	srv.Handle("keybinds.catalogue", func(json.RawMessage) (any, error) {
 		out := map[string]any{}
@@ -949,7 +950,7 @@ func main() {
 			}
 			ps, _ := disp.ListProfiles()
 			// Umbriel has no managed file: the saved profile is reapplied instead.
-			included := dispBackend.Name() == "umbriel" || keybinds.Migrated(keybinds.DefaultPaths())
+			included := dispBackend.Name() == "umbriel" || keybinds.Migrated(keybinds.DefaultPaths()) || managedIncluded(cfg, dispBackend.Name())
 			return map[string]any{"outputs": outs, "pending": disp.PendingChange(), "profiles": ps, "compositor": dispBackend.Name(),
 				"included": included}, nil
 		})
@@ -1670,3 +1671,16 @@ func exitWithSession(ctx context.Context, stop func(), alive func() bool) {
 		}
 	}
 }
+
+// managedIncluded: the compositor's main config loads anod's managed file
+// (the bundled configs do, and the installer adds the line to your own).
+func managedIncluded(cfg, comp string) bool {
+	main := map[string]string{"hyprland": "hypr/hyprland.lua", "niri": "niri/config.kdl", "sway": "sway/config", "mango": "mango/config.conf"}[comp]
+	if main == "" {
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(cfg, main))
+	return err == nil && managedRE.Match(b)
+}
+
+var managedRE = regexp.MustCompile(`ano-managed\.(lua|kdl|con)`)

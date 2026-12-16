@@ -1,6 +1,8 @@
 -- ──────────────────────────────────────────────────────────────────────────────
 -- Personal keybinds overrides for Ano + Hyprland.
--- This file is sourced after Ano's defaults, so anything here wins on conflict.
+-- AnoShell's shared binds (the same on every compositor) are edited in
+-- Settings → Keybinds. Hyprland runs every bind on a chord, so a bind here on a
+-- chord the shared set uses runs as well as it: remove that chord there first.
 -- ──────────────────────────────────────────────────────────────────────────────
 
 -- Examples (uncomment / adapt):

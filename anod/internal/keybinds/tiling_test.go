@@ -33,6 +33,8 @@ func TestBundledTilingBinds(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ path, text string }{
+		{"../../../external/hyprland/ano-binds.lua", HyprlandLua(binds, d.Helpers)},
+		{"../../../external/niri/ano-binds.kdl", NiriKDL(binds)},
 		{"../../../external/sway/ano-binds.conf", SwayConf(binds)},
 		{"../../../external/mango/ano-binds.conf", MangoConf(binds)},
 		{"../../../external/umbriel/ano-binds.toml", UmbrielTOML(binds)},

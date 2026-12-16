@@ -279,15 +279,24 @@ link_bundled() { # link_bundled NAME
         run ln -s -- "$src" "$dst"
     done < <(comp_files "$1")
 }
-# sway / mango / Umbriel: the bundled configs include anod's generated binds; seed the
-# default set now so the first login has them (anod rewrites it from Settings).
+# The bundled configs include anod's generated binds (one set for every
+# compositor); seed them now so the first login has them (anod rewrites them
+# from Settings → Keybinds).
+seeded=0
 seed_binds() { # seed_binds NAME
-    local f ext=conf
-    case "$1" in sway|mango) ;; umbriel) ext=toml ;; *) return 0 ;; esac
-    f="$XDG_CONFIG_HOME/$1/ano-managed-binds.$ext"
-    [[ -e "$f" ]] && return 0
-    run mkdir -p "$(dirname "$f")"
-    run cp -- "$dir/external/$1/ano-binds.$ext" "$f" && record file "$f"
+    local src dst
+    case "$1" in
+        hyprland) src=hyprland/ano-binds.lua dst=hypr/ano-managed-binds.lua ;;
+        niri) src=niri/ano-binds.kdl dst=niri/ano-managed-binds.kdl ;;
+        sway|mango) src="$1/ano-binds.conf" dst="$1/ano-managed-binds.conf" ;;
+        umbriel) src=umbriel/ano-binds.toml dst=umbriel/ano-managed-binds.toml ;;
+        *) return 0 ;;
+    esac
+    dst="$XDG_CONFIG_HOME/$dst"
+    [[ -e "$dst" ]] && return 0
+    run mkdir -p "$(dirname "$dst")"
+    run cp -- "$dir/external/$src" "$dst" && record file "$dst"
+    seeded=1
 }
 # Your own config keeps working with AnoShell's settings (displays, cursor,
 # corners, scrolling) through one include at its END, so ours wins. Added once,
@@ -340,6 +349,11 @@ if (( ${#compositors[@]} )) || (( ask_compositors )); then
             fi
         done
         (( found )) || note "no supported compositor found (Hyprland, niri, sway, mango, labwc, Umbriel)"
+    fi
+    # Your keybind changes from an earlier install: render them into the seeded
+    # files (without reloading a running compositor).
+    if (( seeded && ! dry )) && [[ -f "$XDG_CONFIG_HOME/anoshell/keybinds.json" && -x "$bin/anos" ]]; then
+        env -u HYPRLAND_INSTANCE_SIGNATURE -u SWAYSOCK "$bin/anos" keybinds apply >/dev/null || warn "couldn't apply your keybind changes; Settings → Keybinds does on its next change"
     fi
 fi
 

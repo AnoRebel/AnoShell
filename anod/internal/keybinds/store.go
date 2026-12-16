@@ -243,14 +243,60 @@ func Migrated(p Paths) bool {
 	return err == nil
 }
 
+// Included reports whether comp's config loads the generated binds: after
+// migration, or with the bundled Hyprland/niri config (it has the include
+// line); sway, mango, Umbriel and labwc only get them from the bundled configs.
+func Included(p Paths, comp string) bool {
+	if Migrated(p) {
+		return true
+	}
+	switch comp {
+	case "hyprland":
+		return fileHasLine(p.HyprMain, IncludeHyprland)
+	case "niri":
+		return fileHasLine(p.NiriMain, IncludeNiri)
+	case "":
+		return false
+	}
+	return true
+}
+
+func fileHasLine(path, line string) bool {
+	b, err := os.ReadFile(path)
+	return err == nil && hasLine(string(b), line)
+}
+
+// SessionCompositor names the compositor of this session, from the variables
+// each one exports (the order the shell's backend uses), "" when unknown.
+func SessionCompositor() string {
+	desk := strings.ToLower(os.Getenv("XDG_CURRENT_DESKTOP"))
+	switch {
+	case os.Getenv("UMBRIEL_SOCKET") != "" && strings.Contains(desk, "umbriel"):
+		return "umbriel"
+	case os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "":
+		return "hyprland"
+	case os.Getenv("NIRI_SOCKET") != "":
+		return "niri"
+	case os.Getenv("UMBRIEL_SOCKET") != "":
+		return "umbriel"
+	case os.Getenv("MANGO_INSTANCE_SIGNATURE") != "":
+		return "mango"
+	case os.Getenv("LABWC_PID") != "":
+		return "labwc"
+	case os.Getenv("SWAYSOCK") != "":
+		return "sway"
+	}
+	return ""
+}
+
 // Reload makes the running compositor pick up the generated binds: Hyprland
 // re-reads its config; niri watches included files itself. Before migration
-// the files aren't included, so there is nothing to reload.
+// (and without a bundled config) the files aren't included: nothing to reload.
 func Reload() error {
 	if os.Getenv("SWAYSOCK") != "" { // sway's binds are always ours (bundled config includes them)
 		return exec.Command("swaymsg", "reload").Run()
 	}
-	if !Migrated(DefaultPaths()) {
+	if !Included(DefaultPaths(), "hyprland") {
 		return nil
 	}
 	if os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "" {
@@ -311,12 +357,13 @@ func hasLine(src, line string) bool {
 	return false
 }
 
-// EnsureTiling writes the sway / mango bind files that are missing (where
-// that compositor has a config folder) and reports whether it wrote any: the
-// bundled configs include them, so a first login gets the shared binds.
-func EnsureTiling(p Paths, binds []Bind) (bool, error) {
+// EnsureBinds writes the bind files that are missing (where that compositor
+// has a config folder) and reports whether it wrote any: the bundled configs
+// include them, so a first login gets the shared binds.
+func EnsureBinds(p Paths, binds []Bind, helpers string) (bool, error) {
 	wrote := false
-	for _, f := range []struct{ path, text string }{{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, MangoConf(binds)}, {p.UmbrielBinds, UmbrielTOML(binds)}} {
+	for _, f := range []struct{ path, text string }{{p.HyprBinds, HyprlandLua(binds, helpers)}, {p.NiriBinds, NiriKDL(binds)},
+		{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, MangoConf(binds)}, {p.UmbrielBinds, UmbrielTOML(binds)}} {
 		if f.path == "" {
 			continue
 		}
