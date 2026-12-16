@@ -43,13 +43,35 @@ func ShellDir() string {
 			return p
 		}
 	}
+	// A checkout the installer put elsewhere (--dir): its last `checkout` line
+	// in the install manifest.
+	if d := manifestCheckout(); d != "" {
+		return d
+	}
 	return filepath.Join(configHome(), "quickshell", "ano")
+}
+
+func manifestCheckout() string {
+	state := os.Getenv("XDG_STATE_HOME")
+	if state == "" {
+		h, _ := os.UserHomeDir()
+		state = filepath.Join(h, ".local", "state")
+	}
+	b, _ := os.ReadFile(filepath.Join(state, "anoshell", "install-manifest"))
+	dir := ""
+	for _, l := range strings.Split(string(b), "\n") {
+		if f := strings.Split(l, "\t"); len(f) >= 2 && f[0] == "checkout" && f[1] != "" {
+			dir = f[1]
+		}
+	}
+	return dir
 }
 
 // Packaged reports whether the shell came from a system package (it lives
 // outside the user's config dir), so git-based updates don't apply.
 func Packaged() bool {
-	return !strings.HasPrefix(ShellDir(), filepath.Join(configHome(), "quickshell")+string(filepath.Separator))
+	d := ShellDir()
+	return d != manifestCheckout() && !strings.HasPrefix(d, filepath.Join(configHome(), "quickshell")+string(filepath.Separator))
 }
 
 func UserPath() string    { return filepath.Join(configHome(), "anoshell", "config.json") }

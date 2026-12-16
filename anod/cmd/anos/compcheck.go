@@ -48,6 +48,7 @@ func compCheck(comp, cfgHome string, timeout time.Duration) (ran, ok bool, out s
 	defer cancel()
 	cmd := exec.CommandContext(ctx, c.bin, append(c.args, path)...)
 	cmd.Env = append(os.Environ(), c.env...)
+	cmd.WaitDelay = time.Second // a child holding the output pipe open can't outlast the timeout
 	b, err := cmd.CombinedOutput()
 	out = strings.TrimSpace(string(b))
 	ok = err == nil && (c.bad == nil || !c.bad.MatchString(out))

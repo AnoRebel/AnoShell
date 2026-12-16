@@ -956,7 +956,12 @@ func overridesChecks(cfgHome, shellDir string) []check {
 			if err != nil {
 				continue
 			}
-			if t, err := os.ReadFile(filepath.Join(tpl, e.Name())); err != nil || !bytes.Equal(cur, t) {
+			// Edited: unlike the committed version (the template where git can't tell).
+			t, err := exec.Command("git", "-C", shellDir, "show", "HEAD:"+overrides.LegacyRel(e.Name())).Output()
+			if err != nil {
+				t, err = os.ReadFile(filepath.Join(tpl, e.Name()))
+			}
+			if err != nil || !bytes.Equal(cur, t) {
 				edited = append(edited, e.Name())
 			}
 		}

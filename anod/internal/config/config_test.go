@@ -244,3 +244,23 @@ func TestMigrateBackupsNeverOverwriteAndSymlinkKept(t *testing.T) {
 		t.Errorf("temp files left: %v", ents)
 	}
 }
+
+func TestShellDirFromManifest(t *testing.T) {
+	cfg, state, co := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Setenv("ANO_SHELL_DIR", "")
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Setenv("XDG_CONFIG_DIRS", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", state)
+	if got, want := ShellDir(), filepath.Join(cfg, "quickshell", "ano"); got != want {
+		t.Fatalf("no manifest: ShellDir = %q, want %q", got, want)
+	}
+	os.MkdirAll(filepath.Join(state, "anoshell"), 0o755)
+	m := "checkout\t/old/place\t\nfile\t/x/anos\t\ncheckout\t" + co + "\t\n"
+	os.WriteFile(filepath.Join(state, "anoshell", "install-manifest"), []byte(m), 0o644)
+	if got := ShellDir(); got != co {
+		t.Errorf("ShellDir = %q, want the manifest's last checkout %q", got, co)
+	}
+	if Packaged() {
+		t.Error("an installer checkout counts as packaged")
+	}
+}

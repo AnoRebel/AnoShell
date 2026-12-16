@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -264,5 +265,36 @@ func TestOverridesChecksMovedConfig(t *testing.T) {
 	c := overridesChecks(t.TempDir(), t.TempDir())
 	if len(c) != 2 || c[1].Name != "mango additions" {
 		t.Fatalf("XDG_CONFIG_HOME away from ~/.config: %+v", c)
+	}
+}
+
+// A stash that didn't touch custom/ (its files are the stash base's, an older
+// template) is no legacy edit.
+func TestOverridesChecksStashUnedited(t *testing.T) {
+	if !have("git") {
+		t.Skip("no git")
+	}
+	home, shell := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", shell, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	git("init", "-q")
+	os.MkdirAll(filepath.Join(shell, "external", "hyprland", "custom"), 0o755)
+	os.WriteFile(filepath.Join(shell, "external", "hyprland", "custom", "rules.lua"), []byte("-- older template"), 0o644)
+	os.WriteFile(filepath.Join(shell, "other.txt"), []byte("a"), 0o644)
+	git("add", "-A")
+	git("commit", "-qm", "old")
+	os.WriteFile(filepath.Join(shell, "other.txt"), []byte("b"), 0o644)
+	git("stash", "push", "-q", "-m", "x")
+	os.MkdirAll(filepath.Join(shell, "external", "templates", "hyprland"), 0o755)
+	os.WriteFile(filepath.Join(shell, "external", "templates", "hyprland", "rules.lua"), []byte("-- template"), 0o644)
+	for _, c := range overridesChecks(filepath.Join(home, ".config"), shell) {
+		if c.Level == "warn" {
+			t.Errorf("unexpected warning: %+v", c)
+		}
 	}
 }

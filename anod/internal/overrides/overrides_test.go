@@ -157,3 +157,54 @@ func TestEnsureNoTemplates(t *testing.T) {
 		t.Error("created the folder without templates")
 	}
 }
+
+// A stash made for something else, on a release whose custom/ files were an
+// older template: nothing in it was edited, so nothing is copied.
+func TestStashUneditedOldTemplate(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	cfg, state, shell := t.TempDir(), t.TempDir(), t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", shell, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	git("init", "-q")
+	write(t, filepath.Join(shell, LegacyRel("rules.lua")), "-- rules template, older")
+	write(t, filepath.Join(shell, "other.txt"), "a")
+	git("add", "-A")
+	git("commit", "-qm", "old release")
+	write(t, filepath.Join(shell, "other.txt"), "b")
+	git("stash", "push", "-q", "-m", "something else")
+	write(t, filepath.Join(Templates(shell), "hyprland", "rules.lua"), "-- rules template")
+
+	if e := StashEdits(shell); len(e) != 0 {
+		t.Fatalf("StashEdits = %+v, want none", e)
+	}
+	res, err := Ensure(cfg, state, shell)
+	if err != nil || len(res.Migrated) != 0 {
+		t.Fatalf("migrated %v (%v)", res.Migrated, err)
+	}
+	if got := read(t, filepath.Join(Dir(cfg), "hyprland", "rules.lua")); got != "-- rules template" {
+		t.Errorf("rules.lua = %q, want the current template", got)
+	}
+}
+
+func TestStampError(t *testing.T) {
+	cfg, shell := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(Templates(shell), "niri", "custom.kdl"), "x")
+	notDir := filepath.Join(t.TempDir(), "file")
+	write(t, notDir, "")
+	res, err := Ensure(cfg, notDir, shell)
+	if err != nil || res.StampErr == nil {
+		t.Fatalf("Ensure: %v, StampErr %v; want a StampErr", err, res.StampErr)
+	}
+	var logged []string
+	Report(res, err, func(f string, a ...any) { logged = append(logged, f) })
+	if len(logged) == 0 || !strings.Contains(logged[0], "can't record") {
+		t.Errorf("logged %v", logged)
+	}
+}

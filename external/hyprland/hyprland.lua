@@ -675,14 +675,28 @@ local ANO_USER = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.confi
 package.path = ANO_USER .. "?.lua;" .. package.path
 local ano_user_errors = {}
 for _, name in ipairs({ "env", "execs", "general", "rules", "colors", "keybinds" }) do
-	local chunk, err = loadfile(ANO_USER .. name .. ".lua")
-	if chunk then
-		local ok, run_err = pcall(chunk)
-		if not ok then
-			table.insert(ano_user_errors, tostring(run_err))
+	local path = ANO_USER .. name .. ".lua"
+	-- io.open's third result is errno: 2 (ENOENT) is a missing file, skipped.
+	-- (Sandboxes without io.open, like the keybind importer, just try loadfile.)
+	local f, open_err, code = nil, nil, nil
+	if io and io.open then
+		f, open_err, code = io.open(path)
+	end
+	if f then
+		f:close()
+	end
+	if f or not (io and io.open) then
+		local chunk, err = loadfile(path)
+		if chunk then
+			local ok, run_err = pcall(chunk)
+			if not ok then
+				table.insert(ano_user_errors, tostring(run_err))
+			end
+		elseif f then
+			table.insert(ano_user_errors, err) -- a syntax error
 		end
-	elseif not err:find("No such file or directory", 1, true) then
-		table.insert(ano_user_errors, err) -- a syntax error, or unreadable
+	elseif code ~= 2 then
+		table.insert(ano_user_errors, open_err) -- unreadable
 	end
 end
 if #ano_user_errors > 0 then

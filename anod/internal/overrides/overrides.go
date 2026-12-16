@@ -55,10 +55,11 @@ var legacyLocal = [][2]string{
 type Result struct {
 	Created  []string // from a template
 	Migrated []string // "<new> (from <old>)"
+	StampErr error    // the state file couldn't be written: the same work happens again next time
 }
 
-// StashEdit is a legacy Hyprland file in the checkout's git stash that differs
-// from its template.
+// StashEdit is a legacy Hyprland file in the checkout's git stash that was
+// edited: it differs from the stash's base (the commit it was stashed on).
 type StashEdit struct {
 	Ref, Commit, Name string
 	Content           []byte
@@ -83,8 +84,8 @@ func StashEdits(shellDir string) []StashEdit {
 			if err != nil {
 				continue
 			}
-			tpl, _ := os.ReadFile(filepath.Join(Templates(shellDir), "hyprland", e.Name()))
-			if !bytes.Equal(b, tpl) {
+			base, err := exec.Command("git", "-C", shellDir, "show", commit+"^1:"+LegacyRel(e.Name())).Output()
+			if err == nil && !bytes.Equal(b, base) {
 				edits = append(edits, StashEdit{ref, commit, e.Name(), b})
 			}
 		}
@@ -106,8 +107,7 @@ func Done(stateHome string) map[string]bool {
 
 // Ensure migrates, then seeds; each key once. The README at the folder's top is
 // AnoShell's and is refreshed whenever it differs.
-func Ensure(configHome, stateHome, shellDir string) (Result, error) {
-	var res Result
+func Ensure(configHome, stateHome, shellDir string) (res Result, err error) {
 	dir, tdir := Dir(configHome), Templates(shellDir)
 	if _, err := os.Stat(tdir); err != nil {
 		return res, err
@@ -120,10 +120,14 @@ func Ensure(configHome, stateHome, shellDir string) (Result, error) {
 			return
 		}
 		os.MkdirAll(filepath.Dir(StateFile(stateHome)), 0o755)
-		if f, err := os.OpenFile(StateFile(stateHome), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-			f.WriteString(strings.Join(added, "\n") + "\n")
-			f.Close()
+		f, err := os.OpenFile(StateFile(stateHome), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if err == nil {
+			_, err = f.WriteString(strings.Join(added, "\n") + "\n")
+			if cerr := f.Close(); err == nil {
+				err = cerr
+			}
 		}
+		res.StampErr = err
 	}()
 	// put writes rel when it's missing, or (replaceTemplate) still the
 	// untouched template a seed made.
@@ -141,18 +145,23 @@ func Ensure(configHome, stateHome, shellDir string) (Result, error) {
 		return true, os.WriteFile(dst, b, 0o644)
 	}
 
-	// Edited Hyprland files in the checkout: different from their template.
+	// Edited Hyprland files in the checkout.
 	ents, _ := os.ReadDir(filepath.Join(tdir, "hyprland"))
 	for _, e := range ents {
 		key := "legacy-hyprland/" + e.Name()
 		if done[key] {
 			continue
 		}
-		tpl, _ := os.ReadFile(filepath.Join(tdir, "hyprland", e.Name()))
+		// Edited: different from the checkout's committed version (from the
+		// template where git can't tell).
+		base, err := exec.Command("git", "-C", shellDir, "show", "HEAD:"+LegacyRel(e.Name())).Output()
+		if err != nil {
+			base, _ = os.ReadFile(filepath.Join(tdir, "hyprland", e.Name()))
+		}
 		for _, legacy := range LegacyHyprland(configHome, shellDir) {
 			old := filepath.Join(legacy, e.Name())
 			cur, err := os.ReadFile(old)
-			if err != nil || bytes.Equal(cur, tpl) {
+			if err != nil || bytes.Equal(cur, base) {
 				continue
 			}
 			rel := filepath.Join("hyprland", e.Name())
@@ -202,7 +211,7 @@ func Ensure(configHome, stateHome, shellDir string) (Result, error) {
 	}
 
 	// Seed each template once.
-	err := filepath.WalkDir(tdir, func(p string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(tdir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
@@ -253,6 +262,9 @@ func Homes() (configHome, stateHome string) {
 
 // Report logs what Ensure did (nothing when it did nothing).
 func Report(res Result, err error, logf func(string, ...any)) {
+	if res.StampErr != nil {
+		logf("compositor overrides: can't record what was done (%v): a file you delete may come back", res.StampErr)
+	}
 	if err != nil {
 		logf("compositor overrides: %v", err)
 		return
