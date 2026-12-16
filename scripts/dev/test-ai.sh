@@ -529,7 +529,7 @@ acp_in() { jq -cs --arg m "$1" '[.[] | select(.in.method == $m) | .in]' "$RIG/ac
 q sidebarLeft open >/dev/null
 until_st "shown" '.shown == true'
 q ai newMenu >/dev/null
-until_st "the new-chat menu lists the agent" '.ui.menu != null and (.ui.menu | index("Chat (fake-acp)")) != null and (.ui.menu | index("Work (fake-acp)")) != null'
+until_st "the new-chat menu lists the agent" '.ui.menu != null and (.ui.menu | index("Chat (fake-acp)")) != null and (.ui.menu | index("Work (fake-acp), safety net")) != null and (.ui.menu | index("Work (fake-acp), sandbox")) != null'
 shot acp-new-menu
 q ai newChat acp chat >/dev/null   # a new tab closes the menu
 until_st "an agent tab" '.meta.engine == "acp" and .meta.model == "fake-acp" and (.ui.header | test("^Agent · chat"))'

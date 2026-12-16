@@ -7,6 +7,7 @@
 //	"boom"  three words, then an error chunk, then the stream ends
 //	"think" reasoning_content first, then the answer
 //	"long"  3000 words, 1 ms apart, paragraphs and a code block every 200 (word3000 last)
+//	"disk space"  a short markdown answer, 90 ms a word (docs pictures and clips)
 //	else    "<model> heard <n> messages: <last>" in a few chunks
 //
 // Every reply but "boom" ends with a usage chunk (no cost) and [DONE].
@@ -121,6 +122,12 @@ func main() {
 				words = append(words, w)
 			}
 			step = time.Millisecond
+		case strings.Contains(cue, "disk space"): // docs pictures: a plain answer, streamed
+			for _, w := range strings.SplitAfter("Use **du** for folders and **df** for whole disks:\n\n```sh\ndu -sh ~/* | sort -h | tail\ndf -h /\n```\n\nThe last lines of the first list are the biggest folders in your home. "+
+				"For a closer look, **ncdu** lets you walk the tree and delete from it.", " ") {
+				words = append(words, w)
+			}
+			step = 90 * time.Millisecond
 		case strings.Contains(cue, "boom"):
 			for _, s := range []string{"Partial ", "answer ", "here "} {
 				if !delta("content", s) || !pause(step) {
