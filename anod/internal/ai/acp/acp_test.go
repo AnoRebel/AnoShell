@@ -1145,3 +1145,32 @@ func TestSweepCopies(t *testing.T) {
 		}
 	}
 }
+
+// A terminal created as its turn ends (killTerms already ran) is killed, not
+// left running unseen.
+func TestCreateTermAfterTurnEnded(t *testing.T) {
+	dir := t.TempDir()
+	cards := make(chan string, 4)
+	e := &Engine{Home: dir, Emit: func(ev ai.Event) {
+		if a, ok := ev.Data.(ai.Approval); ok {
+			cards <- a.ID
+		}
+	}}
+	g := e.gate()
+	ch := &chat{id: "w", folder: dir, work: true}
+	done := make(chan struct{})
+	go func() { g.Ask(context.Background(), "w", "bash", map[string]any{"command": "ls"}, dir, false); close(done) }()
+	if err := g.Answer("w", <-cards, "chat", ""); err != nil { // remembered: the next "ls" runs without a card
+		t.Fatal(err)
+	}
+	<-done
+	tr := &turn{}
+	tr.ctx, tr.cancel = context.WithCancel(context.Background())
+	tr.cancel()
+	if _, err := e.createTerm(ch, tr, dir, json.RawMessage(`{"command":"ls"}`)); err == nil {
+		t.Fatal("a terminal was created after the turn ended")
+	}
+	if len(ch.terms) != 0 {
+		t.Fatalf("terminals left: %v", ch.terms)
+	}
+}

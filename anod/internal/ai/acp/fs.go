@@ -609,7 +609,18 @@ func (e *Engine) createTerm(ch *chat, t *turn, folder string, raw json.RawMessag
 	ch.nterm++
 	id := fmt.Sprintf("term-%d", ch.nterm)
 	ch.terms[id] = tm
+	// The turn may have ended (and killTerms run) while it started: its
+	// cancel comes before killTerms takes e.mu, so either killTerms saw this
+	// terminal or the context says so here.
+	stale := t.ctx.Err() != nil
+	if stale {
+		delete(ch.terms, id)
+	}
 	e.mu.Unlock()
+	if stale {
+		tm.kill()
+		return nil, refused("The turn ended before the command started.")
+	}
 	return map[string]any{"terminalId": id}, nil
 }
 
