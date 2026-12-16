@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -448,5 +449,79 @@ func TestGitGuard(t *testing.T) {
 		if !strings.Contains(out, w) {
 			t.Errorf("worktree: missing %s: %s", w, out)
 		}
+	}
+}
+
+// Ruling 17: guarded paths deeper in the folder are kept by their first
+// component (a rename of a parent can't swap them), submodules are
+// read-only, links refuse without making anything, a FIFO include times out.
+func TestGitGuardDeep(t *testing.T) {
+	if err := Available(); err != nil {
+		t.Skip(err)
+	}
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("no git")
+	}
+	home, proj, _ := scratch(t)
+	t.Setenv("HOME", home)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	sh := func(args ...string) {
+		if out, err := exec.Command(git, append([]string{"-C", proj}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	sh("init", "-q")
+	sh("config", "core.hooksPath", ".husky/_")
+	sh("config", "include.path", "../cfg/local.inc") // relative to .git/config
+	os.MkdirAll(filepath.Join(proj, "sub"), 0o755)
+	os.WriteFile(filepath.Join(proj, "sub", ".git"), []byte("gitdir: ../.git/modules/sub\n"), 0o644)
+	os.WriteFile(filepath.Join(proj, ".gitmodules"), []byte("[submodule \"sub\"]\n\tpath = sub\n\turl = ./x\n"), 0o644)
+	p := Profile{Home: home, Folder: proj}
+	out := runIn(t, p, `
+		mv .husky .husky-old 2>/dev/null || echo husky-mv-fails
+		echo x > .husky/pre-commit 2>/dev/null || echo husky-ro
+		mv cfg cfg-old 2>/dev/null || echo cfg-mv-fails
+		echo x >> cfg/local.inc 2>/dev/null || echo include-ro
+		echo "gitdir: ../.evil" > sub/.git 2>/dev/null || echo sub-repoint-fails
+		mv sub sub-old 2>/dev/null || echo sub-mv-fails
+		echo x > ok && echo folder-rw`)
+	for _, w := range []string{"husky-mv-fails", "husky-ro", "cfg-mv-fails", "include-ro", "sub-repoint-fails", "sub-mv-fails", "folder-rw"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("missing %s: %s", w, out)
+		}
+	}
+	if fi, err := os.Stat(filepath.Join(proj, "cfg")); err != nil || !fi.IsDir() {
+		t.Error("cfg/ wasn't made in the folder")
+	}
+	if _, err := os.Stat(filepath.Join(proj, "cfg", "local.inc")); err == nil {
+		t.Error("made a file deeper than the first component")
+	}
+
+	// A guarded path through a link in the folder: refused, nothing made outside.
+	outside := filepath.Join(home, "outside", "deep")
+	os.MkdirAll(outside, 0o700)
+	os.Symlink(outside, filepath.Join(proj, "cfg3"))
+	sh("config", "include.path", "../cfg3/sub/x.inc")
+	if _, err := p.Args(); err == nil || !strings.Contains(err.Error(), "goes through a link") {
+		t.Errorf("a linked include was accepted: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(outside, "sub")); err == nil {
+		t.Error("made something outside through the link")
+	}
+	sh("config", "--unset-all", "include.path")
+
+	// A FIFO include: the probe times out and the wall refuses.
+	fifo := filepath.Join(proj, "fifo.inc")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Skip(err)
+	}
+	sh("config", "include.path", "../fifo.inc")
+	start := time.Now()
+	if _, err := p.Args(); err == nil || !strings.Contains(err.Error(), "too long") {
+		t.Errorf("a FIFO include was accepted: %v", err)
+	}
+	if time.Since(start) > 6*time.Second {
+		t.Errorf("the probe took %v", time.Since(start))
 	}
 }
