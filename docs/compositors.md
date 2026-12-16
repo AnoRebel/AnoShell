@@ -162,7 +162,7 @@ stash (`anos doctor` lists those; the uninstaller keeps a checkout with a
 stash). The old local files are left where they are, no longer loaded; other
 files in `custom/` aren't copied (they wouldn't load).
 
-The bundled configs used to start `bauh-tray` (Hyprland, niri) and run
+The bundled configs used to start `bauh-tray` (Hyprland, niri; its rules are gone too) and run
 `iio-sensor-proxy` as your user; they don't any more (it's a system service
 D-Bus starts). nm-applet, kdeconnectd, pyprland and iio-hyprland/iio-niri start
 only when installed. Anything else you want at login: Settings → Services →

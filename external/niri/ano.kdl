@@ -420,12 +420,6 @@ window-rule {
     open-floating true
 }
 
-// Bauh
-window-rule {
-    match app-id="python3" title=r#"^(bauh|Authentication|Upgrade|Backup|System restart)"#
-    open-floating true
-}
-
 // Steam notification toasts — pin to bottom-right (port from inir e1604d84)
 window-rule {
     match app-id="steam" title=r#"^notificationtoasts_\d+_desktop$"#
