@@ -610,7 +610,7 @@ qs -c ano ipc call <target> <method>
 | `performance` | `toggle`, `on`, `off` (performance mode by hand), `status` |
 | `sharePicker` | `pick`, `pending`, `cancel` (used by `anos share-pick`, not by hand) |
 | `clipboard` / `cliphistService` | `toggle`, `open`, `close` / direct cliphist actions |
-| `altSwitcher` | `show`, `hide`, `next`, `prev`, `activate` |
+| `altSwitcher` | `open`, `toggle`, `hide`, `next`, `prev`, `activate` |
 | `search` | `toggle`, `open`, `close`, `status` (what's on screen, as JSON), `actions id` (an app's actions menu, as a right-click) |
 | `launcher` | `style id` (`list`, `wheel`, `trie`, `catalogue`), `status` (query, results, style, face, as JSON), `query text`, `launch id`, `app id` |
 | `taskView` | `toggle`, `open`, `close` |

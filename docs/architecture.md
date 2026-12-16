@@ -175,6 +175,18 @@ Springs retarget from their current velocity, so reversing mid-flight never
 jumps. Surfaces grow from their own edge, pinned to it, never by sliding in
 from off-screen or by fading alone.
 
+## Closed panels and memory
+
+Big panels (the sidebars, the control panel and others) are built when they
+open. `WarmKeeper` (`modules/common/WarmKeeper.qml`) keeps one built for 90 s
+after it closes, so a quick reopen is instant, then lets it go to free its
+memory (`sidebar.keepLeftSidebarLoaded` / `keepRightSidebarLoaded` keep the
+sidebars built for good). `services/MemoryPressure.qml` reads `/proc/meminfo`
+every 30 s; while `MemAvailable` is under 768 MB or 10 % of RAM, whichever is
+larger, a panel that closes is let go at once instead of after the grace
+period. The signal is the system's free memory, not the shell's own size,
+which is always over any fixed budget.
+
 ## Config writes
 
 `Config.setNestedValue(path, value)` updates memory and the delta file.
