@@ -21,6 +21,8 @@ every chat, and a reply goes on streaming while the sidebar is closed.
   marked "stopped". Under any message, **Fork from here** opens a new chat with
   the conversation up to that message, so you can try another way without
   losing the first.
+
+  [Watch a reply stopped and forked (WebM)](images/ai-stop-fork.webm)
 - **Model.** The model button in the header lists the models your providers
   offer (`/model` too). A chat keeps its model; changing it adds a note in the
   chat.
@@ -100,9 +102,12 @@ what it wants: the command in full, the file and the change, the address.
   login, your keyrings and password store, browser profiles, and `.env` files
   anywhere. AnoShell's own secrets folder is always on the list.
 - **Keys:** Enter allows once, Esc denies, Ctrl+Enter (or the button) allows
-  that exact command for the rest of this chat. Only pi's commands can be
-  allowed for the chat, only byte for byte the same text, and only until anod
-  stops. A command with `sudo`, `doas`, `pkexec` or `su` always asks. Your own
+  that exact command for the rest of this chat. "For this chat" is offered
+  only for pi, only for common build, test and read commands in plain words
+  (`make test`, `cargo build`, `ls src`; no pipes, `&&`, quotes or `$`), and
+  it holds only for byte for byte the same text, until anod stops. Anything
+  else can still be allowed once. A command with `sudo`, `doas`, `pkexec` or
+  `su` always asks. Your own
   agents' own requests show allow once or deny, never "always".
 - **Sidebar closed:** a waiting card also pops a notification; Open brings
   you to it. A shell reload keeps waiting cards. With no shell at all for 10
@@ -165,7 +170,10 @@ it never quietly falls back to the safety net.
 
 With the sidebar closed and no chat working or waiting on you, no agent runs
 and the panel draws nothing. pi and your own agents start when a chat needs
-them and stop when it's done.
+them and are stopped once the sidebar is closed and their chat has nothing
+left to do. (Measured in the test rig: with the sidebar
+closed, 0 frames drawn in 5 s and no process under anod, both before the panel
+was ever opened and after chats, a work chat and an approval.)
 
 ## Troubleshooting
 
