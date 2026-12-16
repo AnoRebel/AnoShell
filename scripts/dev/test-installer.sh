@@ -146,8 +146,10 @@ grep -qx 'systemctl --user daemon-reload' "$T/log/calls" && grep -qx 'systemctl 
     && ok "daemon-reload and enable called" || bad "systemctl calls: $(cat "$T/log/calls")"
 if command -v systemd-analyze >/dev/null; then
     # verify loads the units offline; ExecStart's binaries must exist (they do, in the sandbox).
-    sb env SYSTEMD_LOG_LEVEL=notice systemd-analyze --user verify "$U/anod.service" "$U/anoshell.service" > "$T/log/verify.txt" 2>&1 \
-        && [[ ! -s "$T/log/verify.txt" ]] && ok "systemd-analyze --user verify: clean" || { bad "systemd-analyze --user verify:"; sed 's/^/       /' "$T/log/verify.txt"; }
+    # The system's own socket units complain about the sandbox's long runtime path: only ours count.
+    sb env SYSTEMD_LOG_LEVEL=notice systemd-analyze --user verify "$U/anod.service" "$U/anoshell.service" > "$T/log/verify.txt" 2>&1; rc=$?
+    v="$(grep -E 'ano(d|shell)\.service' "$T/log/verify.txt" || true)"
+    [[ $rc == 0 && -z "$v" ]] && ok "systemd-analyze --user verify: our units are clean" || { bad "systemd-analyze --user verify (exit $rc):"; echo "$v" | sed 's/^/       /'; }
 fi
 # anos start with the units enabled starts them (with the session's environment), not a second shell.
 touch "$T/enabled"; : > "$T/log/calls"

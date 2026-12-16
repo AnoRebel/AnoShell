@@ -44,6 +44,7 @@ curl -fsSL https://anoshell.anorebel.net/i | bash -s -- --yes --compositor niri
 | `--compositor NAME` | use the bundled config for NAME (repeatable) |
 | `--no-compositor` | don't ask about compositor configs |
 | `--no-includes` | don't add AnoShell's include line (displays, cursor, corners) to the end of your own Hyprland, niri, sway and mango configs; added by default with a backup, removed by the uninstaller |
+| `--service` | start AnoShell as systemd user services instead of from the compositor's autostart ([below](#systemd-user-services)) |
 | `--no-wizard` | plain prompts instead of the wizard |
 | `--dry-run` | print the steps, change nothing |
 
@@ -142,6 +143,46 @@ without anod: `qs -c ano`, after raising the open-file limit
 `install.sh` also adds **AnoShell Settings** to your app launcher
 (`~/.local/share/applications/anoshell-settings.desktop`), which opens the
 standalone Settings window.
+
+### systemd user services
+
+Instead of the compositor's autostart, AnoShell can run as two systemd user
+services: `anod.service` and `anoshell.service` (`qs -c ano`; it requires
+anod and starts after it). Both are `WantedBy=` and `PartOf=`
+`graphical-session.target`, so they start with your graphical session and stop
+with it, and systemd restarts them after a crash (`Restart=on-failure`, at most
+5 starts a minute).
+
+```sh
+anos setup service enable    # write them to ~/.config/systemd/user, daemon-reload, enable
+anos setup service status
+anos setup service disable   # disable, stop and remove them
+```
+
+The installer asks which way you want it (`--service` without a terminal);
+the uninstaller removes them. `anos start`, `stop` and `restart` follow the
+services while they are enabled: `anos start` starts them, after handing the
+session's environment (`WAYLAND_DISPLAY`, the compositor's socket,
+`XDG_CURRENT_DESKTOP`, the cursor) to the user manager, and never starts a
+second shell beside them. So keep `anos start` in your compositor's startup
+(the bundled configs have it): where the session doesn't reach
+`graphical-session.target`, that line starts AnoShell. `anos doctor` shows the
+services' state and warns when anod also runs from another startup line.
+
+Who reaches `graphical-session.target` (checked against the installed
+compositors' units and binaries, 2026-12-16):
+
+| Compositor | Reaches it | How |
+|---|---|---|
+| Hyprland 0.57 | yes, through `hyprland-session.target` (Hyprland starts it; with uwsm, uwsm does) | — |
+| niri | yes, when started as `niri-session` (the login manager's entry): `niri.service` binds it | `niri` run directly: `anos start` |
+| sway | no (`sway-session.target` from sway-contrib exists, nothing starts it) | `anos start` |
+| mango | yes: mango starts `mango-session.target` | — |
+| labwc | only with `systemctl --user --no-block start labwc-session.target` in autostart (the bundled one has it commented out: it stops portals with a nested labwc) | `anos start` |
+| Umbriel | yes, when started as `start-umbriel` (the login manager's entry): `umbriel-session.target` | `umbriel` run directly: `anos start` |
+
+As services, a shell crash gets systemd's restart instead of anod's crash
+notification, and `shell.hugePages` (applied by `anod --supervise`) has no effect.
 
 ## 4. Check the install
 

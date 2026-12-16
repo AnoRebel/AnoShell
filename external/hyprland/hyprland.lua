@@ -110,6 +110,8 @@ hl.on("hyprland.start", function()
 	-- The shell: `anos start` runs anod (docs/anod.md), which starts `qs -c ano`,
 	-- restarts it after crashes and raises its open-file limit. Without ano
 	-- installed, just the shell (with more than the default 1024 open files).
+	-- With the systemd user units on (anos setup service enable) it starts
+	-- those instead (with this session's environment), or does nothing if they run.
 	hl.exec_cmd(ANO_START)
 
 	-- Core components

@@ -182,6 +182,8 @@ spawn-sh-at-startup "pkill -x waybar; pkill -x swaync; pkill -x swayosd; true"
 // The shell: `anos start` runs anod (docs/anod.md), which starts `qs -c ano`,
 // restarts it after crashes and raises its open-file limit. Without ano
 // installed, just the shell with more than the default 1024 open files.
+// With the systemd user units on (anos setup service enable) it starts
+// those instead (with this session's environment), or does nothing if they run.
 spawn-sh-at-startup "A=$(command -v anos || echo \"$HOME/.local/bin/anos\"); [ -x \"$A\" ] && exec \"$A\" start; ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano"
 
 // XWayland: niri 25.08+ starts xwayland-satellite itself when it's installed

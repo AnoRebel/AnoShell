@@ -11,6 +11,8 @@ pkill -x waybar; pkill -x swaync; pkill -x swayosd
 # The shell: `anos start` runs anod (docs/anod.md), which starts `qs -c ano`,
 # restarts it after crashes and raises its open-file limit. Without ano
 # installed, just the shell with more than the default 1024 open files.
+# With the systemd user units on (anos setup service enable) it starts
+# those instead (with this session's environment), or does nothing if they run.
 ( A=$(command -v anos || echo "$HOME/.local/bin/anos"); [ -x "$A" ] && exec "$A" start; ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano ) >/dev/null 2>&1 &
 # the shell is the polkit agent (polkit.enable); a second agent takes the prompts first. With polkit.enable off, start one here:
 # systemctl --user start hyprpolkitagent >/dev/null 2>&1 &
