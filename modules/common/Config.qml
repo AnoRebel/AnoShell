@@ -704,6 +704,15 @@ Singleton {
             migrated = true;
         }
 
+        // anoSpot.autoHide was a switch: true is "always", false "off".
+        const spotBlock = root._userDelta?.anoSpot;
+        if (spotBlock && typeof spotBlock.autoHide === "boolean") {
+            spotBlock.autoHide = spotBlock.autoHide ? "always" : "off";
+            opts.anoSpot.autoHide = spotBlock.autoHide;
+            root._migratedKeys["anoSpot.autoHide"] = true;
+            migrated = true;
+        }
+
         if (migrated) userDeltaWriteTimer.restart();
     }
 
@@ -2112,8 +2121,21 @@ Singleton {
                 property bool floating: false
                 // On a bar's edge: nest inside the bar's band instead of beside it.
                 property bool inBar: false
-                // Tucked into its edge until the pointer reaches it.
-                property bool autoHide: false
+                // "off", "always" (tucked into its edge until the pointer rests
+                // there) or "smart" (tucked only while a window overlaps it).
+                // true from the old switch is migrated to "always".
+                property string autoHide: "off"
+                // ms the pointer rests on the edge before a hidden pill shows.
+                property int revealDelay: 150
+                // A hidden pill comes out for a moment on these (not over a
+                // focused fullscreen window, unless a critical notification).
+                property JsonObject revealOn: JsonObject {
+                    property bool notification: true
+                    property bool track: true
+                    property bool workspace: true
+                    property bool volume: true
+                    property bool brightness: true
+                }
                 // Pill only: no bar and no dock; the pill is the whole shell chrome.
                 property bool pillOnly: false
                 property bool showMpris: true

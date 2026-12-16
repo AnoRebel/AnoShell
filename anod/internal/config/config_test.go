@@ -66,6 +66,16 @@ func TestValidateHintsRenamedKeys(t *testing.T) {
 	}
 }
 
+func TestValidateHintsOldPillSwitch(t *testing.T) {
+	is := schema(t).Validate(map[string]any{"anoSpot": map[string]any{"autoHide": true}})
+	if len(is) != 1 || !strings.Contains(is[0].Msg, "anos config migrate") {
+		t.Errorf("issues = %v", is)
+	}
+	if is := schema(t).Validate(map[string]any{"anoSpot": map[string]any{"autoHide": "smart"}}); len(is) != 0 {
+		t.Errorf("a mode is valid: %v", is)
+	}
+}
+
 func TestMigrate(t *testing.T) {
 	m := load(t, "legacy.json")
 	log := Migrate(m, schema(t), false)
@@ -77,6 +87,9 @@ func TestMigrate(t *testing.T) {
 	}
 	if v, _ := Get(m, "anoSpot.enable"); v != true {
 		t.Error("activSpot not moved")
+	}
+	if v, _ := Get(m, "anoSpot.autoHide"); v != "always" {
+		t.Errorf("anoSpot.autoHide = %v, want \"always\" (the old switch)", v)
 	}
 	if v, _ := Get(m, "appearance.theme.name"); v != "nord" {
 		t.Errorf("theme.name = %v", v)
@@ -99,7 +112,7 @@ func TestMigrate(t *testing.T) {
 	if _, ok := Get(m, "bar.modulesLeft"); !ok {
 		t.Error("unknown key removed without --prune-unknown")
 	}
-	if len(log) != 6 {
+	if len(log) != 7 {
 		t.Errorf("log = %v", log)
 	}
 	// Idempotent.

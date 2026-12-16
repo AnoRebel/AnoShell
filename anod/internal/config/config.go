@@ -241,6 +241,9 @@ func (s *Schema) walk(m map[string]any, prefix string, out *[]Issue) {
 		}
 		if t, ok := s.Leaves[p]; ok {
 			if msg := typeError(t, v); msg != "" {
+				if _, old := v.(bool); old && p == "anoSpot.autoHide" {
+					msg += " (the old switch); run `anos config migrate`"
+				}
 				*out = append(*out, Issue{p, "error", msg})
 			}
 			continue
@@ -375,6 +378,18 @@ func Migrate(m map[string]any, s *Schema, pruneUnknown bool) []string {
 				}
 				b0[k] = nil // null = follow the global setting
 			}
+		}
+	}
+
+	// anoSpot.autoHide was a switch; it is a mode now ("off", "always", "smart").
+	if v, ok := Get(m, "anoSpot.autoHide"); ok {
+		if b, isBool := v.(bool); isBool {
+			mode := "off"
+			if b {
+				mode = "always"
+			}
+			set(m, "anoSpot.autoHide", mode)
+			log = append(log, fmt.Sprintf("rewrote anoSpot.autoHide %v -> %q", b, mode))
 		}
 	}
 
