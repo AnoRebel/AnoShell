@@ -60,4 +60,12 @@ expectCard("sidebar panels", "Sidebar Panels", 3);
 expectCard("sidebar tabs", "Sidebar Panels", 3);
 expectCard("sidebar width", "Sidebar Panels", 3);
 expectCard("move panels", "Sidebar Panels", 3);
+// The AI sidebar's cards (Services → AI).
+expectCard("ai model", "AI chat", 3);
+expectCard("api key", "AI chat providers", 3);
+expectCard("chat provider", "AI chat providers", 3);
+expectCard("pi", "pi", 3);
+expectCard("agent", "AI: your agents (harnesses)", 3);
+expectCard("approve commands", "AI approval rules", 3);
+expectCard("sandbox", "AI work mode protection", 3);
 process.exit(fail ? 1 : (console.log("settings search ok"), 0));

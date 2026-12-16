@@ -22,7 +22,7 @@ PAGES = ["AboutPage", "PlayerPage", "GeneralConfig", "ModulesConfig", "BarConfig
          "AnoSpotConfig", "AppearanceConfig", "OverviewConfig", "ServicesConfig", "DisplaysPage",
          "KeybindsPage", "AtelierPage", "ActionsPage"]
 # Cards kept in their own files, indexed with the page that shows them.
-EXTRA = {"DisplaysPage": ["CursorCard"], "AboutPage": ["PresetsCard"]}
+EXTRA = {"DisplaysPage": ["CursorCard"], "AboutPage": ["PresetsCard"], "ServicesConfig": ["AiConfig"]}
 ADVANCED_RE = re.compile(r"^\s*advanced\s*:\s*true\b", re.M)
 SEARCHABLE_RE = re.compile(r"\bsearchable\s*:\s*true\b")
 

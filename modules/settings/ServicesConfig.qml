@@ -198,82 +198,8 @@ ColumnLayout {
         }
     }
 
-    // ═══ AI Chat ═══
-    SettingsCard {
-        icon: "neurology"
-        title: "AI Chat"
-        subtitle: "Model configuration, API keys, system prompt, and temperature"
-        configKeys: ["ai"]
-
-        // Where the chat runs: anod (Settings → AI gets its own cards later).
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 12
-            MaterialSymbol {
-                text: Ai.available ? "check_circle" : "error"
-                iconSize: 24; fill: 1
-                color: Ai.available ? Appearance.colors.colSuccess : Appearance?.m3colors.m3error ?? "#BA1A1A"
-            }
-            StyledText {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: Ai.available ? "AI chat runs in anod; chats are in the sidebar's AI tab and its Conversations list."
-                    : "anod isn't running, so AI chat is unavailable."
-                font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
-            }
-        }
-
-        ConfigRow {
-            label: "Default model"
-            configKey: "ai.defaultModel"
-            sublabel: "<provider>/<model>, e.g. openai/gpt-4.1-mini. Empty: anod picks the first usable one and says which."
-            StyledTextInput {
-                boxed: true
-                text: Config.options?.ai?.defaultModel ?? ""
-                onEditingFinished: Config.setNestedValue("ai.defaultModel", text)
-                Layout.preferredWidth: 200
-                font.family: Appearance?.font.family.mono ?? "monospace"
-            }
-        }
-
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Appearance?.colors.colOutlineVariant ?? "#C4C7C5"; opacity: 0.2 }
-
-        ConfigSlider {
-            label: "Temperature"
-            configKey: "ai.temperature"
-            sublabel: "Creativity/randomness: 0 = deterministic, 2 = very creative"
-            from: 0; to: 2; stepSize: 0.1
-            value: Config.options?.ai?.temperature ?? 0.5
-            onValueChanged: Config.setNestedValue("ai.temperature", value)
-            valueText: `${value.toFixed(1)}`
-        }
-
-        ColumnLayout {
-            spacing: 4
-            RowLayout {
-                Layout.fillWidth: true
-                StyledText { text: "System prompt"; font.weight: Font.DemiBold; font.pixelSize: Appearance?.font.pixelSize.small ?? 14; Layout.fillWidth: true }
-                StyledText {
-                    text: `${promptArea.text.length} chars`
-                    font.pixelSize: Appearance?.font.pixelSize.smallest ?? 11
-                    opacity: 0.55
-                }
-            }
-            StyledTextArea {
-                id: promptArea
-                Layout.fillWidth: true
-                Layout.preferredHeight: 100
-                text: Config.options?.ai?.systemPrompt ?? "You are a helpful assistant integrated into a Linux desktop shell called Ano."
-                onEditingFinished: Config.setNestedValue("ai.systemPrompt", text)
-                font.pixelSize: Appearance?.font.pixelSize.smaller ?? 13
-            }
-        }
-
-        NoticeBox {
-            text: "Keys are set with /key <provider> <key> in the AI chat and kept by anod in ~/.local/share/anoshell/secrets/ai-<provider> (readable only by you)."
-            iconName: "security"
-        }
-    }
+    // ═══ AI (its own cards: AiConfig.qml) ═══
+    AiConfig { Layout.fillWidth: true }
 
     // ═══ Resources Monitor ═══
     SettingsCard {
