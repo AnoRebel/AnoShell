@@ -333,6 +333,14 @@ func (m *Manager) Emit(ev Event) {
 		return
 	}
 	m.draining = true
+	finished := false
+	defer func() { // a panic in Broadcast (unlocked then) must not leave draining set: every later event would queue forever
+		if !finished {
+			m.mu.Lock()
+			m.draining = false
+			m.mu.Unlock()
+		}
+	}()
 	for len(m.outq) > 0 {
 		next := m.outq[0]
 		m.outq = m.outq[1:]
@@ -341,6 +349,7 @@ func (m *Manager) Emit(ev Event) {
 		m.mu.Lock()
 	}
 	m.draining = false
+	finished = true
 	m.mu.Unlock()
 }
 
