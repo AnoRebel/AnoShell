@@ -172,7 +172,12 @@ func MangoConf(binds []Bind) string {
 	seen := map[string]bool{}
 	for _, x := range binds {
 		mods, key, ok := mangoChord(x.Chord)
-		if !ok || !tilingOn(x, "mango") || seen[mods+","+key] {
+		// mango binds by keycode: Pause is Play's second level on the same key.
+		k := key
+		if k == "XF86AudioPause" {
+			k = "XF86AudioPlay"
+		}
+		if !ok || !tilingOn(x, "mango") || seen[mods+","+k] {
 			continue
 		}
 		var act string
@@ -190,7 +195,7 @@ func MangoConf(binds []Bind) string {
 		default:
 			act = mangoActs[x.Action](x.Args)
 		}
-		seen[mods+","+key] = true
+		seen[mods+","+k] = true
 		kind := "bind"
 		if x.Locked {
 			kind = "bindl"
