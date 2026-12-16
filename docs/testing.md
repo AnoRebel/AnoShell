@@ -432,6 +432,19 @@ sent. The engine itself has Go tests
   blocked, the gate sees an earlier extension's in-place input change (it is loaded last), and a
   socket closing mid-approval blocks. Only `echo`/`touch` inside the scratch dir ever run.
 
+## Welcome wizard
+
+`scripts/dev/test-welcome.sh` (headless sway, its own D-Bus session and HOME, `TZ=UTC`; a stand-in
+anod, `scripts/dev/fixtures/fake-anod.py`, answering `keybinds.active` with a fixed set): `anos welcome`
+(built from the tree, run only once `qs list -c ano` shows just the rig's shell) opens the wizard;
+every step is visited through `qs ipc … call welcome next` and `welcome choose <key> <json>`; each pick
+shows live (`config get`, the HUD theme's layer) while `config.json` stays untouched; AI's Not now
+drops its keys; "Where things are" shows the stand-in's chords and "no key" for an unbound one; Skip
+and Esc leave `config.json` byte-identical with the theme, its lock screen and power menu gone; Enter
+moves on; Finish writes the chosen keys; no QML warnings from `Welcome.qml`. `welcome state` prints the
+wizard's state as JSON. `SHOT=1` also saves the screen on the Desktop theme step (the docs picture is a
+crop of the card).
+
 ## Safety rules
 
 - **Never engage a real session lock to test, and never type a wrong password

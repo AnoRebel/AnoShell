@@ -2,23 +2,39 @@
 
 ## The welcome wizard
 
-![The welcome wizard's first step](images/onboarding.webp)
+![The welcome wizard on its Desktop theme step, with HUD previewed](images/onboarding.webp)
 
 The first time AnoShell starts with an empty user config, a short wizard
-opens beside the shell. It covers:
+opens beside the shell. Its steps:
 
-- the panel family;
-- the bar: the pill or a full bar, and which edge;
-- the look and light or dark;
-- the wallpaper folder;
-- display and cursor;
-- a check of your keybinds on the running compositor.
+1. **Welcome**: what the wizard does.
+2. **Panels**: the panel family (Ano, Hefty, Clean, Minimal).
+3. **Bar**: the pill or a full bar, and which edge.
+4. **Look**: Liquid, Ink, Neo-tech or Clay, light or dark.
+5. **Desktop theme**: None, HUD, Mainframe, Neon Noir or Broadsheet (and
+   any of yours), as in Settings → Appearance. A theme is a layer over your
+   settings: it never overwrites them.
+6. **Launcher**: List, Wheel, Trie or Cards (`search.style`).
+7. **Sidebars**: the edge each sidebar opens from (AI & notifications,
+   Controls).
+8. **Wallpapers**: the folder the picker deals from.
+9. **Display & cursor**: the cursor, and a way to Settings → Displays.
+10. **AI** (optional): Plain chat or pi as the default engine, or Not now,
+    which changes nothing. The wizard never asks for an API key: keys and
+    providers are in Settings → Services → AI.
+11. **Keybinds**: a check of your binds on the running compositor.
+12. **Where things are**: the keys for the launcher, Settings, both
+    sidebars and the cheatsheet, read from the running compositor's binds
+    (through anod; "no key" when nothing binds one), how to move panels and
+    bar groups, and how to run the wizard again.
 
 Each choice shows on your real shell as you pick it, and nothing is saved
-until **Finish**. Enter moves to the next step.
+until **Finish**. Enter moves to the next step. The card keeps one height;
+a long step scrolls inside it.
 
-**Skip** (or Esc) keeps the defaults and only records that you've seen the
-wizard (`onboarding.seen`), so it won't open again. Run it again any time with
+**Skip** (or Esc) puts back everything the wizard previewed, a desktop
+theme included, and only records that you've seen the wizard
+(`onboarding.seen`), so it won't open again. Run it again any time with
 `anos welcome` or Settings → Home → **Run welcome again**.
 
 ## Presets
