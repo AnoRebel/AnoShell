@@ -603,6 +603,19 @@ func TestGitGuardIndexAndParent(t *testing.T) {
 		}
 	}
 
+	// A repo made in the chat folder (git init) doesn't hide the outer
+	// repo's guard on later chats.
+	g(sub, "init", "-q")
+	out = runIn(t, Profile{Home: home, Folder: sub}, `
+		echo x > hooks/pre-commit 2>/dev/null || echo outer-hooks-ro
+		echo "gitdir: /tmp/x" > lib/.git 2>/dev/null || echo outer-sub-ro`)
+	for _, w := range []string{"outer-hooks-ro", "outer-sub-ro"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("after git init: missing %s: %s", w, out)
+		}
+	}
+	os.RemoveAll(filepath.Join(sub, ".git"))
+
 	// hooksPath = the chat folder itself: refused.
 	g(proj, "config", "core.hooksPath", "sub")
 	if _, err := (Profile{Home: home, Folder: sub}).Args(); err == nil || !strings.Contains(err.Error(), "hooks folder") {

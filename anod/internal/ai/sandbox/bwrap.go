@@ -386,17 +386,6 @@ func gitGuard(folder, home string) ([]string, error) {
 	if err != nil {
 		return a, nil // no git to run anything later
 	}
-	out, err := gitProbe(git, "-C", folder, "rev-parse", "--show-toplevel")
-	if err != nil {
-		if strings.Contains(err.Error(), "not a git repository") {
-			return a, nil
-		}
-		return nil, err
-	}
-	root, err := filepath.EvalSymlinks(strings.TrimSpace(out))
-	if err != nil {
-		return nil, errors.New(Unavailable + "git's work tree: " + err.Error())
-	}
 	type guard struct {
 		path string
 		dir  bool // made as an empty folder when missing (else an empty file)
@@ -414,47 +403,68 @@ func gitGuard(folder, home string) ([]string, error) {
 		}
 		guarded = append(guarded, guard{filepath.Clean(v), dir, what})
 	}
-	// core.hooksPath (relative: from the work tree's top).
-	if out, err = gitProbe(git, "-C", root, "config", "--get", "core.hooksPath"); err != nil {
-		return nil, err
-	}
-	add(strings.TrimSpace(out), root, true, "hooks")
-	// Included config files (include.path, includeIf.*.path; relative: from
-	// the file that includes them). --null: "origin\0key\nvalue\0".
-	if out, err = gitProbe(git, "-C", root, "config", "--show-origin", "--null", "--get-regexp", `^include(if\..*)?\.path$`); err != nil {
-		return nil, err
-	}
-	rec := strings.Split(out, "\x00")
-	for k := 0; k+1 < len(rec); k += 2 {
-		_, val, ok := strings.Cut(rec[k+1], "\n")
-		if !ok {
-			continue
-		}
-		o := strings.TrimPrefix(rec[k], "file:")
-		if !filepath.IsAbs(o) {
-			o = filepath.Join(root, o)
-		}
-		add(val, filepath.Dir(o), false, "include")
-	}
-	// Submodules: every gitlink in the index (in the read-only .git), and
-	// .gitmodules. "mode sha stage\tpath\0".
-	if out, err = gitProbe(git, "-C", root, "-c", "core.fsmonitor=", "-c", "core.untrackedCache=false", "ls-files", "--stage", "-z"); err != nil {
-		return nil, err
-	}
-	for _, e := range strings.Split(out, "\x00") {
-		if meta, path, ok := strings.Cut(e, "\t"); ok && strings.HasPrefix(meta, "160000 ") {
-			add(path, root, true, "submodule")
-		}
-	}
-	if fi, err := os.Lstat(filepath.Join(root, ".gitmodules")); err == nil && fi.Mode().IsRegular() {
-		if out, err = gitProbe(git, "config", "--file", filepath.Join(root, ".gitmodules"), "--null", "--get-regexp", `^submodule\..*\.path$`); err != nil {
+	// Every enclosing work tree, nearest first: a repo the agent made in the
+	// folder (git init) must not hide the outer repo's hooks, includes and
+	// submodules under the folder.
+	from := folder
+	for range 16 {
+		out, err := gitProbe(git, "-C", from, "rev-parse", "--show-toplevel")
+		if err != nil {
+			if strings.Contains(err.Error(), "not a git repository") {
+				break
+			}
 			return nil, err
 		}
-		for _, r := range strings.Split(out, "\x00") {
-			if _, v, ok := strings.Cut(r, "\n"); ok {
-				add(v, root, true, "submodule")
+		root, err := filepath.EvalSymlinks(strings.TrimSpace(out))
+		if err != nil {
+			return nil, errors.New(Unavailable + "git's work tree: " + err.Error())
+		}
+		// core.hooksPath (relative: from the work tree's top).
+		if out, err = gitProbe(git, "-C", root, "config", "--get", "core.hooksPath"); err != nil {
+			return nil, err
+		}
+		add(strings.TrimSpace(out), root, true, "hooks")
+		// Included config files (include.path, includeIf.*.path; relative: from
+		// the file that includes them). --null: "origin\0key\nvalue\0".
+		if out, err = gitProbe(git, "-C", root, "config", "--show-origin", "--null", "--get-regexp", `^include(if\..*)?\.path$`); err != nil {
+			return nil, err
+		}
+		rec := strings.Split(out, "\x00")
+		for k := 0; k+1 < len(rec); k += 2 {
+			_, val, ok := strings.Cut(rec[k+1], "\n")
+			if !ok {
+				continue
+			}
+			o := strings.TrimPrefix(rec[k], "file:")
+			if !filepath.IsAbs(o) {
+				o = filepath.Join(root, o)
+			}
+			add(val, filepath.Dir(o), false, "include")
+		}
+		// Submodules: every gitlink in the index (in the read-only .git), and
+		// .gitmodules. "mode sha stage\tpath\0".
+		if out, err = gitProbe(git, "-C", root, "-c", "core.fsmonitor=", "-c", "core.untrackedCache=false", "ls-files", "--stage", "-z"); err != nil {
+			return nil, err
+		}
+		for _, e := range strings.Split(out, "\x00") {
+			if meta, path, ok := strings.Cut(e, "\t"); ok && strings.HasPrefix(meta, "160000 ") {
+				add(path, root, true, "submodule")
 			}
 		}
+		if fi, err := os.Lstat(filepath.Join(root, ".gitmodules")); err == nil && fi.Mode().IsRegular() {
+			if out, err = gitProbe(git, "config", "--file", filepath.Join(root, ".gitmodules"), "--null", "--get-regexp", `^submodule\..*\.path$`); err != nil {
+				return nil, err
+			}
+			for _, r := range strings.Split(out, "\x00") {
+				if _, v, ok := strings.Cut(r, "\n"); ok {
+					add(v, root, true, "submodule")
+				}
+			}
+		}
+		if root == "/" || filepath.Dir(root) == root {
+			break
+		}
+		from = filepath.Dir(root)
 	}
 	seen := map[string]bool{dot: true}
 	for _, g := range guarded {
