@@ -592,14 +592,19 @@ func main() {
 	srv.Handle("reader.status", func(json.RawMessage) (any, error) { return rd.Status(), nil })
 	srv.Handle("reader.stop", func(json.RawMessage) (any, error) { rd.StopPlayback(); return true, nil })
 
-	// The bundled configs include the generated binds; write the missing ones
-	// on first start so a first login has the shared set.
+	// The bundled configs include the generated binds; write the missing or
+	// stale ones at start so a first login (or an update) has the shared set.
 	go func() {
 		d, err := keybinds.LoadDefaults()
 		if err != nil {
 			return
 		}
 		p := keybinds.DefaultPaths()
+		unlock, err := keybinds.Lock(p) // not mid-way through a Settings save
+		if err != nil {
+			return
+		}
+		defer unlock()
 		o, _ := keybinds.LoadOverrides(p.Overrides)
 		if wrote, err := keybinds.EnsureBinds(p, keybinds.Effective(d, o), keybinds.AllHelpers(d, o)); err != nil {
 			log.Printf("keybinds: %v", err)
@@ -1006,6 +1011,7 @@ func main() {
 		// set's saved profile back now (the other compositors read their managed file).
 		if dispBackend.Name() == "umbriel" {
 			go func() {
+				disp.RestoreCursor()
 				if name, err := disp.OutputsChanged(); err != nil {
 					log.Printf("display: startup profile: %v", err)
 				} else if name != "" {

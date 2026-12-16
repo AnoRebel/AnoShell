@@ -56,9 +56,9 @@ var mangoActs = map[string]func([]string) string{
 		}
 		return "viewtoright,0"
 	},
-	// mango's tag moves the window and stays; view follows it.
+	// mango's tag moves the window and follows it; tagsilent stays.
 	"window.toWorkspace":       func(a []string) string { return "tag," + arg(a, 0) + ",0" },
-	"window.toWorkspaceSilent": func(a []string) string { return "tag," + arg(a, 0) + ",0" },
+	"window.toWorkspaceSilent": func(a []string) string { return "tagsilent," + arg(a, 0) },
 }
 
 func init() {
@@ -233,15 +233,16 @@ var umbrielActs = map[string]func([]string) string{
 	"window.resize.up":           lit("window-modify-secondary-extent -0.1"),
 	"window.resize.down":         lit("window-modify-secondary-extent +0.1"),
 	"session.quit":               lit("session-quit"),
-	"workspace.focus":            func(a []string) string { return "workspace-switch " + arg(a, 0) },
+	// umbriel 1.1 reads a bare number as a workspace name: numbers go with --index.
+	"workspace.focus": func(a []string) string { return "workspace-switch --index " + arg(a, 0) },
 	"workspace.relative": func(a []string) string {
 		if strings.Contains(arg(a, 0), "-") {
 			return "workspace-previous"
 		}
 		return "workspace-next"
 	},
-	"window.toWorkspace":       func(a []string) string { return "window-move-to-workspace " + arg(a, 0) },
-	"window.toWorkspaceSilent": func(a []string) string { return "window-move-to-workspace-silent " + arg(a, 0) },
+	"window.toWorkspace":       func(a []string) string { return "window-move-to-workspace --index " + arg(a, 0) },
+	"window.toWorkspaceSilent": func(a []string) string { return "window-move-to-workspace-silent --index " + arg(a, 0) },
 	"focus.left":               lit("window-focus-left"),
 	"focus.right":              lit("window-focus-right"),
 	"focus.up":                 lit("window-focus-or-workspace-up"),

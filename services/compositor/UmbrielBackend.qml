@@ -88,7 +88,8 @@ GenericBackend {
     function focusWorkspace(number, outputName) {
         const n = Math.round(number)
         if (n < 1) return false
-        return outputName ? root._msg("workspace-switch", [n], { output: outputName }) : root._msg("workspace-switch", [n])
+        // umbriel 1.1 reads a bare number as a workspace name: --index N.
+        return root._msg("workspace-switch", [], outputName ? { index: n, output: outputName } : { index: n })
     }
     function focusWorkspaceRelative(delta) { return root._msg(delta < 0 ? "workspace-previous" : "workspace-next") }
     function exit() { return root._msg("session-quit", ["skip-confirmation"]) }
@@ -191,7 +192,7 @@ GenericBackend {
     function moveWindowToWorkspaceById(id, number) {
         const n = Math.round(number)
         if (!UmbrielModel.validId(id) || n < 1) return false
-        Quickshell.execDetached(["sh", "-c", 'umbriel msg window-focus "$1" && umbriel msg window-move-to-workspace-silent "$2"', "sh", id, String(n)])
+        Quickshell.execDetached(["sh", "-c", 'umbriel msg window-focus "$1" && umbriel msg window-move-to-workspace-silent --index "$2"', "sh", id, String(n)])
         return true
     }
     // Dropdown terminal (services/DropTerminal.qml): the "anodrop" scratchpad

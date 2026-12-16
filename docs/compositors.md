@@ -89,16 +89,22 @@ control). What stays different is each compositor's own:
 | Shared keybinds | `ano-managed-binds.lua` | `ano-managed-binds.kdl` | `ano-managed-binds.conf` | `ano-managed-binds.conf` | defaults in `rc.xml` (your edits don't reach it) | `ano-managed-binds.toml` |
 | Binds left out | — | — | maximize, column actions | tabs, column pull in/out | directional focus/move, floating, centring, tabs, columns (stacking) | fit-to-screen |
 | Extra binds of its own | Caps/Num Lock OSD, Super tap search, region search, pyprland | — | reload on Super+Ctrl+Shift+R, Super tap search, mode_toggle, sticky, splits, scratchpad | reload on Super+Ctrl+Shift+R, global, minimize, layouts, tagmon, scratchpad | Super tap search, snap to edges, always on top | Super tap search, pinned, wheel workspaces, scratchpads |
-| Workspaces | numbered, shared | dynamic, per output | numbered, shared | tags 1–9 per output | 9 desktops | numbered, per output |
+| Workspaces | numbered, shared | dynamic, per output | numbered, shared | tags 1–9 per output | 9 desktops | dynamic, per output |
 | Scrolling layout | built-in | always | — | scroller tags | — | its own (per workspace) |
-| Displays, cursor, keyboard layouts (anod) | managed file, live | managed file (niri reloads) | managed file, live (`swaymsg`) | — (its own config) | — | outputs at runtime (`umbriel config set`) |
+| Displays, cursor, keyboard layouts (anod) | managed file, live | managed file (niri reloads) | managed file, live (`swaymsg`) | — (its own config) | — | outputs and cursor at runtime (`umbriel config set`) |
 | Window styling of a desktop theme | most | most, no dimming | border colours | shadow, dimming, colours | — | colours, shadow |
 | Blur behind the shell | layer rules | layer rules | — | one global switch | — | ext-background-effect |
 | Screen-share portal | `-hyprland` | `-gnome` | `-wlr` | `-wlr` | `-wlr` | `-umbriel` |
 | Activation environment | the config imports it | the config / niri-session | `/etc/sway/config.d` | mango itself | labwc itself | Umbriel itself |
 | Reaches graphical-session.target (for `anos setup service`; where it doesn't, the config's `anos start` starts the services) | yes (`hyprland-session.target`, Hyprland 0.57; or uwsm) | as `niri-session` | no | yes (`mango-session.target`) | only with the commented `labwc-session.target` line in `autostart` | as `start-umbriel` |
 | Screen effects, cursor zoom | yes | — | — | — | — | — |
-| Window thumbnails | yes | — | — | — | — | — |
+| Window thumbnails | yes | — (the app's icon) | — (the app's icon) | — (the app's icon) | — (the app's icon) | — (the app's icon) |
+
+Dynamic workspaces (niri, Umbriel) keep one empty workspace after the last
+used one and drop other empty ones, so the numbers shift: Super+N past the
+end lands on that empty workspace, and moving the only window off workspace 1
+leaves it at 1 again. labwc's desktops don't say which windows they hold
+(ext-workspace has no window list): the bar marks only the shown one occupied.
 
 `anos doctor` checks the session's part of this: the shared binds and anod's
 managed file are loaded, no second polkit agent or notification daemon runs,
@@ -221,13 +227,14 @@ run nested in Hyprland.
 - Fullscreen: a shown fullscreen window. Covered (wallpaper hidden): also a
   window maximised to the edges (`window-toggle-maximize-to-edges`); a
   full-width column (`window-toggle-maximize`) isn't.
-- Actions run `umbriel msg`: `workspace-switch N [--output O]`,
+- Actions run `umbriel msg`: `workspace-switch --index N [--output O]`,
   `workspace-next`/`workspace-previous`, `session-quit skip-confirmation`,
   `dpms-off`/`dpms-on`, `keyboard-layout-next` (Umbriel only steps forward:
   back is forward n−1 times), `window-focus <id>`, `window-close <id>`.
 - Runtime settings are `umbriel config set` overrides, which last until
-  umbriel exits: outer gaps (connected mode) through `layout.struts.*`, and
-  the display overlay through `output."NAME".mode`/`scale`/`position`
+  umbriel exits: outer gaps (connected mode) through `layout.struts.*`, the
+  cursor (Settings → Looks) through `input.cursor.theme`/`size` (anod sets it
+  again when it starts), and the display overlay through `output."NAME".mode`/`scale`/`position`
   (`transform`/`enabled`/`vrr` too). Umbriel refuses a value that gives any
   error or warning.
 - Display settings (overlay and Settings → Displays) go through anod's

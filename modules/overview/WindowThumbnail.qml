@@ -6,7 +6,9 @@ import Quickshell.Widgets
 import Quickshell.Wayland
 import Qt5Compat.GraphicalEffects
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.services
 import "."
 
 /**
@@ -36,7 +38,7 @@ Item {
     signal activated()
     signal closed()
 
-    width: thumbW; height: thumbH
+    width: Math.max(0, thumbW); height: Math.max(0, thumbH)
     x: 0; y: 0; z: targetZ; rotation: 0
     visible: !!wHandle
 
@@ -112,7 +114,8 @@ Item {
         Loader {
             id: thumbLoader
             anchors.fill: parent
-            active: !!thumbContainer.wHandle
+            // Window capture is Hyprland's (toplevel export); elsewhere the app's icon stands in.
+            active: !!thumbContainer.wHandle && (CompositorService.supports.windowCapture ?? false)
             sourceComponent: ScreencopyView {
                 id: thumb
                 anchors.fill: parent
@@ -137,6 +140,21 @@ Item {
                     radius: 16
                 }
             }
+        }
+
+        IconImage {
+            anchors.centerIn: parent
+            implicitSize: Math.max(0, Math.min(thumbContainer.thumbW, thumbContainer.thumbH) * 0.3)
+            source: FileUtils.appIcon(thumbContainer.hWin?.appId ?? "")
+            visible: !thumbLoader.active
+        }
+        // The capture's hover frame, for tiles without one.
+        Rectangle {
+            anchors.fill: parent
+            visible: !thumbLoader.active
+            color: "transparent"; radius: 16
+            border.width: thumbContainer.hovered ? 3 : 1
+            border.color: thumbContainer.hovered ? (Appearance?.colors.colPrimary ?? "#0088cc") : "#cc444444"
         }
 
         Rectangle {
