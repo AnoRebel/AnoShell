@@ -183,3 +183,9 @@ func TestDoctorReportsAgents(t *testing.T) {
 		}
 	}
 }
+
+func TestStaticELF(t *testing.T) {
+	if staticELF("/usr/bin/true") { // dynamically linked on every distro AnoShell targets
+		t.Error("/usr/bin/true seen as static")
+	}
+}

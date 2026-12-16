@@ -1,6 +1,7 @@
 package main
 
 import (
+	"debug/elf"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -397,6 +398,9 @@ func runChecks() []check {
 	// sandbox here (`bwrap --ro-bind / / true`; no agent, no network), and the kernel's Landlock ABI.
 	if err := sandbox.Available(); err == nil {
 		add("ok", "AI sidebar: security wall (bubblewrap)", "bwrap works; Landlock ABI %d (needs %d; %d+ also blocks path sockets without a walk of home)", sandbox.ABI(), sandbox.MinABI, sandbox.ResolveUnixABI)
+		if bin, err := anodPath(); err == nil && !staticELF(bin) {
+			add("warn", "AI sidebar: security wall helper", "%s is dynamically linked: anod runs itself inside the sandbox as its Landlock helper; rebuild it with CGO_ENABLED=0 (install.sh does)", bin)
+		}
 	} else if config.String(eff, "ai.protection", "net") == "wall" {
 		add("warn", "AI sidebar: security wall (bubblewrap)", "%s Work chats set to the wall refuse to run.", strings.TrimPrefix(err.Error(), sandbox.Unavailable))
 	} else {
@@ -688,4 +692,19 @@ func fontCheck(family, use string) check {
 		return check{"ok", name, "found"}
 	}
 	return check{"info", name, "not installed: " + use + " fall back to another font"}
+}
+
+// staticELF: no program interpreter (built with CGO_ENABLED=0).
+func staticELF(path string) bool {
+	f, err := elf.Open(path)
+	if err != nil {
+		return true // not ours to judge
+	}
+	defer f.Close()
+	for _, p := range f.Progs {
+		if p.Type == elf.PT_INTERP {
+			return false
+		}
+	}
+	return true
 }
