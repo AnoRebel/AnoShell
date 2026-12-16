@@ -25,6 +25,10 @@ Scope {
     property bool open: false
     property int step: 0
     property var choices: ({})        // dotted key → value, previewed live
+    // Every key a step can pick (IPC choose accepts only these).
+    readonly property var keys: ["panelFamily", "bar.style", "anoSpot.position", "bars.0.edge", "appearance.look",
+        "appearance.colors.darkMode", "desktopTheme.id", "search.style", "sidebar.leftSide", "sidebar.rightSide",
+        "background.wallpaperDir", "ai.defaultEngine"]
     readonly property var steps: ["Welcome", "Panels", "Bar", "Look", "Desktop theme", "Launcher", "Sidebars",
         "Wallpapers", "Display & cursor", "AI", "Keybinds", "Where things are"]
     readonly property string stepName: steps[step]
@@ -55,8 +59,13 @@ Scope {
         if (Config.ready && !(Config.options.onboarding?.seen ?? false) && !Config.hasUserOverrides) root.start()
     }
 
+    property bool rerun: false        // opened again after the first time (onboarding.seen)
+    // The AI step's lit choice: a first run starts on Not now (""), a rerun on the engine you have.
+    readonly property string aiShown: "ai.defaultEngine" in root.choices ? root.choices["ai.defaultEngine"]
+        : root.rerun ? (Config.options.ai?.defaultEngine ?? "http") : ""
     function start() {
         if (root.open) Config.cancelPreview()
+        root.rerun = Config.options.onboarding?.seen ?? false
         root.choices = {}
         root.step = 0
         root.open = true
@@ -106,10 +115,17 @@ Scope {
         function next(): void { if (root.open) root.next() }
         function back(): void { if (root.open) root.back() }
         // choose <key> <JSON value>: a pick, as a click on the open step would make it; null drops the key.
-        function choose(key: string, json: string): void { if (root.open) root.choose(key, JSON.parse(json) ?? undefined) }
+        function choose(key: string, json: string): string {
+            if (!root.open) return "error: the wizard isn't open"
+            if (!root.keys.includes(key)) return `error: not a welcome key: ${key}`
+            let v
+            try { v = JSON.parse(json) } catch (e) { return `error: not JSON: ${json}` }
+            root.choose(key, v ?? undefined)
+            return "ok"
+        }
         function state(): string {
             return JSON.stringify({ open: root.open, step: root.step, name: root.stepName, count: root.steps.length,
-                choices: root.choices, previewing: Config.previewing,
+                choices: root.choices, previewing: Config.previewing, aiShown: root.aiShown,
                 binds: root.mainBinds.map(m => ({ label: m.label, chord: root.chordFor(m.ipc) })) })
         }
     }
@@ -133,8 +149,8 @@ Scope {
                 surface: "welcome"
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 32 }
                 width: Math.min(520, parent.width - 64)
-                // Fixed, whatever the step: a long step scrolls inside.
-                height: Math.min(parent.height - 64, 520)
+                // Fits the step, up to 520 px; a longer step scrolls inside.
+                height: Math.min(parent.height - 64, 520, column.implicitHeight + 40)
                 radius: Appearance.rounding.large
                 color: Appearance.m3colors.m3surfaceContainer
                 focus: true
@@ -142,6 +158,7 @@ Scope {
                 Keys.onReturnPressed: root.next()
 
                 ColumnLayout {
+                    id: column
                     anchors { fill: parent; margins: 20 }
                     spacing: 14
 
@@ -170,6 +187,7 @@ Scope {
                         id: flick
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        Layout.preferredHeight: body.implicitHeight
                         clip: true
                         contentHeight: body.implicitHeight
                         Connections {
@@ -343,11 +361,17 @@ Scope {
                                     Layout.fillWidth: true
                                     compact: false
                                     model: [{ value: "http", label: "Plain chat", icon: "chat" }, { value: "pi", label: "pi", icon: "terminal" }, { value: "", label: "Not now", icon: "schedule" }]
-                                    current: root.choices["ai.defaultEngine"] ?? ""
-                                    onChose: v => {
-                                        root.choose("ai.defaultEngine", v === "" ? undefined : v)
-                                        root.choose("ai.defaultMode", v === "" ? undefined : "chat")
-                                    }
+                                    // A first run starts on Not now; a rerun shows the engine you have.
+                                    current: root.aiShown
+                                    // Only the engine: the mode (chat, or your work mode) stays as it is.
+                                    onChose: v => root.choose("ai.defaultEngine", v === "" ? undefined : v)
+                                }
+                                StyledText {
+                                    visible: root.rerun
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    color: Appearance.colors.colSubtext
+                                    text: `Now: ${({ http: "plain chat", pi: "pi", acp: "your agent" })[Config.options.ai?.defaultEngine ?? "http"] ?? Config.options.ai?.defaultEngine}, ${Config.options.ai?.defaultMode ?? "chat"} mode.`
                                 }
                                 RippleButton { buttonText: "Open Settings → Services"; onClicked: root.openSettings("Services") }
                             }

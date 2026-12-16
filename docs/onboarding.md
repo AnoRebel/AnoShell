@@ -20,7 +20,8 @@ opens beside the shell. Its steps:
 8. **Wallpapers**: the folder the picker deals from.
 9. **Display & cursor**: the cursor, and a way to Settings → Displays.
 10. **AI** (optional): Plain chat or pi as the default engine, or Not now,
-    which changes nothing. The wizard never asks for an API key: keys and
+    which changes nothing. Only the engine changes: your chat or work mode
+    stays. Run again, it shows the engine you have. The wizard never asks for an API key: keys and
     providers are in Settings → Services → AI.
 11. **Keybinds**: a check of your binds on the running compositor.
 12. **Where things are**: the keys for the launcher, Settings, both
@@ -29,8 +30,8 @@ opens beside the shell. Its steps:
     bar groups, and how to run the wizard again.
 
 Each choice shows on your real shell as you pick it, and nothing is saved
-until **Finish**. Enter moves to the next step. The card keeps one height;
-a long step scrolls inside it.
+until **Finish**. Enter moves to the next step. The card fits each step up to a
+height, and a longer step scrolls inside it.
 
 **Skip** (or Esc) puts back everything the wizard previewed, a desktop
 theme included, and only records that you've seen the wizard

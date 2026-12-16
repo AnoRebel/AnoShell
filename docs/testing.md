@@ -437,9 +437,12 @@ sent. The engine itself has Go tests
 `scripts/dev/test-welcome.sh` (headless sway, its own D-Bus session and HOME, `TZ=UTC`; a stand-in
 anod, `scripts/dev/fixtures/fake-anod.py`, answering `keybinds.active` with a fixed set): `anos welcome`
 (built from the tree, run only once `qs list -c ano` shows just the rig's shell) opens the wizard;
+an empty config opens it by itself and Skip leaves only `onboarding.seen` (beside the sidebars' own
+first-start `sidebar.panels`); `welcome choose` refuses keys that aren't the wizard's and bad JSON;
 every step is visited through `qs ipc … call welcome next` and `welcome choose <key> <json>`; each pick
-shows live (`config get`, the HUD theme's layer) while `config.json` stays untouched; AI's Not now
-drops its keys; "Where things are" shows the stand-in's chords and "no key" for an unbound one; Skip
+shows live (`config get`; one HUD layer, its lock screen and power menu, after Neon Noir and Back) while
+`config.json` stays untouched; later picks don't switch the theme off and on (`desktopTheme status`
+counts `switches`); AI's Not now drops its key and a rerun shows your engine, pi keeping a work mode; "Where things are" shows the stand-in's chords and "no key" for an unbound one; Skip
 and Esc leave `config.json` byte-identical with the theme, its lock screen and power menu gone; Enter
 moves on; Finish writes the chosen keys; no QML warnings from `Welcome.qml`. `welcome state` prints the
 wizard's state as JSON. `SHOT=1` also saves the screen on the Desktop theme step (the docs picture is a
