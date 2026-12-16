@@ -92,36 +92,36 @@
 "Mod+BracketLeft" = { action = "window-consume-or-expel-left", repeat = false }
 "Mod+BracketRight" = { action = "window-consume-or-expel-right", repeat = false }
 "Mod+R" = { action = "window-cycle-primary-extent", repeat = false }
-"Mod+1" = { action = "workspace-switch 1", repeat = false }
-"Mod+Shift+1" = { action = "window-move-to-workspace 1", repeat = false }
-"Mod+Alt+1" = { action = "window-move-to-workspace-silent 1", repeat = false }
-"Mod+2" = { action = "workspace-switch 2", repeat = false }
-"Mod+Shift+2" = { action = "window-move-to-workspace 2", repeat = false }
-"Mod+Alt+2" = { action = "window-move-to-workspace-silent 2", repeat = false }
-"Mod+3" = { action = "workspace-switch 3", repeat = false }
-"Mod+Shift+3" = { action = "window-move-to-workspace 3", repeat = false }
-"Mod+Alt+3" = { action = "window-move-to-workspace-silent 3", repeat = false }
-"Mod+4" = { action = "workspace-switch 4", repeat = false }
-"Mod+Shift+4" = { action = "window-move-to-workspace 4", repeat = false }
-"Mod+Alt+4" = { action = "window-move-to-workspace-silent 4", repeat = false }
-"Mod+5" = { action = "workspace-switch 5", repeat = false }
-"Mod+Shift+5" = { action = "window-move-to-workspace 5", repeat = false }
-"Mod+Alt+5" = { action = "window-move-to-workspace-silent 5", repeat = false }
-"Mod+6" = { action = "workspace-switch 6", repeat = false }
-"Mod+Shift+6" = { action = "window-move-to-workspace 6", repeat = false }
-"Mod+Alt+6" = { action = "window-move-to-workspace-silent 6", repeat = false }
-"Mod+7" = { action = "workspace-switch 7", repeat = false }
-"Mod+Shift+7" = { action = "window-move-to-workspace 7", repeat = false }
-"Mod+Alt+7" = { action = "window-move-to-workspace-silent 7", repeat = false }
-"Mod+8" = { action = "workspace-switch 8", repeat = false }
-"Mod+Shift+8" = { action = "window-move-to-workspace 8", repeat = false }
-"Mod+Alt+8" = { action = "window-move-to-workspace-silent 8", repeat = false }
-"Mod+9" = { action = "workspace-switch 9", repeat = false }
-"Mod+Shift+9" = { action = "window-move-to-workspace 9", repeat = false }
-"Mod+Alt+9" = { action = "window-move-to-workspace-silent 9", repeat = false }
-"Mod+0" = { action = "workspace-switch 10", repeat = false }
-"Mod+Shift+0" = { action = "window-move-to-workspace 10", repeat = false }
-"Mod+Alt+0" = { action = "window-move-to-workspace-silent 10", repeat = false }
+"Mod+1" = { action = "workspace-switch --index 1", repeat = false }
+"Mod+Shift+1" = { action = "window-move-to-workspace --index 1", repeat = false }
+"Mod+Alt+1" = { action = "window-move-to-workspace-silent --index 1", repeat = false }
+"Mod+2" = { action = "workspace-switch --index 2", repeat = false }
+"Mod+Shift+2" = { action = "window-move-to-workspace --index 2", repeat = false }
+"Mod+Alt+2" = { action = "window-move-to-workspace-silent --index 2", repeat = false }
+"Mod+3" = { action = "workspace-switch --index 3", repeat = false }
+"Mod+Shift+3" = { action = "window-move-to-workspace --index 3", repeat = false }
+"Mod+Alt+3" = { action = "window-move-to-workspace-silent --index 3", repeat = false }
+"Mod+4" = { action = "workspace-switch --index 4", repeat = false }
+"Mod+Shift+4" = { action = "window-move-to-workspace --index 4", repeat = false }
+"Mod+Alt+4" = { action = "window-move-to-workspace-silent --index 4", repeat = false }
+"Mod+5" = { action = "workspace-switch --index 5", repeat = false }
+"Mod+Shift+5" = { action = "window-move-to-workspace --index 5", repeat = false }
+"Mod+Alt+5" = { action = "window-move-to-workspace-silent --index 5", repeat = false }
+"Mod+6" = { action = "workspace-switch --index 6", repeat = false }
+"Mod+Shift+6" = { action = "window-move-to-workspace --index 6", repeat = false }
+"Mod+Alt+6" = { action = "window-move-to-workspace-silent --index 6", repeat = false }
+"Mod+7" = { action = "workspace-switch --index 7", repeat = false }
+"Mod+Shift+7" = { action = "window-move-to-workspace --index 7", repeat = false }
+"Mod+Alt+7" = { action = "window-move-to-workspace-silent --index 7", repeat = false }
+"Mod+8" = { action = "workspace-switch --index 8", repeat = false }
+"Mod+Shift+8" = { action = "window-move-to-workspace --index 8", repeat = false }
+"Mod+Alt+8" = { action = "window-move-to-workspace-silent --index 8", repeat = false }
+"Mod+9" = { action = "workspace-switch --index 9", repeat = false }
+"Mod+Shift+9" = { action = "window-move-to-workspace --index 9", repeat = false }
+"Mod+Alt+9" = { action = "window-move-to-workspace-silent --index 9", repeat = false }
+"Mod+0" = { action = "workspace-switch --index 10", repeat = false }
+"Mod+Shift+0" = { action = "window-move-to-workspace --index 10", repeat = false }
+"Mod+Alt+0" = { action = "window-move-to-workspace-silent --index 10", repeat = false }
 "Mod+Page_Down" = { action = "workspace-next", repeat = false }
 "Mod+Page_Up" = { action = "workspace-previous", repeat = false }
 "Mod+Shift+L" = { action = "spawn systemctl suspend || loginctl suspend", repeat = false }

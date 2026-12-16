@@ -94,7 +94,7 @@ func TestSwayMangoLines(t *testing.T) {
 		}
 	}
 	umb := UmbrielTOML(binds)
-	for _, want := range []string{`"Mod+Q" = { action = "window-close", repeat = false }`, `"Mod+3" = { action = "window-move-to-workspace 3", repeat = false }`, `"Mod+Return" = { action = "spawn foot -e sh -c \"a; b\"", repeat = false }`} {
+	for _, want := range []string{`"Mod+Q" = { action = "window-close", repeat = false }`, `"Mod+3" = { action = "window-move-to-workspace --index 3", repeat = false }`, `"Mod+Return" = { action = "spawn foot -e sh -c \"a; b\"", repeat = false }`} {
 		if !strings.Contains(umb, want) {
 			t.Errorf("umbriel: missing %s in\n%s", want, umb)
 		}

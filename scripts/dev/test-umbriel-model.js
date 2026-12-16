@@ -34,7 +34,7 @@ const l = M.layouts(ev('keyboard_layout'))
 a(l.current === 'German' && l.names.length === 2, 'layouts')
 a(M.layouts(null).current === '' && M.layouts({}).names.length === 0, 'no layouts')
 
-a(JSON.stringify(M.msg('workspace-switch', [3], { output: 'HEADLESS-9' })) === '["umbriel","msg","workspace-switch","3","--output","HEADLESS-9"]', 'switch on an output')
+a(JSON.stringify(M.msg('workspace-switch', [], { index: 3, output: 'HEADLESS-9' })) === '["umbriel","msg","workspace-switch","--index","3","--output","HEADLESS-9"]', 'switch on an output (1.1: a bare number is a name)')
 a(JSON.stringify(M.msg('session-quit', ['skip-confirmation'])) === '["umbriel","msg","session-quit","skip-confirmation"]', 'quit')
 a(M.msg('workspace-switch', ['--output']) === null && M.msg('window-close', ['']) === null, 'flag-like or empty value refused')
 a(M.msg('workspace-switch', [1], { output: '' }) === null, 'empty option refused')

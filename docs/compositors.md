@@ -221,7 +221,7 @@ run nested in Hyprland.
 - Fullscreen: a shown fullscreen window. Covered (wallpaper hidden): also a
   window maximised to the edges (`window-toggle-maximize-to-edges`); a
   full-width column (`window-toggle-maximize`) isn't.
-- Actions run `umbriel msg`: `workspace-switch N [--output O]`,
+- Actions run `umbriel msg`: `workspace-switch --index N [--output O]`,
   `workspace-next`/`workspace-previous`, `session-quit skip-confirmation`,
   `dpms-off`/`dpms-on`, `keyboard-layout-next` (Umbriel only steps forward:
   back is forward n−1 times), `window-focus <id>`, `window-close <id>`.
