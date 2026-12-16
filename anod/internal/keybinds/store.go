@@ -391,9 +391,10 @@ func hasLine(src, line string) bool {
 	return false
 }
 
-// EnsureBinds writes the bind files that are missing (where that compositor
-// has a config folder) and reports whether it wrote any: the bundled configs
-// include them, so a first login gets the shared binds.
+// EnsureBinds writes the bind files that are missing or stale (where that
+// compositor has a config folder) and reports whether it wrote any: the
+// bundled configs include them, so a first login gets the shared binds and an
+// update that renders an action differently reaches existing files.
 func EnsureBinds(p Paths, binds []Bind, helpers string) (bool, error) {
 	wrote := false
 	for _, f := range []struct{ path, text string }{{p.HyprBinds, HyprlandLua(binds, helpers)}, {p.NiriBinds, NiriKDL(binds)},
@@ -404,7 +405,12 @@ func EnsureBinds(p Paths, binds []Bind, helpers string) (bool, error) {
 		if _, err := os.Stat(filepath.Dir(f.path)); err != nil {
 			continue
 		}
-		if _, err := os.Stat(f.path); err == nil {
+		old, err := os.ReadFile(f.path)
+		if err == nil && string(old) == f.text {
+			continue
+		}
+		// niri rejects its whole config over one bad bind: keep a working file.
+		if err == nil && f.path == p.NiriBinds && ValidateNiri(f.text) != nil {
 			continue
 		}
 		if err := writeAtomic(f.path, []byte(f.text), 0o644); err != nil {
