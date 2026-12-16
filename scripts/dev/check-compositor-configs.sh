@@ -39,7 +39,8 @@ if have niri; then
     done
 fi
 if have sway && [[ -e "$C/sway/config" ]]; then
-    sway -C -c "$C/sway/config" > "$T/s" 2>&1; res "sway: sway/config (with its includes)" $? "$T/s" 'error|warn'
+    # -C still creates a backend: headless, so it never asks logind for the seat.
+    WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -C -c "$C/sway/config" > "$T/s" 2>&1; res "sway: sway/config (with its includes)" $? "$T/s" 'error|warn'
 fi
 if have mango && [[ -e "$C/mango/config.conf" ]]; then
     mango -p -c "$C/mango/config.conf" > "$T/m" 2>&1; res "mango: mango/config.conf (with its sources)" $? "$T/m" 'error|invalid|unknown|warn'

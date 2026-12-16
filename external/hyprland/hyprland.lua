@@ -125,7 +125,8 @@ hl.on("hyprland.start", function()
 
 	-- Authentication agent
 	-- hl.exec_cmd("/usr/lib/mate-polkit/polkit-mate-authentication-agent-1") -- used for user sudo graphical elevation
-	hl.exec_cmd("systemctl --user start hyprpolkitagent") -- "/usr/lib/hyprpolkitagent/hyprpolkitagent" | used for user sudo graphical elevation
+	-- the shell is the polkit agent (polkit.enable); a second agent takes the prompts first. With polkit.enable off, start one here:
+	-- hl.exec_cmd("systemctl --user start hyprpolkitagent")
 
 	-- Clipboard history with QuickShell integration
 	hl.exec_cmd(
@@ -214,7 +215,7 @@ hl.config({
 			enabled = true,
 			range = 50,
 			offset = "0 4",
-			render_power = 10,
+			render_power = 4, -- 1–4 (Hyprland 0.57 refuses more)
 			color = "rgba(00000027)",
 		},
 

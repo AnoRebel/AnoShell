@@ -46,7 +46,7 @@ sb() { # sb CMD… — run in the sandbox
 }
 # The tree as a list of path, type and content hash (links: their target).
 snap() {
-    (cd "$H" && find . -mindepth 1 \( -path ./.cache -o -path ./.local/state/ano \) -prune -o -print | LC_ALL=C sort | while IFS= read -r f; do
+    (cd "$H" && find . -mindepth 1 \( -path ./.cache -o -path ./.local/state/ano -o -path ./.config/go \) -prune -o -print | LC_ALL=C sort | while IFS= read -r f; do
         if [[ -L "$f" ]]; then printf '%s -> %s\n' "$f" "$(readlink "$f")"
         elif [[ -d "$f" ]]; then printf '%s/\n' "$f"
         else printf '%s %s\n' "$f" "$(sha256sum < "$f" | cut -c1-16)"; fi
@@ -74,7 +74,7 @@ mkdir -p "$C"/{hypr,niri,sway,mango,labwc,umbriel,kitty}
 printf -- '-- my hyprland\nhl.config({ general = { gaps_in = 3 } })\n' > "$C/hypr/hyprland.lua"
 printf '// my niri\nprefer-no-csd\n' > "$C/niri/config.kdl"
 printf '# my sway\nset $mod Mod4\n' > "$C/sway/config"
-printf '# my mango\nborderpx=2' > "$C/mango/config.conf"   # no final newline
+printf '# my mango\nborder_px=2' > "$C/mango/config.conf"   # no final newline
 printf '<?xml version="1.0"?>\n<labwc_config/>\n' > "$C/labwc/rc.xml"
 printf '# my umbriel\n' > "$C/umbriel/config.toml"
 printf '# my kitty\nfont_size 11\n' > "$C/kitty/kitty.conf"

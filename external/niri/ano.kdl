@@ -195,7 +195,8 @@ spawn-sh-at-startup "systemctl --user import-environment WAYLAND_DISPLAY XDG_CUR
 // Authentication agent
 //spawn-at-startup "/usr/lib/mate-polkit/polkit-mate-authentication-agent-1"
 //spawn-at-startup "/usr/bin/lxqt-policykit-agent"
-spawn-at-startup "systemctl --user start hyprpolkitagent" // "/usr/lib/hyprpolkitagent/hyprpolkitagent" | used for user sudo graphical elevation
+// the shell is the polkit agent (polkit.enable); a second agent takes the prompts first. With polkit.enable off, start one here:
+//spawn-at-startup "systemctl" "--user" "start" "hyprpolkitagent"
 
 spawn-at-startup "/usr/lib/iio-sensor-proxy &"
 spawn-at-startup "iio-niri" "listen" "--monitor" "eDP-1"

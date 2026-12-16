@@ -33,7 +33,8 @@ autostart = [
   # restarts it after crashes and raises its open-file limit. Without ano
   # installed, just the shell with more than the default 1024 open files.
   "A=$(command -v anos || echo \"$HOME/.local/bin/anos\"); [ -x \"$A\" ] && exec \"$A\" start; ulimit -Sn 65536 2>/dev/null || ulimit -Sn $(ulimit -Hn); exec qs -c ano",
-  "systemctl --user start hyprpolkitagent",
+  # the shell is the polkit agent (polkit.enable); a second agent takes the prompts first. With polkit.enable off, start one here:
+  # "systemctl --user start hyprpolkitagent",
   "nm-applet --indicator",
   # Clipboard history (with QS IPC update)
   "wl-paste --type text --watch bash -c 'cliphist store && qs -c ano ipc call cliphistService update'",

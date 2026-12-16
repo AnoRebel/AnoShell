@@ -189,19 +189,10 @@ shopt -u nullglob
 # ── 3. Compositor configs the installer replaced ──────────────────────────
 if [[ -f "$manifest" ]]; then
     step "Compositor configs"
+    # Configs it replaced first: a backup moved back may hold the include lines
+    # an earlier install appended (before that config was replaced), so the
+    # lines go after.
     while IFS=$'\t' read -r kind path backup; do
-        # Lines the installer appended to your own config: remove exactly those.
-        if [[ "$kind" == line ]]; then
-            if [[ -f "$path" && ! -L "$path" ]] && grep -qxF -- "$backup" "$path"; then
-                if (( dry )); then note "would remove from ${path/#$HOME/\~}: $backup"
-                else
-                    tmp="$(mktemp)"; grep -vxF -- "$backup" "$path" > "$tmp" || true
-                    cat -- "$tmp" > "$path"; rm -f -- "$tmp"
-                    note "removed AnoShell's line from ${path/#$HOME/\~}"
-                fi
-            fi
-            continue
-        fi
         [[ "$kind" == compositor ]] || continue
         if [[ -L "$path" && "$(readlink -f "$path")" == "$(readlink -f "$dir")"/* ]]; then
             run rm -f -- "$path"
@@ -210,6 +201,24 @@ if [[ -f "$manifest" ]]; then
         elif [[ -e "$path" ]]; then
             warn "${path/#$HOME/\~} isn't the installer's link any more; left as it is${backup:+ (your old one: ${backup/#$HOME/\~})}"
         fi
+    done < "$manifest"
+    # Lines the installer appended to your own config: remove exactly those,
+    # and the newline it added to end a last line that had none.
+    while IFS=$'\t' read -r kind path backup; do
+        [[ -f "$path" && ! -L "$path" ]] || continue
+        if [[ "$kind" == line ]] && grep -qxF -- "$backup" "$path"; then
+            if (( dry )); then note "would remove from ${path/#$HOME/\~}: $backup"
+            else
+                tmp="$(mktemp)"; grep -vxF -- "$backup" "$path" > "$tmp" || true
+                cat -- "$tmp" > "$path"; rm -f -- "$tmp"
+                note "removed AnoShell's line from ${path/#$HOME/\~}"
+            fi
+        fi
+    done < "$manifest"
+    while IFS=$'\t' read -r kind path backup; do
+        [[ "$kind" == newline && -f "$path" && ! -L "$path" ]] || continue
+        (( dry )) && continue
+        [[ -s "$path" && -z "$(tail -c1 -- "$path")" ]] && truncate -s -1 -- "$path"
     done < "$manifest"
 fi
 

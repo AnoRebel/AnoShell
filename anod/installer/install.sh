@@ -96,7 +96,8 @@ have() { command -v "$1" >/dev/null 2>&1; }
 record() { # record kind path [backup] for uninstall.sh
     (( dry )) && return 0
     mkdir -p "$(dirname "$manifest")"
-    printf '%s\t%s\t%s\n' "$1" "$2" "${3:-}" >> "$manifest"
+    local l; l="$(printf '%s\t%s\t%s' "$1" "$2" "${3:-}")"
+    grep -qxF -- "$l" "$manifest" 2>/dev/null || printf '%s\n' "$l" >> "$manifest"   # once, however often it runs
 }
 fetch() { # fetch URL FILE
     if have curl; then curl -fsSL -o "$2" "$1"; elif have wget; then wget -qO "$2" "$1"; else die "curl or wget is needed"; fi
@@ -309,7 +310,9 @@ add_includes() { # add_includes NAME
     local stamp; stamp="$(date +%Y%m%d-%H%M%S)"
     run cp -p -- "$path" "$path.ano-backup-$stamp"
     if (( dry )); then note "would add to the end of ${path/#$HOME/\~}: $line"; return 0; fi
-    [[ -s "$path" && -n "$(tail -c1 -- "$path")" ]] && printf '\n' >> "$path"  # end the last line
+    if [[ -s "$path" && -n "$(tail -c1 -- "$path")" ]]; then  # end the last line (uninstall.sh takes it off again)
+        printf '\n' >> "$path"; record newline "$path"
+    fi
     printf '%s\n%s\n' "$marker" "$line" >> "$path"
     record line "$path" "$marker"; record line "$path" "$line"
     note "added AnoShell's include to the end of ${path/#$HOME/\~} (backup: ${path/#$HOME/\~}.ano-backup-$stamp)"
