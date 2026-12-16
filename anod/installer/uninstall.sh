@@ -16,7 +16,8 @@
 #     hyprtoolkit/Kvantum/qtquickcontrols2 files it generated);
 #   - puts back the compositor configs the installer replaced;
 #   - removes the shell checkout, anod/anos, the Settings launcher and caches.
-# --purge also removes your settings and history: $XDG_CONFIG_HOME/anoshell,
+# --purge also removes your settings and history: $XDG_CONFIG_HOME/anoshell
+# (with your compositor additions in its compositors/ folder),
 # $XDG_STATE_HOME/{anoshell,ano}, $XDG_DATA_HOME/anoshell (asked separately).
 # Never touched: your *.ano-backup* / *.bak-* files (listed at the end),
 # ~/.face, downloaded wallpapers, the standalone reader's data, ~/.cache/wal.
@@ -111,7 +112,7 @@ printf '%sAnoShell uninstaller%s\n' "$B" "$N"
 (( dry )) && note "dry run: nothing is changed"
 note "removes: the shell, anod/anos, the Settings launcher, AnoShell's changes to your files, its generated themes and caches"
 if (( purge )); then note "and (--purge): your AnoShell settings, state and history"
-else note "keeps: your settings and history ($C/anoshell, $XDG_STATE_HOME/anoshell, $XDG_DATA_HOME/anoshell); --purge removes them"; fi
+else note "keeps: your settings, history and compositor additions ($C/anoshell, $XDG_STATE_HOME/anoshell, $XDG_DATA_HOME/anoshell); --purge removes them"; fi
 (( packaged )) && note "the shell itself came from a package: remove that with your package manager (e.g. sudo pacman -R anoshell)"
 if ! (( dry )); then
     (( yes || tty_ok )) || die "no terminal to confirm on: pass --yes (or --dry-run to see the steps)"
@@ -205,6 +206,9 @@ xd="$C/hypr/xdph.conf"
 # Compositor includes it writes. Hyprland's and niri's includes are optional
 # (pcall / optional=true) and mango's source_optional; a sway include is the
 # user's own line, so that file stays while something includes it.
+# labwc reads your custom.env through this link (install.sh).
+[[ -L "$C/labwc/environment.d/anoshell-custom.env" && "$(readlink "$C/labwc/environment.d/anoshell-custom.env")" == "$C/anoshell/compositors/"* ]] && rmf "$C/labwc/environment.d/anoshell-custom.env"
+[[ -d "$C/labwc/environment.d" ]] && (( ! dry )) && rmdir "$C/labwc/environment.d" 2>/dev/null || true
 for m in "$C/hypr/ano-managed.lua" "$C/hypr/ano-managed-binds.lua" "$C/niri/ano-managed.kdl" "$C/niri/ano-managed-binds.kdl" "$C/mango/ano-managed.conf" "$C/mango/ano-managed-binds.conf" "$C/sway/ano-managed-binds.conf" "$C/umbriel/ano-managed-binds.toml"; do rmf "$m"; done
 if [[ -f "$C/sway/ano-managed.conf" ]]; then
     if grep -rqs --exclude=ano-managed.conf 'ano-managed.conf' "$C/sway"; then warn "${C/#$HOME/\~}/sway/ano-managed.conf kept: your sway config includes it (remove the include, then the file)"
@@ -332,5 +336,12 @@ if (( ${#refs[@]} )); then
     warn "these compositor files still start or use AnoShell; edit them:"
     for r in "${refs[@]}"; do note "  ${r/#$HOME/\~}"; done
 fi
-(( purge )) || note "your settings stay in ${C/#$HOME/\~}/anoshell and ${XDG_DATA_HOME/#$HOME/\~}/anoshell (installing again picks them up)"
+if (( ! purge )); then
+    note "your settings stay in ${C/#$HOME/\~}/anoshell and ${XDG_DATA_HOME/#$HOME/\~}/anoshell (installing again picks them up)"
+    mapfile -t mine < <(cd "$C/anoshell/compositors" 2>/dev/null && find . -type f ! -name README.md | sed 's|^\./||' | LC_ALL=C sort)
+    if (( ${#mine[@]} )); then
+        note "your compositor additions stay in ${C/#$HOME/\~}/anoshell/compositors (your own compositor config can load them):"
+        for f in "${mine[@]}"; do note "  $f"; done
+    fi
+fi
 printf '\n%sDone.%s Log out and back in (or restart your compositor) to drop anything still running.\n' "$G" "$N"

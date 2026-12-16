@@ -183,8 +183,7 @@ func TestMigrateAndRevert(t *testing.T) {
 		b, _ := os.ReadFile(f)
 		os.WriteFile(f, []byte(strings.Replace(string(b), line+"\n", "", 1)), 0o644)
 	}
-	before := map[string]string{p.HyprMain: sum(t, p.HyprMain), p.NiriMain: sum(t, p.NiriMain),
-		filepath.Join(cfg, "hypr", "custom", "keybinds.lua"): sum(t, filepath.Join(cfg, "hypr", "custom", "keybinds.lua"))}
+	before := map[string]string{p.HyprMain: sum(t, p.HyprMain), p.NiriMain: sum(t, p.NiriMain)}
 
 	d, err := LoadDefaults()
 	if err != nil {

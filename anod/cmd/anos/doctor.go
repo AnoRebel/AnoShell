@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"debug/elf"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,7 @@ import (
 	"ano/anod/internal/gpu"
 	"ano/anod/internal/ipc"
 	"ano/anod/internal/keybinds"
+	"ano/anod/internal/overrides"
 	"ano/anod/internal/shelllog"
 	"ano/anod/internal/supervisor"
 )
@@ -518,6 +520,8 @@ func runChecks() []check {
 		out = append(out, c)
 	}
 
+	out = append(out, overridesChecks(configHome(), config.ShellDir())...)
+
 	// Competing wallpaper rotators.
 	if found := runningMatching(rotators); len(found) > 0 {
 		// anod applies and rotates wallpapers now: another rotator changes the
@@ -913,4 +917,44 @@ func portalBackend(cfg, desk string) (backend, from string) {
 		return def, f
 	}
 	return "", ""
+}
+
+// overridesChecks: the user's compositor additions folder, which files are
+// there, and edits still in the checkout's old external/hyprland/custom (the
+// bundled config no longer loads them; anod copies them over once).
+func overridesChecks(cfgHome, shellDir string) []check {
+	dir := overrides.Dir(cfgHome)
+	var have []string
+	for _, wm := range []string{"hyprland", "niri", "sway", "mango", "labwc", "umbriel"} {
+		ents, _ := os.ReadDir(filepath.Join(dir, wm))
+		for _, e := range ents {
+			if !e.IsDir() {
+				have = append(have, wm+"/"+e.Name())
+			}
+		}
+	}
+	var out []check
+	if len(have) == 0 {
+		out = append(out, check{"info", "your compositor additions", dir + ": none yet (anod creates them from templates when it starts)"})
+	} else {
+		out = append(out, check{"ok", "your compositor additions", dir + ": " + strings.Join(have, ", ")})
+	}
+	tpl := filepath.Join(overrides.Templates(shellDir), "hyprland")
+	for _, legacy := range overrides.LegacyHyprland(cfgHome, shellDir)[1:] {
+		ents, _ := os.ReadDir(legacy)
+		var edited []string
+		for _, e := range ents {
+			cur, err := os.ReadFile(filepath.Join(legacy, e.Name()))
+			if err != nil {
+				continue
+			}
+			if t, err := os.ReadFile(filepath.Join(tpl, e.Name())); err != nil || !bytes.Equal(cur, t) {
+				edited = append(edited, e.Name())
+			}
+		}
+		if len(edited) > 0 {
+			out = append(out, check{"warn", "legacy Hyprland custom/", fmt.Sprintf("%s has edits (%s) the bundled config no longer loads: they belong in %s (anod copies a file over when that one doesn't exist yet); then `git -C %s checkout -- external/hyprland/custom` lets updates through", legacy, strings.Join(edited, ", "), filepath.Join(dir, "hyprland"), shellDir)})
+		}
+	}
+	return out
 }

@@ -17,6 +17,10 @@
 #      config (symlinked; whatever was there is moved aside and restored by
 #      uninstall.sh). Default: no.
 #   5. `anos doctor`.
+# Your own compositor additions live in $XDG_CONFIG_HOME/anoshell/compositors
+# (outside the checkout): created once from commented templates, never
+# overwritten; edits in the checkout's old external/hyprland/custom are moved
+# there.
 # Everything it changes outside the checkout is listed in
 # $XDG_STATE_HOME/anoshell/install-manifest for uninstall.sh.
 #
@@ -286,8 +290,60 @@ if (( deps )); then
 fi
 have git || die "git is needed to get the shell"
 
+# ── Your own compositor additions ─────────────────────────────────────────
+# $XDG_CONFIG_HOME/anoshell/compositors/<wm>/: the bundled configs load these
+# last. Kept by uninstall.sh (only --purge removes them).
+ov="$XDG_CONFIG_HOME/anoshell/compositors"
+# Before 0.3.1 the Hyprland files were external/hyprland/custom/*.lua in the
+# checkout (~/.config/hypr/Ano/custom): edits there kept the checkout from
+# updating. Each edited file is copied over (when that one doesn't exist yet)
+# and only then put back to the checkout's version; files git doesn't track
+# stay where they are.
+migrate_hypr_custom() {
+    [[ -d "$dir/.git" && -d "$dir/external/hyprland/custom" ]] || return 0
+    local line st p f dst
+    while IFS= read -r line; do
+        st="${line:0:2}" p="${line:3}"; f="$dir/$p"; dst="$ov/hyprland/${p##*/}"
+        [[ -f "$f" ]] || continue
+        if [[ ! -e "$dst" ]]; then
+            run mkdir -p "$ov/hyprland"; run cp -- "$f" "$dst"
+            note "your edited $p is now ${dst/#$HOME/\~} (the bundled Hyprland config loads it from there)"
+        elif ! cmp -s -- "$f" "$dst"; then
+            warn "your edited $p differs from ${dst/#$HOME/\~}: both kept; copy what you need into the latter (the checkout stays as it is)"
+            continue
+        fi
+        if [[ "$st" == "??" ]]; then note "${D}$p isn't tracked by git: left in the checkout (remove it to let updates through)${N}"
+        else run git -C "$dir" checkout --quiet HEAD -- "$p"; fi
+    done < <(git -C "$dir" status --porcelain --untracked-files=all -- external/hyprland/custom 2>/dev/null)
+}
+# Missing files from the templates; never over one that exists. The README is
+# AnoShell's and follows the checkout. The optional local files the bundled
+# sway, mango and Umbriel configs loaded before are copied over first.
+seed_overrides() {
+    local t="$dir/external/templates" f rel l created=0
+    [[ -d "$t" ]] || return 0
+    for l in sway/local.conf:sway/custom.conf mango/local.conf:mango/custom.conf umbriel/local.toml:umbriel/custom.toml; do
+        f="$XDG_CONFIG_HOME/${l%%:*}" rel="${l#*:}"
+        [[ -f "$f" && ! -e "$ov/$rel" ]] || continue
+        run mkdir -p "$(dirname "$ov/$rel")"; run cp -- "$f" "$ov/$rel"
+        note "your ${f/#$HOME/\~} is now ${ov/#$HOME/\~}/$rel (the bundled config loads it from there; the old one is left as it was)"
+    done
+    while IFS= read -r f; do
+        rel="${f#"$t"/}"
+        if [[ "$rel" == README.md ]]; then
+            cmp -s -- "$f" "$ov/$rel" || { run mkdir -p "$ov"; run cp -- "$f" "$ov/$rel"; }
+            continue
+        fi
+        [[ -e "$ov/$rel" || -L "$ov/$rel" ]] && continue
+        run mkdir -p "$(dirname "$ov/$rel")"; run cp -- "$f" "$ov/$rel"; created=$((created + 1))
+    done < <(find "$t" -type f | LC_ALL=C sort)
+    (( created )) && note "created $created file(s) for your own compositor additions in ${ov/#$HOME/\~} (see its README.md; never overwritten)"
+    return 0
+}
+
 # ── 2. The shell checkout ─────────────────────────────────────────────────
 step "AnoShell at $dir"
+[[ -f "$dir/shell.qml" ]] && migrate_hypr_custom
 ref="${version:-$([[ $channel == dev ]] && echo dev || echo main)}"
 if [[ -f "$dir/shell.qml" && -d "$dir/.git" ]]; then
     if [[ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]]; then
@@ -309,6 +365,7 @@ else
     fi
     record checkout "$dir"
 fi
+seed_overrides
 
 # ── 3. anod + anos ─────────────────────────────────────────────────────────
 step "anod and the anos command"
@@ -323,12 +380,12 @@ record file "${XDG_DATA_HOME:-$HOME/.local/share}/applications/anoshell-settings
 
 # ── 4. Compositor configs ─────────────────────────────────────────────────
 # name → command, then bundled source → target pairs (relative to external/
-# and $XDG_CONFIG_HOME). Hyprland's config requires Ano.custom.* and runs
-# Ano/scripts, so ~/.config/hypr/Ano is the bundled directory.
+# and $XDG_CONFIG_HOME). Nothing users edit is linked: their additions are in
+# $XDG_CONFIG_HOME/anoshell/compositors (above).
 declare -A comp_cmd=([hyprland]=Hyprland [niri]=niri [sway]=sway [mango]=mango [labwc]=labwc [umbriel]=umbriel)
 comp_files() {
     case "$1" in
-        hyprland) echo "hyprland/hyprland.lua hypr/hyprland.lua"; echo "hyprland hypr/Ano" ;;
+        hyprland) echo "hyprland/hyprland.lua hypr/hyprland.lua" ;;
         niri) echo "niri/ano.kdl niri/config.kdl" ;;
         sway) echo "sway/ano.conf sway/config" ;;
         mango) echo "mango/ano.conf mango/config.conf" ;;
@@ -355,6 +412,14 @@ link_bundled() { # link_bundled NAME
         fi
         run ln -s -- "$src" "$dst"
     done < <(comp_files "$1")
+    # labwc has no include: it reads every environment.d/*.env next to its
+    # environment file, so a link there reaches your custom.env.
+    if [[ "$1" == labwc ]]; then
+        dst="$XDG_CONFIG_HOME/labwc/environment.d/anoshell-custom.env"
+        if [[ ! -e "$dst" && ! -L "$dst" ]]; then
+            run mkdir -p "$(dirname "$dst")"; run ln -s -- "$ov/labwc/custom.env" "$dst"; record file "$dst"
+        fi
+    fi
 }
 # The bundled configs include anod's generated binds (one set for every
 # compositor); seed them now so the first login has them (anod rewrites them

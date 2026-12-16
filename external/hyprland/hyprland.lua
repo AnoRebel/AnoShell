@@ -6,7 +6,8 @@
 -- ║   Hyprland 0.55). All Ano-specific keybinds and the QuickShell IPC       ║
 -- ║   integration preserved 1:1.                                             ║
 -- ║                                                                          ║
--- ║   User overrides live in custom/*.lua and are sourced at the very end.   ║
+-- ║   Your own additions: ~/.config/anoshell/compositors/hyprland/*.lua      ║
+-- ║   ($XDG_CONFIG_HOME/anoshell/…), loaded at the very end.                 ║
 -- ║                                                                          ║
 -- ║   Starts the shell with `anos start`. The binds are AnoShell's shared   ║
 -- ║   set (Settings → Keybinds), loaded from ano-managed-binds.lua at the   ║
@@ -614,7 +615,7 @@ hl.layer_rule({ match = { namespace = "^quickshell:bar.*" }, blur = true })
 -- AnoShell's shared binds, the same chords on every compositor, are anod's
 -- file ~/.config/hypr/ano-managed-binds.lua (Settings → Keybinds; the
 -- installer seeds it, anod writes it on first start), loaded at the end of
--- this file. Your own: custom/keybinds.lua, loaded after it. Only Hyprland's extras stay here,
+-- this file. Your own: anoshell/compositors/hyprland/keybinds.lua, loaded after it. Only Hyprland's extras stay here,
 -- on chords the shared set leaves free. See https://wiki.hypr.land/Configuring/Basics/Binds/
 
 -- Caps Lock / Num Lock OSD and the lock screen's Caps Lock warning: the shell
@@ -645,30 +646,26 @@ for _, ws in ipairs(SCROLLING_WORKSPACES) do
 	hl.workspace_rule({ workspace = ws.workspace, layout_opts = { direction = ws.direction } })
 end
 
--- ╶ User overrides ────────────────────────────────────────────────────────────
--- Loaded last so they win on any conflict with the defaults above. Each file
--- is a no-op stub on first install — fill in to taste.
--- Hyprland looks for modules next to the config file's real path; when this
--- file is a link into the checkout (the installer's layout), Ano/ is in
--- ~/.config/hypr, so look there too.
-package.path = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/?.lua;" .. package.path
-
-require("Ano.custom.env")
-require("Ano.custom.execs")
-require("Ano.custom.general")
-require("Ano.custom.rules")
-require("Ano.custom.colors")
--- Ano.custom.keybinds loads after the shared binds (at the end), so it can unbind them.
-
--- ╶ Per-machine overrides (create as needed and uncomment) ────────────────────
-
--- require("Ano.monitors")
--- require("Ano.workspaces")
-
 -- ╶ AnoShell's managed settings (Settings → Displays, cursor, corners) ─────────
--- Written by anod; last so it wins. Missing until first written: pcall skips it.
+-- Written by anod; after the defaults so it wins. Missing until first written: pcall skips it.
 pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed.lua") -- ano displays and cursor
 pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed-binds.lua") -- anos keybinds (anos keybinds migrate --revert undoes this)
--- Your own binds, after the shared ones: hl.unbind there takes a chord back.
--- Settings → Keybinds is the way to change a shared bind (on every compositor).
-require("Ano.custom.keybinds")
+
+-- ╶ Your own additions ──────────────────────────────────────────────────────
+-- $XDG_CONFIG_HOME/anoshell/compositors/hyprland/{env,execs,general,rules,
+-- colors,keybinds}.lua (outside this checkout; the installer and anod create
+-- them from commented templates and never overwrite them). Last, so they win
+-- over everything above, AnoShell's managed settings and shared binds
+-- included: hl.unbind in keybinds.lua takes a shared chord back. Settings →
+-- Keybinds is the way to change a shared bind (on every compositor); startup
+-- apps for every compositor: Settings → Services → Autostart. A missing file
+-- is skipped; an error in one is reported.
+local ANO_USER = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/anoshell/compositors/hyprland/"
+for _, name in ipairs({ "env", "execs", "general", "rules", "colors", "keybinds" }) do
+	local chunk, err = loadfile(ANO_USER .. name .. ".lua")
+	if chunk then
+		chunk()
+	elseif not err:find("cannot open", 1, true) then
+		error(err, 0)
+	end
+end

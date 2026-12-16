@@ -12,6 +12,9 @@
 // The binds are AnoShell's shared set (Settings → Keybinds), included from
 // ano-managed-binds.kdl at the end. Docs: https://anoshell.anorebel.net
 // Check what's installed with `anos doctor`.
+// Your own additions: $XDG_CONFIG_HOME/anoshell/compositors/niri/custom.kdl,
+// included last; startup apps for every compositor: Settings → Services →
+// Autostart.
 // =============================================================================
 
 // ─── Input ───────────────────────────────────────────────────────────────────
@@ -573,3 +576,9 @@ layer-rule {
 // written by anod. Last, so its rules win (niri applies rules in file order).
 include optional=true "ano-managed.kdl" // next to config.kdl, wherever XDG_CONFIG_HOME is
 include optional=true "ano-managed-binds.kdl" // anos keybinds (anos keybinds migrate --revert undoes this)
+
+// Your own additions, last so they win (a bind here replaces a shared one on
+// the same chord). Relative to ~/.config/niri, where this file is linked:
+// $XDG_CONFIG_HOME/anoshell/compositors/niri/custom.kdl. The installer and anod
+// create it from a commented template.
+include optional=true "../anoshell/compositors/niri/custom.kdl"

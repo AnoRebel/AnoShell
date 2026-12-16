@@ -10,6 +10,8 @@
 #   sway: sway -C                                  mango: mango -p (exit status only)
 #   Umbriel: umbriel config validate --json        labwc: no checker (labwc --help has none):
 #                                                  xmllint for rc.xml, sh -n for the scripts
+# Your additions in anoshell/compositors/ are checked through the configs that
+# load them (labwc's: sh -n and the KEY=value check).
 set -uo pipefail
 H="${1:?usage: check-compositor-configs.sh HOME}"
 C="$H/.config"
@@ -35,7 +37,8 @@ fi
 if have niri; then
     for f in config.kdl ano-managed-binds.kdl ano-managed.kdl; do
         [[ -e "$C/niri/$f" ]] || continue
-        niri validate -c "$C/niri/$f" > "$T/n" 2>&1; res "niri: niri/$f" $? "$T/n" 'warn'
+        # A missing optional include (anod's managed file, your custom.kdl) is fine.
+        niri validate -c "$C/niri/$f" 2>&1 | grep -av 'optional include not found' > "$T/n"; res "niri: niri/$f" "${PIPESTATUS[0]}" "$T/n" 'warn'
     done
 fi
 if have sway && [[ -e "$C/sway/config" ]]; then
@@ -51,8 +54,12 @@ fi
 if [[ -e "$C/labwc/rc.xml" ]]; then
     if have xmllint; then xmllint --noout "$C/labwc/rc.xml" > "$T/l" 2>&1; res "labwc: rc.xml is well-formed XML" $? "$T/l"; fi
     for f in autostart shutdown; do [[ -e "$C/labwc/$f" ]] && { sh -n "$C/labwc/$f" > "$T/l" 2>&1; res "labwc: $f parses (sh -n)" $? "$T/l"; }; done
-    if [[ -e "$C/labwc/environment" ]]; then
-        grep -vnE '^\s*(#|$)|^[A-Za-z_][A-Za-z0-9_]*=' "$C/labwc/environment" > "$T/l"; [[ -s "$T/l" ]]; res "labwc: environment is KEY=value lines" $(( ! $? )) "$T/l"
-    fi
+    for f in "$C/labwc/environment" "$C"/labwc/environment.d/*.env; do
+        [[ -e "$f" ]] || continue
+        grep -vnE '^\s*(#|$)|^[A-Za-z_][A-Za-z0-9_]*=' "$f" > "$T/l"; [[ -s "$T/l" ]]; res "labwc: ${f#"$C"/labwc/} is KEY=value lines" $(( ! $? )) "$T/l"
+    done
+    # Your startup lines, sourced at the end of autostart.
+    f="$C/anoshell/compositors/labwc/custom-autostart"
+    [[ -e "$f" ]] && { sh -n "$f" > "$T/l" 2>&1; res "labwc: anoshell/compositors/labwc/custom-autostart parses (sh -n)" $? "$T/l"; }
 fi
 exit $fail

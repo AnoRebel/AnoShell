@@ -235,3 +235,24 @@ func TestAIDaemonChecks(t *testing.T) {
 		t.Fatal("pi row without pi (the features table reports it)")
 	}
 }
+
+func TestOverridesChecks(t *testing.T) {
+	cfg, shell := t.TempDir(), t.TempDir()
+	tpl := filepath.Join(shell, "external", "templates", "hyprland")
+	legacy := filepath.Join(shell, "external", "hyprland", "custom")
+	for _, d := range []string{tpl, legacy, filepath.Join(cfg, "anoshell", "compositors", "niri")} {
+		os.MkdirAll(d, 0o755)
+	}
+	os.WriteFile(filepath.Join(tpl, "env.lua"), []byte("t"), 0o644)
+	os.WriteFile(filepath.Join(legacy, "env.lua"), []byte("t"), 0o644)
+	c := overridesChecks(cfg, shell)
+	if len(c) != 1 || c[0].Level != "info" {
+		t.Fatalf("empty, unedited: %+v", c)
+	}
+	os.WriteFile(filepath.Join(cfg, "anoshell", "compositors", "niri", "custom.kdl"), nil, 0o644)
+	os.WriteFile(filepath.Join(legacy, "env.lua"), []byte("mine"), 0o644)
+	c = overridesChecks(cfg, shell)
+	if len(c) != 2 || c[0].Level != "ok" || !strings.Contains(c[0].Msg, "niri/custom.kdl") || c[1].Level != "warn" || !strings.Contains(c[1].Msg, "env.lua") {
+		t.Fatalf("with a file and a legacy edit: %+v", c)
+	}
+}

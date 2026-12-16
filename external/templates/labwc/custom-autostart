@@ -1,0 +1,10 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Your own labwc startup lines for AnoShell, run by sh at the end of the
+# bundled autostart. End every long-running line in `&`. AnoShell created this
+# file once and never overwrites it.
+# Startup apps for every compositor: Settings → Services → Autostart.
+# ──────────────────────────────────────────────────────────────────────────────
+
+# Examples (uncomment / adapt):
+#
+# blueman-applet >/dev/null 2>&1 &

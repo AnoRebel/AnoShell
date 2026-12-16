@@ -1,0 +1,21 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Your own Umbriel additions for AnoShell, included after the shared binds.
+# Umbriel applies the main config after its includes: here you can add binds,
+# window rules and environment variables and replace a shared bind, but a key
+# the bundled config itself sets (general.autostart, say) keeps its value.
+# AnoShell created this file once and never overwrites it.
+# Startup apps for every compositor: Settings → Services → Autostart.
+# To change a shared bind on every compositor: Settings → Keybinds.
+# ──────────────────────────────────────────────────────────────────────────────
+
+# Examples (uncomment / adapt):
+#
+# [keybinds]
+# "Mod+T" = "spawn kitty"
+#
+# [[window_rule]]
+# match.app_id = "^org\\.keepassxc\\.KeePassXC$"
+# default_floating = true
+#
+# [environment]
+# NIXOS_OZONE_WL = "1"

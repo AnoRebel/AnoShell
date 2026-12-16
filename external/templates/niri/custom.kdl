@@ -1,0 +1,24 @@
+// ──────────────────────────────────────────────────────────────────────────────
+// Your own niri additions for AnoShell. The bundled config includes this file
+// last, so anything here wins (a bind on a chord the shared set uses replaces
+// it). AnoShell created it once and never overwrites it.
+// Startup apps for every compositor: Settings → Services → Autostart.
+// To change a shared bind on every compositor: Settings → Keybinds.
+// ──────────────────────────────────────────────────────────────────────────────
+
+// Examples (uncomment / adapt):
+//
+// spawn-at-startup "blueman-applet"
+//
+// window-rule {
+//     match app-id="^org\\.keepassxc\\.KeePassXC$"
+//     open-floating true
+// }
+//
+// binds {
+//     Mod+T { spawn "kitty"; }
+// }
+//
+// environment {
+//     NIXOS_OZONE_WL "1"
+// }

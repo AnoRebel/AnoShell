@@ -2,6 +2,8 @@
 # One VARIABLE=value per line; read before labwc starts.
 # labwc sets XDG_CURRENT_DESKTOP (labwc:wlroots) and LABWC_PID itself;
 # AnoShell picks its labwc backend from LABWC_PID.
+# Your own variables: $XDG_CONFIG_HOME/anoshell/compositors/labwc/custom.env
+# (read through ~/.config/labwc/environment.d/anoshell-custom.env).
 XDG_SESSION_TYPE=wayland
 QT_QPA_PLATFORMTHEME=qt6ct
 ELECTRON_OZONE_PLATFORM_HINT=auto

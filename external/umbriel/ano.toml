@@ -13,15 +13,19 @@
 # ano-managed-binds.toml, which anod writes from Settings → Keybinds. Docs: https://anoshell.anorebel.net (Compositors). Check what's
 # installed with `anos doctor`.
 #
-# Your own settings: put them in ~/.config/umbriel/local.toml (loaded last,
-# optional).
+# Your own settings: $XDG_CONFIG_HOME/anoshell/compositors/umbriel/custom.toml,
+# included after the shared binds. Umbriel applies this file after its
+# includes, so custom.toml adds binds, rules and environment and can change a
+# shared bind, but a key this file sets (general.autostart, say) stays this
+# file's: startup apps go in Settings → Services → Autostart.
 # Reference: https://docs.noctalia.dev/umbriel/
 # =============================================================================
 
 [include.optional]
-# AnoShell's shared binds (Settings → Keybinds; anod writes the file), then yours.
+# AnoShell's shared binds (Settings → Keybinds; anod writes the file), then yours
+# (paths are relative to ~/.config/umbriel, where this file is linked).
 # This file is applied last, so its own [keybinds] keep only Umbriel's extras.
-files = ["ano-managed-binds.toml", "local.toml"]
+files = ["ano-managed-binds.toml", "../anoshell/compositors/umbriel/custom.toml"]
 
 # ─── General & startup ───────────────────────────────────────────────────────
 

@@ -13,6 +13,12 @@
 #   - uninstall puts every file back as it was (backups it made are kept), the
 #     newest backup per path, after an install that died halfway too, and leaves
 #     a config alone whose AnoShell lines you removed yourself;
+#   - your compositor additions ($XDG_CONFIG_HOME/anoshell/compositors): seeded
+#     once from the templates, an edited one left alone on reinstall, the old
+#     sway local.conf and the checkout's edited external/hyprland/custom moved
+#     there once, every config valid with them absent, commented and active
+#     (a broken line in each fails its checker: they're loaded), kept by
+#     uninstall and removed by --purge;
 #   - with only HOME and XDG_* moved (runtime paths the real session's), no
 #     systemctl, gsettings or qs call is made and the skips are named.
 #   usage: scripts/dev/test-installer.sh [--keep]   (--keep: leave the sandbox for a look)
@@ -83,6 +89,7 @@ printf '# my sway\nset $mod Mod4\n' > "$C/sway/config"
 printf '# my mango\nborder_px=2' > "$C/mango/config.conf"   # no final newline
 printf '<?xml version="1.0"?>\n<labwc_config/>\n' > "$C/labwc/rc.xml"
 printf '# my umbriel\n' > "$C/umbriel/config.toml"
+printf '# my sway additions\nfor_window [app_id="^mine$"] floating enable\n' > "$C/sway/local.conf"   # the old optional file
 printf '# my kitty\nfont_size 11\n' > "$C/kitty/kitty.conf"
 mkdir -p "$H/.claude"   # an agent that's set up
 before="$(snap)"
@@ -121,15 +128,24 @@ for f in hypr/hyprland.lua sway/config mango/config.conf; do
 done
 [[ -x "$H/.local/bin/anos" && -x "$H/.local/bin/anod" ]] && ok "anos and anod in ~/.local/bin" || bad "anos/anod not installed"
 [[ -L "$H/.claude/skills/anoshell" ]] && ok "agent skill linked" || bad "agent skill not linked"
+OV="$C/anoshell/compositors"
+n_tpl="$(cd "$repo/external/templates" && find . -type f | wc -l)"
+n_ov="$(cd "$OV" 2>/dev/null && find . -type f | wc -l)"
+[[ "$n_ov" == "$n_tpl" ]] && ok "your compositor additions seeded ($n_ov files, README included)" || bad "seeded $n_ov files in $OV, want $n_tpl"
+cmp -s "$OV/hyprland/keybinds.lua" "$repo/external/templates/hyprland/keybinds.lua" && ok "hyprland/keybinds.lua from its template" || bad "hyprland/keybinds.lua isn't the template"
+cmp -s "$OV/sway/custom.conf" "$C/sway/local.conf" && ok "sway/local.conf moved to sway/custom.conf (and left where it was)" || bad "sway/custom.conf isn't the old local.conf"
+[[ -e "$C/hypr/Ano" ]] && bad "~/.config/hypr/Ano linked (a folder users edited, in the checkout)" || ok "no ~/.config/hypr/Ano link"
+printf '// mine\nspawn-at-startup "true"\n' > "$OV/niri/custom.kdl"   # edited: a reinstall leaves it
 first="$(snap)"; m1="$(wc -l < "$H/.local/state/anoshell/install-manifest")"
 install --compositor niri
+[[ "$(cat "$OV/niri/custom.kdl")" == $'// mine\nspawn-at-startup "true"' ]] && ok "reinstall left your edited niri/custom.kdl alone" || bad "reinstall changed niri/custom.kdl"
 [[ "$(snap | grep -v '\.ano-backup-')" == "$(echo "$first" | grep -v '\.ano-backup-')" ]] && ok "reinstall changed nothing" || bad "reinstall changed: $(diff <(echo "$first") <(snap) | head -8)"
 m2="$(wc -l < "$H/.local/state/anoshell/install-manifest")"
 [[ "$m1" == "$m2" ]] && ok "manifest unchanged on reinstall ($m1 lines)" || bad "manifest grew $m1 → $m2 lines on reinstall"
 install --compositor sway --compositor mango
 for f in sway/config mango/config.conf; do [[ -L "$C/$f" ]] && ok "$f linked" || bad "$f not linked"; done
 install --compositor hyprland --compositor niri --compositor sway --compositor mango --compositor labwc --compositor umbriel
-for f in hypr/hyprland.lua hypr/Ano niri/config.kdl sway/config mango/config.conf labwc/rc.xml labwc/autostart labwc/shutdown labwc/environment umbriel/config.toml; do
+for f in hypr/hyprland.lua niri/config.kdl sway/config mango/config.conf labwc/rc.xml labwc/autostart labwc/shutdown labwc/environment umbriel/config.toml; do
     [[ -L "$C/$f" ]] || bad "$f not linked after installing all six"
 done
 for f in hypr/ano-managed-binds.lua niri/ano-managed-binds.kdl sway/ano-managed-binds.conf mango/ano-managed-binds.conf umbriel/ano-managed-binds.toml; do [[ -f "$C/$f" ]] && ok "$f seeded" || bad "$f not seeded"; done
@@ -143,7 +159,34 @@ sb "$H/.local/bin/anos" keybinds apply > "$T/log/keybinds.txt" 2>&1 && ok "anos 
 (cd "$repo/anod" && ANO_MANAGED_OUT="$C" go test ./internal/display -run TestExportManaged -count=1 > "$T/log/managed.txt" 2>&1) && ok "anod's managed files written" || bad "managed files: $(cat "$T/log/managed.txt")"
 if sb bash "$repo/scripts/dev/check-compositor-configs.sh" "$H" > "$T/log/check.txt" 2>&1; then ok "every config passes its checker"
 else bad "compositor checks:"; sed 's/^/       /' "$T/log/check.txt"; fi
+# Your additions: absent, then active (a shared chord taken back on Hyprland
+# with hl.unbind, replaced on niri and Umbriel, unbound on sway), then a broken
+# line in each, which its checker must catch (so each file is really loaded).
+checkcfg() { sb bash "$repo/scripts/dev/check-compositor-configs.sh" "$H" > "$T/log/check-$1.txt" 2>&1; }
+mv "$OV" "$T/ov-saved"
+checkcfg absent && ok "every config passes its checker without your additions" || { bad "without your additions:"; sed 's/^/       /' "$T/log/check-absent.txt"; }
+mkdir -p "$OV"/{hyprland,niri,sway,mango,umbriel,labwc}
+printf 'hl.env("ANO_TEST", "1")\n' > "$OV/hyprland/env.lua"
+printf 'hl.config({ general = { gaps_in = 2 } })\n' > "$OV/hyprland/general.lua"
+printf 'hl.window_rule({ match = { class = "^(mine)$" }, float = true })\n' > "$OV/hyprland/rules.lua"
+printf 'hl.unbind("SUPER + Return")\nhl.bind("SUPER + Return", hl.dsp.exec_cmd("foot"))\n' > "$OV/hyprland/keybinds.lua"
+printf 'spawn-at-startup "true"\nbinds {\n    Mod+Return { spawn "foot"; }\n}\nwindow-rule {\n    match app-id="^mine$"\n    open-floating true\n}\n' > "$OV/niri/custom.kdl"
+printf 'exec true\nunbindsym Mod4+Return\nbindsym Mod4+Return exec foot\nfor_window [app_id="^mine$"] floating enable\n' > "$OV/sway/custom.conf"
+printf 'exec_once=true\nbind=SUPER,t,spawn,foot\nwindow_rule=is_floating:1,app_id:^mine$\nenv=ANO_TEST,1\n' > "$OV/mango/custom.conf"
+printf '[keybinds]\n"Mod+Return" = "spawn foot"\n\n[environment]\nANO_TEST = "1"\n' > "$OV/umbriel/custom.toml"
+printf 'true &\n' > "$OV/labwc/custom-autostart"; printf 'ANO_TEST=1\n' > "$OV/labwc/custom.env"
+checkcfg active && ok "every config passes its checker with your additions active" || { bad "with your additions active:"; sed 's/^/       /' "$T/log/check-active.txt"; }
+printf 'hl.nope()\n' >> "$OV/hyprland/rules.lua"; printf 'nope\n' >> "$OV/niri/custom.kdl"; printf 'nope\n' >> "$OV/sway/custom.conf"
+printf 'nope=1\n' >> "$OV/mango/custom.conf"; printf '[nope]\nx = 1\n' >> "$OV/umbriel/custom.toml"; printf 'if\n' >> "$OV/labwc/custom-autostart"; printf 'not a variable\n' >> "$OV/labwc/custom.env"
+checkcfg broken
+for w in "Hyprland: hypr/hyprland.lua" "niri: niri/config.kdl" "sway: sway/config" "mango: mango/config.conf" "Umbriel: umbriel/config.toml" "labwc: anoshell/compositors/labwc/custom-autostart" "labwc: environment.d/anoshell-custom.env"; do
+    c="${w%%:*}"; case "$c" in Umbriel) c=umbriel ;; labwc) c=sh ;; esac
+    command -v "$c" >/dev/null || { echo "  (skipped: $c not installed)"; continue; }
+    grep -q "^FAIL  $w" "$T/log/check-broken.txt" && ok "a broken line in your file fails $w (it's loaded)" || bad "a broken line in your file didn't fail $w"
+done
+rm -rf "$OV"; mv "$T/ov-saved" "$OV"
 sb "$H/.local/bin/anos" doctor > "$T/log/doctor.txt" 2>&1; echo "  doctor exited $? (log: doctor.txt)"
+grep -q "your compositor additions.*hyprland/env.lua" "$T/log/doctor.txt" && ok "doctor lists your compositor additions" || bad "doctor: $(grep -i 'additions' "$T/log/doctor.txt")"
 # anod's managed files aren't the installer's: drop them as anod's own removal would.
 
 # ── systemd user services ─────────────────────────────────────────────────
@@ -185,6 +228,8 @@ want="$(echo "$before" | grep -vE '\.ano-backup-')"
 d="$(diff <(echo "$want") <(echo "$after") | grep '^[<>]' | grep -vE '^> \./[^ ]*/$' || true)"
 [[ -z "$d" ]] && ok "uninstall restored every file" || { bad "after uninstall, differs from before:"; echo "$d" | sed 's/^/       /'; }
 grep -q 'restored your' "$T/log/uninstall.txt" && ok "backups moved back" || bad "no config restored"
+[[ -f "$OV/niri/custom.kdl" && -f "$OV/hyprland/keybinds.lua" ]] && grep -q 'your compositor additions stay' "$T/log/uninstall.txt" && grep -q '  niri/custom.kdl' "$T/log/uninstall.txt" \
+    && ok "uninstall keeps your compositor additions and lists them" || bad "uninstall: compositor additions not kept or not listed"
 grep -q 'systemctl --user disable --now anoshell.service' "$T/log/calls" && [[ ! -e "$C/systemd/user/anoshell.service" ]] && ok "units disabled and removed" || bad "units not disabled/removed"
 grep -c . "$T/log/calls" >/dev/null 2>&1 && grep -E '^(sudo|pacman) ' "$T/log/calls" | grep -v -- '-Si' | sed 's/^/  stub call: /' | head -5 || true
 
@@ -210,6 +255,33 @@ grep -v 'ano-managed\|AnoShell' "$C/mango/config.conf" > "$T/m" && cat "$T/m" > 
 cp "$C/mango/config.conf" "$T/mango-before"
 sb bash "$repo/anod/installer/uninstall.sh" --yes > "$T/log/un-newline.txt" 2>&1 || bad "uninstall (newline) exited $?"
 cmp -s "$C/mango/config.conf" "$T/mango-before" && ok "no newline trimmed where no AnoShell line was removed" || bad "mango config changed: $(od -c "$C/mango/config.conf" | tail -3)"
+
+# ── Legacy: edits in the checkout's external/hyprland/custom ──────────────
+echo "legacy Hyprland custom/"
+# An older release tracked external/hyprland/custom/*.lua; yours were edited in place.
+L="$T/legacy-co"; git clone --quiet "$T/origin.git" "$L"
+mkdir -p "$L/external/hyprland/custom"
+cp "$repo"/external/templates/hyprland/*.lua "$L/external/hyprland/custom/"
+git -C "$L" add external/hyprland/custom && git -C "$L" -c user.name=t -c user.email=t@t commit --quiet -m "old release: custom/ in the checkout"
+rm -f "$OV/hyprland/rules.lua" "$OV/hyprland/colors.lua"
+printf -- '-- my rules\n' > "$L/external/hyprland/custom/rules.lua"      # edited
+printf -- '-- my colors\n' > "$L/external/hyprland/custom/colors.lua"    # edited, and you already have a copy
+printf -- '-- my colors, newer\n' > "$OV/hyprland/colors.lua"
+cp "$OV/hyprland/env.lua" "$T/env-before"
+sb bash "$repo/anod/installer/install.sh" --no-deps --no-compositor --no-includes --no-agent-skill --dir "$L" > "$T/log/legacy.txt" 2>&1 || bad "install over the legacy checkout exited $?"
+[[ "$(cat "$OV/hyprland/rules.lua" 2>/dev/null)" == "-- my rules" ]] && ok "an edited custom/rules.lua moved to your additions" || bad "rules.lua: $(cat "$OV/hyprland/rules.lua" 2>&1)"
+[[ "$(cat "$OV/hyprland/colors.lua")" == "-- my colors, newer" ]] && grep -q 'colors.lua differs' "$T/log/legacy.txt" && ok "an existing addition isn't overwritten by the legacy one (warned)" || bad "colors.lua: $(cat "$OV/hyprland/colors.lua")"
+cmp -s "$OV/hyprland/env.lua" "$T/env-before" && ok "an unedited legacy file leaves yours alone" || bad "env.lua changed"
+[[ "$(git -C "$L" status --porcelain)" == " M external/hyprland/custom/colors.lua" ]] && ok "the moved file is back to the checkout's version; the conflicting one stays" || bad "legacy checkout status: $(git -C "$L" status --porcelain)"
+printf -- '-- my rules, edited again\n' > "$L/external/hyprland/custom/rules.lua"
+sb bash "$repo/anod/installer/install.sh" --no-deps --no-compositor --no-includes --no-agent-skill --dir "$L" > "$T/log/legacy2.txt" 2>&1
+[[ "$(cat "$OV/hyprland/rules.lua")" == "-- my rules" ]] && ok "the migration happens once (your copy wins afterwards)" || bad "rules.lua migrated again"
+# anod does the same at start (go test ./internal/overrides).
+
+# ── --purge removes your additions ────────────────────────────────────────
+echo "purge"
+sb bash "$repo/anod/installer/uninstall.sh" --yes --purge --dir "$L" > "$T/log/purge.txt" 2>&1 || bad "uninstall --purge exited $?"
+[[ ! -e "$C/anoshell" ]] && ok "--purge removes ~/.config/anoshell with your compositor additions" || bad "--purge left $(ls "$C/anoshell")"
 
 # ── Only HOME and XDG_* moved: nothing reaches the real session ───────────
 echo "HOME-only run"
