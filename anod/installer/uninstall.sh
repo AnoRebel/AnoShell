@@ -235,7 +235,7 @@ rmf "$bin/anos"; rmf "$bin/anod"
 [[ -x "$bin/ano" ]] && grep -aq 'ano/anod/internal' "$bin/ano" 2>/dev/null && rmf "$bin/ano"
 rmf "$XDG_DATA_HOME/applications/anoshell-settings.desktop"
 rmf "$XDG_CACHE_HOME/anoshell"; rmf "$XDG_CACHE_HOME/quickshell/anoshell"; rmf "$XDG_CACHE_HOME/anospot"
-rmf "/tmp/quickshell-anoshell"
+rmf "${TMPDIR:-/tmp}/quickshell-anoshell"   # the shell's temp images (Directories.qml; a test run sets TMPDIR)
 if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
     for r in ano anoshell anoSpot anoshell-greeted anoshell-scale-reload; do rmf "$XDG_RUNTIME_DIR/$r"; done
 fi

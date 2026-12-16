@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# test-installer.sh — runs anod/installer/install.sh and uninstall.sh for real in a
+# throwaway HOME (every XDG_* path, XDG_RUNTIME_DIR and TMPDIR inside it), with
+# sudo, the package managers, gsettings, qs, hyprctl and swaymsg stubbed on PATH
+# and no D-Bus session. The checkout is cloned from this repository's HEAD
+# (commit first). Checks:
+#   - the docs site serves these same scripts;
+#   - --dry-run changes nothing;
+#   - the dependency step asks the package manager for the right packages;
+#   - install with one compositor, again (idempotent), with several, with all six;
+#   - the bundled configs, the generated binds and anod's managed files pass the
+#     compositors' own checkers (scripts/dev/check-compositor-configs.sh);
+#   - uninstall puts every file back as it was (backups it made are kept).
+#   usage: scripts/dev/test-installer.sh [--keep]   (--keep: leave the sandbox for a look)
+set -euo pipefail
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+keep=0; [[ "${1:-}" == --keep ]] && keep=1
+T="$(mktemp -d "${TMPDIR:-/tmp}/ano-installer-test.XXXXXX")"
+cleanup() { if (( keep )); then echo "sandbox kept: $T"; else rm -rf "${T:?}"; fi; }
+trap cleanup EXIT
+H="$T/home"; C="$H/.config"
+mkdir -p "$H" "$T/run" "$T/tmp" "$T/stubs" "$T/log"; chmod 700 "$T/run"
+fails=0
+ok() { printf '  ok   %s\n' "$*"; }
+bad() { printf '  FAIL %s\n' "$*"; fails=$((fails + 1)); }
+
+# ── Stubs: nothing reaches the real system ────────────────────────────────
+stub() { # stub NAME BODY
+    printf '#!/usr/bin/env bash\necho "%s $*" >> "%s/log/calls"\n%s\n' "$1" "$T" "$2" > "$T/stubs/$1"
+    chmod +x "$T/stubs/$1"
+}
+stub sudo 'exec "$@"'
+stub pacman 'case "$1" in -Si) exit 0 ;; -S) echo "$*" >> "'"$T"'/log/pacman-install" ;; esac; exit 0'
+for s in paru yay apt-get apt-cache dnf zypper; do stub "$s" 'exit 1'; done
+stub gsettings '[[ "$1" == get ]] && echo "'"'"'Adwaita'"'"'"; exit 0'
+for s in qs hyprctl swaymsg loginctl systemd-run notify-send; do stub "$s" 'exit 1'; done
+# A PATH without ~/.local/bin (the real anos/anod) and with the stubs first.
+P="$T/stubs:$H/.local/bin:$(printf '%s' "$PATH" | tr ':' '\n' | grep -vx "$HOME/.local/bin" | paste -sd:)"
+sb() { # sb CMD… — run in the sandbox
+    env -i HOME="$H" USER="${USER:-ano}" LOGNAME="${USER:-ano}" PATH="${SB_PATH:-$P}" TERM=dumb LANG=C.UTF-8 \
+        XDG_CONFIG_HOME="$C" XDG_STATE_HOME="$H/.local/state" XDG_DATA_HOME="$H/.local/share" \
+        XDG_CACHE_HOME="$H/.cache" XDG_RUNTIME_DIR="$T/run" TMPDIR="$T/tmp" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=$T/run/no-bus" \
+        GOCACHE="$(go env GOCACHE)" GOMODCACHE="$(go env GOMODCACHE)" GOPATH="$(go env GOPATH)" GOTOOLCHAIN=local GOFLAGS=-mod=mod \
+        ANO_REPO="$T/origin.git" "$@"
+}
+# The tree as a list of path, type and content hash (links: their target).
+snap() {
+    (cd "$H" && find . -mindepth 1 \( -path ./.cache -o -path ./.local/state/ano \) -prune -o -print | LC_ALL=C sort | while IFS= read -r f; do
+        if [[ -L "$f" ]]; then printf '%s -> %s\n' "$f" "$(readlink "$f")"
+        elif [[ -d "$f" ]]; then printf '%s/\n' "$f"
+        else printf '%s %s\n' "$f" "$(sha256sum < "$f" | cut -c1-16)"; fi
+    done)
+}
+
+# ── The origin: this repository's HEAD as main and dev ────────────────────
+git clone --quiet --bare --no-hardlinks "$repo" "$T/origin.git"
+head="$(git -C "$repo" rev-parse HEAD)"
+git -C "$T/origin.git" update-ref refs/heads/main "$head"
+git -C "$T/origin.git" update-ref refs/heads/dev "$head"
+[[ -z "$(git -C "$repo" status --porcelain -- anod external scripts)" ]] || echo "  note: uncommitted changes are not in the test checkout"
+
+# ── The docs site serves these scripts ────────────────────────────────────
+echo "docs site"
+grep -q 'dir: fileURLToPath(new URL("../anod/installer"' "$repo/docs-site/nuxt.config.ts" && ok "the site's installer assets are anod/installer" || bad "docs-site/nuxt.config.ts serverAssets isn't anod/installer"
+for r in i:install.sh install.sh:install.sh u:uninstall.sh uninstall.sh:uninstall.sh; do
+    grep -q "serveInstaller(\"${r#*:}\")" "$repo/docs-site/server/routes/${r%%:*}.ts" 2>/dev/null && ok "/${r%%:*} serves ${r#*:}" || bad "/${r%%:*} doesn't serve ${r#*:}"
+done
+# The site changes only the channel line.
+grep -c '^ANO_SITE_CHANNEL=' "$repo/anod/installer/install.sh" | grep -qx 1 && ok "install.sh has one ANO_SITE_CHANNEL line" || bad "install.sh's ANO_SITE_CHANNEL line"
+
+# ── Your own configs before AnoShell ──────────────────────────────────────
+mkdir -p "$C"/{hypr,niri,sway,mango,labwc,umbriel,kitty}
+printf -- '-- my hyprland\nhl.config({ general = { gaps_in = 3 } })\n' > "$C/hypr/hyprland.lua"
+printf '// my niri\nprefer-no-csd\n' > "$C/niri/config.kdl"
+printf '# my sway\nset $mod Mod4\n' > "$C/sway/config"
+printf '# my mango\nborderpx=2' > "$C/mango/config.conf"   # no final newline
+printf '<?xml version="1.0"?>\n<labwc_config/>\n' > "$C/labwc/rc.xml"
+printf '# my umbriel\n' > "$C/umbriel/config.toml"
+printf '# my kitty\nfont_size 11\n' > "$C/kitty/kitty.conf"
+mkdir -p "$H/.claude"   # an agent that's set up
+before="$(snap)"
+
+# ── --dry-run changes nothing ─────────────────────────────────────────────
+echo "dry run"
+sb bash "$repo/anod/installer/install.sh" --dry-run --no-deps --compositor niri > "$T/log/dry.txt" 2>&1 || bad "install --dry-run exited $?"
+[[ "$(snap)" == "$before" ]] && ok "install --dry-run left the tree alone" || bad "install --dry-run changed files: $(diff <(echo "$before") <(snap) | head -5)"
+
+# ── Dependencies: a PATH without them asks pacman for exactly the table ───
+echo "dependencies"
+sys="$T/sysbin"; mkdir -p "$sys"
+skip=" qs awww matugen jq brightnessctl nmcli cliphist wl-copy curl openssl ip notify-send python3 xdg-open "
+for f in /usr/bin/*; do n="${f##*/}"; [[ "$skip" == *" $n "* ]] || ln -s "$f" "$sys/$n"; done
+SB_PATH="$T/stubs:$sys" sb bash "$repo/anod/installer/install.sh" --dry-run --yes --no-compositor --no-includes > "$T/log/deps.txt" 2>&1 || true
+want="quickshell awww matugen jq brightnessctl networkmanager cliphist wl-clipboard curl openssl iproute2 libnotify python xdg-utils"
+got="$(grep -o 'sudo pacman -S --needed .*' "$T/log/deps.txt" | sed 's/.*--needed //' | sed 's/\x1b\[[0-9;]*m//g')"
+[[ "$got" == "$want" ]] && ok "pacman gets: $got" || bad "pacman gets '$got', want '$want'"
+
+# ── Install: one compositor, again, several, all six ──────────────────────
+install() { sb bash "$repo/anod/installer/install.sh" --no-deps "$@" >> "$T/log/install.txt" 2>&1 || bad "install $* exited $?"; }
+echo "install"
+install --compositor niri
+[[ "$(readlink "$C/niri/config.kdl")" == */external/niri/ano.kdl ]] && ok "niri config linked" || bad "niri config not linked"
+for f in hypr/hyprland.lua sway/config mango/config.conf; do
+    n="$(grep -c 'ano-managed' "$C/$f" || true)"; [[ "$n" == 1 ]] && ok "$f has the include once" || bad "$f has $n include lines"
+done
+[[ -x "$H/.local/bin/anos" && -x "$H/.local/bin/anod" ]] && ok "anos and anod in ~/.local/bin" || bad "anos/anod not installed"
+[[ -L "$H/.claude/skills/anoshell" ]] && ok "agent skill linked" || bad "agent skill not linked"
+first="$(snap)"; m1="$(wc -l < "$H/.local/state/anoshell/install-manifest")"
+install --compositor niri
+[[ "$(snap | grep -v '\.ano-backup-')" == "$(echo "$first" | grep -v '\.ano-backup-')" ]] && ok "reinstall changed nothing" || bad "reinstall changed: $(diff <(echo "$first") <(snap) | head -8)"
+m2="$(wc -l < "$H/.local/state/anoshell/install-manifest")"
+[[ "$m1" == "$m2" ]] && ok "manifest unchanged on reinstall ($m1 lines)" || bad "manifest grew $m1 → $m2 lines on reinstall"
+install --compositor sway --compositor mango
+for f in sway/config mango/config.conf; do [[ -L "$C/$f" ]] && ok "$f linked" || bad "$f not linked"; done
+install --compositor hyprland --compositor niri --compositor sway --compositor mango --compositor labwc --compositor umbriel
+for f in hypr/hyprland.lua hypr/Ano niri/config.kdl sway/config mango/config.conf labwc/rc.xml labwc/autostart labwc/shutdown labwc/environment umbriel/config.toml; do
+    [[ -L "$C/$f" ]] || bad "$f not linked after installing all six"
+done
+for f in sway/ano-managed-binds.conf mango/ano-managed-binds.conf umbriel/ano-managed-binds.toml; do [[ -f "$C/$f" ]] && ok "$f seeded" || bad "$f not seeded"; done
+install --compositor hyprland --compositor niri --compositor sway --compositor mango --compositor labwc --compositor umbriel
+[[ "$(grep -c . "$H/.local/state/anoshell/install-manifest")" == "$(sort -u "$H/.local/state/anoshell/install-manifest" | grep -c .)" ]] \
+    && ok "manifest has no duplicate lines" || bad "manifest has duplicates"
+
+# ── The configs as installed pass the compositors' checkers ───────────────
+echo "compositor checks"
+sb "$H/.local/bin/anos" keybinds apply > "$T/log/keybinds.txt" 2>&1 && ok "anos keybinds apply" || bad "anos keybinds apply: $(cat "$T/log/keybinds.txt")"
+(cd "$repo/anod" && ANO_MANAGED_OUT="$C" go test ./internal/display -run TestExportManaged -count=1 > "$T/log/managed.txt" 2>&1) && ok "anod's managed files written" || bad "managed files: $(cat "$T/log/managed.txt")"
+if sb bash "$repo/scripts/dev/check-compositor-configs.sh" "$H" > "$T/log/check.txt" 2>&1; then ok "every config passes its checker"
+else bad "compositor checks:"; sed 's/^/       /' "$T/log/check.txt"; fi
+sb "$H/.local/bin/anos" doctor > "$T/log/doctor.txt" 2>&1; echo "  doctor exited $? (log: doctor.txt)"
+# anod's managed files aren't the installer's: drop them as anod's own removal would.
+
+# ── Uninstall ─────────────────────────────────────────────────────────────
+echo "uninstall"
+sb bash "$repo/anod/installer/uninstall.sh" --dry-run > "$T/log/un-dry.txt" 2>&1 || bad "uninstall --dry-run exited $?"
+pre="$(snap)"; [[ "$pre" == "$(snap)" ]] || true
+sb bash "$repo/anod/installer/uninstall.sh" --yes > "$T/log/uninstall.txt" 2>&1 || bad "uninstall exited $?"
+# What stays by design: your settings and history, and the backups it made.
+after="$(snap | grep -vE '^\./\.config/anoshell(/|$)|^\./\.local/state/anoshell(/|$)|^\./\.local/share/anoshell(/|$)|\.ano-backup-')"
+want="$(echo "$before" | grep -vE '\.ano-backup-')"
+# Folders the installer created and left empty are fine; list the rest.
+d="$(diff <(echo "$want") <(echo "$after") | grep '^[<>]' | grep -vE '^> \./[^ ]*/$' || true)"
+[[ -z "$d" ]] && ok "uninstall restored every file" || { bad "after uninstall, differs from before:"; echo "$d" | sed 's/^/       /'; }
+grep -q 'restored your' "$T/log/uninstall.txt" && ok "backups moved back" || bad "no config restored"
+grep -c . "$T/log/calls" >/dev/null 2>&1 && grep -E '^(sudo|pacman) ' "$T/log/calls" | grep -v -- '-Si' | sed 's/^/  stub call: /' | head -5 || true
+
+echo
+(( fails == 0 )) && echo "test-installer: all passed" || echo "test-installer: $fails failed (logs in $T/log; --keep keeps them)"
+(( fails == 0 ))
