@@ -6,7 +6,9 @@ import Quickshell.Widgets
 import Quickshell.Wayland
 import Qt5Compat.GraphicalEffects
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.services
 import "."
 
 /**
@@ -112,7 +114,8 @@ Item {
         Loader {
             id: thumbLoader
             anchors.fill: parent
-            active: !!thumbContainer.wHandle
+            // Window capture is Hyprland's (toplevel export); elsewhere the app's icon stands in.
+            active: !!thumbContainer.wHandle && (CompositorService.supports.windowCapture ?? false)
             sourceComponent: ScreencopyView {
                 id: thumb
                 anchors.fill: parent
@@ -137,6 +140,13 @@ Item {
                     radius: 16
                 }
             }
+        }
+
+        IconImage {
+            anchors.centerIn: parent
+            implicitSize: Math.min(thumbContainer.thumbW, thumbContainer.thumbH) * 0.3
+            source: FileUtils.appIcon(thumbContainer.hWin?.appId ?? "")
+            visible: !thumbLoader.active
         }
 
         Rectangle {
