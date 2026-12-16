@@ -253,12 +253,17 @@ func editConfig(comp string, paths []string) int {
 		return t
 	}
 	before := mtimes()
+	start := time.Now()
 	ed := exec.Command(editor[0], append(editor[1:], paths...)...)
 	ed.Stdin, ed.Stdout, ed.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := ed.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "anos:", err)
 	}
 	if slices.EqualFunc(before, mtimes(), time.Time.Equal) {
+		if time.Since(start) > 2*time.Second {
+			return 0 // closed without saving
+		}
+		// Back this fast with nothing saved: an editor that didn't wait.
 		fmt.Println("Nothing changed, so nothing to check. (A GUI editor has to wait until you close the file: set EDITOR to e.g. 'code --wait'.) Press Enter to close.")
 		fmt.Scanln()
 		return 0

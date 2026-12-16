@@ -1164,7 +1164,10 @@ func TestCreateTermAfterTurnEnded(t *testing.T) {
 	g := e.gate()
 	ch := &chat{id: "w", folder: dir, work: true}
 	done := make(chan struct{})
-	go func() { g.Ask(context.Background(), "w", "bash", map[string]any{"command": "ls"}, dir, false); close(done) }()
+	go func() {
+		g.Ask(context.Background(), "w", "bash", map[string]any{"command": "ls"}, dir, false)
+		close(done)
+	}()
 	if err := g.Answer("w", <-cards, "chat", ""); err != nil { // remembered: the next "ls" runs without a card
 		t.Fatal(err)
 	}

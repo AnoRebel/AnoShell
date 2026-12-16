@@ -401,7 +401,7 @@ func (e *Engine) wall(ch *chat, g *sockGate, argv []string) ([]string, []string,
 	prof := sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: []string{e.sessionDir(ch)}, Read: []string{e.SessionDir}, Hide: approve.Rules{Sensitive: e.Sensitive}.SensitiveList(),
 		Keep: []string{filepath.Join(piAgentDir(), "auth*")}, Bind: []string{g.path},
 		Layer: []string{piAgentDir()}, // pi locks its files before reading them: a throwaway layer, its login stays as it is
-		Env: [][2]string{{"ANOSHELL_AI_SOCK", g.path}}}
+		Env:   [][2]string{{"ANOSHELL_AI_SOCK", g.path}}}
 	for i := 1; i+1 < len(argv); i++ {
 		if argv[i] != "-e" {
 			continue
