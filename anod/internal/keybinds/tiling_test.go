@@ -58,6 +58,7 @@ func TestSwayMangoLines(t *testing.T) {
 		{Chord: "Super+Shift+Comma", Action: "shell", Args: []string{"settings", "toggle"}},
 		{Chord: "Super+Return", Action: "exec", Args: []string{`foot -e sh -c "a; b"`}},
 		{Chord: "Super+3", Action: "window.toWorkspace", Args: []string{"3"}},
+		{Chord: "Super+Alt+3", Action: "window.toWorkspaceSilent", Args: []string{"3"}},
 		{Chord: "Super+WheelScrollDown", Action: "workspace.relative", Args: []string{"e+1"}},
 		{Chord: "Super+V", Action: "hyprland", Args: []string{"hl.dsp.window.pseudo()"}},
 		{Chord: "Super+Q", Action: "window.float"}, // second bind on a chord: first wins
@@ -77,7 +78,7 @@ func TestSwayMangoLines(t *testing.T) {
 		t.Errorf("sway: pointer, native or duplicate bind rendered:\n%s", sway)
 	}
 	mango := MangoConf(binds)
-	for _, want := range []string{"bind=SUPER,q,killclient,\n", "bind=SUPER+SHIFT,comma,spawn_shell,qs -c ano ipc call settings toggle\n", "bind=SUPER,3,tag,3,0\n"} {
+	for _, want := range []string{"bind=SUPER,q,killclient,\n", "bind=SUPER+SHIFT,comma,spawn_shell,qs -c ano ipc call settings toggle\n", "bind=SUPER,3,tag,3,0\n", "bind=SUPER+ALT,3,tagsilent,3\n"} {
 		if !strings.Contains(mango, want) {
 			t.Errorf("mango: missing %q in\n%s", want, mango)
 		}

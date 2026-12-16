@@ -56,9 +56,9 @@ var mangoActs = map[string]func([]string) string{
 		}
 		return "viewtoright,0"
 	},
-	// mango's tag moves the window and stays; view follows it.
+	// mango's tag moves the window and follows it; tagsilent stays.
 	"window.toWorkspace":       func(a []string) string { return "tag," + arg(a, 0) + ",0" },
-	"window.toWorkspaceSilent": func(a []string) string { return "tag," + arg(a, 0) + ",0" },
+	"window.toWorkspaceSilent": func(a []string) string { return "tagsilent," + arg(a, 0) },
 }
 
 func init() {
