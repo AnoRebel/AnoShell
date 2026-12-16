@@ -344,56 +344,66 @@ func realDir(d string) (string, error) {
 	return r, nil
 }
 
-// within: p is dir or inside it.
 // gitGuard keeps git from running, later and outside the sandbox, what the
-// agent wrote: the folder's whole .git is read-only (a mount point can't be
-// renamed or replaced either), so are the git folder a .git file points to
-// and its common folder (worktrees, inside home), and a core.hooksPath inside
-// the folder. A repo the agent makes (git init in a subfolder, a
-// submodule's .git file) isn't covered.
+// agent wrote (best effort): the folder's whole .git is read-only (a mount
+// point can't be renamed or replaced either), so are the git folder a .git
+// file points to and its common folder (worktrees, inside home); and, from
+// the enclosing work tree (the folder or a repo above it), whatever of its
+// core.hooksPath, included config files and submodules lies in the folder.
+// A repo the agent makes (git init) isn't covered.
 func gitGuard(folder, home string) ([]string, error) {
+	var a []string
 	dot := filepath.Join(folder, ".git")
-	fi, err := os.Lstat(dot)
-	if err != nil {
-		return nil, nil
-	}
-	if fi.Mode()&fs.ModeSymlink != 0 {
-		return nil, errors.New(Unavailable + "the chat folder's .git is a link, which it can't keep read-only")
-	}
-	a := []string{"--ro-bind", dot, dot}
-	ro := func(p string) {
-		if r, err := filepath.EvalSymlinks(p); err == nil && (within(r, home) || within(r, folder)) && !within(r, dot) {
-			a = append(a, "--ro-bind", r, r)
+	if fi, err := os.Lstat(dot); err == nil {
+		if fi.Mode()&fs.ModeSymlink != 0 {
+			return nil, errors.New(Unavailable + "the chat folder's .git is a link, which it can't keep read-only")
 		}
-	}
-	gitdir := dot
-	if !fi.IsDir() {
-		b, _ := os.ReadFile(dot)
-		if g, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir:"); ok {
-			if gitdir = strings.TrimSpace(g); !filepath.IsAbs(gitdir) {
-				gitdir = filepath.Join(folder, gitdir)
+		a = append(a, "--ro-bind", dot, dot)
+		ro := func(p string) {
+			if r, err := filepath.EvalSymlinks(p); err == nil && (within(r, home) || within(r, folder)) && !within(r, dot) {
+				a = append(a, "--ro-bind", r, r)
 			}
-			ro(gitdir)
+		}
+		gitdir := dot
+		if !fi.IsDir() {
+			b, _ := os.ReadFile(dot)
+			if g, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir:"); ok {
+				if gitdir = strings.TrimSpace(g); !filepath.IsAbs(gitdir) {
+					gitdir = filepath.Join(folder, gitdir)
+				}
+				ro(gitdir)
+			}
+		}
+		if b, err := os.ReadFile(filepath.Join(gitdir, "commondir")); err == nil {
+			c := strings.TrimSpace(string(b))
+			if !filepath.IsAbs(c) {
+				c = filepath.Join(gitdir, c)
+			}
+			ro(c)
 		}
 	}
-	if b, err := os.ReadFile(filepath.Join(gitdir, "commondir")); err == nil {
-		c := strings.TrimSpace(string(b))
-		if !filepath.IsAbs(c) {
-			c = filepath.Join(gitdir, c)
-		}
-		ro(c)
-	}
-	// What git outside would run from the folder: core.hooksPath and the
-	// config files it includes (include.path / includeIf, followed as git
-	// does; repo, global and system config), and the submodules. Each is
-	// kept read-only by binding its first component under the folder, so
-	// nothing on its way can be renamed or replaced.
 	git, err := exec.LookPath("git")
 	if err != nil {
 		return a, nil // no git to run anything later
 	}
-	var guarded []string
-	add := func(v, base string) {
+	out, err := gitProbe(git, "-C", folder, "rev-parse", "--show-toplevel")
+	if err != nil {
+		if strings.Contains(err.Error(), "not a git repository") {
+			return a, nil
+		}
+		return nil, err
+	}
+	root, err := filepath.EvalSymlinks(strings.TrimSpace(out))
+	if err != nil {
+		return nil, errors.New(Unavailable + "git's work tree: " + err.Error())
+	}
+	type guard struct {
+		path string
+		dir  bool // made as an empty folder when missing (else an empty file)
+		what string
+	}
+	var guarded []guard
+	add := func(v, base string, dir bool, what string) {
 		if v == "" {
 			return
 		}
@@ -402,54 +412,59 @@ func gitGuard(folder, home string) ([]string, error) {
 		} else if !filepath.IsAbs(v) {
 			v = filepath.Join(base, v)
 		}
-		guarded = append(guarded, filepath.Clean(v))
+		guarded = append(guarded, guard{filepath.Clean(v), dir, what})
 	}
-	out, err := gitProbe(git, "-C", folder, "config", "--get", "core.hooksPath")
-	if err != nil {
+	// core.hooksPath (relative: from the work tree's top).
+	if out, err = gitProbe(git, "-C", root, "config", "--get", "core.hooksPath"); err != nil {
 		return nil, err
 	}
-	add(strings.TrimSpace(out), folder)
-	if out, err = gitProbe(git, "-C", folder, "config", "--show-origin", "--get-regexp", `^include(if\..*)?\.path$`); err != nil {
+	add(strings.TrimSpace(out), root, true, "hooks")
+	// Included config files (include.path, includeIf.*.path; relative: from
+	// the file that includes them). --null: "origin\0key\nvalue\0".
+	if out, err = gitProbe(git, "-C", root, "config", "--show-origin", "--null", "--get-regexp", `^include(if\..*)?\.path$`); err != nil {
 		return nil, err
 	}
-	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
-		origin, rest, ok := strings.Cut(line, "\t")
+	rec := strings.Split(out, "\x00")
+	for k := 0; k+1 < len(rec); k += 2 {
+		_, val, ok := strings.Cut(rec[k+1], "\n")
 		if !ok {
 			continue
 		}
-		_, val, _ := strings.Cut(rest, " ")
-		o := strings.TrimPrefix(origin, "file:")
+		o := strings.TrimPrefix(rec[k], "file:")
 		if !filepath.IsAbs(o) {
-			o = filepath.Join(folder, o)
+			o = filepath.Join(root, o)
 		}
-		add(strings.TrimSpace(val), filepath.Dir(o))
+		add(val, filepath.Dir(o), false, "include")
 	}
-	// Submodules: .gitmodules, and the work trees of .git/modules/* (one
-	// level; a nested submodule lives inside its parent's, read-only too).
-	if fi, err := os.Lstat(filepath.Join(folder, ".gitmodules")); err == nil && fi.Mode().IsRegular() {
-		if out, err = gitProbe(git, "config", "--file", filepath.Join(folder, ".gitmodules"), "--get-regexp", `^submodule\..*\.path$`); err != nil {
+	// Submodules: every gitlink in the index (in the read-only .git), and
+	// .gitmodules. "mode sha stage\tpath\0".
+	if out, err = gitProbe(git, "-C", root, "-c", "core.fsmonitor=", "-c", "core.untrackedCache=false", "ls-files", "--stage", "-z"); err != nil {
+		return nil, err
+	}
+	for _, e := range strings.Split(out, "\x00") {
+		if meta, path, ok := strings.Cut(e, "\t"); ok && strings.HasPrefix(meta, "160000 ") {
+			add(path, root, true, "submodule")
+		}
+	}
+	if fi, err := os.Lstat(filepath.Join(root, ".gitmodules")); err == nil && fi.Mode().IsRegular() {
+		if out, err = gitProbe(git, "config", "--file", filepath.Join(root, ".gitmodules"), "--null", "--get-regexp", `^submodule\..*\.path$`); err != nil {
 			return nil, err
 		}
-		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
-			if _, v, ok := strings.Cut(line, " "); ok {
-				add(strings.TrimSpace(v), folder)
+		for _, r := range strings.Split(out, "\x00") {
+			if _, v, ok := strings.Cut(r, "\n"); ok {
+				add(v, root, true, "submodule")
 			}
 		}
 	}
-	mods, _ := os.ReadDir(filepath.Join(gitdir, "modules"))
-	for _, m := range mods {
-		cfg := filepath.Join(gitdir, "modules", m.Name(), "config")
-		if fi, err := os.Lstat(cfg); err != nil || !fi.Mode().IsRegular() {
-			continue
-		}
-		if out, err = gitProbe(git, "config", "--file", cfg, "--get", "core.worktree"); err != nil {
-			return nil, err
-		}
-		add(strings.TrimSpace(out), filepath.Dir(cfg))
-	}
 	seen := map[string]bool{dot: true}
 	for _, g := range guarded {
-		top, err := guardTop(folder, g)
+		if g.path == folder {
+			if g.what == "hooks" {
+				return nil, errors.New(Unavailable + "git's hooks folder (core.hooksPath) is the chat folder itself: it can't be kept read-only. Move the hooks to a subfolder.")
+			}
+			continue // the folder is that submodule: its own .git is guarded above
+		}
+		top, err := guardTop(folder, g.path, g.dir)
 		if err != nil {
 			return nil, err
 		}
@@ -464,9 +479,9 @@ func gitGuard(folder, home string) ([]string, error) {
 // guardTop is the first component of p under folder ("" when p is outside
 // it). A link anywhere on the way refuses, as does a p outside folder that
 // reaches into it through a link. A missing first component is made right in
-// the folder (a folder when p goes deeper, else an empty file); nothing is
-// ever made through deeper paths or links.
-func guardTop(folder, p string) (string, error) {
+// the folder (a folder when p goes deeper or dir is set, else an empty
+// file); nothing is ever made through deeper paths or links.
+func guardTop(folder, p string, dir bool) (string, error) {
 	link := errors.New(Unavailable + "it isn't safe to sandbox: " + p + " goes through a link")
 	rel, err := filepath.Rel(folder, p)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, "../") {
@@ -474,9 +489,6 @@ func guardTop(folder, p string) (string, error) {
 			return "", link
 		}
 		return "", nil
-	}
-	if rel == "." {
-		return folder, nil
 	}
 	parts := strings.Split(rel, "/")
 	top := filepath.Join(folder, parts[0])
@@ -488,7 +500,7 @@ func guardTop(folder, p string) (string, error) {
 			if i > 0 {
 				break
 			}
-			if len(parts) > 1 {
+			if len(parts) > 1 || dir {
 				err = os.Mkdir(top, 0o755)
 			} else {
 				var f *os.File
@@ -553,6 +565,7 @@ func gitProbe(git string, args ...string) (string, error) {
 	return string(out), nil
 }
 
+// within: p is dir or inside it.
 func within(p, dir string) bool {
 	return p == dir || dir == "/" || strings.HasPrefix(p, dir+"/")
 }

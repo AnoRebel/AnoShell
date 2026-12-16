@@ -525,3 +525,87 @@ func TestGitGuardDeep(t *testing.T) {
 		t.Errorf("the probe took %v", time.Since(start))
 	}
 }
+
+// Round 5: gitlinks from the index (no .gitmodules), a chat folder inside a
+// repo guarded from the repo's top, an includeIf key with a space, and a
+// missing submodule made as a folder.
+func TestGitGuardIndexAndParent(t *testing.T) {
+	if err := Available(); err != nil {
+		t.Skip(err)
+	}
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("no git")
+	}
+	home, proj, _ := scratch(t)
+	t.Setenv("HOME", home)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	g := func(dir string, args ...string) {
+		t.Helper()
+		if out, err := exec.Command(git, append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "protocol.file.allow=always"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	g(proj, "init", "-q")
+	// an embedded repo committed as a gitlink, no .gitmodules
+	emb := filepath.Join(proj, "libs", "foo")
+	os.MkdirAll(emb, 0o755)
+	g(emb, "init", "-q")
+	g(emb, "commit", "-q", "--allow-empty", "-m", "x")
+	g(proj, "add", "libs/foo")
+	// an uninitialized submodule: a gitlink whose folder is missing
+	other := filepath.Join(home, "other")
+	os.MkdirAll(other, 0o755)
+	g(other, "init", "-q")
+	g(other, "commit", "-q", "--allow-empty", "-m", "x")
+	g(proj, "submodule", "add", "-q", other, "lib")
+	g(proj, "commit", "-q", "-m", "subs")
+	g(proj, "submodule", "deinit", "-q", "-f", "lib")
+	os.RemoveAll(filepath.Join(proj, "lib"))
+	// an includeIf key with a space in it
+	spaced := filepath.Join(home, "my dir")
+	os.MkdirAll(spaced, 0o755)
+	g(proj, "config", "includeIf.gitdir:"+spaced+"/.path", "../spaced.inc")
+	os.Remove(filepath.Join(proj, "spaced.inc"))
+
+	out := runIn(t, Profile{Home: home, Folder: proj}, `
+		echo "gitdir: /tmp/x" > libs/foo/.git 2>/dev/null || echo gitlink-ro
+		mv libs libs-old 2>/dev/null || echo libs-mv-fails
+		echo x >> spaced.inc 2>/dev/null || echo spaced-include-ro
+		mv lib lib2 2>/dev/null || echo lib-mv-fails`)
+	for _, w := range []string{"gitlink-ro", "libs-mv-fails", "spaced-include-ro", "lib-mv-fails"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("missing %s: %s", w, out)
+		}
+	}
+	if fi, err := os.Lstat(filepath.Join(proj, "lib")); err != nil || !fi.IsDir() {
+		t.Errorf("the uninitialized submodule wasn't made as a folder: %v", err)
+	}
+	if fi, err := os.Lstat(filepath.Join(proj, "spaced.inc")); err != nil || !fi.Mode().IsRegular() {
+		t.Errorf("the include target wasn't made as a file: %v", err)
+	}
+	g(proj, "submodule", "update", "-q", "--init", "lib") // still works on the placeholder
+
+	// The chat folder is a subfolder of the repo: the repo's hooksPath and
+	// a submodule under the folder are guarded.
+	sub := filepath.Join(proj, "sub")
+	os.MkdirAll(filepath.Join(sub, "hooks"), 0o755)
+	g(proj, "config", "core.hooksPath", "sub/hooks")
+	g(proj, "submodule", "add", "-q", other, "sub/lib")
+	out = runIn(t, Profile{Home: home, Folder: sub}, `
+		echo x > hooks/pre-commit 2>/dev/null || echo parent-hooks-ro
+		mv hooks hooks2 2>/dev/null || echo parent-hooks-mv-fails
+		echo "gitdir: /tmp/x" > lib/.git 2>/dev/null || echo parent-sub-ro
+		echo x > ok && echo folder-rw`)
+	for _, w := range []string{"parent-hooks-ro", "parent-hooks-mv-fails", "parent-sub-ro", "folder-rw"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("missing %s: %s", w, out)
+		}
+	}
+
+	// hooksPath = the chat folder itself: refused.
+	g(proj, "config", "core.hooksPath", "sub")
+	if _, err := (Profile{Home: home, Folder: sub}).Args(); err == nil || !strings.Contains(err.Error(), "hooks folder") {
+		t.Errorf("hooksPath = folder accepted: %v", err)
+	}
+}
