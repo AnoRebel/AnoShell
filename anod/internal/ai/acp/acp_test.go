@@ -634,9 +634,14 @@ func TestLoadSessionWhenOffered(t *testing.T) {
 	if b, _ := os.ReadFile(path); !strings.Contains(string(b), `"c"`) {
 		t.Fatalf("a known chat's session was pruned: %s", b)
 	}
+	stray := filepath.Join(r.e.Dir, "acp-chat", "gone1") // a deleted chat's chat-mode folder left by a crash
+	os.MkdirAll(stray, 0o700)
 	r.e.Prune(map[string]bool{"other": true})
 	if b, _ := os.ReadFile(path); strings.Contains(string(b), `"c"`) {
 		t.Fatalf("a deleted chat's session kept: %s", b)
+	}
+	if _, err := os.Stat(stray); err == nil {
+		t.Error("a deleted chat's private folder was kept")
 	}
 }
 

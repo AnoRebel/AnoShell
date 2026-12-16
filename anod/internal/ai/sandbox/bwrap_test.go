@@ -652,3 +652,50 @@ func TestGitGuardIndexAndParent(t *testing.T) {
 		t.Errorf("hooksPath = folder accepted: %v", err)
 	}
 }
+
+// A Layer folder is writable inside and nothing reaches the real one (the
+// auth file kept visible keeps its bytes); a Write folder bound after it is
+// written through; a Read folder (other chats' sessions) stays read-only.
+func TestLayer(t *testing.T) {
+	if err := Available(); err != nil {
+		t.Skip(err)
+	}
+	if err := OverlayAvailable(); err != nil {
+		t.Skip(err)
+	}
+	home, proj, state := scratch(t)
+	agent := filepath.Join(home, ".pi", "agent")
+	shared := filepath.Join(state, "sessions")
+	own := filepath.Join(shared, "wall", "c1")
+	os.MkdirAll(own, 0o700)
+	os.WriteFile(filepath.Join(shared, "other.jsonl"), []byte("other\n"), 0o600)
+	p := Profile{Home: home, Folder: proj, Layer: []string{agent}, Read: []string{shared}, Write: []string{own},
+		Hide: []string{"~/.pi/agent/auth*"}, Keep: []string{"~/.pi/agent/auth*"}}
+	out := runIn(t, p, `
+		mkdir `+agent+`/auth.json.lock && echo lock-ok
+		echo '{"refreshed":1}' > `+agent+`/auth.json && grep -q refreshed `+agent+`/auth.json && echo auth-rw-inside
+		echo s > `+own+`/c1.jsonl && echo own-ok
+		echo x > `+shared+`/other.jsonl || echo shared-ro
+		echo x > `+shared+`/new.jsonl || echo shared-new-ro`)
+	for _, w := range []string{"lock-ok", "auth-rw-inside", "own-ok", "shared-ro", "shared-new-ro"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("missing %s: %s", w, out)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(agent, "auth.json")); string(b) != `{"fake":1}` {
+		t.Errorf("the real auth file changed: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(agent, "auth.json.lock")); err == nil {
+		t.Error("the lock reached the real folder")
+	}
+	if b, _ := os.ReadFile(filepath.Join(own, "c1.jsonl")); string(b) != "s\n" {
+		t.Errorf("the chat's own session wasn't written through: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(shared, "other.jsonl")); string(b) != "other\n" {
+		t.Errorf("another chat's session changed: %q", b)
+	}
+	p.Layer = []string{home}
+	if _, err := p.Args(); err == nil {
+		t.Error("a layer over home itself was accepted")
+	}
+}

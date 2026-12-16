@@ -168,8 +168,23 @@ func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
 	return nil
 }
 
-func (e *Engine) emitErr(chatID, msgID, text string) {
-	e.Emit(ai.Event{Chat: chatID, Kind: ai.KindError, MsgID: msgID, Data: text})
+func (e *Engine) emitErr(ch *chat, msgID, text string) {
+	if ch.work && ch.wall {
+		text = authHint(text)
+	}
+	e.Emit(ai.Event{Chat: ch.id, Kind: ai.KindError, MsgID: msgID, Data: text})
+}
+
+// authHint: inside the wall pi's login is a throwaway copy (the overlay on
+// ~/.pi/agent): a login problem there is fixed outside.
+func authHint(text string) string {
+	l := strings.ToLower(text)
+	for _, w := range []string{"401", "unauthorized", "oauth", "refresh", "log in", "login", "/login", "api key", "no models available", "credential", "auth.json"} {
+		if strings.Contains(l, w) {
+			return text + "\n(pi's login can't be refreshed inside the sandbox: log in to pi outside (pi auth), then try again.)"
+		}
+	}
+	return text
 }
 
 func (e *Engine) Send(_ context.Context, chatID, text string) error {
@@ -191,7 +206,7 @@ func (e *Engine) Send(_ context.Context, chatID, text string) error {
 	if fresh {
 		if err := e.spawnLocked(ch); err != nil {
 			e.mu.Unlock()
-			e.emitErr(chatID, "", err.Error())
+			e.emitErr(ch, "", err.Error())
 			e.Emit(ai.Event{Chat: chatID, Kind: ai.KindState, Data: ai.StateIdle})
 			return nil
 		}
@@ -499,7 +514,7 @@ func (e *Engine) onEvent(ch *chat, p *proc, typ string, line []byte) {
 		}
 		e.Emit(ai.Event{Chat: ch.id, Kind: ai.KindMessage, MsgID: t.msgID, Data: msg})
 		if errText != "" {
-			e.emitErr(ch.id, t.msgID, errText)
+			e.emitErr(ch, t.msgID, errText)
 		}
 		t.msgID = ""
 	case "agent_settled":
@@ -556,7 +571,7 @@ func (e *Engine) endTurn(ch *chat, t *turn, errText string, stopped bool) {
 		go drop.kill()
 	}
 	if errText != "" {
-		e.emitErr(ch.id, t.msgID, errText)
+		e.emitErr(ch, t.msgID, errText)
 	}
 	if t.last != nil && t.last.StopReason != "error" {
 		e.Emit(ai.Event{Chat: ch.id, Kind: ai.KindStats, Data: t.stats(limit, e.now())})

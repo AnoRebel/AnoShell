@@ -162,12 +162,15 @@ signals out, no `sudo`.
   it. Claude Code may also not work inside the wall at all: its
   `~/.claude.json` is read-only there. Log in and use it outside, or use the
   safety net.
-- **pi 1.10 doesn't start inside the wall.** It takes a lock next to its
-  settings, login and trust files (`~/.pi/agent/<file>.lock`) before reading
-  them, and `~/.pi/agent` is read-only inside, so it stops at once
-  (`EROFS … trust.json.lock`) and the chat says so; nothing is sent. Use the
-  safety net for pi work chats for now. (Checked against a real, logged-in
-  pi 1.10.0: the gate extension itself loads and connects inside the wall.)
+- **pi's own folder (`~/.pi/agent`) gets a throwaway layer inside**: pi can
+  write there (it locks its settings, login and trust files before reading
+  them), but nothing reaches the real folder and the layer is gone when pi
+  stops. That includes its login: a login pi refreshes inside is thrown
+  away, so you may have to log in to pi again (`pi auth`, outside). The
+  layer needs bubblewrap 0.10 or newer and overlayfs in user namespaces;
+  without them a pi wall chat refuses to start. Only the chat's own session
+  file (`pi-sessions/wall/<chat>`) is written through; other chats' sessions
+  stay read-only.
 - The agents' own settings and logins in your home are read-only inside, so a
   login that needs a refresh fails there: log in again outside. Most of an
   agent's other state (logs, snapshots, memory) is private to the chat and
@@ -216,9 +219,12 @@ Common messages:
 - **"pi isn't installed"**: install pi or put it in `~/.local/bin`, then `pi auth`.
 - **A pi work chat refuses to run**: the approval extension is missing or
   didn't load (`anos doctor`); nothing was sent to the model.
-- **A pi wall chat stops with `EROFS` and a `.lock` path in `~/.pi/agent`**:
-  pi can't lock its files in the read-only home (see the security wall);
-  use the safety net for that chat.
+- **"pi's login can't be refreshed inside the sandbox"**: pi's login
+  expired and the refresh inside is thrown away (see the security wall). Log
+  in to pi outside (`pi auth`), then try again.
+- **"bwrap can't put a throwaway layer over a folder here"**: pi wall chats
+  need bubblewrap 0.10+ and overlayfs in user namespaces; use the safety net
+  for pi there.
 - **"The sandbox isn't available: …"**: the reason follows (no `bwrap`, user
   namespaces off, a kernel older than 6.12). Switch that chat to the safety
   net or fix what it names.

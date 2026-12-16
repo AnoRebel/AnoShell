@@ -58,6 +58,11 @@ type Profile struct {
 	// is replaced by the host one, writable (an engine's private copy of an
 	// agent's state; nothing reaches the real folder).
 	Over [][2]string
+	// Layer: folders (existing, inside home) that get a throwaway writable
+	// layer inside (bwrap --overlay-src d --tmp-overlay d): the agent can
+	// write there (pi's lock files), nothing reaches the real folder and it
+	// is gone when the sandbox ends. Needs OverlayAvailable.
+	Layer []string
 	// Private: folders (existing) that get a fresh empty tmpfs inside: what
 	// the agent writes there never reaches the host.
 	Private []string
@@ -142,6 +147,29 @@ func Available() error {
 	return nil
 }
 
+// OverlayAvailable: bwrap can put a throwaway writable layer over a folder
+// here (bwrap 0.10+, unprivileged overlayfs). A profile with Layer needs it;
+// without it the chat refuses (never a writable or unsandboxed fallback).
+func OverlayAvailable() error {
+	d, err := os.MkdirTemp("", "anoshell-overlay-probe-")
+	if err != nil {
+		return errors.New(Unavailable + err.Error())
+	}
+	defer os.RemoveAll(d)
+	out, err := exec.Command("bwrap", "--ro-bind", "/", "/", "--overlay-src", d, "--tmp-overlay", d, "touch", d+"/x").CombinedOutput()
+	if err != nil {
+		why := strings.TrimSpace(string(out))
+		if why == "" {
+			why = err.Error()
+		}
+		return errors.New(Unavailable + "bwrap can't put a throwaway layer over a folder here (" + why + "); it needs bubblewrap 0.10 or newer and overlayfs in user namespaces.")
+	}
+	if _, err := os.Stat(d + "/x"); err == nil {
+		return errors.New(Unavailable + "bwrap's throwaway layer wrote through to the real folder.")
+	}
+	return nil
+}
+
 // Wrap is argv run inside the wall: bwrap, the profile, then the helper
 // (Landlock, no new privileges) which execs argv, and the environment to
 // start bwrap with (HostEnv plus the profile's safe Env: the agent's values
@@ -205,6 +233,13 @@ func (p Profile) Args() ([]string, error) {
 			a = append(a, "--ro-bind", r, r)
 			roots = append(roots, r)
 		}
+	}
+	for _, d := range p.Layer { // after home's read-only bind (else it covers them), before the writable binds (which go over them)
+		r, err := filepath.EvalSymlinks(d)
+		if err != nil || !inAny(roots, r) || within(home, r) {
+			return nil, errors.New(Unavailable + "the throwaway layer for " + d + " can't go up (missing, outside home, or home itself)")
+		}
+		a = append(a, "--overlay-src", r, "--tmp-overlay", r)
 	}
 	a = append(a, "--bind", folder, folder)
 	for _, w := range p.Write {

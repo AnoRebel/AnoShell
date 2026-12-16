@@ -522,6 +522,15 @@ func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
 	if folder == "" {
 		folder = e.Home
 	}
+	e.mu.Lock()
+	var oldc *conn
+	if old := e.chats[c.ID]; old != nil && old.c != nil { // restarted with a new agent or folder: stopped before its folder is emptied
+		oldc, old.c = old.c, nil
+	}
+	e.mu.Unlock()
+	if oldc != nil {
+		oldc.kill()
+	}
 	if !work { // never home: the agent's own built-in tools may still run in it
 		var err error
 		if folder, err = e.chatDir(c.ID); err != nil {
@@ -537,9 +546,6 @@ func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
 		e.chats = map[string]*chat{}
 	}
 	e.ctx = ctx
-	if old := e.chats[c.ID]; old != nil && old.c != nil { // restarted with a new agent or folder
-		go old.c.kill()
-	}
 	if old := e.chats[c.ID]; old != nil && old.private != "" && old.private != folder {
 		os.RemoveAll(old.private)
 	}
@@ -1108,9 +1114,19 @@ func (e *Engine) Prune(known map[string]bool) {
 			gone = append(gone, id)
 		}
 	}
+	ents, _ := os.ReadDir(filepath.Join(e.Dir, "acp-chat"))
+	var dirs []string
+	for _, d := range ents { // a deleted chat's private chat-mode folder (left by a crash) goes too
+		if !known[d.Name()] && e.chats[d.Name()] == nil {
+			dirs = append(dirs, filepath.Join(e.Dir, "acp-chat", d.Name()))
+		}
+	}
 	e.mu.Unlock()
 	for _, id := range gone {
 		e.saveSession(id, session{})
+	}
+	for _, d := range dirs {
+		os.RemoveAll(d)
 	}
 }
 

@@ -407,9 +407,9 @@ sent. The engine itself has Go tests
   every card itself (allow once only a plain `echo` or `ls` of that folder, deny the rest).
   `AI_LIVE_PI=1 AI_LIVE_PI_WALL=<scratch dir>` runs one work chat on your real pi inside the
   security wall (chat folder and sessions in the scratch dir, your home read-only as in normal
-  use): it allows only `echo hi` once and stops the turn at any other card (never denies or
-  allows it); the second prompt must raise a card for a read outside home. pi 1.10.0 stops at
-  start there (it can't make `~/.pi/agent/trust.json.lock`).
+  use, `~/.pi/agent` behind its throwaway layer): it allows only `echo hi` once, denies the
+  read of `/etc/hostname` (which must raise a card) and stops the turn at any other card.
+  Compare a listing of `~/.pi/agent` with mtimes before and after: it must be unchanged.
 - The gate extension on the real pi with no model and no login: `node ai/pi/test-approvals.mjs
   <scratch dir>` points pi (scratch `HOME` and `PI_CODING_AGENT_DIR`, offline, no session) at a
   local fake OpenAI-style server through a scripted provider extension and plays anod on the

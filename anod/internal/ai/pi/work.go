@@ -390,7 +390,9 @@ func (e *Engine) decide(ch *chat, tool string, input map[string]any) (bool, stri
 // environment: home read-only, the chat folder and its own pi session
 // folder writable (the shared one read-only: other chats' files), the
 // sensitive paths hidden except pi's own auth file (pi reads it to log in),
-// this chat's approval socket bound in. Our extension is bound at its real
+// pi's own folder (~/.pi/agent) behind a throwaway writable layer (pi locks
+// its files before reading them; nothing written there, a refreshed login
+// included, reaches the real folder), this chat's approval socket bound in. Our extension is bound at its real
 // path (pi reports that path and confirm compares it).
 func (e *Engine) wall(ch *chat, g *sockGate, argv []string) ([]string, []string, error) {
 	if !validID(ch.id) {
@@ -398,6 +400,7 @@ func (e *Engine) wall(ch *chat, g *sockGate, argv []string) ([]string, []string,
 	}
 	prof := sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: []string{e.sessionDir(ch)}, Read: []string{e.SessionDir}, Hide: approve.Rules{Sensitive: e.Sensitive}.SensitiveList(),
 		Keep: []string{filepath.Join(piAgentDir(), "auth*")}, Bind: []string{g.path},
+		Layer: []string{piAgentDir()}, // pi locks its files before reading them: a throwaway layer, its login stays as it is
 		Env: [][2]string{{"ANOSHELL_AI_SOCK", g.path}}}
 	for i := 1; i+1 < len(argv); i++ {
 		if argv[i] != "-e" {
@@ -415,6 +418,12 @@ func (e *Engine) wall(ch *chat, g *sockGate, argv []string) ([]string, []string,
 	}
 	if err := sandbox.Available(); err != nil {
 		return nil, nil, err
+	}
+	if err := sandbox.OverlayAvailable(); err != nil {
+		return nil, nil, err
+	}
+	if err := os.MkdirAll(piAgentDir(), 0o700); err != nil { // the layer needs it to exist (pi would make it anyway)
+		return nil, nil, errors.New(sandbox.Unavailable + err.Error())
 	}
 	return sandbox.Wrap(prof, argv)
 }

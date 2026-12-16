@@ -145,10 +145,10 @@ func TestLivePiWork(t *testing.T) {
 // TestLivePiWall runs one work-mode chat on the real pi inside the security
 // wall, only with AI_LIVE_PI=1 and AI_LIVE_PI_WALL=<scratch dir>: the chat
 // folder and AnoShell's pi sessions are in the scratch dir, home is yours
-// (read-only inside, as in normal use). The only card answered is a plain
-// `echo hi` (allow once); any other card stops the turn (never denied or
-// allowed). Two prompts: run `echo hi`, then read /etc/hostname (outside
-// home: it must raise a card, and the turn is stopped there).
+// (read-only inside, as in normal use; ~/.pi/agent behind its throwaway
+// layer). Cards answered: a plain `echo hi` (allow once) and the read of
+// /etc/hostname (deny); any other card stops the turn. Two prompts: run
+// `echo hi`, then read /etc/hostname (outside home: it must raise a card).
 func TestLivePiWall(t *testing.T) {
 	root := os.Getenv("AI_LIVE_PI_WALL")
 	if os.Getenv("AI_LIVE_PI") != "1" || root == "" {
@@ -191,6 +191,11 @@ func TestLivePiWall(t *testing.T) {
 				if cmd, _ := d["command"].(string); d["kind"] == "command" && cmd == "echo hi" {
 					t.Logf("card %d: %s → once", seen+1, b)
 					r.e.Approve(id, a.ID, "once", "")
+					continue
+				}
+				if d["kind"] == "read" && d["path"] == "/etc/hostname" {
+					t.Logf("card %d: %s → deny", seen+1, b)
+					r.e.Approve(id, a.ID, "deny", "")
 					continue
 				}
 				t.Logf("card %d: %s → stop the turn", seen+1, b)

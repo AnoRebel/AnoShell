@@ -417,6 +417,7 @@ func newWallRig(t *testing.T) *rig {
 	r.dir, r.log = proj, filepath.Join(proj, "pi.log")
 	t.Setenv("FAKE_PI_DATA", filepath.Join(home, "data"))
 	t.Setenv("FAKE_PI_LOG", r.log)
+	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, ".pi", "agent")) // the throwaway layer goes over this one
 	return r
 }
 
@@ -556,6 +557,10 @@ func TestWallSessionFolder(t *testing.T) {
 	if !strings.Contains(args, "--bind "+own+" "+own) || strings.Contains(args, "--bind "+r.e.SessionDir+" ") {
 		t.Errorf("wall binds: %s", args)
 	}
+	layer := strings.Index(args, "--tmp-overlay "+piAgentDir()) // pi's folder: a throwaway layer, before the writable binds
+	if layer < 0 || layer > strings.Index(args, "--bind "+own) {
+		t.Errorf("pi's throwaway layer missing or after the session bind: %s", args)
+	}
 	// A forged file in w1's folder claiming another chat's id is ignored,
 	// and the victim's own copy (same folder as the forged cwd) survives.
 	victim := filepath.Join(r.e.SessionDir, "victim.jsonl")
@@ -567,5 +572,11 @@ func TestWallSessionFolder(t *testing.T) {
 	r.e.sessionArgs(&chat{id: "v", folder: r.dir}) // the victim, a safety-net chat
 	if _, err := os.Stat(victim); err != nil {
 		t.Error("sessionArgs deleted a copy outside the chat's session folder")
+	}
+}
+
+func TestAuthHint(t *testing.T) {
+	if !strings.Contains(authHint("401 Unauthorized"), "log in to pi outside (pi auth)") || authHint("context too long") != "context too long" {
+		t.Error(authHint("401 Unauthorized"))
 	}
 }
