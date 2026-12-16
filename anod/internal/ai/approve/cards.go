@@ -263,7 +263,19 @@ func (p *Approvals) Ask(ctx context.Context, chatID, tool string, input map[stri
 	p.Emit(ai.Event{Chat: chatID, Kind: ai.KindState, Data: ai.StateWaiting})
 	select {
 	case a := <-w.answer:
-		p.Emit(ai.Event{Chat: chatID, Kind: ai.KindState, Data: ai.StateWorking})
+		if ctx.Err() != nil { // answered as the turn stopped: nothing runs, the state is the turn's end
+			return Denied, "Stopped before the user answered.", card.Detail
+		}
+		p.mu.Lock()
+		state := ai.StateWorking
+		for _, o := range p.waits {
+			if o.chat == chatID { // another card of this chat still waits
+				state = ai.StateWaiting
+				break
+			}
+		}
+		p.mu.Unlock()
+		p.Emit(ai.Event{Chat: chatID, Kind: ai.KindState, Data: state})
 		switch a.a {
 		case "once", "chat":
 			return Allowed, "", card.Detail

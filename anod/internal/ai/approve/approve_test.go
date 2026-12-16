@@ -501,3 +501,44 @@ func TestApprovalsOutside(t *testing.T) {
 	}
 	p.Answer("c1", a.ID, "deny", "")
 }
+
+// Answering one of two pending cards leaves the chat waiting (not working)
+// until the last one is answered.
+func TestApprovalsStateWithTwoCards(t *testing.T) {
+	home, _, _ := layout(t)
+	r := &rec{}
+	p := &Approvals{Rules: Rules{Home: home}, Emit: r.emit}
+	done := make(chan bool, 2)
+	ask := func(cmd string) ai.Approval {
+		go func() {
+			ok, _ := p.Request(context.Background(), "c1", "bash", map[string]any{"command": cmd}, home)
+			done <- ok
+		}()
+		return r.approval(t)
+	}
+	lastState := func() any {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		var s any
+		for _, e := range r.evs {
+			if e.Kind == ai.KindState {
+				s = e.Data
+			}
+		}
+		return s
+	}
+	a1, a2 := ask("echo 1"), ask("echo 2")
+	r.mu.Lock()
+	r.evs = nil
+	r.mu.Unlock()
+	p.Answer("c1", a1.ID, "once", "")
+	<-done
+	if s := lastState(); s != ai.StateWaiting {
+		t.Errorf("one card still pending: state %v", s)
+	}
+	p.Answer("c1", a2.ID, "once", "")
+	<-done
+	if s := lastState(); s != ai.StateWorking {
+		t.Errorf("all answered: state %v", s)
+	}
+}
