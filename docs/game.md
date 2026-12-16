@@ -119,6 +119,8 @@ There are hidden ones too: they show as "???" until you earn them.
 
 ## Where you see it
 
+![Settings → Player (made-up stats in a test rig)](images/settings-player.webp)
+
 - **Lock screens** draw your stats and lives, and after the right password may
   show what the unlock earned for up to 3 seconds (any key skips it; see
   [lock screens](lockscreens.md#stats-lives-and-the-reward)). A level-up and

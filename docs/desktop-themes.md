@@ -41,7 +41,7 @@ and switch on with a short choreography. Four come with AnoShell, ported from
 you don't want ("HUD, but keep my bar"). Each switch says what the part does, and what it
 can't do on your compositor (below). **Screen effect strength** is Subtle, Strong or Off.
 
-![Settings → Appearance → Desktop theme with HUD on: the theme, its preview and a switch per part](images/settings-desktop-theme.webp)
+![Settings → Appearance → Desktop theme with Broadsheet on: the theme, its preview and a switch per part (two parts say so where the compositor has no support)](images/settings-desktop-theme.webp)
 
 Or in **Settings → Atelier → Desktop themes**: **Turn on**, and **Turn off** on the theme that's
 on. Settings search finds the card from "desktop theme", "HUD", "neon", "mainframe",

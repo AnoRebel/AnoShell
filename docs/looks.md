@@ -6,7 +6,7 @@ material and texture, the typefaces and the motion. Colours are separate (see
 
 ## Built-in looks
 
-![The left sidebar in Liquid, Ink, Neo-tech and Clay](images/looks.webp)
+![The controls sidebar in Liquid, Ink, Neo-tech and Clay](images/looks.webp)
 
 | Look | Feel |
 |---|---|
@@ -82,7 +82,7 @@ Textures can be switched off in Settings → Appearance → Look → Surface tex
 
 ## Colour modes
 
-![Settings → Appearance: the wallpaper engine and the looks](images/settings-appearance.webp)
+![Settings → Appearance: the wallpaper engine, the desktop theme and the looks](images/settings-appearance.webp)
 
 Settings → Appearance → Theme source:
 
@@ -118,6 +118,8 @@ Light themes:
 ![The light themes](images/themes-light.webp)
 
 ### Theme studio
+
+![Settings → Appearance → Theme studio](images/settings-theme-studio.webp)
 
 Settings → Appearance → Theme studio makes a static theme from your own
 colours. Pick a primary seed (hex, or hue, saturation and lightness), and
