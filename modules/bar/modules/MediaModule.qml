@@ -1,4 +1,5 @@
 import qs.modules.common
+import Quickshell
 import qs.modules.common.widgets
 import qs.modules.common.widgets.spectrum
 import qs.services
@@ -13,15 +14,18 @@ import Qt5Compat.GraphicalEffects
 Item {
     id: root
     visible: MprisController.activePlayer != null
-    implicitWidth: visible ? mediaRow.implicitWidth + 12 : 0
-    implicitHeight: Appearance.sizes.barHeight
+    // A vertical bar: the row runs along it, turned like the window title.
+    property bool vertical: false
+    implicitWidth: !visible ? 0 : vertical ? mediaRow.implicitHeight + 12 : mediaRow.implicitWidth + 12
+    implicitHeight: !vertical ? Appearance.sizes.barHeight : visible ? mediaRow.implicitWidth + 12 : 0
     property bool hovered: mediaMA.containsMouse
-    // The title's longest length (bars[i].moduleWidths, set by its handle in edit mode).
+    // The title's longest length along the bar (bars[i].moduleWidths, set by its handle in edit mode).
     property real barWidth: 150
     property bool barEditing: false   // edit mode: the title takes its full length
 
     RowLayout {
         id: mediaRow; anchors.centerIn: parent; spacing: 4
+        rotation: root.vertical ? (PanelRegistry.windowEdge(root.QsWindow.window) === "right" ? 90 : -90) : 0
         MaterialSymbol {
             text: MprisController.isPlaying ? "pause" : "play_arrow"
             iconSize: Appearance?.font.pixelSize.normal ?? 18; fill: 1

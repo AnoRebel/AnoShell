@@ -42,10 +42,11 @@ Item {
         columns: root.vertical ? 1 : -1
         // Placed, not anchored: switching anchor sets as `vertical` changes
         // passed through left+right+horizontalCenter at once (a warning each time).
-        x: root.vertical ? (root.width - width) / 2 : root.padding
-        y: root.vertical ? root.padding : (root.height - height) / 2
-        width: root.vertical ? implicitWidth : root.width - root.padding * 2
-        height: root.vertical ? root.height - root.padding * 2 : implicitHeight
+        // Centred along the bar too: a group can be longer than its content (groups[k].length).
+        x: (root.width - width) / 2
+        y: (root.height - height) / 2
+        width: root.vertical ? implicitWidth : Math.min(implicitWidth, root.width - root.padding * 2)
+        height: root.vertical ? Math.min(implicitHeight, root.height - root.padding * 2) : implicitHeight
         columnSpacing: root.spacing
         rowSpacing: root.vertical ? Math.max(root.spacing, 4) : 12
     }

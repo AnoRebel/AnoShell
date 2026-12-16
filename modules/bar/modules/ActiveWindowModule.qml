@@ -15,14 +15,15 @@ Item {
     property bool vertical: false
     // A pill in the bar may ask the title to give way (BarLayout squeeze).
     property real barSqueeze: 0
-    // Its longest length along a horizontal bar (bars[i].moduleWidths, set by its handle in edit mode).
+    // Its longest length along the bar (bars[i].moduleWidths, set by its handle in edit mode; a
+    // height on a vertical bar).
     property real barWidth: 300
     // Edit mode: shown at its full length, so its handle moves with the pointer.
     property bool barEditing: false
     readonly property real _natural: barEditing ? barWidth : Math.min(title.implicitWidth, barWidth)
     readonly property real barFlex: vertical ? 0 : _natural
     implicitWidth: vertical ? title.implicitHeight + 8 : Math.max(0, _natural - barSqueeze)
-    implicitHeight: vertical ? Math.min(title.implicitWidth, 160) : Appearance.sizes.barHeight
+    implicitHeight: vertical ? _natural : Appearance.sizes.barHeight
     Layout.fillWidth: !vertical
 
     readonly property var activeToplevel: ToplevelManager.activeToplevel
@@ -33,7 +34,7 @@ Item {
         id: title
         anchors.verticalCenter: parent.verticalCenter
         anchors.horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
-        width: root.vertical ? Math.min(root.height, 300) : Math.min(root.width, root.barWidth)
+        width: Math.min(root.vertical ? root.height : root.width, root.barWidth)
         rotation: root.vertical ? (PanelRegistry.windowEdge(root.QsWindow.window) === "right" ? 90 : -90) : 0
         horizontalAlignment: root.vertical ? Text.AlignHCenter : Text.AlignLeft
         text: root.windowTitle || root.appId || ""

@@ -114,7 +114,7 @@ Item {
         if (item.hasOwnProperty("barSection")) item.barSection = section
         if (item.hasOwnProperty("vertical")) item.vertical = Qt.binding(() => root.isVertical)
         if (item.hasOwnProperty("barWidth") && BarEdit.WIDTHS[id]) item.barWidth = Qt.binding(() => root.widthOf(id))
-        if (item.hasOwnProperty("barEditing")) item.barEditing = Qt.binding(() => root.editing && !root.isVertical)
+        if (item.hasOwnProperty("barEditing")) item.barEditing = Qt.binding(() => root.editing)
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -166,13 +166,13 @@ Item {
         Qt.callLater(() => { root._setGroups(g); console.log(`[bar] groups saved (${why})`) })
         return true
     }
-    // Edit mode: modules with a width option show a handle (BarEdit.WIDTHS); off by default.
+    // Edit mode: every group, and modules with a length option (BarEdit.WIDTHS), show a handle;
+    // off by default. Lengths run along the bar (heights on a vertical bar).
     property bool editing: false
-    onEditingChanged: { if (!editing) root.liveWidths = ({}); console.log("[bar] edit " + (editing ? "on" : "off")) }
-    readonly property bool hasSizable: root.groups.some(g => (g.modules ?? []).some(m => !!BarEdit.WIDTHS[m]))
+    onEditingChanged: { if (!editing) { root.liveWidths = ({}); root.liveLengths = ({}) } console.log("[bar] edit " + (editing ? "on" : "off")) }
     property var liveWidths: ({})   // { id: px } while a handle is held
     function widthOf(id) {
-        return root.liveWidths[id] ?? BarEdit.clampWidth(id, root.barConfig?.moduleWidths?.[id] ?? BarEdit.WIDTHS[id].def)
+        return root.liveWidths[id] ?? BarEdit.clampWidth(id, root.barConfig?.moduleWidths?.[id] ?? BarEdit.defWidth(id, root.isVertical))
     }
     function setLiveWidth(id, px) { const w = {}; w[id] = BarEdit.clampWidth(id, px); root.liveWidths = w }
     function saveWidth(id) {
@@ -182,6 +182,28 @@ Item {
         const w = Object.assign({}, root.barConfig?.moduleWidths ?? {}); w[id] = px
         Config.setNestedValue(`bars.${root.barIndex}.moduleWidths`, w)
         console.log(`[bar] width saved (${id} ${px})`)
+    }
+    // Group lengths (groups[k].length): what each group adds past its content to reach its length
+    // and still fit the bar (BarEdit.fitLengths, set by _doRelayout).
+    property var liveLengths: ({})  // { gid: px } while a group's handle is held
+    onLiveLengthsChanged: _relayout()
+    property var _extras: ({})
+    function setLiveLength(gid, natural, px) { const l = {}; l[gid] = BarEdit.clampLength(px, natural, root.along - 2 * root.edgeMargin); root.liveLengths = l }
+    function _writeLength(gid, px, why) {
+        const g = BarEdit.patch(BarEdit.editable(root.barConfig), gid, { length: px })
+        // After this event: the write re-creates the group whose handle is held.
+        Qt.callLater(() => { root._setGroups(g); console.log(`[bar] length saved (${gid} ${why})`) })
+    }
+    function saveLength(gid, natural) {
+        const px = root.liveLengths[gid]
+        root.liveLengths = ({})
+        if (px === undefined) return
+        // Back to its content: no length kept (it follows the content again).
+        root._writeLength(gid, px <= natural + 1 ? undefined : px, px <= natural + 1 ? "reset" : px)
+    }
+    function resetLength(gid) {
+        root.liveLengths = ({})
+        if (root.groups.some(g => g.id === gid && g.length !== undefined)) root._writeLength(gid, undefined, "reset")
     }
     BarDrag { id: barDrag; bar: root }
     readonly property bool dragging: barDrag.active   // keeps an auto-hiding bar shown (BarWindow)
@@ -200,7 +222,9 @@ Item {
             popouts: GlobalStates.popoutWindows.length,
             groups: root.groupItems().filter(g => g.visible).map(g => ({ id: g.gid, zone: g.zone, rect: r(g),
                 modules: g.moduleItems().map(m => ({ id: m.modelData, rect: r(m), handle: m.handle?.visible ? r(m.handle) : null,
-                    width: BarEdit.WIDTHS[m.modelData] ? root.widthOf(m.modelData) : null })) }))
+                    width: BarEdit.WIDTHS[m.modelData] ? root.widthOf(m.modelData) : null })),
+                handle: g.handle.visible ? r(g.handle) : null, len: Math.round(g.len), natural: Math.round(g.natural),
+                length: g.modelData.length ?? null }))
         }
     }
 
@@ -246,10 +270,15 @@ Item {
             const it = groupRep.itemAt(i)
             if (it) items.push(it)
         }
-        // Natural lengths (before any squeeze) and what each group can give.
+        // Group lengths first (they shrink alike to fit the bar), then natural lengths (before any
+        // squeeze) and what each group can give: its extra length, then its modules' flex.
+        const ex = BarEdit.fitLengths({ length: root.along - 2 * root.edgeMargin, padding: root.edgePadding, spacing: root.groupSpacing },
+            items.filter(it => !it.hiddenCenter).map(it => ({ id: it.gid, natural: it.natural,
+                length: root.liveLengths[it.gid] ?? it.modelData.length ?? 0 })))
+        root._extras = ex
         root._targets = BarLayout.place({ length: root.along, padding: root.edgePadding, spacing: root.groupSpacing,
             form: root.form, margin: root.edgeMargin, hole: root.pillHole },
-            items.map(it => ({ id: it.gid, zone: it.zone, len: it.contentLen + Math.min(it.squeeze, it.flex), flex: it.flex })))
+            items.map(it => ({ id: it.gid, zone: it.zone, len: it.natural + (ex[it.gid] ?? 0), flex: it.flex + (ex[it.gid] ?? 0) })))
         const bodies = BarLayout.bodies({ length: root.along, padding: root.edgePadding, form: root.form,
             gap: root.groupGap, islandPad: root.islandPad, margin: root.edgeMargin, open: root.spanOpen },
             items.map(it => ({ id: it.gid, pos: it.pos, len: it.len, sep: Math.max(0, Math.min(1, it.sep)) })))
@@ -334,7 +363,12 @@ Item {
             readonly property string zone: ["start", "center", "end"].includes(modelData.zone) ? modelData.zone : "start"
             readonly property var mods: modelData.modules ?? []
             readonly property real contentLen: mods.length === 0 ? 0 : (root.isVertical ? content.implicitHeight : content.implicitWidth)
-            readonly property real len: hiddenCenter ? 0 : contentLen
+            // Its length (groups[k].length) adds `extra` past the content; a squeeze takes that first.
+            readonly property real extra: root._extras[gid] ?? 0
+            readonly property real modSqueeze: Math.max(0, squeeze - extra)
+            readonly property real natural: contentLen + Math.min(modSqueeze, flex)   // the content unsqueezed
+            readonly property real len: hiddenCenter ? 0 : contentLen + Math.max(0, extra - squeeze)
+            property alias handle: groupHandle
             // No room beside a pill in the bar: the centre steps aside (BarLayout $hideCenter).
             readonly property bool hiddenCenter: zone === "center" && !!root._targets.$hideCenter
             // Width the group is asked to give up, and how much its modules can
@@ -414,8 +448,7 @@ Item {
                         e.push({ icon: grp.modelData.attached === false ? "link" : "link_off",
                                  text: grp.modelData.attached === false ? "Attach group" : "Detach group",
                                  run: () => root.toggleAttached(grp.gid) })
-                        if (root.hasSizable && !root.isVertical)
-                            e.push({ icon: root.editing ? "check" : "width", text: root.editing ? "Done resizing" : "Resize modules",
+                        e.push({ icon: root.editing ? "check" : root.isVertical ? "height" : "width", text: root.editing ? "Done resizing" : "Resize",
                                      run: () => root.editing = !root.editing })
                         e.push({ icon: "tune", text: "Customize bar…", run: () => root.openCustomize() })
                         groupMenu.entries = e
@@ -429,6 +462,9 @@ Item {
             BarGroup {
                 id: content
                 anchors.centerIn: parent
+                // Along the bar it spans the group's length (its background too); the modules stay centred.
+                width: root.isVertical ? implicitWidth : Math.max(implicitWidth, grp.len)
+                height: root.isVertical ? Math.max(implicitHeight, grp.len) : implicitHeight
                 vertical: root.isVertical
                 padding: grp.zone === "center" ? root.centerGroupPadding : 0
                 spacing: root._zoneSpacing(grp.zone) + (BarDressing.on ? BarDressing.tagPad : 0)
@@ -452,27 +488,30 @@ Item {
                         ModuleTag { vertical: root.isVertical }
                         onLoaded: { root._place(item, grp.zone === "start" ? "left" : grp.zone === "end" ? "right" : "center", modelData); grp._modRev++ }
                         // ponytail: every flexible module in the group gets the whole squeeze; fine while the title is the only one.
-                        Binding { when: !!modLoader.item && modLoader.item.hasOwnProperty("barSqueeze"); target: modLoader.item; property: "barSqueeze"; value: grp.squeeze }
-                        // Edit mode: the module's length, by a handle on its inner edge (end groups
-                        // grow towards the centre). ponytail: horizontal bars only.
+                        Binding { when: !!modLoader.item && modLoader.item.hasOwnProperty("barSqueeze"); target: modLoader.item; property: "barSqueeze"; value: grp.modSqueeze }
+                        // Edit mode: the module's length along the bar, by a handle on its inner
+                        // edge (end groups grow towards the centre).
                         Rectangle {
                             id: sizeHandle
                             readonly property bool atStart: grp.zone === "end"
-                            visible: root.editing && !root.isVertical && !!BarEdit.WIDTHS[modLoader.modelData] && modLoader.width > 0
-                            x: (atStart ? 0 : modLoader.width) - width / 2
-                            y: (modLoader.height - height) / 2
-                            width: 6; height: modLoader.height * 0.6; radius: 3
+                            visible: root.editing && !!BarEdit.WIDTHS[modLoader.modelData] && modLoader.width > 0 && modLoader.height > 0
+                            x: root.isVertical ? (modLoader.width - width) / 2 : (atStart ? 0 : modLoader.width) - width / 2
+                            y: root.isVertical ? (atStart ? 0 : modLoader.height) - height / 2 : (modLoader.height - height) / 2
+                            width: root.isVertical ? modLoader.width * 0.6 : 6
+                            height: root.isVertical ? 6 : modLoader.height * 0.6
+                            radius: 3
                             color: Appearance.colors.colPrimary
                             MouseArea {
                                 anchors.fill: parent
                                 anchors.margins: -4
                                 preventStealing: true   // not the group's drag
-                                cursorShape: Qt.SizeHorCursor
+                                cursorShape: root.isVertical ? Qt.SizeVerCursor : Qt.SizeHorCursor
                                 property real x0: 0
                                 property real w0: 0
-                                onPressed: m => { x0 = mapToItem(root, m.x, m.y).x; w0 = root.widthOf(modLoader.modelData) }
+                                function at(m) { const p = mapToItem(root, m.x, m.y); return root.isVertical ? p.y : p.x }
+                                onPressed: m => { x0 = at(m); w0 = root.widthOf(modLoader.modelData) }
                                 onPositionChanged: m => {
-                                    const d = mapToItem(root, m.x, m.y).x - x0
+                                    const d = at(m) - x0
                                     if (Math.abs(d) >= 2 || root.liveWidths[modLoader.modelData] !== undefined)
                                         root.setLiveWidth(modLoader.modelData, w0 + (sizeHandle.atStart ? -d : d))
                                 }
@@ -481,6 +520,41 @@ Item {
                             }
                         }
                     }
+                }
+            }
+
+            // Edit mode: the group's length, by a handle just past its inner edge (outside it, so the
+            // module handles on that edge stay reachable). End groups grow towards the centre; a
+            // centre group grows both ways, so its handle moves half as far as the length.
+            Rectangle {
+                id: groupHandle
+                readonly property bool atStart: grp.zone === "end"
+                readonly property real k: grp.zone === "center" ? 2 : 1
+                readonly property real off: 7
+                visible: root.editing && grp.visible
+                x: root.isVertical ? (grp.width - width) / 2 : (atStart ? -off : grp.width + off) - width / 2
+                y: root.isVertical ? (atStart ? -off : grp.height + off) - height / 2 : (grp.height - height) / 2
+                width: root.isVertical ? grp.width * 0.8 : 4
+                height: root.isVertical ? 4 : grp.height * 0.8
+                radius: 2
+                color: Appearance.colors.colTertiary
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    preventStealing: true   // not the group's drag
+                    cursorShape: root.isVertical ? Qt.SizeVerCursor : Qt.SizeHorCursor
+                    property real a0: 0
+                    property real l0: 0
+                    function at(m) { const p = mapToItem(root, m.x, m.y); return root.isVertical ? p.y : p.x }
+                    onPressed: m => { a0 = at(m); l0 = grp.len }
+                    onPositionChanged: m => {
+                        const d = at(m) - a0
+                        if (Math.abs(d) >= 2 || root.liveLengths[grp.gid] !== undefined)
+                            root.setLiveLength(grp.gid, grp.natural, l0 + groupHandle.k * (groupHandle.atStart ? -d : d))
+                    }
+                    onReleased: root.saveLength(grp.gid, grp.natural)
+                    onCanceled: root.liveLengths = ({})
+                    onDoubleClicked: root.resetLength(grp.gid)   // back to its content
                 }
             }
 
