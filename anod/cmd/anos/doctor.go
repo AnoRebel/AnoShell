@@ -278,6 +278,9 @@ func runChecks() []check {
 	sock := ipc.DefaultSocketPath()
 	if res, err := ipc.Call(sock, "version", nil); err == nil {
 		add("ok", "anod", "running at %s %s", sock, res)
+		out = append(out, aiDaemonChecks(func(method string) (json.RawMessage, error) {
+			return ipc.CallTimeout(sock, method, nil, 5*time.Second)
+		})...)
 	} else if strings.Contains(err.Error(), ipc.CodeVersion) {
 		add("fail", "anod", "%v", err)
 	} else {
@@ -707,4 +710,47 @@ func staticELF(path string) bool {
 		}
 	}
 	return true
+}
+
+// aiDaemonChecks asks a running anod about the AI sidebar: whether it answers,
+// the configured providers that still need a key (names only: anod never sends
+// a key), and pi's version. pi not found is the features table's row.
+func aiDaemonChecks(call func(method string) (json.RawMessage, error)) []check {
+	res, err := call("ai.providers")
+	if err != nil {
+		return []check{{"warn", "AI sidebar (anod)", fmt.Sprintf("anod doesn't answer ai.providers: %v", err)}}
+	}
+	out := []check{{"ok", "AI sidebar (anod)", "answering"}}
+	var provs []struct {
+		Name       string
+		Configured bool
+		HasKey     bool
+	}
+	json.Unmarshal(res, &provs)
+	var noKey []string
+	for _, p := range provs {
+		if p.Configured && !p.HasKey {
+			noKey = append(noKey, p.Name)
+		}
+	}
+	if len(noKey) > 0 {
+		out = append(out, check{"warn", "AI sidebar: provider keys", "no key set for " + strings.Join(noKey, ", ") + " (Settings → Services → AI: providers, or /key in a chat)"})
+	}
+	if res, err := call("ai.status"); err == nil {
+		var st struct {
+			Pi struct {
+				Found         bool
+				Path, Version string
+			}
+		}
+		json.Unmarshal(res, &st)
+		if st.Pi.Found {
+			v := st.Pi.Version
+			if v == "" {
+				v = "version unknown"
+			}
+			out = append(out, check{"ok", "AI sidebar: pi", fmt.Sprintf("%s (%s)", st.Pi.Path, v)})
+		}
+	}
+	return out
 }
