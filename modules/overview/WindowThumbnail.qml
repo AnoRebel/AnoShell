@@ -38,7 +38,7 @@ Item {
     signal activated()
     signal closed()
 
-    width: thumbW; height: thumbH
+    width: Math.max(0, thumbW); height: Math.max(0, thumbH)
     x: 0; y: 0; z: targetZ; rotation: 0
     visible: !!wHandle
 
@@ -144,9 +144,17 @@ Item {
 
         IconImage {
             anchors.centerIn: parent
-            implicitSize: Math.min(thumbContainer.thumbW, thumbContainer.thumbH) * 0.3
+            implicitSize: Math.max(0, Math.min(thumbContainer.thumbW, thumbContainer.thumbH) * 0.3)
             source: FileUtils.appIcon(thumbContainer.hWin?.appId ?? "")
             visible: !thumbLoader.active
+        }
+        // The capture's hover frame, for tiles without one.
+        Rectangle {
+            anchors.fill: parent
+            visible: !thumbLoader.active
+            color: "transparent"; radius: 16
+            border.width: thumbContainer.hovered ? 3 : 1
+            border.color: thumbContainer.hovered ? (Appearance?.colors.colPrimary ?? "#0088cc") : "#cc444444"
         }
 
         Rectangle {
