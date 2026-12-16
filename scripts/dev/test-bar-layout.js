@@ -126,4 +126,25 @@ f=L.fitLengths(fo,[{id:'x',natural:0,length:300}]); a(f.x===undefined,'an empty 
 const R=L.resetLengths([{id:'a',length:200,zone:'start'},{id:'b'}]);
 a(R[0].length===undefined&&!('length' in R[0])&&R[0].zone==='start'&&R[1].id==='b','reset drops every length');
 a(!('length' in L.patch([{id:'a',length:3}],'a',{length:undefined})[0]),'patch with undefined removes the key');
+// A long centre group (as _doRelayout): its extra goes first, so it never overlaps a neighbour,
+// and with a pill hole the layout settles (it used to hide, un-hide and hide the centre forever).
+const relayout=(gs,hole,passes)=>{let prev=null,t,ex;
+  for(let i=0;i<passes;i++){ex=L.fitLengths(fo0,gs);
+    t=B.place({...fo0,form:'full',hole},gs.map(g=>({id:g.id,zone:g.zone,len:g.natural+(ex[g.id]??0),flex:ex[g.id]??0,extra:g.zone==='center'?(ex[g.id]??0):0})));
+    const k=JSON.stringify(t); if(k===prev) return {t,ex,settled:i}; prev=k;}
+  return {t,ex,settled:-1};};
+const fo0={length:1280,padding:8,spacing:8};
+const lg=[{id:'s',zone:'start',natural:300,length:0},{id:'c',zone:'center',natural:100,length:768},{id:'e',zone:'end',natural:200,length:0}];
+const shown=(r,g)=>g.natural+(r.ex[g.id]??0)-((r.t.$squeeze||{})[g.id]??0);
+let rr=relayout(lg,null,5);
+a(rr.settled>=0&&rr.settled<=1,'long centre: settles');
+a(rr.t.s+300<=rr.t.c-8&&rr.t.c+shown(rr,lg[1])<=rr.t.e-8,'long centre: no overlap with start or end ('+JSON.stringify(rr.t)+')');
+a(shown(rr,lg[1])>100,'long centre: keeps what fits');
+rr=relayout(lg,[540,740],5);
+a(rr.settled>=0&&rr.settled<=1&&!rr.t.$hideCenter,'long centre + pill hole: settles within 2 passes, centre shown');
+const cs=shown(rr,lg[1]);
+a((rr.t.c+cs<=540-8||rr.t.c>=740+8)&&rr.t.s+300<=rr.t.c-8&&rr.t.c+cs<=rr.t.e-8,'long centre + hole: beside the hole, no overlap ('+JSON.stringify(rr.t)+' '+cs+')');
+// No room for even the content: hidden, and stays hidden.
+const big=[{id:'s',zone:'start',natural:500,length:0},{id:'c',zone:'center',natural:100,length:600},{id:'e',zone:'end',natural:500,length:0}];
+rr=relayout(big,[540,740],5); a(rr.settled>=0&&rr.settled<=1&&rr.t.$hideCenter===true,'no room: centre hidden, stably');
 console.log('group lengths ok');

@@ -30,7 +30,8 @@ function sepTarget(form, group) {
 
 // Target positions along the axis.
 //   opts: { length, padding, spacing, form, margin, hole }
-//   groups: [{ id, zone, len }] (empty groups have len 0 and are skipped)
+//   groups: [{ id, zone, len, flex, extra }] (empty groups have len 0 and are skipped;
+//   extra: a centre group's length past its content, given up first)
 // Returns { id: pos }.
 function place(opts, groups) {
     var L = opts.length, p = opts.padding, s = opts.spacing;
@@ -57,6 +58,31 @@ function place(opts, groups) {
     var mids = live.filter(function (g) { return g.zone === "center"; });
     var midTotal = mids.reduce(function (a, g) { return a + g.len; }, 0) + s * Math.max(0, mids.length - 1);
     var xm = (L - midTotal) / 2;
+    // Centre groups longer than their content (g.extra: px of length past it, groups[k].length)
+    // give that up first: down to what fits centred between the start and end groups and clear
+    // of a pill hole, or beside the hole. Only then do the squeeze and $hideCenter below act, so
+    // a centre group's length never hides it or runs over its neighbours. The px given show in
+    // $squeeze, as for the window title.
+    var cx = mids.reduce(function (a, g) { return a + (g.extra || 0); }, 0);
+    if (cx > 0) {
+        var room = Math.min(L - 2 * x0, 2 * x1 - L);
+        var hh = opts.hole;
+        if (hh) room = Math.max(Math.min(room, Math.max(2 * (hh[0] - s) - L, L - 2 * (hh[1] + s))),
+                                x1 - (hh[1] + s), (hh[0] - s) - x0);
+        var over = Math.min(cx, midTotal - Math.max(0, room));
+        if (over > 0) {
+            var given = {};
+            var r0 = place(opts, groups.map(function (g) {
+                if (g.zone !== "center" || !(g.extra > 0) || !(g.len > 0)) return g;
+                var d = Math.round(over * g.extra / cx * 1000) / 1000; given[g.id] = d;
+                return { id: g.id, zone: g.zone, len: g.len - d, flex: g.flex };   // no extra left
+            }));
+            var sq0 = r0.$squeeze || {};
+            for (var k0 in given) sq0[k0] = (sq0[k0] || 0) + given[k0];
+            r0.$squeeze = sq0;
+            return r0;
+        }
+    }
     // A pill inside the bar (opts.hole = [from, to] along the bar): the
     // centre groups move just past it instead of running under it, to the
     // side that has room (after it first). Without room, groups that can give

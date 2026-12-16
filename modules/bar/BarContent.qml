@@ -172,7 +172,9 @@ Item {
     onEditingChanged: { if (!editing) { root.liveWidths = ({}); root.liveLengths = ({}) } console.log("[bar] edit " + (editing ? "on" : "off")) }
     property var liveWidths: ({})   // { id: px } while a handle is held
     function widthOf(id) {
-        return root.liveWidths[id] ?? BarEdit.clampWidth(id, root.barConfig?.moduleWidths?.[id] ?? BarEdit.defWidth(id, root.isVertical))
+        const w = root.liveWidths[id] ?? BarEdit.clampWidth(id, root.barConfig?.moduleWidths?.[id] ?? BarEdit.defWidth(id, root.isVertical))
+        // Never past the bar (a short vertical bar); a horizontal title also gives way (squeeze).
+        return root.along > 0 ? Math.min(w, Math.max(0, root.along - 2 * root.edgePadding)) : w
     }
     function setLiveWidth(id, px) { const w = {}; w[id] = BarEdit.clampWidth(id, px); root.liveWidths = w }
     function saveWidth(id) {
@@ -273,12 +275,14 @@ Item {
         // Group lengths first (they shrink alike to fit the bar), then natural lengths (before any
         // squeeze) and what each group can give: its extra length, then its modules' flex.
         const ex = BarEdit.fitLengths({ length: root.along - 2 * root.edgeMargin, padding: root.edgePadding, spacing: root.groupSpacing },
-            items.filter(it => !it.hiddenCenter).map(it => ({ id: it.gid, natural: it.natural,
+            // Hidden centres count too: leaving them out flips the fit, which un-hides them (a loop).
+            items.map(it => ({ id: it.gid, natural: it.natural,
                 length: root.liveLengths[it.gid] ?? it.modelData.length ?? 0 })))
         root._extras = ex
         root._targets = BarLayout.place({ length: root.along, padding: root.edgePadding, spacing: root.groupSpacing,
             form: root.form, margin: root.edgeMargin, hole: root.pillHole },
-            items.map(it => ({ id: it.gid, zone: it.zone, len: it.natural + (ex[it.gid] ?? 0), flex: it.flex + (ex[it.gid] ?? 0) })))
+            items.map(it => ({ id: it.gid, zone: it.zone, len: it.natural + (ex[it.gid] ?? 0), flex: it.flex + (ex[it.gid] ?? 0),
+                               extra: it.zone === "center" ? (ex[it.gid] ?? 0) : 0 })))
         const bodies = BarLayout.bodies({ length: root.along, padding: root.edgePadding, form: root.form,
             gap: root.groupGap, islandPad: root.islandPad, margin: root.edgeMargin, open: root.spanOpen },
             items.map(it => ({ id: it.gid, pos: it.pos, len: it.len, sep: Math.max(0, Math.min(1, it.sep)) })))
