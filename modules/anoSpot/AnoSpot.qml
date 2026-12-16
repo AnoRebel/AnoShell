@@ -13,6 +13,7 @@ import qs.modules.controlPanel
 import qs.modules.scratchpad
 import qs.modules.calendar
 import "."
+import "root:services/anoSpotLogic.js" as AnoSpotLogic
 
 /**
  * AnoSpot — dynamic-island-style overlay aggregating Mpris, Notifications,
@@ -120,11 +121,11 @@ Scope {
 
     Connections {
         target: Notifications
-        function onNotify(_) { root.triggerBorder("notification") }
+        function onNotify(n) { root.triggerBorder("notification"); root._event("notification", Notifications.isCritical(n)) }
     }
     Connections {
         target: MprisController
-        function onActiveTrackChanged() { root.triggerBorder("track") }
+        function onActiveTrackChanged() { root.triggerBorder("track"); root._event("track", false) }
     }
     Connections {
         target: RecorderStatus
@@ -132,16 +133,61 @@ Scope {
     }
     Connections {
         target: CompositorService
-        function onActiveWorkspaceIndexChanged() { root.triggerBorder("workspace") }
+        function onActiveWorkspaceIndexChanged() { root.triggerBorder("workspace"); root._event("workspace", false) }
+    }
+    // Volume and brightness: the pill's own transient for them (a tucked pill
+    // takes it and comes out to show it; anoSpot.transients off: the OSD shows it).
+    Connections {
+        target: PillTransient
+        function onShown(kind) { if (kind === "volume" || kind === "brightness") root._event(kind, false) }
     }
 
-    // Tests: every pill window's opacity and whether its input is off (the power-menu veil).
+    // ─── Auto-hide (anoSpot.autoHide) ────────────────────────────────────
+    // "always": tucked into its edge; "smart": tucked only while a window on
+    // the screen's workspace overlaps the resting pill (without window
+    // geometry from the compositor, as always). Fullscreen (hideOnFullscreen)
+    // tucks it in every mode. A tucked pill comes out when the pointer rests
+    // on the edge strip (revealDelay), on a tap or a swipe in from the edge,
+    // and briefly on events (revealOn); each screen's pill decides on its own.
+    readonly property bool geometryKnown: CompositorService.supports.windowGeometry ?? false
+    readonly property string hideMode: AnoSpotLogic.hideMode(Config.options?.anoSpot?.autoHide, geometryKnown)
+    readonly property int revealDelay: Config.options?.anoSpot?.revealDelay ?? 150
+    readonly property var revealOn: Config.options?.anoSpot?.revealOn ?? ({})
+    // toggleHide: "" (automatic), "shown" or "hidden", for every screen's pill.
+    property string hideOverride: ""
+    onHideModeChanged: hideOverride = ""
+    // The transients a tucked pill takes (it comes out for them).
+    readonly property var tuckedKinds: hideMode === "off" ? [] : ["volume", "brightness", "notification"].filter(k => revealOn[k] ?? true)
+    // An event for the focused screen's pill (all of them where that's unknown).
+    signal revealEvent(string kind, bool critical, string screenName)
+    function _event(kind, critical) { if (root._armed) root.revealEvent(kind, critical, CompositorService.focusedMonitorName) }
+    function _focusedPill() {
+        const all = Array.from(spotVariants.instances).map(s => s.pill)
+        return all.find(w => (w.modelData?.name ?? "") === CompositorService.focusedMonitorName) ?? all[0] ?? null
+    }
+
+    // Tests: every pill window's opacity, whether its input is off (the
+    // power-menu veil) and its auto-hide state.
     IpcHandler {
         target: "anospot"
         function status(): string {
             return JSON.stringify(Array.from(spotVariants.instances).map(s => ({ opacity: Math.round(s.pill.contentItem.opacity * 100) / 100,
-                noInput: s.pill.mask === s.pill.noInput })))
+                noInput: s.pill.mask === s.pill.noInput, screen: s.pill.modelData?.name ?? "", mode: root.hideMode,
+                override: root.hideOverride, hiding: s.pill.hiding, tucked: s.pill.tucked, tuck: Math.round(s.pill.tuck * 100) / 100,
+                covered: s.pill.covered, rested: s.pill._rested, event: s.pill.eventHeld, touch: s.pill.touchHeld,
+                strip: s.pill.stripShown, reserve: s.pill.barReserve, rect: s.pill.restRect })))
         }
+        // Brings the focused screen's pill out for a moment.
+        function reveal(): void { root._focusedPill()?.flash() }
+        // Flips the pill between shown and tucked (every screen), back to
+        // automatic once that's what it would do by itself.
+        function toggleHide(): void {
+            const w = root._focusedPill()
+            if (w) root.hideOverride = AnoSpotLogic.toggleOverride(w.tucked, w.wantsHidden)
+        }
+        // Tests: a touch gesture on the focused screen's edge strip or pill
+        // ("tap", "in", "out"), as the touch handlers report it.
+        function touch(gesture: string): void { root._focusedPill()?.touched(gesture) }
     }
 
     Variants {
@@ -153,11 +199,13 @@ Scope {
         required property var modelData
         readonly property var pill: spotWindow
 
-        // Edge strip that brings a tucked pill back on hover (fullscreen, or
-        // auto-hide: then past whatever reserves the edge, where the pill sits).
+        // Edge strip that brings a tucked pill back: the pointer resting on it,
+        // a tap or a swipe in from the edge (fullscreen, or auto-hide: then
+        // past whatever reserves the edge, where the pill sits). 3 px thick,
+        // the pill's resting length: it takes no clicks beyond that.
         PanelWindow {
             screen: spotScope.modelData
-            visible: (spotWindow.screenFullscreen || spotWindow.autoHide) && !GlobalStates.shellVeiled
+            visible: spotWindow.stripShown
             color: "transparent"
             exclusionMode: spotWindow.screenFullscreen || spotWindow._hostBar ? ExclusionMode.Ignore : ExclusionMode.Normal
             WlrLayershell.namespace: "quickshell:anospot:peek"
@@ -172,13 +220,37 @@ Scope {
             // would otherwise resize every frame while the pill morphs.
             implicitWidth: root.isVertical ? 3 : spotWindow.length
             implicitHeight: root.isVertical ? spotWindow.length : 3
+            // Shows once the pointer has rested here for anoSpot.revealDelay
+            // (passing over the edge doesn't count); the grace runs after it
+            // leaves only if it had shown.
             MouseArea {
                 id: peekArea
                 anchors.fill: parent
                 hoverEnabled: true
                 acceptedButtons: Qt.NoButton
-                onExited: spotWindow.peek()
+                onContainsMouseChanged: {
+                    if (containsMouse) {
+                        if (spotWindow.tucked) restTimer.restart(); else spotWindow._rested = true
+                    } else {
+                        restTimer.stop()
+                        if (spotWindow._rested) spotWindow.peek()
+                        spotWindow._rested = false
+                    }
+                }
+                // Touchscreen: a tap here or a swipe in from the edge.
+                PointHandler {
+                    acceptedDevices: PointerDevice.TouchScreen
+                    readonly property point _at: point.scenePosition
+                    property point _from
+                    property point _last
+                    on_AtChanged: if (active) _last = _at
+                    onActiveChanged: {
+                        if (active) { _from = point.scenePressPosition; _last = _at; return }
+                        spotWindow.touched(AnoSpotLogic.touchGesture(root.position, _last.x - _from.x, _last.y - _from.y))
+                    }
+                }
             }
+            Timer { id: restTimer; interval: root.revealDelay; onTriggered: spotWindow._rested = peekArea.containsMouse }
         }
 
         AnoSpotEdgePicker {
@@ -221,9 +293,16 @@ Scope {
             readonly property real grownH: Math.min(_maxH, (grownLoader.item?.implicitHeight ?? 200) + 32)
             // Springs between resting and grown geometry.
             // Transient (volume, notification, …): on the focused screen only.
-            readonly property bool canHostTransient: visible && _revealed && !grown && !tucked && !picking && !GlobalStates.popoutWindows.includes(spotWindow)
-            onCanHostTransientChanged: PillTransient.setHost(modelData?.name ?? "", canHostTransient)
-            Component.onDestruction: PillTransient.setHost(modelData?.name ?? "", false)
+            readonly property bool _canHostBase: visible && _revealed && !grown && !picking && !GlobalStates.popoutWindows.includes(spotWindow)
+            readonly property bool canHostTransient: _canHostBase && !tucked
+            // Tucked, it takes the transients it comes out for (not over a focused fullscreen window).
+            readonly property var _tuckedKinds: _canHostBase && !_fsFocused ? root.tuckedKinds : []
+            readonly property string _hostKey: canHostTransient ? "*" : _tuckedKinds.join(",")
+            on_HostKeyChanged: PillTransient.setHost(modelData?.name ?? "", canHostTransient, _tuckedKinds)
+            Component.onDestruction: {
+                PillTransient.setHost(modelData?.name ?? "", false)
+                if (_leased) CompositorService.releaseWindows("anoSpot")
+            }
             readonly property bool transientShown: !grown && PillTransient.active && canHostTransient
                 && (CompositorService.focusedMonitorName === "" || CompositorService.focusedMonitorName === (modelData?.name ?? ""))
             readonly property real transientLen: Math.max(root.heightPx * 4, (transientView.implicitWidth ?? 0) + 28)
@@ -298,8 +377,10 @@ Scope {
                 && e.screenName === (modelData?.name ?? "") && e.edge === root.position && e.reserve > 0) ?? null
             readonly property real _inBarInset: _hostBar ? Math.max(0, Math.round((_hostBar.reserve - root.heightPx) / 2)) : 0
             exclusionMode: _hostBar ? ExclusionMode.Ignore : ExclusionMode.Normal
-            // As the bar it reserves its edge (not while tucked in fullscreen).
-            readonly property int barReserve: root.barMode && !screenFullscreen && !autoHide ? root.heightPx + gap : 0
+            // As the bar it reserves its edge (not while tucked in fullscreen, and
+            // never with auto-hide: windows then reach under it, and smart mode
+            // tucks it while they do).
+            readonly property int barReserve: root.barMode && !screenFullscreen && root.hideMode === "off" && root.hideOverride !== "hidden" ? root.heightPx + gap : 0
             exclusiveZone: barReserve
             WlrLayershell.namespace: "quickshell:anospot"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -338,16 +419,66 @@ Scope {
                 return (Config.options?.anoSpot?.hideOnFullscreen ?? true)
                     && CompositorService.hasFullscreenOnScreen(modelData?.name ?? "")
             }
-            // Shown while hovered, and for a grace period after the pointer
-            // touches the edge strip or leaves the pill.
-            readonly property bool autoHide: Config.options?.anoSpot?.autoHide ?? false
+            readonly property string _name: modelData?.name ?? ""
+            // A fullscreen window has the focus here: events don't bring it out.
+            readonly property bool _fsFocused: {
+                void CompositorService.fullscreenRevision
+                return CompositorService.hasFullscreenOnScreen(_name)
+                    && (CompositorService.focusedMonitorName === "" || CompositorService.focusedMonitorName === _name)
+            }
+            // Smart: the windows on this screen's workspace, leased only meanwhile.
+            readonly property bool _wantWindows: visible && root.hideMode === "smart"
+            property bool _leased: false
+            function _lease() {
+                if (_wantWindows === _leased) return
+                _leased = _wantWindows
+                if (_leased) CompositorService.acquireWindows("anoSpot"); else CompositorService.releaseWindows("anoSpot")
+            }
+            on_WantWindowsChanged: _lease()
+            Component.onCompleted: _lease()
+            // Its resting box in layout px (its resting length, not grown or morphed).
+            readonly property var restRect: AnoSpotLogic.restRect(root.position, pillLease._o.x, pillLease._o.y, width, height,
+                modelData?.x ?? 0, modelData?.y ?? 0, length, root.heightPx)
+            readonly property bool covered: _leased && AnoSpotLogic.covered(CompositorService.windowsOnOutput(_name), restRect)
+            readonly property bool wantsHidden: screenFullscreen || root.hideMode === "always" || (root.hideMode === "smart" && covered)
+            readonly property bool hiding: root.hideOverride === "hidden" || (root.hideOverride !== "shown" && wantsHidden)
+            readonly property bool stripShown: hiding && !GlobalStates.shellVeiled
+            // Kept out while in use: grown, a popout or menu from it open, a
+            // drag along it, the edge picker, Customize on the pill.
+            readonly property bool inUse: grown || picking || GlobalStates.popoutWindows.includes(spotWindow)
+                || faceView.dragging || GlobalStates.customizeSurface === "pill"
+            // Out while hovered or the pointer rests on the edge strip, for a
+            // grace period after either, while an event or a touch holds it.
+            property bool _rested: false
+            readonly property bool eventHeld: eventHold.running
+            readonly property bool touchHeld: touchHold.running
             readonly property bool tucked: root.edgeLeaving
-                || ((screenFullscreen || autoHide) && !grown && !pillHover.hovered && !peekArea.containsMouse && !peekGrace.running)
+                || (hiding && !inUse && !pillHover.hovered && !_rested && !peekGrace.running && !eventHold.running && !touchHold.running)
             function peek() { peekGrace.restart() }
             Timer { id: peekGrace; interval: 1000 }
             HoverHandler {
                 id: pillHover
                 onHoveredChanged: if (!hovered) peekGrace.restart()
+            }
+            // Events (anoSpot.revealOn) and `anospot reveal`: out for 2.5 s.
+            Timer { id: eventHold; interval: 2500 }
+            function flash() { eventHold.restart() }
+            Connections {
+                target: root
+                function onRevealEvent(kind, critical, screenName) {
+                    if (screenName && screenName !== spotWindow._name) return
+                    if (AnoSpotLogic.eventReveals(kind, { mode: root.hideMode, on: root.revealOn[kind] ?? true,
+                            fullscreen: spotWindow._fsFocused, critical: critical })) eventHold.restart()
+                }
+            }
+            // Touch: a tap or a swipe in brings it out (held while it's being
+            // touched); a swipe back toward the edge lets it go after the grace.
+            // ponytail: a tap elsewhere can't be seen from here (another
+            // surface's), so the hold simply runs out (4 s after the last touch).
+            Timer { id: touchHold; interval: 4000 }
+            function touched(gesture) {
+                if (gesture === "tap" || gesture === "in") touchHold.restart()
+                else if (gesture === "out") { touchHold.stop(); eventHold.stop(); peekGrace.restart() }
             }
             // 0 = shown, 1 = fully inside the edge.
             property real tuck: tucked ? 1 : 0
@@ -514,6 +645,20 @@ Scope {
                         // A job-done transient (download, screenshot, recording): open its file.
                         else if (button === Qt.LeftButton && spotWindow.transientShown && PillTransient.target) PillTransient.openTarget()
                         else root._dispatchClick(button, spotWindow)
+                    }
+                }
+
+                // Touches on the pill: a swipe toward its edge tucks it; any touch
+                // keeps a touch-revealed pill out.
+                PointHandler {
+                    acceptedDevices: PointerDevice.TouchScreen
+                    readonly property point _at: point.scenePosition
+                    property point _from
+                    property point _last
+                    on_AtChanged: if (active) _last = _at
+                    onActiveChanged: {
+                        if (active) { _from = point.scenePressPosition; _last = _at; if (touchHold.running) touchHold.restart(); return }
+                        if (AnoSpotLogic.touchGesture(root.position, _last.x - _from.x, _last.y - _from.y) === "out") spotWindow.touched("out")
                     }
                 }
 

@@ -59,6 +59,8 @@ Item {
     property real _start: 0
     property real _acc: 0
     property bool _swiping: false
+    // A drag along the pill is in progress (auto-hide keeps it out meanwhile).
+    readonly property bool dragging: dragSwipe.active
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {

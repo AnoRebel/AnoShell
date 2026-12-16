@@ -52,6 +52,10 @@ expectCard("app tree", "Launcher style", 1);
 expectCard("card catalogue", "Launcher style", 1);
 expect("launcher face", "search.face", 3);
 expect("wheel face", "search.face", 3);
+// The pill's auto-hide.
+expectCard("auto hide", "Auto-hide", 3);
+expectCard("hide pill", "Auto-hide", 3);
+expectCard("intellihide", "Auto-hide", 3);
 // Which edge each sidebar opens from.
 expectCard("sidebar side", "Sidebar Side", 3);
 expectCard("sidebar on the right", "Sidebar Side", 3);

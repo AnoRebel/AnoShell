@@ -193,6 +193,14 @@
       ]
     },
     {
+      "chord": "Super+Alt+B",
+      "action": "shell",
+      "args": [
+        "anospot",
+        "toggleHide"
+      ]
+    },
+    {
       "chord": "Super+Ctrl+T",
       "action": "shell",
       "args": [

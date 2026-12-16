@@ -114,7 +114,7 @@ ColumnLayout {
         icon: "open_in_full"
         title: "Position"
         subtitle: "Which screen edge the overlay anchors to"
-        configKeys: ["anoSpot.position", "anoSpot.draggable", "anoSpot.floating", "anoSpot.inBar", "anoSpot.autoHide", "anoSpot.hideOnFullscreen"]
+        configKeys: ["anoSpot.position", "anoSpot.draggable", "anoSpot.floating", "anoSpot.inBar"]
 
         Item {
             Layout.fillWidth: true
@@ -196,18 +196,99 @@ ColumnLayout {
             onCheckedChanged: Config.setNestedValue("anoSpot.inBar", checked)
         }
 
-        ConfigSwitch {
-            label: "Auto-hide"
+    }
+
+    // ═══ Auto-hide ═══
+    SettingsCard {
+        id: hideCard
+        icon: "vertical_align_bottom"
+        title: "Auto-hide"
+        subtitle: "Hide the pill into its edge: always, or smart (intellihide) only while a window overlaps it"
+        configKeys: ["anoSpot.autoHide", "anoSpot.revealDelay", "anoSpot.revealOn", "anoSpot.hideOnFullscreen"]
+        // The old switch's true reads as "always" (the loader migrates it).
+        readonly property string mode: {
+            const v = Config.options?.anoSpot?.autoHide
+            return v === true || v === "true" ? "always" : ["always", "smart"].includes(v) ? v : "off"
+        }
+        readonly property bool hiding: mode !== "off"
+        readonly property bool geometry: CompositorService.supports.windowGeometry ?? false
+
+        ConfigRow {
+            label: "Hide the pill"
             configKey: "anoSpot.autoHide"
-            sublabel: "Stay tucked into the edge; point at the edge to bring it out"
-            checked: Config.options?.anoSpot?.autoHide ?? false
-            onCheckedChanged: Config.setNestedValue("anoSpot.autoHide", checked)
+            sublabel: hideCard.mode === "smart" && !hideCard.geometry
+                ? `${CompositorService.backendName} doesn't say where windows are, so Smart hides it always here (Hyprland and sway do)`
+                : hideCard.mode === "smart" ? "Shown until a window on this screen's workspace overlaps it (intellihide); rest the pointer on the edge, tap or swipe in from it to bring it out"
+                : hideCard.mode === "always" ? "Tucked into the edge; rest the pointer on the edge, tap or swipe in from it to bring it out"
+                : "Always shown (it still hides over a fullscreen window, below)"
+            ChoiceRow {
+                model: [{ value: "off", label: "Off", icon: "visibility" }, { value: "always", label: "Always", icon: "visibility_off" },
+                    { value: "smart", label: "Smart", icon: "auto_awesome" }]
+                current: hideCard.mode
+                onChose: value => Config.setNestedValue("anoSpot.autoHide", value)
+            }
+        }
+
+        ConfigSlider {
+            label: "Reveal after resting"
+            configKey: "anoSpot.revealDelay"
+            sublabel: "How long the pointer rests on the edge before the pill shows (passing over doesn't count)"
+            enabled: hideCard.hiding || (Config.options?.anoSpot?.hideOnFullscreen ?? true)
+            from: 0; to: 800; stepSize: 50
+            value: Config.options?.anoSpot?.revealDelay ?? 150
+            onValueChanged: Config.setNestedValue("anoSpot.revealDelay", Math.round(value))
+            valueText: Format.formatDuration(value)
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            text: "Bring it out for a moment on"
+            font.pixelSize: Appearance.font.pixelSize.small
+            opacity: hideCard.hiding ? 0.8 : 0.4
+        }
+        ConfigSwitch {
+            label: "A new notification"
+            configKey: "anoSpot.revealOn.notification"
+            sublabel: "Not over a focused fullscreen window, unless it's critical"
+            enabled: hideCard.hiding
+            checked: Config.options?.anoSpot?.revealOn?.notification ?? true
+            onCheckedChanged: Config.setNestedValue("anoSpot.revealOn.notification", checked)
+        }
+        ConfigSwitch {
+            label: "A track change"
+            configKey: "anoSpot.revealOn.track"
+            enabled: hideCard.hiding
+            checked: Config.options?.anoSpot?.revealOn?.track ?? true
+            onCheckedChanged: Config.setNestedValue("anoSpot.revealOn.track", checked)
+        }
+        ConfigSwitch {
+            label: "A workspace switch"
+            configKey: "anoSpot.revealOn.workspace"
+            enabled: hideCard.hiding
+            checked: Config.options?.anoSpot?.revealOn?.workspace ?? true
+            onCheckedChanged: Config.setNestedValue("anoSpot.revealOn.workspace", checked)
+        }
+        ConfigSwitch {
+            label: "A volume change"
+            configKey: "anoSpot.revealOn.volume"
+            sublabel: "While the pill shows volume (Transients)"
+            enabled: hideCard.hiding
+            checked: Config.options?.anoSpot?.revealOn?.volume ?? true
+            onCheckedChanged: Config.setNestedValue("anoSpot.revealOn.volume", checked)
+        }
+        ConfigSwitch {
+            label: "A brightness change"
+            configKey: "anoSpot.revealOn.brightness"
+            sublabel: "While the pill shows brightness (Transients)"
+            enabled: hideCard.hiding
+            checked: Config.options?.anoSpot?.revealOn?.brightness ?? true
+            onCheckedChanged: Config.setNestedValue("anoSpot.revealOn.brightness", checked)
         }
 
         ConfigSwitch {
             label: "Hide in fullscreen"
             configKey: "anoSpot.hideOnFullscreen"
-            sublabel: "Slide into the edge while a window is fullscreen; hover the edge to bring it back"
+            sublabel: "Slide into the edge while a window is fullscreen; rest the pointer on the edge to bring it back"
             checked: Config.options?.anoSpot?.hideOnFullscreen ?? true
             onCheckedChanged: Config.setNestedValue("anoSpot.hideOnFullscreen", checked)
         }

@@ -16,6 +16,7 @@ binds {
     Mod+X { spawn-sh "qs -c ano ipc call session toggle"; }
     Mod+Ctrl+X { spawn-sh "qs -c ano ipc call actions ring"; }
     Mod+Shift+B { spawn-sh "qs -c ano ipc call bar toggle"; }
+    Mod+Alt+B { spawn-sh "qs -c ano ipc call anospot toggleHide"; }
     Mod+Ctrl+T { spawn-sh "qs -c ano ipc call wallpaperSelector toggle"; }
     Mod+Ctrl+N { spawn-sh "qs -c ano ipc call reader toggle novel"; }
     Mod+Ctrl+M { spawn-sh "qs -c ano ipc call reader toggle manga"; }

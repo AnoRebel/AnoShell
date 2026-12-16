@@ -2582,9 +2582,7 @@
    "anoSpot.position",
    "anoSpot.draggable",
    "anoSpot.floating",
-   "anoSpot.inBar",
-   "anoSpot.autoHide",
-   "anoSpot.hideOnFullscreen"
+   "anoSpot.inBar"
   ]
  },
  {
@@ -2616,9 +2614,21 @@
  },
  {
   "page": 7,
-  "card": "",
+  "card": "Auto-hide",
   "label": "Auto-hide",
-  "sublabel": "Stay tucked into the edge; point at the edge to bring it out",
+  "sublabel": "Hide the pill into its edge: always, or smart (intellihide) only while a window overlaps it",
+  "keys": [
+   "anoSpot.autoHide",
+   "anoSpot.revealDelay",
+   "anoSpot.revealOn",
+   "anoSpot.hideOnFullscreen"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "Hide the pill",
+  "sublabel": "smart",
   "keys": [
    "anoSpot.autoHide"
   ]
@@ -2626,8 +2636,62 @@
  {
   "page": 7,
   "card": "",
+  "label": "Reveal after resting",
+  "sublabel": "How long the pointer rests on the edge before the pill shows (passing over doesn't count)",
+  "keys": [
+   "anoSpot.revealDelay"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "A new notification",
+  "sublabel": "Not over a focused fullscreen window, unless it's critical",
+  "keys": [
+   "anoSpot.revealOn.notification"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "A track change",
+  "sublabel": "",
+  "keys": [
+   "anoSpot.revealOn.track"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "A workspace switch",
+  "sublabel": "",
+  "keys": [
+   "anoSpot.revealOn.workspace"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "A volume change",
+  "sublabel": "While the pill shows volume (Transients)",
+  "keys": [
+   "anoSpot.revealOn.volume"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
+  "label": "A brightness change",
+  "sublabel": "While the pill shows brightness (Transients)",
+  "keys": [
+   "anoSpot.revealOn.brightness"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
   "label": "Hide in fullscreen",
-  "sublabel": "Slide into the edge while a window is fullscreen; hover the edge to bring it back",
+  "sublabel": "Slide into the edge while a window is fullscreen; rest the pointer on the edge to bring it back",
   "keys": [
    "anoSpot.hideOnFullscreen"
   ]

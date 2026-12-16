@@ -16,6 +16,7 @@
 "Mod+X" = { action = "spawn qs -c ano ipc call session toggle", repeat = false }
 "Mod+Ctrl+X" = { action = "spawn qs -c ano ipc call actions ring", repeat = false }
 "Mod+Shift+B" = { action = "spawn qs -c ano ipc call bar toggle", repeat = false }
+"Mod+Alt+B" = { action = "spawn qs -c ano ipc call anospot toggleHide", repeat = false }
 "Mod+Ctrl+T" = { action = "spawn qs -c ano ipc call wallpaperSelector toggle", repeat = false }
 "Mod+Ctrl+N" = { action = "spawn qs -c ano ipc call reader toggle novel", repeat = false }
 "Mod+Ctrl+M" = { action = "spawn qs -c ano ipc call reader toggle manga", repeat = false }

@@ -36,14 +36,21 @@ Singleton {
     // Screens whose pill can show a transient right now (visible, revealed,
     // not tucked, not grown); set by AnoSpot. If the focused screen's can't,
     // the standalone OSD shows it instead of nothing.
+    // A hidden (tucked) pill takes only the kinds that bring it out
+    // (anoSpot.revealOn): setHost(screen, false, ["volume", …]).
     property var _hosts: ({})
-    function setHost(screen, ok) { const h = Object.assign({}, root._hosts); h[screen] = ok; root._hosts = h }
-    readonly property bool canShow: {
-        const f = CompositorService.focusedMonitorName
-        return f ? (root._hosts[f] ?? false) : Object.values(root._hosts).some(v => v)
+    function setHost(screen, ok, tuckedKinds) {
+        const h = Object.assign({}, root._hosts); h[screen] = ok ? true : (tuckedKinds ?? []); root._hosts = h
     }
+    function _takes(v, k) { return v === true || (Array.isArray(v) && v.includes(k)) }
+    function canShow(k) {
+        const f = CompositorService.focusedMonitorName
+        return f ? root._takes(root._hosts[f], k) : Object.values(root._hosts).some(v => root._takes(v, k))
+    }
+    // Each transient taken (the pill comes out for it when hidden).
+    signal shown(string kind)
     function wants(k) {
-        return kinds.includes(k) && root.canShow
+        return kinds.includes(k) && root.canShow(k)
             && ((Config.options?.anoSpot?.enable ?? false) || BarStyle.pillBar)
             && (Config.options?.anoSpot?.transients?.[k] ?? true)
     }
@@ -59,6 +66,7 @@ Singleton {
         // Something to tap stays as long as a notification.
         hide.interval = k === "notification" || root.target ? (Config.options?.anoSpot?.notificationTimeoutMs ?? 4000) : (Config.options?.osd?.timeout ?? 1500)
         hide.restart()
+        root.shown(k)
         return true
     }
     function dismiss() { root.kind = "" }
