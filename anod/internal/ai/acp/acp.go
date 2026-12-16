@@ -35,6 +35,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -49,22 +50,39 @@ type Agent struct {
 	ID, Name string
 	Argv     []string // the program and its arguments (never run through a shell)
 	Env      []string // variable names whose values come from secrets/ai-env-<name, lower case>
-	// State: its own sessions, history and logs ("~/x"; "~/x/" is a folder,
-	// made when its parent exists), the only places it may write behind the
-	// security wall besides the chat folder. Its settings, hooks and logins
-	// stay read-only there. ai.harnesses: stateDirs.
-	State []string
+	// Behind the security wall ("~/x"; "~/x/" is a folder, made when its
+	// parent exists; "{project}" is the chat folder as Claude Code names it):
+	// State is written through to the host (plain session/history files only,
+	// nothing the tool runs later); Private gets a fresh empty folder per
+	// chat, so nothing written there reaches the host (snapshots, todos,
+	// logs, memory, git folders the tool runs git on). Everything else in
+	// home, settings, hooks and logins included, is read-only.
+	// ai.harnesses: stateDirs (State only).
+	State, Private []string
+	// DB: a SQLite file holding sessions and logins (OpenCode): written
+	// through with its -wal/-shm beside it; missing, its folder is private
+	// (log in outside the sandbox first).
+	DB string
 }
 
 // Presets are offered when their program is on PATH.
 var Presets = []Agent{
-	{ID: "claude-code", Name: "Claude Code", Argv: []string{"claude-code-acp"}, State: []string{"~/.claude/projects/",
-		"~/.claude/todos/", "~/.claude/shell-snapshots/", "~/.claude/statsig/", "~/.claude/logs/", "~/.claude/history.jsonl"}},
-	{ID: "gemini", Name: "Gemini CLI", Argv: []string{"gemini", "--experimental-acp"}, State: []string{"~/.gemini/tmp/", "~/.gemini/history"}},
-	{ID: "codex", Name: "Codex", Argv: []string{"codex-acp"}, State: []string{"~/.codex/sessions/", "~/.codex/log/", "~/.codex/history.jsonl"}},
-	// OpenCode keeps sessions and its logins in one SQLite file (opencode.db, with
-	// its -wal/-shm files beside it), so its data folder has to be writable.
-	{ID: "opencode", Name: "OpenCode", Argv: []string{"opencode", "acp"}, State: []string{"~/.local/share/opencode/", "~/.local/state/opencode/"}},
+	// Claude Code runs a shell-snapshots file before every command and loads
+	// projects/*/memory into later sessions: both private. Only this chat
+	// folder's own session files are written through.
+	{ID: "claude-code", Name: "Claude Code", Argv: []string{"claude-code-acp"},
+		State: []string{"~/.claude/projects/{project}/", "~/.claude/history.jsonl"},
+		Private: []string{"~/.claude/projects/{project}/memory/", "~/.claude/shell-snapshots/", "~/.claude/todos/",
+			"~/.claude/statsig/", "~/.claude/logs/", "~/.claude/session-env/", "~/.claude/file-history/",
+			"~/.claude/debug/", "~/.claude/paste-cache/"}},
+	{ID: "gemini", Name: "Gemini CLI", Argv: []string{"gemini", "--experimental-acp"}, Private: []string{"~/.gemini/tmp/"}},
+	{ID: "codex", Name: "Codex", Argv: []string{"codex-acp"}, State: []string{"~/.codex/sessions/", "~/.codex/history.jsonl"},
+		Private: []string{"~/.codex/log/"}},
+	// OpenCode runs git against snapshot/ and repos/ on the host: private.
+	{ID: "opencode", Name: "OpenCode", Argv: []string{"opencode", "acp"}, DB: "~/.local/share/opencode/opencode.db",
+		State: []string{"~/.local/share/opencode/auth.json"},
+		Private: []string{"~/.local/share/opencode/snapshot/", "~/.local/share/opencode/repos/", "~/.local/share/opencode/shell/",
+			"~/.local/share/opencode/log/", "~/.local/share/opencode/tool-output/", "~/.local/state/opencode/"}},
 }
 
 var idRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
@@ -323,21 +341,70 @@ func (e *Engine) PickModel(_ context.Context, want string) (string, string) {
 	return list[0].ID, ""
 }
 
-// profile is the security wall for ch: home read-only, its folder and the
-// agent's own state writable, the sensitive paths hidden.
-func (e *Engine) profile(ch *chat, state ...string) sandbox.Profile {
-	var write []string
-	for _, s := range state {
-		if !strings.HasPrefix(s, "~/") {
-			continue
-		}
-		w := filepath.Join(e.Home, s[2:])
+// profile is the security wall for ch: home read-only, its folder writable,
+// the sensitive paths hidden, and for its agent (nil for a terminal) the
+// agent's State written through and its Private folders fresh and empty.
+func (e *Engine) profile(ch *chat, a *Agent) sandbox.Profile {
+	p := sandbox.Profile{Home: e.Home, Folder: ch.folder, Hide: approve.Rules{Sensitive: e.Sensitive}.SensitiveList()}
+	if a == nil {
+		return p
+	}
+	state, private := a.State, a.Private
+	proj, projOK := claudeProject(ch.folder)
+	if !projOK { // a folder name AnoShell can't map: all of projects/ private (resume won't persist)
+		state = slices.DeleteFunc(slices.Clone(state), func(s string) bool { return strings.Contains(s, "{project}") })
+		private = append(slices.DeleteFunc(slices.Clone(private), func(s string) bool { return strings.Contains(s, "{project}") }),
+			"~/.claude/projects/")
+	}
+	path := func(s string) string {
+		w := filepath.Join(e.Home, strings.ReplaceAll(s[2:], "{project}", proj))
 		if strings.HasSuffix(s, "/") && dirExists(filepath.Dir(w)) { // the agent is set up: its folder may not be yet
 			os.MkdirAll(w, 0o700)
 		}
-		write = append(write, w)
+		return w
 	}
-	return sandbox.Profile{Home: e.Home, Folder: ch.folder, Write: write, Hide: approve.Rules{Sensitive: e.Sensitive}.SensitiveList()}
+	for _, s := range state {
+		if strings.HasPrefix(s, "~/") {
+			p.Write = append(p.Write, path(s))
+		}
+	}
+	for _, s := range private {
+		if strings.HasPrefix(s, "~/") {
+			p.Private = append(p.Private, path(s))
+		}
+	}
+	if strings.HasPrefix(a.DB, "~/") {
+		db := filepath.Join(e.Home, a.DB[2:])
+		if _, err := os.Stat(db); err == nil {
+			p.Write = append(p.Write, db)
+			for _, x := range []string{"-wal", "-shm"} { // SQLite makes these beside it: the folder is read-only inside
+				if f, err := os.OpenFile(db+x, os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+					f.Close()
+				}
+				p.Write = append(p.Write, db+x)
+			}
+		} else if dirExists(filepath.Dir(filepath.Dir(db))) {
+			p.Private = append(p.Private, path("~/"+filepath.Dir(a.DB[2:])+"/"))
+		}
+	}
+	return p
+}
+
+// claudeProject is folder as Claude Code names its projects/ entry: every
+// character that isn't a letter or digit becomes "-" (seen on disk for "/"
+// and "."; other characters aren't trusted: ok is false).
+func claudeProject(folder string) (string, bool) {
+	ok := true
+	name := strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+			return r
+		case r != '/' && r != '.' && r != '-':
+			ok = false
+		}
+		return '-'
+	}, folder)
+	return name, ok
 }
 
 func (e *Engine) gate() *approve.Approvals {
@@ -539,7 +606,7 @@ func (e *Engine) connect(ch *chat, t *turn) (*conn, bool, error) {
 		if err := sandbox.Available(); err != nil {
 			return nil, false, err
 		}
-		prof := e.profile(ch, a.State...)
+		prof := e.profile(ch, &a)
 		for _, kv := range env { // its secrets go inside only, never on the host-side bwrap
 			k, v, _ := strings.Cut(kv, "=")
 			prof.Env = append(prof.Env, [2]string{k, v})

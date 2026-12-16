@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -1047,5 +1048,44 @@ __attribute__((constructor)) static void mark(void) {
 	}
 	if !strings.Contains(string(got), "true") {
 		t.Errorf("the variable didn't reach the command inside: %q (%q)", got, r.lastMessage().Content)
+	}
+}
+
+func TestPresetProfiles(t *testing.T) {
+	home := t.TempDir()
+	e := &Engine{Home: home}
+	for _, d := range []string{".claude/projects", ".codex", ".gemini", ".local/share/opencode", ".local/state"} {
+		os.MkdirAll(filepath.Join(home, d), 0o700)
+	}
+	preset := func(id string) *Agent {
+		for i := range Presets {
+			if Presets[i].ID == id {
+				return &Presets[i]
+			}
+		}
+		t.Fatal(id)
+		return nil
+	}
+	has := func(l []string, s string) bool { return slices.Contains(l, filepath.Join(home, s)) }
+	p := e.profile(&chat{folder: "/home/u/my_app"}, preset("claude-code")) // "_": not confirmed, all of projects/ private
+	if !has(p.Private, ".claude/projects") || slices.ContainsFunc(p.Write, func(w string) bool { return strings.Contains(w, "projects") }) {
+		t.Errorf("claude, unconfirmed name: %v / %v", p.Write, p.Private)
+	}
+	p = e.profile(&chat{folder: "/home/u/.config/quickshell"}, preset("claude-code"))
+	if !has(p.Write, ".claude/projects/-home-u--config-quickshell") || !has(p.Private, ".claude/projects/-home-u--config-quickshell/memory") ||
+		!has(p.Private, ".claude/shell-snapshots") || has(p.Write, ".claude/shell-snapshots") {
+		t.Errorf("claude: %v / %v", p.Write, p.Private)
+	}
+	p = e.profile(&chat{folder: "/p"}, preset("opencode"))
+	if !has(p.Private, ".local/share/opencode") || has(p.Write, ".local/share/opencode/opencode.db") {
+		t.Errorf("opencode without a db: %v / %v", p.Write, p.Private)
+	}
+	os.WriteFile(filepath.Join(home, ".local/share/opencode/opencode.db"), nil, 0o600)
+	p = e.profile(&chat{folder: "/p"}, preset("opencode"))
+	if !has(p.Write, ".local/share/opencode/opencode.db-wal") || has(p.Private, ".local/share/opencode") || !has(p.Private, ".local/share/opencode/snapshot") {
+		t.Errorf("opencode: %v / %v", p.Write, p.Private)
+	}
+	if p := e.profile(&chat{folder: "/p"}, nil); len(p.Write)+len(p.Private) != 0 {
+		t.Errorf("a terminal got agent state: %v", p)
 	}
 }

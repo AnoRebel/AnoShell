@@ -24,7 +24,7 @@ import (
 //   - LANDLOCK_ACCESS_FS_RESOLVE_UNIX (ABI 9) handled with one exception, the
 //     folders of the sockets bound in (pi's approval socket): no connecting to
 //     any other path socket made outside the sandbox (EACCES). On ABI 6-8,
-//     Profile.Args hides the path sockets it finds instead (sockets.go).
+//     Profile.Args hides the path sockets it finds instead (walk.go).
 //
 // Sockets the agent makes itself (a dev server) stay reachable for it.
 

@@ -348,19 +348,13 @@ func (e *Engine) writeFile(ch *chat, t *turn, folder string, raw json.RawMessage
 	return map[string]any{}, nil
 }
 
-// writeRoots: the chat folder and the agent's writable state, links resolved.
+// writeRoots: where AnoShell writes for a sandboxed agent: the chat folder
+// (links resolved). The agent writes its own state itself.
 func (e *Engine) writeRoots(ch *chat) []string {
-	var state []string
-	if a, err := e.agent(ch.agent); err == nil {
-		state = a.State
+	if r, err := filepath.EvalSymlinks(ch.folder); err == nil {
+		return []string{r}
 	}
-	var out []string
-	for _, r := range append([]string{ch.folder}, e.profile(ch, state...).Write...) {
-		if rr, err := filepath.EvalSymlinks(r); err == nil {
-			out = append(out, rr)
-		}
-	}
-	return out
+	return nil
 }
 
 // beneath: the root that path (links followed) lies in.
@@ -568,7 +562,7 @@ func (e *Engine) createTerm(ch *chat, t *turn, folder string, raw json.RawMessag
 	cmdEnv := os.Environ()
 	switch {
 	case wall && o == approve.Allowed: // inside the wall too; the agent's variables only inside
-		prof := e.profile(ch)
+		prof := e.profile(ch, nil)
 		prof.Chdir, prof.Env = dir, env
 		var err error
 		if argv, err = sandbox.Wrap(prof, argv); err != nil {

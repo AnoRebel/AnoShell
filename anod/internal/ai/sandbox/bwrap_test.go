@@ -292,7 +292,7 @@ func TestLiveSockets(t *testing.T) {
 
 // TestHideWalks: daemon folders are hidden by default; .env files in the chat
 // folder are hidden (not in node_modules); below Landlock ABI 9 every socket
-// in home (not in the chat folder) is hidden; a walk too big refuses.
+// in home and the chat folder (made outside) is hidden; a walk too big refuses.
 func TestHideWalks(t *testing.T) {
 	home, proj, _ := scratch(t)
 	sock := func(p string) string {
@@ -320,14 +320,15 @@ func TestHideWalks(t *testing.T) {
 	for _, want := range [][3]string{
 		{"--ro-bind", "/dev/null", app}, {"--tmpfs", filepath.Join(home, ".docker"), ""},
 		{"--ro-bind", "/dev/null", filepath.Join(proj, ".env")}, {"--ro-bind", "/dev/null", filepath.Join(proj, "sub", ".env.local")},
+		{"--ro-bind", "/dev/null", mine},
 	} {
 		if pair(a, 0, want[0], want[1], want[2]) < 0 {
 			t.Errorf("not hidden: %v", want)
 		}
 	}
 	j := strings.Join(a, " ")
-	if strings.Contains(j, mine) || strings.Contains(j, "node_modules") {
-		t.Errorf("hid the chat folder's own socket or a dependency's file: %s", j)
+	if strings.Contains(j, "node_modules") {
+		t.Errorf("hid a dependency's file: %s", j)
 	}
 	p.ABI = ResolveUnixABI
 	if a, _ := p.Args(); pair(a, 0, "--ro-bind", "/dev/null", app) >= 0 {
@@ -355,5 +356,41 @@ func TestHostEnv(t *testing.T) {
 	j := strings.Join(HostEnv(), "\n")
 	if strings.Contains(j, "LD_PRELOAD") || strings.Contains(j, "GCONV_PATH") || !strings.Contains(j, "KEEP_ME=1") {
 		t.Errorf("%s", j)
+	}
+}
+
+// Private folders get a fresh tmpfs (nothing reaches the host); the chat
+// folder's .git hooks and config stay read-only.
+func TestPrivateAndGit(t *testing.T) {
+	if err := Available(); err != nil {
+		t.Skip(err)
+	}
+	home, proj, _ := scratch(t)
+	snaps := filepath.Join(home, ".tool", "snaps")
+	os.MkdirAll(snaps, 0o700)
+	os.WriteFile(filepath.Join(snaps, "old"), []byte("host"), 0o600)
+	os.MkdirAll(filepath.Join(proj, ".git"), 0o700)
+	os.WriteFile(filepath.Join(proj, ".git", "config"), []byte("[core]\n"), 0o600)
+	p := Profile{Home: home, Folder: proj, Private: []string{snaps}}
+	argv, err := Wrap(p, []string{"/bin/sh", "-c", `
+		test ! -e ` + snaps + `/old && echo hidden
+		echo x > ` + snaps + `/new && echo private-ok
+		echo x > ` + proj + `/.git/hooks/pre-commit 2>/dev/null || echo hooks-ro
+		echo x >> ` + proj + `/.git/config 2>/dev/null || echo config-ro
+		echo x > ` + proj + `/.git/HEAD && echo git-rw`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput()
+	for _, w := range []string{"hidden", "private-ok", "hooks-ro", "config-ro", "git-rw"} {
+		if !strings.Contains(string(out), w) {
+			t.Errorf("missing %s: %v %s", w, err, out)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(snaps, "new")); err == nil {
+		t.Error("a private folder's write reached the host")
+	}
+	if _, err := os.Stat(filepath.Join(proj, ".git", "hooks", "pre-commit")); err == nil {
+		t.Error("a hook was written")
 	}
 }

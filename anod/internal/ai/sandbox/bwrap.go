@@ -5,21 +5,28 @@
 //
 // Inside the wall:
 //   - the system (/usr, /etc, /opt) and home are read-only; the chat's folder
-//     and the agent's own state folders are writable; /tmp is private;
-//   - the paths in ai.sensitivePaths (plus AnoShell's secrets) are hidden:
-//     an empty folder over a folder, /dev/null over a file;
-//   - no Wayland, D-Bus, AnoShell or SSH-agent socket (XDG_RUNTIME_DIR isn't
-//     mounted and their variables are unset); only the sockets an engine
-//     binds in (pi's approval socket);
-//   - its own PID, IPC and UTS namespaces, a new session (no TIOCSTI into the
-//     terminal), dies with anod; no new privileges and no capabilities, so
-//     sudo and other setuid programs can't gain anything;
-//   - the network is ON: the agent has to reach its model's API.
+//     (its .git hooks and config excepted) and the agent's session files are
+//     writable; the agent's other state gets private per-chat folders; /tmp
+//     is private;
+//   - the paths in ai.sensitivePaths (plus AnoShell's secrets), local
+//     daemons' sockets and .env files in the folder are hidden: an empty
+//     folder over a folder, /dev/null over a file;
+//   - no desktop socket: XDG_RUNTIME_DIR isn't mounted and its variables are
+//     unset; Landlock (landlock.go, run by the in-sandbox helper) refuses
+//     abstract sockets (X11, kitty…) and, from ABI 9, path sockets made
+//     outside; only the sockets an engine binds in (pi's approval socket)
+//     stay reachable;
+//   - its own PID, IPC and UTS namespaces, no signals out, a new session (no
+//     TIOCSTI), dies with anod; no new privileges, no capabilities: sudo and
+//     setuid programs gain nothing;
+//   - the network is ON (TCP, localhost included): the agent has to reach its
+//     model's API.
 //
 // What it doesn't stop: anything over the network (uploading what it can
-// read), reading home outside the hidden paths, X11 through Xwayland's
-// abstract socket (the network namespace is shared), and the agent reading
-// its own login (pi's auth file must stay readable for pi to work).
+// read, services on localhost), reading home outside the hidden paths, the
+// agent reading its own login (pi's auth file must stay readable), and files
+// it writes in the project folder that run later when you use that folder
+// outside (project settings, .envrc, Makefile, package.json scripts…).
 package sandbox
 
 import (
@@ -43,6 +50,9 @@ type Profile struct {
 	Bind   []string // sockets bound in at the same path (pi's approval socket)
 	Chdir  string   // where the command starts; "" = Folder
 	ABI    int      // the Landlock ABI to plan for; 0 = this kernel's (tests set it)
+	// Private: folders (existing) that get a fresh empty tmpfs inside: what
+	// the agent writes there never reaches the host.
+	Private []string
 	// Env: variables set inside only (--setenv), never on bwrap itself, which
 	// runs on the host: an agent's LD_PRELOAD must not load into it.
 	Env [][2]string
@@ -170,6 +180,24 @@ func (p Profile) Args() ([]string, error) {
 			roots = append(roots, w)
 		}
 	}
+	// The folder's git hooks and config stay read-only: git outside the
+	// sandbox would run what the agent put there.
+	if fi, err := os.Lstat(filepath.Join(folder, ".git")); err == nil && fi.IsDir() {
+		hooks := filepath.Join(folder, ".git", "hooks")
+		os.Mkdir(hooks, 0o755) // missing, the agent could make it
+		for _, g := range []string{hooks, filepath.Join(folder, ".git", "config")} {
+			if fi, err := os.Lstat(g); err == nil && fi.Mode()&fs.ModeSymlink == 0 {
+				a = append(a, "--ro-bind", g, g)
+			}
+		}
+	}
+	for _, d := range p.Private {
+		if r, err := filepath.EvalSymlinks(d); err == nil && inAny(roots, r) {
+			if fi, err := os.Stat(r); err == nil && fi.IsDir() {
+				a = append(a, "--tmpfs", r)
+			}
+		}
+	}
 	hidden, err := p.hide(home, folder, roots)
 	if err != nil {
 		return nil, err
@@ -277,13 +305,14 @@ func (p Profile) hide(home, folder string, roots []string) ([]string, error) {
 		abi = ABI()
 	}
 	if abi < ResolveUnixABI {
-		socks := []string{home} // and the writable folders outside home
+		socks := []string{home} // the chat folder and the writable folders outside home too
 		for _, r := range roots {
 			if !within(r, home) && !within(r, folder) && r != "/usr" && r != "/etc" && r != "/opt" {
 				socks = append(socks, r)
 			}
 		}
-		found, err := walk(socks, append(dirs, folder), false, func(_ string, d fs.DirEntry) bool { return d.Type()&fs.ModeSocket != 0 })
+		socks = append(socks, folder) // a socket a host program made there is outside the sandbox too
+		found, err := walk(socks, dirs, false, func(_ string, d fs.DirEntry) bool { return d.Type()&fs.ModeSocket != 0 })
 		if err != nil {
 			return nil, fmt.Errorf(Unavailable+"your home %v to find the sockets of desktop programs in it; this kernel's Landlock (ABI %d) can't refuse them itself (ABI %d can)", err, abi, ResolveUnixABI)
 		}
