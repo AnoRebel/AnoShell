@@ -141,3 +141,28 @@ func TestServiceUmbrielRefusal(t *testing.T) {
 		t.Fatalf("Service re-applied after a rollback: %q", *calls)
 	}
 }
+
+// The cursor: umbriel config set (live; overrides end with umbriel, so anod
+// puts the configured one back when it starts).
+func TestUmbrielCursor(t *testing.T) {
+	u, _ := fakeUmbriel(t, "")
+	var ran []string
+	s := &Service{Backend: u, Profiles: t.TempDir() + "/p.json",
+		Exec: func(n string, a ...string) error { ran = append(ran, n+" "+strings.Join(a, " ")); return nil }}
+	if err := s.SetCursor(Cursor{Theme: "Adwaita", Size: 36}); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(ran, "\n")
+	for _, want := range []string{`umbriel config set input.cursor.theme "Adwaita"`, "umbriel config set input.cursor.size 36"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	ran = nil
+	s = &Service{Backend: u, Cursor: func() *Cursor { return &Cursor{Theme: "Bibata", Size: 24} },
+		Exec: func(n string, a ...string) error { ran = append(ran, n+" "+strings.Join(a, " ")); return nil }}
+	s.RestoreCursor()
+	if strings.Join(ran, "\n") != "umbriel config set input.cursor.theme \"Bibata\"\numbriel config set input.cursor.size 24" {
+		t.Errorf("restore ran: %q", ran)
+	}
+}

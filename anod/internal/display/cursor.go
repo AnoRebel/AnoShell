@@ -173,8 +173,8 @@ func swayCursor(c Cursor) string {
 	return fmt.Sprintf("seat * xcursor_theme %q %d", c.Theme, c.Size)
 }
 
-// SetCursor applies the cursor live (Hyprland: hyprctl setcursor; sway: swaymsg; niri reads
-// it from the managed file), exports it for apps (gsettings, GTK
+// SetCursor applies the cursor live (Hyprland: hyprctl setcursor; sway: swaymsg; Umbriel:
+// umbriel config set; niri reads it from the managed file), exports it for apps (gsettings, GTK
 // settings.ini keys that already exist; XCURSOR_* through the managed file
 // for apps started later) and persists it.
 func (s *Service) SetCursor(c Cursor) error {
@@ -194,6 +194,8 @@ func (s *Service) SetCursor(c Cursor) error {
 		if err := run("swaymsg", swayCursor(c)); err != nil {
 			s.logf("swaymsg cursor: %v", err)
 		}
+	case "umbriel":
+		s.umbrielCursor(c)
 	}
 	run("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", c.Theme)
 	run("gsettings", "set", "org.gnome.desktop.interface", "cursor-size", strconv.Itoa(c.Size))
@@ -211,6 +213,27 @@ func (s *Service) SetCursor(c Cursor) error {
 		}
 	}
 	return s.writeManaged(cur)
+}
+
+// umbrielCursor sets the cursor as umbriel runtime overrides (no file to
+// write); values are TOML, so the theme is a quoted string.
+func (s *Service) umbrielCursor(c Cursor) {
+	for _, v := range [][2]string{{"theme", strconv.Quote(c.Theme)}, {"size", strconv.Itoa(c.Size)}} {
+		if err := s.exec("umbriel", "config", "set", "input.cursor."+v[0], v[1]); err != nil {
+			s.logf("umbriel cursor %s: %v", v[0], err)
+		}
+	}
+}
+
+// RestoreCursor puts the configured cursor back on Umbriel, whose runtime
+// overrides end when it exits (the others read it from their managed file).
+func (s *Service) RestoreCursor() {
+	if s.Backend.Name() != "umbriel" || s.Cursor == nil {
+		return
+	}
+	if c := s.Cursor(); c != nil && validCursor(*c) == nil {
+		s.umbrielCursor(*c)
+	}
 }
 
 // exec runs a command through Exec (swapped by tests and the dry run).

@@ -91,7 +91,7 @@ control). What stays different is each compositor's own:
 | Extra binds of its own | Caps/Num Lock OSD, Super tap search, region search, pyprland | — | reload on Super+Ctrl+Shift+R, Super tap search, mode_toggle, sticky, splits, scratchpad | reload on Super+Ctrl+Shift+R, global, minimize, layouts, tagmon, scratchpad | Super tap search, snap to edges, always on top | Super tap search, pinned, wheel workspaces, scratchpads |
 | Workspaces | numbered, shared | dynamic, per output | numbered, shared | tags 1–9 per output | 9 desktops | numbered, per output |
 | Scrolling layout | built-in | always | — | scroller tags | — | its own (per workspace) |
-| Displays, cursor, keyboard layouts (anod) | managed file, live | managed file (niri reloads) | managed file, live (`swaymsg`) | — (its own config) | — | outputs at runtime (`umbriel config set`) |
+| Displays, cursor, keyboard layouts (anod) | managed file, live | managed file (niri reloads) | managed file, live (`swaymsg`) | — (its own config) | — | outputs and cursor at runtime (`umbriel config set`) |
 | Window styling of a desktop theme | most | most, no dimming | border colours | shadow, dimming, colours | — | colours, shadow |
 | Blur behind the shell | layer rules | layer rules | — | one global switch | — | ext-background-effect |
 | Screen-share portal | `-hyprland` | `-gnome` | `-wlr` | `-wlr` | `-wlr` | `-umbriel` |
@@ -226,8 +226,9 @@ run nested in Hyprland.
   `dpms-off`/`dpms-on`, `keyboard-layout-next` (Umbriel only steps forward:
   back is forward n−1 times), `window-focus <id>`, `window-close <id>`.
 - Runtime settings are `umbriel config set` overrides, which last until
-  umbriel exits: outer gaps (connected mode) through `layout.struts.*`, and
-  the display overlay through `output."NAME".mode`/`scale`/`position`
+  umbriel exits: outer gaps (connected mode) through `layout.struts.*`, the
+  cursor (Settings → Looks) through `input.cursor.theme`/`size` (anod sets it
+  again when it starts), and the display overlay through `output."NAME".mode`/`scale`/`position`
   (`transform`/`enabled`/`vrr` too). Umbriel refuses a value that gives any
   error or warning.
 - Display settings (overlay and Settings → Displays) go through anod's

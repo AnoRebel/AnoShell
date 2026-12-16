@@ -1006,6 +1006,7 @@ func main() {
 		// set's saved profile back now (the other compositors read their managed file).
 		if dispBackend.Name() == "umbriel" {
 			go func() {
+				disp.RestoreCursor()
 				if name, err := disp.OutputsChanged(); err != nil {
 					log.Printf("display: startup profile: %v", err)
 				} else if name != "" {
