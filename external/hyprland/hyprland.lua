@@ -614,7 +614,7 @@ hl.layer_rule({ match = { namespace = "^quickshell:bar.*" }, blur = true })
 -- AnoShell's shared binds, the same chords on every compositor, are anod's
 -- file ~/.config/hypr/ano-managed-binds.lua (Settings → Keybinds; the
 -- installer seeds it, anod writes it on first start), loaded at the end of
--- this file. Your own: custom/keybinds.lua. Only Hyprland's extras stay here,
+-- this file. Your own: custom/keybinds.lua, loaded after it. Only Hyprland's extras stay here,
 -- on chords the shared set leaves free. See https://wiki.hypr.land/Configuring/Basics/Binds/
 
 -- Caps Lock / Num Lock OSD and the lock screen's Caps Lock warning: the shell
@@ -657,8 +657,8 @@ require("Ano.custom.env")
 require("Ano.custom.execs")
 require("Ano.custom.general")
 require("Ano.custom.rules")
-require("Ano.custom.keybinds")
 require("Ano.custom.colors")
+-- Ano.custom.keybinds loads after the shared binds (at the end), so it can unbind them.
 
 -- ╶ Per-machine overrides (create as needed and uncomment) ────────────────────
 
@@ -669,3 +669,6 @@ require("Ano.custom.colors")
 -- Written by anod; last so it wins. Missing until first written: pcall skips it.
 pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed.lua") -- ano displays and cursor
 pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed-binds.lua") -- anos keybinds (anos keybinds migrate --revert undoes this)
+-- Your own binds, after the shared ones: hl.unbind there takes a chord back.
+-- Settings → Keybinds is the way to change a shared bind (on every compositor).
+require("Ano.custom.keybinds")

@@ -44,6 +44,7 @@ Scope {
     onCheatsheetOpenChanged: if (cheatsheetOpen) root.fetch()
 
     property string loadError: "" // why anod's keybinds didn't load
+    property bool defaultsOnly: false // labwc: the bundled defaults; edits don't reach it
     property bool loading: false
     function fetch() {
         if (!Anod.available) return
@@ -53,6 +54,7 @@ Scope {
             root.loading = false
             if (e || !r) { root.loadError = e?.message ?? "no answer"; console.warn(`[Cheatsheet] keybinds.active: ${root.loadError}`); return }
             root.anodData = root.sections(r.binds ?? [], r.unbound ?? [])
+            root.defaultsOnly = r.defaultsOnly ?? false
         })
     }
 
@@ -141,7 +143,7 @@ Scope {
                     Layout.fillWidth: true; spacing: 12
                     MaterialSymbol { text: "keyboard"; iconSize: 28; color: Appearance?.colors.colPrimary ?? "#65558F" }
                     StyledText { text: "Keyboard Shortcuts"; font.pixelSize: Appearance?.font.pixelSize.huger ?? 22; font.weight: Font.Bold; Layout.fillWidth: true }
-                    StyledText { text: CompositorService.compositor; font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12; opacity: 0.4 }
+                    StyledText { text: root.defaultsOnly ? `${CompositorService.compositor} · defaults only, edits don't reach labwc` : CompositorService.compositor; font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12; opacity: 0.4 }
                     ToolbarButton { iconName: "close"; iconSize: 22; onClicked: root.close() }
                 }
 

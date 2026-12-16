@@ -57,7 +57,7 @@ binds {
     Mod+F5 { spawn-sh "gimp"; }
     Ctrl+Shift+Escape { spawn-sh "anos run terminal -e btop"; }
     Ctrl+Alt+U { spawn-sh "pavucontrol"; }
-    Mod+Shift+O { spawn-sh "anos run terminal -e avim ~/.config/niri/config.kdl"; }
+    Mod+Shift+O { spawn-sh "anos run config"; }
     Mod+Shift+T { spawn-sh "qs -c ano ipc call dropTerminal toggle"; }
     Mod+Ctrl+I { spawn-sh "qs -c ano ipc call infiniteDesktop toggle"; }
     Mod+Alt+G { spawn-sh "qs -c ano ipc call infiniteDesktop panKeysToggle"; }

@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"ano/anod/internal/config"
+	"ano/anod/internal/keybinds"
 )
 
 // runKinds maps `anos run <kind>` to its apps.* key.
@@ -115,8 +116,25 @@ func runCmd(args []string) int {
 		}
 		return 0
 	}
+	if len(args) > 0 && args[0] == "config" {
+		// The session's main compositor config in $EDITOR (else nano), in the terminal.
+		path := sessionConfig(keybinds.SessionCompositor(), configHome())
+		if path == "" {
+			fmt.Fprintln(os.Stderr, "anos: run config: can't tell this session's compositor")
+			return 1
+		}
+		editor := strings.Fields(os.Getenv("EDITOR"))
+		if len(editor) == 0 {
+			editor = []string{"nano"}
+		}
+		next := append(append([]string{"terminal", "-e"}, editor...), path)
+		if print {
+			next = append([]string{"--print"}, next...)
+		}
+		return runCmd(next)
+	}
 	if len(args) == 0 || runKinds[args[0]] == "" {
-		fmt.Fprintln(os.Stderr, "usage: anos run [--print] terminal|browser|files|launcher [args…]")
+		fmt.Fprintln(os.Stderr, "usage: anos run [--print] terminal|browser|files|launcher|config [args…]")
 		return 2
 	}
 	key := runKinds[args[0]]
@@ -149,4 +167,14 @@ func runCmd(args []string) int {
 	}
 	fmt.Fprintln(os.Stderr, "anos:", err)
 	return 1
+}
+
+// sessionConfig is comp's main config under the config home ("" when unknown).
+func sessionConfig(comp, cfg string) string {
+	rel := map[string]string{"hyprland": "hypr/hyprland.lua", "niri": "niri/config.kdl", "sway": "sway/config",
+		"mango": "mango/config.conf", "labwc": "labwc/rc.xml", "umbriel": "umbriel/config.toml"}[comp]
+	if rel == "" {
+		return ""
+	}
+	return filepath.Join(cfg, rel)
 }

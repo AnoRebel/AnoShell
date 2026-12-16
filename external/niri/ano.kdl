@@ -571,5 +571,5 @@ layer-rule {
 
 // AnoShell's managed settings (Settings → Displays, cursor, x-ray, corners),
 // written by anod. Last, so its rules win (niri applies rules in file order).
-include optional=true "~/.config/niri/ano-managed.kdl"
+include optional=true "ano-managed.kdl" // next to config.kdl, wherever XDG_CONFIG_HOME is
 include optional=true "ano-managed-binds.kdl" // anos keybinds (anos keybinds migrate --revert undoes this)

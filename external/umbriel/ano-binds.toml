@@ -56,6 +56,7 @@
 "Mod+F5" = { action = "spawn gimp", repeat = false }
 "Ctrl+Shift+Escape" = { action = "spawn anos run terminal -e btop", repeat = false }
 "Ctrl+Alt+U" = { action = "spawn pavucontrol", repeat = false }
+"Mod+Shift+O" = { action = "spawn anos run config", repeat = false }
 "Mod+Shift+T" = { action = "spawn qs -c ano ipc call dropTerminal toggle", repeat = false }
 "Mod+Ctrl+I" = { action = "spawn qs -c ano ipc call infiniteDesktop toggle", repeat = false }
 "Mod+Q" = { action = "window-close", repeat = false }

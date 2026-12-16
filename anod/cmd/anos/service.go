@@ -14,22 +14,28 @@ package main
 // second shell beside them.
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 var serviceUnits = []string{"anod.service", "anoshell.service"}
 
 func unitDir() string {
+	return filepath.Join(configHome(), "systemd", "user")
+}
+
+func configHome() string {
 	c := os.Getenv("XDG_CONFIG_HOME")
 	if c == "" {
 		h, _ := os.UserHomeDir()
 		c = filepath.Join(h, ".config")
 	}
-	return filepath.Join(c, "systemd", "user")
+	return c
 }
 
 // unitText renders the two units with the installed binaries' paths.
@@ -56,8 +62,12 @@ func systemctl(args ...string) error {
 	return c.Run()
 }
 
+// systemctlQuiet asks the user manager a yes/no question, giving up after 2 s
+// (a manager that doesn't answer would hold doctor ~25 s per question).
 func systemctlQuiet(args ...string) bool {
-	return exec.Command("systemctl", append([]string{"--user", "--quiet"}, args...)...).Run() == nil
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	return exec.CommandContext(ctx, "systemctl", append([]string{"--user", "--quiet"}, args...)...).Run() == nil
 }
 
 // serviceInstalled: our unit files are there.
@@ -82,7 +92,8 @@ var sessionEnv = []string{"WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP", "
 
 // startService hands the session's environment to the user manager (unsetting
 // what an earlier session of another compositor left there, so the shell
-// can't pick the wrong backend), then starts the units.
+// can't pick the wrong backend), then (re)starts the units. Only called when
+// anoshell.service isn't active.
 func startService() int {
 	var set, unset []string
 	for _, k := range sessionEnv {
@@ -101,8 +112,12 @@ func startService() int {
 			return 1
 		}
 	}
-	if err := systemctl("start", "anoshell.service"); err != nil {
-		fmt.Fprintln(os.Stderr, "anos: systemctl --user start anoshell.service:", err)
+	// Units from an earlier session that didn't stop them (no
+	// graphical-session.target, a TTY switch, lingering) may have hit the start
+	// limit or left an anod bound to that session: clear and restart both.
+	systemctl("reset-failed", "anod.service", "anoshell.service")
+	if err := systemctl("restart", "anod.service", "anoshell.service"); err != nil {
+		fmt.Fprintln(os.Stderr, "anos: systemctl --user restart anod.service anoshell.service:", err)
 		return 1
 	}
 	fmt.Println("started the AnoShell user service")

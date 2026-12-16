@@ -86,7 +86,10 @@ func TestSwayMangoLines(t *testing.T) {
 	if _, err := exec.LookPath("sway"); err == nil {
 		f := filepath.Join(t.TempDir(), "config")
 		os.WriteFile(f, []byte(sway), 0o644)
-		if out, err := exec.Command("sway", "-C", "-c", f).CombinedOutput(); err != nil {
+		// Headless, as check-compositor-configs.sh runs it: else sway tries to take the seat.
+		c := exec.Command("sway", "-C", "-c", f)
+		c.Env = append(os.Environ(), "WLR_BACKENDS=headless", "WLR_RENDERER=pixman", "WLR_LIBINPUT_NO_DEVICES=1", "XDG_RUNTIME_DIR="+t.TempDir())
+		if out, err := c.CombinedOutput(); err != nil {
 			t.Errorf("sway -C rejects the binds: %v\n%s", err, out)
 		}
 	}
@@ -95,5 +98,22 @@ func TestSwayMangoLines(t *testing.T) {
 		if !strings.Contains(umb, want) {
 			t.Errorf("umbriel: missing %s in\n%s", want, umb)
 		}
+	}
+}
+
+// Pause collapses into Play only when both do the same, in any order.
+func TestMangoPauseCollapse(t *testing.T) {
+	play := Bind{Chord: "XF86AudioPlay", Action: "exec", Args: []string{"playerctl play-pause"}}
+	same := Bind{Chord: "XF86AudioPause", Action: "exec", Args: []string{"playerctl play-pause"}}
+	other := Bind{Chord: "XF86AudioPause", Action: "exec", Args: []string{"playerctl pause"}}
+	for _, bs := range [][]Bind{{play, same}, {same, play}} {
+		out := MangoConf(bs)
+		if strings.Count(out, "XF86Audio") != 1 || !strings.Contains(out, "XF86AudioPlay") {
+			t.Errorf("same action: want only Play, got\n%s", out)
+		}
+	}
+	out := MangoConf([]Bind{other, play})
+	if !strings.Contains(out, "# skipped XF86AudioPause") || strings.Contains(out, "NONE,XF86AudioPause") {
+		t.Errorf("different action: want Pause skipped with a comment, got\n%s", out)
 	}
 }

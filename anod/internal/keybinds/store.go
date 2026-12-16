@@ -64,6 +64,9 @@ type Paths struct {
 	UmbrielBinds string // ~/.config/umbriel/ano-managed-binds.toml
 	HyprMain     string // ~/.config/hypr/hyprland.lua
 	NiriMain     string // ~/.config/niri/config.kdl
+	SwayMain     string // ~/.config/sway/config
+	MangoMain    string // ~/.config/mango/config.conf
+	UmbrielMain  string // ~/.config/umbriel/config.toml
 }
 
 func DefaultPaths() Paths {
@@ -77,6 +80,9 @@ func DefaultPaths() Paths {
 		UmbrielBinds: filepath.Join(c, "umbriel", "ano-managed-binds.toml"),
 		HyprMain:     filepath.Join(c, "hypr", "hyprland.lua"),
 		NiriMain:     filepath.Join(c, "niri", "config.kdl"),
+		SwayMain:     filepath.Join(c, "sway", "config"),
+		MangoMain:    filepath.Join(c, "mango", "config.conf"),
+		UmbrielMain:  filepath.Join(c, "umbriel", "config.toml"),
 	}
 }
 
@@ -245,22 +251,39 @@ func Migrated(p Paths) bool {
 	return err == nil
 }
 
-// Included reports whether comp's config loads the generated binds: after
-// migration, or with the bundled Hyprland/niri config (it has the include
-// line); sway, mango, Umbriel and labwc only get them from the bundled configs.
+// Included reports whether comp's config loads the generated binds: Hyprland
+// and niri after migration or with the include line (the bundled configs have
+// it); sway, mango and Umbriel when their config names the generated file (the
+// bundled ones do). labwc never: its rc.xml can't include a file, so it keeps
+// the bundled defaults and your edits don't reach it.
 func Included(p Paths, comp string) bool {
-	if Migrated(p) {
-		return true
-	}
 	switch comp {
 	case "hyprland":
-		return fileHasLine(p.HyprMain, IncludeHyprland)
+		return Migrated(p) || fileHasLine(p.HyprMain, IncludeHyprland)
 	case "niri":
-		return fileHasLine(p.NiriMain, IncludeNiri)
-	case "":
+		return Migrated(p) || fileHasLine(p.NiriMain, IncludeNiri)
+	case "sway":
+		return fileMentions(p.SwayMain, "ano-managed-binds.con")
+	case "mango":
+		return fileMentions(p.MangoMain, "ano-managed-binds.conf")
+	case "umbriel":
+		return fileMentions(p.UmbrielMain, "ano-managed-binds.toml")
+	}
+	return false
+}
+
+// fileMentions: a line of the file that isn't a comment names s.
+func fileMentions(path, s string) bool {
+	b, err := os.ReadFile(path)
+	if err != nil {
 		return false
 	}
-	return true
+	for _, l := range strings.Split(string(b), "\n") {
+		if t := strings.TrimSpace(l); !strings.HasPrefix(t, "#") && strings.Contains(t, s) {
+			return true
+		}
+	}
+	return false
 }
 
 func fileHasLine(path, line string) bool {

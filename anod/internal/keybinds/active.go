@@ -11,7 +11,13 @@ func Active(p Paths, comp string) (binds []Bind, unbound []Bind, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if Included(p, comp) {
+	if comp == "labwc" { // the bundled rc.xml's defaults; edits don't reach labwc
+		for _, b := range Effective(d, Overrides{}) {
+			if b.On(comp) {
+				binds = append(binds, b)
+			}
+		}
+	} else if Included(p, comp) {
 		o, err := LoadOverrides(p.Overrides)
 		if err != nil {
 			return nil, nil, err

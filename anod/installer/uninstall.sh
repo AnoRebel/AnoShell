@@ -26,6 +26,11 @@
 #   --yes       don't ask (needed when there is no terminal)
 #   --dir PATH  the checkout (default ~/.config/quickshell/ano)
 #   --dry-run   print what would be done, change nothing
+#
+# With HOME pointing somewhere other than your login home but XDG_RUNTIME_DIR,
+# DBUS_SESSION_BUS_ADDRESS or TMPDIR still the real session's, it skips
+# gsettings, systemctl, `anos stop` (qs kill) and the runtime-dir cleanup, and
+# says so; $ZDOTDIR outside that HOME is ignored.
 set -euo pipefail
 
 yes=0 purge=0 dry=0 dir=""
@@ -52,6 +57,21 @@ manifest="$XDG_STATE_HOME/anoshell/install-manifest"
 if [[ -t 1 ]]; then B=$'\e[1m' D=$'\e[2m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' N=$'\e[0m'; else B='' D='' G='' Y='' R='' N=''; fi
 step() { printf '\n%s==>%s %s%s%s\n' "$G" "$N" "$B" "$*" "$N"; }
 note() { printf '    %s\n' "$*"; }
+# HOME moved (a test run, someone else's tree) while the session's runtime
+# paths are still the real ones: the user manager, dconf, the running shell and
+# its runtime files belong to the real session, so those steps are skipped
+# (and said so). A run with every runtime path moved too (XDG_RUNTIME_DIR,
+# DBUS_SESSION_BUS_ADDRESS, TMPDIR) does them, against whatever that PATH has.
+passwd_home="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6 || true)"
+[[ -n "$passwd_home" ]] || passwd_home="$(awk -F: -v u="$(id -u)" '$3 == u { print $6; exit }' /etc/passwd 2>/dev/null || true)"
+real_run="/run/user/$(id -u)"
+moved=0 live=1
+if [[ -n "$passwd_home" && "$HOME" != "$passwd_home" ]]; then
+    moved=1
+    if [[ -z "${XDG_RUNTIME_DIR:-}" || "$XDG_RUNTIME_DIR" == "$real_run" || -z "${DBUS_SESSION_BUS_ADDRESS:-}" \
+          || "$DBUS_SESSION_BUS_ADDRESS" == *"$real_run"* || -z "${TMPDIR:-}" || "${TMPDIR%/}" == /tmp ]]; then live=0; fi
+fi
+skipped() { note "${D}skipped: $* (HOME isn't your login home, but the runtime paths are the real session's)${N}"; }
 warn() { printf '%s  ! %s%s\n' "$Y" "$*" "$N" >&2; }
 die() { printf '%s  ✗ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 tty_ok=0; { exec 3</dev/tty; } 2>/dev/null && tty_ok=1
@@ -97,16 +117,18 @@ fi
 step "Stopping AnoShell"
 ano_cmd=""
 for c in "$bin/anos" "$(command -v anos 2>/dev/null || true)" /usr/bin/anos "$bin/ano"; do [[ -n "$c" && -x "$c" ]] && { ano_cmd="$c"; break; }; done
-if [[ -n "$ano_cmd" ]]; then run "$ano_cmd" stop >/dev/null 2>&1 || true; note "stopped"; else note "anos not found; nothing to stop"; fi
+if (( ! live )); then skipped "anos stop"
+elif [[ -n "$ano_cmd" ]]; then run "$ano_cmd" stop >/dev/null 2>&1 || true; note "stopped"; else note "anos not found; nothing to stop"; fi
 
 # The systemd user units (anos setup service enable): disabled, then removed.
 for u in anod.service anoshell.service; do
     f="$C/systemd/user/$u"
     [[ -f "$f" ]] && grep -q '^# Written by `anos setup service enable`' "$f" || continue
-    if have systemctl; then run systemctl --user disable --now "$u" >/dev/null 2>&1 || true; fi
+    if (( ! live )); then skipped "systemctl --user disable --now $u"
+    elif have systemctl; then run systemctl --user disable --now "$u" >/dev/null 2>&1 || true; fi
     rmf "$f"; units_removed=1
 done
-if [[ -n "${units_removed:-}" ]] && have systemctl; then run systemctl --user daemon-reload || true; fi
+if [[ -n "${units_removed:-}" ]] && (( live )) && have systemctl; then run systemctl --user daemon-reload || true; fi
 
 # ── 2. Undo its changes to your files (while settings and ano still exist) ──
 step "Undoing AnoShell's changes to your files"
@@ -120,14 +142,17 @@ if [[ -f "$C/anoshell/keybinds-migration.json" ]]; then
         else warn "keybinds left as they are; run \`anos keybinds migrate --revert --force\` before removing anos to undo them"; fi
     else warn "keybinds were moved into ano-managed files but anos is missing: restore your compositor config from its *.ano-backup-<time> copy"; fi
 fi
-# Marked blocks: terminal colours and looks, prompt lines.
+# Marked blocks: terminal colours and looks, prompt lines. A ZDOTDIR outside a
+# moved HOME belongs to the real session, not to this tree.
+zdot="${ZDOTDIR:-$HOME}"
+if (( moved )) && [[ "$zdot" != "$HOME" && "$zdot" != "$HOME"/* ]]; then zdot="$HOME"; fi
 strip_marked='
     skip && ($0 == "[main]" || $0 == "[general]" || index($0, "/anoshell/generated/terminal/")) { next }
     { skip = 0 }
     /^# anoshell-(colors|look|prompt): added by AnoShell/ { skip = 1; next }
     { print }'
 for f in "$C/kitty/kitty.conf" "$C/ghostty/config" "$C/ghostty/config.ghostty" "$C/foot/foot.ini" "$C/alacritty/alacritty.toml" \
-         "${ZDOTDIR:-$HOME}/.zshrc" "$HOME/.bashrc" "$C/fish/config.fish"; do
+         "$zdot/.zshrc" "$HOME/.bashrc" "$C/fish/config.fish"; do
     [[ -f "$f" ]] && grep -q '^# anoshell-\(colors\|look\|prompt\): added by AnoShell' "$f" || continue
     rewrite "$f" "$strip_marked"
     # A terminal config AnoShell created only for its block is empty now: remove
@@ -179,7 +204,8 @@ if [[ -f "$C/sway/ano-managed.conf" ]]; then
     else rmf "$C/sway/ano-managed.conf"; fi
 fi
 # Cursor and icon theme settings pointing at AnoShell's generated themes.
-if have gsettings; then
+if (( ! live )); then skipped "gsettings reset of the cursor and icon themes"
+elif have gsettings; then
     for k in cursor-theme icon-theme; do
         v="$(gsettings get org.gnome.desktop.interface "$k" 2>/dev/null | tr -d "'")" || continue
         if [[ "$v" == anoshell* ]]; then run gsettings reset org.gnome.desktop.interface "$k"; note "reset the $k setting (was $v)"; fi
@@ -201,21 +227,34 @@ if [[ -f "$manifest" ]]; then
     # Configs it replaced first: a backup moved back may hold the include lines
     # an earlier install appended (before that config was replaced), so the
     # lines go after.
+    # Newest record first, one restore per path: a reinstall over a config you
+    # changed after the first install moved your newer one aside last.
+    declare -A done_path=() edited=()
     while IFS=$'\t' read -r kind path backup; do
-        [[ "$kind" == compositor ]] || continue
+        [[ "$kind" == compositor && -z "${done_path[$path]:-}" ]] || continue
+        have_backup=0; [[ -n "$backup" && ( -e "$backup" || -L "$backup" ) ]] && have_backup=1
         if [[ -L "$path" && "$(readlink -f "$path")" == "$(readlink -f "$dir")"/* ]]; then
+            done_path[$path]=1
             run rm -f -- "$path"
-            if [[ -n "$backup" && ( -e "$backup" || -L "$backup" ) ]]; then run mv -- "$backup" "$path"; note "restored your ${path/#$HOME/\~}"
+            if (( have_backup )); then run mv -- "$backup" "$path"; note "restored your ${path/#$HOME/\~}"
             else note "removed the link ${path/#$HOME/\~}"; fi
-        elif [[ -e "$path" ]]; then
-            warn "${path/#$HOME/\~} isn't the installer's link any more; left as it is${backup:+ (your old one: ${backup/#$HOME/\~})}"
+        elif [[ ! -e "$path" && ! -L "$path" ]]; then
+            # An install that died between moving yours aside and linking ours.
+            (( have_backup )) || continue
+            done_path[$path]=1
+            run mv -- "$backup" "$path"; note "restored your ${path/#$HOME/\~}"
+        elif (( have_backup )); then
+            done_path[$path]=1
+            warn "${path/#$HOME/\~} isn't the installer's link any more; left as it is (your old one: ${backup/#$HOME/\~})"
         fi
-    done < "$manifest"
+    done < <(tac -- "$manifest")
     # Lines the installer appended to your own config: remove exactly those,
-    # and the newline it added to end a last line that had none.
+    # and the newline it added to end a last line that had none (only where
+    # its lines were still there to remove).
     while IFS=$'\t' read -r kind path backup; do
         [[ -f "$path" && ! -L "$path" ]] || continue
         if [[ "$kind" == line ]] && grep -qxF -- "$backup" "$path"; then
+            edited[$path]=1
             if (( dry )); then note "would remove from ${path/#$HOME/\~}: $backup"
             else
                 tmp="$(mktemp)"; grep -vxF -- "$backup" "$path" > "$tmp" || true
@@ -225,7 +264,7 @@ if [[ -f "$manifest" ]]; then
         fi
     done < "$manifest"
     while IFS=$'\t' read -r kind path backup; do
-        [[ "$kind" == newline && -f "$path" && ! -L "$path" ]] || continue
+        [[ "$kind" == newline && -n "${edited[$path]:-}" && -f "$path" && ! -L "$path" ]] || continue
         (( dry )) && continue
         [[ -s "$path" && -z "$(tail -c1 -- "$path")" ]] && truncate -s -1 -- "$path"
     done < "$manifest"
@@ -253,10 +292,15 @@ rmf "$bin/anos"; rmf "$bin/anod"
 [[ -x "$bin/ano" ]] && grep -aq 'ano/anod/internal' "$bin/ano" 2>/dev/null && rmf "$bin/ano"
 rmf "$XDG_DATA_HOME/applications/anoshell-settings.desktop"
 rmf "$XDG_CACHE_HOME/anoshell"; rmf "$XDG_CACHE_HOME/quickshell/anoshell"; rmf "$XDG_CACHE_HOME/anospot"
-rmf "${TMPDIR:-/tmp}/quickshell-anoshell"   # the shell's temp images (Directories.qml; a test run sets TMPDIR)
-if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
-    for r in ano anoshell anoSpot anoshell-greeted anoshell-scale-reload; do rmf "$XDG_RUNTIME_DIR/$r"; done
-fi
+# The shell's temp images: Directories.qml uses /tmp/quickshell-anoshell (only
+# the real session's: never from a moved HOME), and TMPDIR's in older builds.
+(( moved )) || rmf /tmp/quickshell-anoshell
+if (( live )); then
+    rmf "${TMPDIR:-/tmp}/quickshell-anoshell"
+    if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+        for r in ano anoshell anoSpot anoshell-greeted anoshell-scale-reload; do rmf "$XDG_RUNTIME_DIR/$r"; done
+    fi
+else skipped "removing \$XDG_RUNTIME_DIR/ano* and \$TMPDIR/quickshell-anoshell"; fi
 
 # ── 5. Settings and history (--purge) ─────────────────────────────────────
 if (( purge )); then

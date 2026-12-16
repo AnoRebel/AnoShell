@@ -540,9 +540,8 @@ func runningMatching(names []string) []string {
 		if err != nil || len(b) == 0 {
 			continue
 		}
-		cl := strings.ReplaceAll(string(b), "\x00", " ")
 		for _, n := range names {
-			if strings.Contains(cl, n) {
+			if cmdlineRuns(strings.Split(strings.TrimRight(string(b), "\x00"), "\x00"), n) {
 				seen[n] = true
 			}
 		}
@@ -553,6 +552,29 @@ func runningMatching(names []string) []string {
 	}
 	sort.Strings(found)
 	return found
+}
+
+// cmdlineRuns: the program (argv[0], or a script an interpreter runs) is
+// name, or name followed by "_", "-" or "." (awww_randomize_multi.sh,
+// polkit-gnome-authentication-agent-1); not "nvim ~/.config/mako/config".
+func cmdlineRuns(argv []string, name string) bool {
+	prog := []string{argv[0]}
+	switch filepath.Base(argv[0]) {
+	case "sh", "bash", "zsh", "dash", "fish", "python", "python3", "perl":
+		for _, a := range argv[1:] {
+			if !strings.HasPrefix(a, "-") {
+				prog = append(prog, a)
+				break
+			}
+		}
+	}
+	for _, p := range prog {
+		b := filepath.Base(p)
+		if b == name || strings.HasPrefix(b, name+"_") || strings.HasPrefix(b, name+"-") || strings.HasPrefix(b, name+".") {
+			return true
+		}
+	}
+	return false
 }
 
 func sortStrings(s []string) { sort.Strings(s) }
@@ -788,10 +810,12 @@ func serviceCheck(anodSupervising bool) []check {
 		}
 	}
 	switch {
-	case anodSupervising && (enabled || active):
-		// anod --supervise comes from `anos start` before the units were enabled, or from a
-		// compositor line that runs anod itself: two shells at the next login.
-		out = append(out, check{"warn", "start: twice", "the units are " + st + " but anod runs with --supervise (a compositor line runs anod or `anos start -d` started it): two start paths; keep `anos start` (it defers to the units) and remove the other line, or `anos setup service disable`"})
+	case anodSupervising && active:
+		// Both running now: a compositor line runs anod itself (anos start defers to the units).
+		out = append(out, check{"warn", "start: twice", "anoshell.service is active and anod also runs with --supervise (a compositor line runs anod itself): two shells; keep `anos start` (it defers to the units) and remove the other line, or `anos setup service disable`"})
+	case anodSupervising && enabled:
+		// Enabled during a session that `anos start` began: the next one uses the units.
+		out = append(out, check{"info", "start: systemd user service", "this session's shell runs from anod --supervise; from the next login `anos start` starts the units instead"})
 	case !enabled && !active:
 		out = append(out, check{"warn", "start: systemd user service", "installed but not enabled: `anos setup service enable` or `anos setup service disable`"})
 	}
@@ -817,7 +841,7 @@ func sessionChecks(comp string, polkit bool) []check {
 			add("warn", "session: shared keybinds", "your %s config doesn't load AnoShell's binds (ano-managed-binds): use the bundled config, or `anos keybinds migrate`", comp)
 		}
 	case "labwc":
-		add("info", "session: shared keybinds", "labwc: the bundled rc.xml carries the default binds (your Settings → Keybinds changes don't reach labwc)")
+		add("info", "session: shared keybinds", "labwc: defaults only, edits don't reach labwc (its rc.xml can't include a file; the bundled one carries the default binds)")
 	}
 	if main := map[string]string{"hyprland": "hypr/hyprland.lua", "niri": "niri/config.kdl", "sway": "sway/config", "mango": "mango/config.conf"}[comp]; main != "" {
 		b, err := os.ReadFile(filepath.Join(cfg, main))

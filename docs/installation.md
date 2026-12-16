@@ -150,9 +150,12 @@ standalone Settings window.
 Instead of the compositor's autostart, AnoShell can run as two systemd user
 services: `anod.service` and `anoshell.service` (`qs -c ano`; it requires
 anod and starts after it). Both are `WantedBy=` and `PartOf=`
-`graphical-session.target`, so they start with your graphical session and stop
-with it, and systemd restarts them after a crash (`Restart=on-failure`, at most
-5 starts a minute).
+`graphical-session.target`, so where your session reaches that target they
+start with it and stop with it; systemd restarts them after a crash
+(`Restart=on-failure`, at most 5 starts a minute). Where the session doesn't
+reach it (table below), nothing stops them when you log out: `anos start` in
+the next session clears and restarts both with that session's environment,
+and an anod whose Wayland session has ended exits by itself.
 
 ```sh
 anos setup service enable    # write them to ~/.config/systemd/user, daemon-reload, enable

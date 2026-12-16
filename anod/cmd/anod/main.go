@@ -74,7 +74,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	session := sessionID()
-	alive := func() bool { return session == "" || sessionID() == session }
+	alive := sessionAlive(session, sessionID)
+	if !alive() {
+		// Started (a unit's restart, a late autostart) after its session ended:
+		// it would never notice the end, and keep a dead display's backend.
+		log.Printf("the Wayland session (%s) is already gone; exiting", os.Getenv("WAYLAND_DISPLAY"))
+		return
+	}
 	go exitWithSession(ctx, stop, alive)
 
 	started := time.Now()
@@ -637,7 +643,8 @@ func main() {
 		for _, b := range keybinds.Effective(d, o) {
 			rows = append(rows, row{b, b.On("hyprland"), b.On("niri"), b.Describe()})
 		}
-		return map[string]any{"binds": rows, "overrides": o, "migrated": keybinds.Included(keybinds.DefaultPaths(), keybinds.SessionCompositor())}, nil
+		return map[string]any{"binds": rows, "overrides": o, "migrated": keybinds.Included(keybinds.DefaultPaths(), keybinds.SessionCompositor()),
+			"compositor": keybinds.SessionCompositor()}, nil
 	})
 	srv.Handle("keybinds.set", func(p json.RawMessage) (any, error) {
 		var req struct {
@@ -717,7 +724,8 @@ func main() {
 			}
 			return out
 		}
-		return map[string]any{"binds": label(binds), "unbound": label(unbound), "migrated": keybinds.Included(keybinds.DefaultPaths(), req.Compositor)}, nil
+		return map[string]any{"binds": label(binds), "unbound": label(unbound), "migrated": keybinds.Included(keybinds.DefaultPaths(), req.Compositor),
+			"defaultsOnly": req.Compositor == "labwc"}, nil
 	})
 	srv.Handle("keybinds.catalogue", func(json.RawMessage) (any, error) {
 		out := map[string]any{}
@@ -1651,6 +1659,12 @@ func listenOrTakeOver(srv *ipc.Server, sock, session string) error {
 		}
 	}
 	return err
+}
+
+// sessionAlive: the session anod started in still exists ("" outside Wayland:
+// always). A session already "gone" at start is dead from the first check.
+func sessionAlive(start string, now func() string) func() bool {
+	return func() bool { return start == "" || (start != "gone" && now() == start) }
 }
 
 // exitWithSession stops anod when its graphical session is gone, so a stale

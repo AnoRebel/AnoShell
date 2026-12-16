@@ -36,12 +36,17 @@
 #                          own compositor configs (added by default, with a backup)
 #   --service              start AnoShell with systemd user units (anod.service,
 #                          anoshell.service, WantedBy graphical-session.target)
+#                          instead of the compositor's autostart
 #   --no-service           don't ask: start from the compositor's autostart
-#                          instead of the compositor's autostart (the default)
+#                          (the default without a terminal)
 #   --no-agent-skill       don't link the AnoShell agent skill for Claude Code,
 #                          Codex, Pi and ~/.agents
 #   --no-wizard            plain prompts even on a terminal (no `anos setup` wizard)
 #   --dry-run              print what would be done, change nothing
+#
+# With HOME pointing somewhere other than your login home but XDG_RUNTIME_DIR,
+# DBUS_SESSION_BUS_ADDRESS or TMPDIR still the real session's, it skips
+# systemctl (the service step), `anos doctor` and the keybind reload, and says so.
 set -euo pipefail
 
 # The docs site that served this script sets its channel on the next line.
@@ -87,6 +92,21 @@ manifest="$XDG_STATE_HOME/anoshell/install-manifest"
 if [[ -t 1 ]]; then B=$'\e[1m' D=$'\e[2m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' N=$'\e[0m'; else B='' D='' G='' Y='' R='' N=''; fi
 step() { printf '\n%s==>%s %s%s%s\n' "$G" "$N" "$B" "$*" "$N"; }
 note() { printf '    %s\n' "$*"; }
+# HOME moved (a test run, someone else's tree) while the session's runtime
+# paths are still the real ones: the user manager, dconf, the running shell and
+# its runtime files belong to the real session, so those steps are skipped
+# (and said so). A run with every runtime path moved too (XDG_RUNTIME_DIR,
+# DBUS_SESSION_BUS_ADDRESS, TMPDIR) does them, against whatever that PATH has.
+passwd_home="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6 || true)"
+[[ -n "$passwd_home" ]] || passwd_home="$(awk -F: -v u="$(id -u)" '$3 == u { print $6; exit }' /etc/passwd 2>/dev/null || true)"
+real_run="/run/user/$(id -u)"
+moved=0 live=1
+if [[ -n "$passwd_home" && "$HOME" != "$passwd_home" ]]; then
+    moved=1
+    if [[ -z "${XDG_RUNTIME_DIR:-}" || "$XDG_RUNTIME_DIR" == "$real_run" || -z "${DBUS_SESSION_BUS_ADDRESS:-}" \
+          || "$DBUS_SESSION_BUS_ADDRESS" == *"$real_run"* || -z "${TMPDIR:-}" || "${TMPDIR%/}" == /tmp ]]; then live=0; fi
+fi
+skipped() { note "${D}skipped: $* (HOME isn't your login home, but the runtime paths are the real session's)${N}"; }
 warn() { printf '%s  ! %s%s\n' "$Y" "$*" "$N" >&2; }
 die() { printf '%s  ✗ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 # Prompts read the terminal even when this script arrives on stdin (curl | bash).
@@ -320,9 +340,12 @@ link_bundled() { # link_bundled NAME
         if [[ -L "$dst" && "$(readlink -f "$dst")" == "$(readlink -f "$src")" ]]; then note "$dst already links to the bundled one"; continue; fi
         run mkdir -p "$(dirname "$dst")"
         if [[ -e "$dst" || -L "$dst" ]]; then
-            run mv -- "$dst" "$dst.ano-backup-$stamp"
-            note "your $dst is kept as $dst.ano-backup-$stamp"
-            record compositor "$dst" "$dst.ano-backup-$stamp"
+            local b="$dst.ano-backup-$stamp" n=1
+            while [[ -e "$b" || -L "$b" ]]; do b="$dst.ano-backup-$stamp-$n"; n=$((n + 1)); done   # never over an older backup
+            # Recorded first: an install that dies after the move still gets it back.
+            record compositor "$dst" "$b"
+            run mv -- "$dst" "$b"
+            note "your $dst is kept as $b"
         else
             record compositor "$dst"
         fi
@@ -356,7 +379,7 @@ inc_lines() { # inc_lines NAME → config path, marker, include line (tab-separa
         hyprland) printf '%s\t%s\t%s\n' "$XDG_CONFIG_HOME/hypr/hyprland.lua" "-- AnoShell's managed settings (anos setup uninstall removes these two lines)" \
             'pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed.lua") -- ano displays and cursor' ;;
         niri) printf '%s\t%s\t%s\n' "$XDG_CONFIG_HOME/niri/config.kdl" "// AnoShell's managed settings (anos setup uninstall removes these two lines)" \
-            'include optional=true "~/.config/niri/ano-managed.kdl"' ;;
+            'include optional=true "ano-managed.kdl"' ;;
         sway) printf '%s\t%s\t%s\n' "$XDG_CONFIG_HOME/sway/config" "# AnoShell's managed settings (anos setup uninstall removes these two lines)" \
             'include ~/.config/sway/ano-managed.con[f]' ;;
         mango) printf '%s\t%s\t%s\n' "$XDG_CONFIG_HOME/mango/config.conf" "# AnoShell's managed settings (anos setup uninstall removes these two lines)" \
@@ -369,15 +392,17 @@ add_includes() { # add_includes NAME
     [[ -n "$path" ]] || return 0
     if [[ ! -f "$path" ]]; then note "$1: no ${path/#$HOME/\~} to add AnoShell's include to"; return 0; fi
     if [[ -L "$path" ]]; then note "$1: ${path/#$HOME/\~} is a link; not editing it"; return 0; fi
-    if grep -qF -- "${line%% -- *}" "$path"; then note "$1: ${path/#$HOME/\~} already includes AnoShell's settings"; return 0; fi
+    # this line, or an older install's
+    if grep -qE 'ano-managed\.(lua|kdl|con)' "$path"; then note "$1: ${path/#$HOME/\~} already includes AnoShell's settings"; return 0; fi
     local stamp; stamp="$(date +%Y%m%d-%H%M%S)"
     run cp -p -- "$path" "$path.ano-backup-$stamp"
     if (( dry )); then note "would add to the end of ${path/#$HOME/\~}: $line"; return 0; fi
-    if [[ -s "$path" && -n "$(tail -c1 -- "$path")" ]]; then  # end the last line (uninstall.sh takes it off again)
-        printf '\n' >> "$path"; record newline "$path"
-    fi
-    printf '%s\n%s\n' "$marker" "$line" >> "$path"
+    # Recorded before the file changes: an install that dies halfway is still undone.
+    local nl=0
+    if [[ -s "$path" && -n "$(tail -c1 -- "$path")" ]]; then nl=1; record newline "$path"; fi  # uninstall.sh takes it off again
     record line "$path" "$marker"; record line "$path" "$line"
+    if (( nl )); then printf '\n' >> "$path"; fi   # end the last line
+    printf '%s\n%s\n' "$marker" "$line" >> "$path"
     note "added AnoShell's include to the end of ${path/#$HOME/\~} (backup: ${path/#$HOME/\~}.ano-backup-$stamp)"
 }
 if (( ${#compositors[@]} )) || (( ask_compositors )); then
@@ -403,7 +428,7 @@ if (( ${#compositors[@]} )) || (( ask_compositors )); then
     # Your keybind changes from an earlier install: render them into the seeded
     # files (without reloading a running compositor).
     if (( seeded && ! dry )) && [[ -f "$XDG_CONFIG_HOME/anoshell/keybinds.json" && -x "$bin/anos" ]]; then
-        env -u HYPRLAND_INSTANCE_SIGNATURE -u SWAYSOCK "$bin/anos" keybinds apply >/dev/null || warn "couldn't apply your keybind changes; Settings → Keybinds does on its next change"
+        env -u HYPRLAND_INSTANCE_SIGNATURE -u SWAYSOCK -u MANGO_INSTANCE_SIGNATURE "$bin/anos" keybinds apply >/dev/null || warn "couldn't apply your keybind changes; Settings → Keybinds does on its next change"
     fi
 fi
 
@@ -421,14 +446,15 @@ fi
 # `anos start` defers to them, so the autostart lines can stay.
 if (( service < 0 )); then
     service=0
-    if (( tty_ok )) && have systemctl; then
+    if (( tty_ok && live )) && have systemctl; then
         note "AnoShell can start from your compositor's autostart (\`anos start\`) or as systemd user services."
         ask "Start it as systemd user services (anod.service, anoshell.service)?" n && service=1
     fi
 fi
 if (( service )); then
     step "systemd user services"
-    if ! have systemctl; then warn "no systemctl: AnoShell starts from your compositor's autostart (\`anos start\`)"
+    if (( ! live )); then skipped "anos setup service enable"
+    elif ! have systemctl; then warn "no systemctl: AnoShell starts from your compositor's autostart (\`anos start\`)"
     elif (( dry )); then run "$bin/anos" setup service enable
     elif "$bin/anos" setup service enable; then
         record service "${XDG_CONFIG_HOME}/systemd/user/anoshell.service"
@@ -454,6 +480,7 @@ fi
 # ── 5. Check ──────────────────────────────────────────────────────────────
 step "Check"
 if (( dry )); then note "(dry run: anos doctor skipped)"
+elif (( ! live )); then skipped "anos doctor"
 elif have anos || [[ -x "$bin/anos" ]]; then
     "${bin}/anos" doctor || warn "anos doctor reported problems: see above"
 fi

@@ -20,6 +20,7 @@ ColumnLayout {
     property var overrides: ({ binds: [], remove: [] })
     property var catalogue: ({})
     property bool migrated: false
+    property string sessionCompositor: "" // anod's guess at this session's compositor
     property bool loaded: false
     property string query: ""
     property string message: ""
@@ -58,6 +59,7 @@ ColumnLayout {
             root.binds = r.binds ?? []
             root.overrides = r.overrides ?? { binds: [], remove: [] }
             root.migrated = r.migrated ?? false
+            root.sessionCompositor = r.compositor ?? ""
             root.loaded = true
         })
     }
@@ -167,7 +169,11 @@ ColumnLayout {
     NoticeBox {
         Layout.fillWidth: true
         visible: Anod.available && root.loaded && !root.migrated
-        text: "Your compositor configs still have their own binds, so changes here are saved but not used yet. Run `anos keybinds migrate` (backs up first; `--revert` undoes it). See docs/keybinds.md."
+        text: root.sessionCompositor === "labwc"
+            ? "labwc keeps the default binds from its bundled rc.xml (defaults only): your changes here reach every other compositor, not labwc."
+            : ["sway", "mango", "umbriel"].includes(root.sessionCompositor)
+            ? `Your ${root.sessionCompositor} config doesn't load AnoShell's binds (ano-managed-binds), so changes here aren't used there yet. Use the bundled config, or include that file. See docs/keybinds.md.`
+            : "Your compositor configs still have their own binds, so changes here are saved but not used yet. Run `anos keybinds migrate` (backs up first; `--revert` undoes it). See docs/keybinds.md."
     }
     NoticeBox {
         Layout.fillWidth: true

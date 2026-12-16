@@ -1,11 +1,13 @@
 -- ──────────────────────────────────────────────────────────────────────────────
--- Personal keybinds overrides for Ano + Hyprland.
--- AnoShell's shared binds (the same on every compositor) are edited in
--- Settings → Keybinds. Hyprland runs every bind on a chord, so a bind here on a
--- chord the shared set uses runs as well as it: remove that chord there first.
+-- Personal keybinds for Ano + Hyprland, loaded after AnoShell's shared binds.
+-- To change a shared bind, use Settings → Keybinds: it changes it on every
+-- compositor. Hyprland runs every bind on a chord, so a bind here on a chord
+-- the shared set uses runs as well as it; to have only yours on Hyprland,
+-- unbind the chord first (same "MODS + KEY" format as the generated file).
 -- ──────────────────────────────────────────────────────────────────────────────
 
 -- Examples (uncomment / adapt):
 --
--- hl.bind("SUPER, T", hl.dsp.exec_cmd("kitty"))
--- hl.bind("SUPER, BackSpace", hl.dsp.window.close())
+-- hl.unbind("SUPER + T")
+-- hl.bind("SUPER + T", hl.dsp.exec_cmd("kitty"))
+-- hl.bind("SUPER + BackSpace", hl.dsp.window.close())

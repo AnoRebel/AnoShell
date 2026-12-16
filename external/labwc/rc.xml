@@ -81,6 +81,7 @@
     <keybind key="W-F5"><action name="Execute" command="sh -c 'gimp'" /></keybind>
     <keybind key="C-S-Escape"><action name="Execute" command="sh -c 'anos run terminal -e btop'" /></keybind>
     <keybind key="C-A-u"><action name="Execute" command="sh -c 'pavucontrol'" /></keybind>
+    <keybind key="W-S-o"><action name="Execute" command="sh -c 'anos run config'" /></keybind>
     <keybind key="W-S-t"><action name="Execute" command="sh -c 'qs -c ano ipc call dropTerminal toggle'" /></keybind>
     <keybind key="W-C-i"><action name="Execute" command="sh -c 'qs -c ano ipc call infiniteDesktop toggle'" /></keybind>
     <keybind key="W-q"><action name="Close" /></keybind>

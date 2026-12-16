@@ -536,17 +536,8 @@
       "chord": "Super+Shift+O",
       "action": "exec",
       "args": [
-        "anos run terminal -e avim ~/.config/hypr/hyprland.lua"
-      ],
-      "only": "hyprland"
-    },
-    {
-      "chord": "Super+Shift+O",
-      "action": "exec",
-      "args": [
-        "anos run terminal -e avim ~/.config/niri/config.kdl"
-      ],
-      "only": "niri"
+        "anos run config"
+      ]
     },
     {
       "chord": "Super+F1",

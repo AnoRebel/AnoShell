@@ -10,7 +10,11 @@
 #   - install with one compositor, again (idempotent), with several, with all six;
 #   - the bundled configs, the generated binds and anod's managed files pass the
 #     compositors' own checkers (scripts/dev/check-compositor-configs.sh);
-#   - uninstall puts every file back as it was (backups it made are kept).
+#   - uninstall puts every file back as it was (backups it made are kept), the
+#     newest backup per path, after an install that died halfway too, and leaves
+#     a config alone whose AnoShell lines you removed yourself;
+#   - with only HOME and XDG_* moved (runtime paths the real session's), no
+#     systemctl, gsettings or qs call is made and the skips are named.
 #   usage: scripts/dev/test-installer.sh [--keep]   (--keep: leave the sandbox for a look)
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -163,7 +167,7 @@ fi
 touch "$T/enabled"; : > "$T/log/calls"
 sb env WAYLAND_DISPLAY=wayland-9 XDG_CURRENT_DESKTOP=niri NIRI_SOCKET=/x "$H/.local/bin/anos" start > "$T/log/start.txt" 2>&1 || bad "anos start with the units: $(cat "$T/log/start.txt")"
 grep -q 'set-environment .*WAYLAND_DISPLAY=wayland-9.*NIRI_SOCKET=/x' "$T/log/calls" && grep -q 'unset-environment .*HYPRLAND_INSTANCE_SIGNATURE' "$T/log/calls" \
-    && grep -qx 'systemctl --user start anoshell.service' "$T/log/calls" && ok "anos start hands over the environment and starts anoshell.service" || bad "anos start calls: $(cat "$T/log/calls")"
+    && grep -qx 'systemctl --user reset-failed anod.service anoshell.service' "$T/log/calls" && grep -qx 'systemctl --user restart anod.service anoshell.service' "$T/log/calls" && ok "anos start hands over the environment, clears and restarts the units" || bad "anos start calls: $(cat "$T/log/calls")"
 [[ -z "$(ls "$T/run/ano" 2>/dev/null)" ]] && ok "anos start started no anod of its own" || bad "anos start started anod"
 sb "$H/.local/bin/anos" doctor > "$T/log/doctor-service.txt" 2>&1
 grep -q 'anoshell.service enabled' "$T/log/doctor-service.txt" && ok "doctor reports the unit state" || bad "doctor: $(grep -i 'start' "$T/log/doctor-service.txt")"
@@ -183,6 +187,50 @@ d="$(diff <(echo "$want") <(echo "$after") | grep '^[<>]' | grep -vE '^> \./[^ ]
 grep -q 'restored your' "$T/log/uninstall.txt" && ok "backups moved back" || bad "no config restored"
 grep -q 'systemctl --user disable --now anoshell.service' "$T/log/calls" && [[ ! -e "$C/systemd/user/anoshell.service" ]] && ok "units disabled and removed" || bad "units not disabled/removed"
 grep -c . "$T/log/calls" >/dev/null 2>&1 && grep -E '^(sudo|pacman) ' "$T/log/calls" | grep -v -- '-Si' | sed 's/^/  stub call: /' | head -5 || true
+
+# ── Uninstall edge cases ──────────────────────────────────────────────────
+echo "uninstall edge cases"
+# A config you replaced after the first install, then reinstalled over: the newest backup comes back.
+install --compositor niri
+rm -f "$C/niri/config.kdl"; printf '// my niri v2\n' > "$C/niri/config.kdl"
+install --compositor niri
+sb bash "$repo/anod/installer/uninstall.sh" --yes > "$T/log/un-newest.txt" 2>&1 || bad "uninstall (newest) exited $?"
+[[ "$(cat "$C/niri/config.kdl" 2>/dev/null)" == "// my niri v2" ]] && ok "the newest backup is restored" || bad "niri config after uninstall: $(head -2 "$C/niri/config.kdl" 2>&1)"
+grep -q "isn't the installer's link" "$T/log/un-newest.txt" && bad "uninstall warned about the older backup" || ok "one restore per path, no stale warning"
+# An install that died between moving your config aside and linking ours.
+cp "$C/niri/config.kdl" "$T/niri-before"
+mkdir -p "$T/failln"; printf '#!/usr/bin/env bash\nfor a; do [[ "$a" == */external/niri/* ]] && exit 1; done\nexec /usr/bin/ln "$@"\n' > "$T/failln/ln"; chmod +x "$T/failln/ln"
+SB_PATH="$T/failln:$P" sb bash "$repo/anod/installer/install.sh" --no-deps --compositor niri >> "$T/log/install-died.txt" 2>&1 && bad "install with a failing ln didn't fail"
+[[ ! -e "$C/niri/config.kdl" ]] && ok "the half-finished install left no niri config" || bad "half-finished install: niri config still there"
+sb bash "$repo/anod/installer/uninstall.sh" --yes > "$T/log/un-died.txt" 2>&1 || bad "uninstall (died) exited $?"
+cmp -s "$C/niri/config.kdl" "$T/niri-before" && ok "uninstall restores a config moved aside by an install that died" || bad "niri config not restored after a half-finished install"
+# Include lines you removed yourself: the uninstaller leaves the file (and its last newline) alone.
+install --compositor niri
+grep -v 'ano-managed\|AnoShell' "$C/mango/config.conf" > "$T/m" && cat "$T/m" > "$C/mango/config.conf"
+cp "$C/mango/config.conf" "$T/mango-before"
+sb bash "$repo/anod/installer/uninstall.sh" --yes > "$T/log/un-newline.txt" 2>&1 || bad "uninstall (newline) exited $?"
+cmp -s "$C/mango/config.conf" "$T/mango-before" && ok "no newline trimmed where no AnoShell line was removed" || bad "mango config changed: $(od -c "$C/mango/config.conf" | tail -3)"
+
+# ── Only HOME and XDG_* moved: nothing reaches the real session ───────────
+echo "HOME-only run"
+[[ "$(getent passwd "$(id -u)" | cut -d: -f6)" == "$HOME" ]] || { echo "  (skipped: HOME isn't the passwd home here)"; skip_home_only=1; }
+if [[ -z "${skip_home_only:-}" ]]; then
+H2="$T/home2"; mkdir -p "$H2" "$T/live"
+for s in systemctl gsettings qs anos-live; do
+    printf '#!/usr/bin/env bash\necho "%s $*" >> "%s/log/live-calls"\nexit 0\n' "$s" "$T" > "$T/live/$s"; chmod +x "$T/live/$s"
+done
+: > "$T/log/live-calls"
+home_only() { # the caller's environment, HOME and XDG_*_HOME moved; runtime paths untouched
+    env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_STATE_HOME="$H2/.local/state" XDG_DATA_HOME="$H2/.local/share" XDG_CACHE_HOME="$H2/.cache" \
+        PATH="$T/live:$H2/.local/bin:$P" GOCACHE="$(go env GOCACHE)" GOMODCACHE="$(go env GOMODCACHE)" GOPATH="$(go env GOPATH)" \
+        GOTOOLCHAIN=local GOFLAGS=-mod=mod ANO_REPO="$T/origin.git" ZDOTDIR="${ZDOTDIR:-$HOME}" "$@"
+}
+home_only bash "$repo/anod/installer/install.sh" --no-deps --no-wizard --compositor niri --service > "$T/log/home-only-install.txt" 2>&1 || bad "HOME-only install exited $?"
+home_only bash "$repo/anod/installer/uninstall.sh" --yes > "$T/log/home-only-uninstall.txt" 2>&1 || bad "HOME-only uninstall exited $?"
+[[ ! -s "$T/log/live-calls" ]] && ok "no systemctl, gsettings or qs call with only HOME moved" || bad "live calls with only HOME moved: $(cat "$T/log/live-calls")"
+grep -q 'skipped: anos setup service enable' "$T/log/home-only-install.txt" && grep -q 'skipped: anos stop' "$T/log/home-only-uninstall.txt" \
+    && grep -q 'skipped: gsettings' "$T/log/home-only-uninstall.txt" && ok "the skipped steps are named" || bad "skips not reported"
+fi
 
 echo
 (( fails == 0 )) && echo "test-installer: all passed" || echo "test-installer: $fails failed (logs in $T/log; --keep keeps them)"
