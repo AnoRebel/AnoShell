@@ -14,7 +14,7 @@ import "../../lockscreens/newspaper"
 // AnoShell: the print is made once per wallpaper and screen size by anod (theme.print, its port of
 // the desktop_press shader, cached) and shown as a plain image, so neither the wallpaper's texture
 // nor a full-screen shader stays resident. With no wallpaper (a solid colour), a video, or without
-// anod: plain newsprint (the shader on blank paper). The wallpaper is the layer contract's
+// anod: plain newsprint (the paper's colour, no shader). The wallpaper is the layer contract's
 // `wallpaper` (this screen's path); the byline is the contract's player (left out without anod);
 // the bars' room from the compositor's reserved area. Press, Newsprint and NewsprintInk are the
 // Extra! Extra! lock screen's (lockscreens/newspaper), its fonts too.
@@ -38,8 +38,6 @@ Item {
     readonly property string _key: root._still && root.width > 0 && Anod.available
         ? root.wallpaper + "@" + root.width + "x" + root.height + "@" + root._dpr : ""
     property string _print: ""
-    // anod couldn't print this one (or the file didn't load): plain newsprint instead.
-    property bool _failed: false
     on_KeyChanged: root._ask()
     Component.onCompleted: root._ask()
 
@@ -47,7 +45,6 @@ Item {
         const key = root._key
         // Nothing to print, or no anod to print it: plain paper (not the last wallpaper's print).
         if (key === "") { root._has = false; root._print = ""; return }
-        root._failed = false
         Anod.call("theme.print", { theme: "broadsheet", wallpaper: root.wallpaper, width: Math.ceil(root.width),
                                    height: Math.ceil(root.height), scale: root._dpr }, (res, err) => {
             if (!root || key !== root._key) return // the layer went, or a newer wallpaper or size asked meanwhile
@@ -55,7 +52,6 @@ Item {
                 console.warn("Broadsheet: no print of " + root.wallpaper + ": " + (err?.message ?? res))
                 root._has = false
                 root._print = ""
-                root._failed = true
                 return
             }
             root._print = res
@@ -66,45 +62,14 @@ Item {
     readonly property var _r: CompositorService.reservedOf(root.QsWindow.window?.screen?.name ?? "") ?? [0, 0, 0, 0]
 
     // What it shows (rig tests).
-    function report() { return { printed: root.printed, print: root._print, shaderLoaded: paper.active, paper: masthead.text, byline: byline.text } }
+    function report() { return { printed: root.printed, print: root._print, printLoaded: printImage.status === Image.Ready, paper: masthead.text, byline: byline.text } }
 
-    // The paper's tone while a print is on its way (and under it as it fades in).
+    // Plain newsprint: the paper's tone, under the print as it fades in and all there is with no
+    // wallpaper, a video, no anod or a print that failed.
     Rectangle {
         anchors.fill: parent
-        visible: !paper.active
         color: Press.paper
         opacity: LockTheme.seg(root.boot, 0, 0.35)
-    }
-    // Plain newsprint when no print is coming: the press shader on blank paper (press 0, no
-    // wallpaper texture). Not loaded at all while anod prints.
-    Loader {
-        id: paper
-        anchors.fill: parent
-        active: root._key === "" || root._failed
-        opacity: LockTheme.seg(root.boot, 0, 0.35)
-        sourceComponent: Item {
-            // Blank paper for the press (white: no ink). Off screen.
-            Rectangle {
-                id: blank
-                x: -1
-                y: -1
-                width: 1
-                height: 1
-                color: "white"
-                layer.enabled: true
-            }
-            ShaderEffect {
-                anchors.fill: parent
-                property variant source: blank
-                property real itemWidth: width
-                property real itemHeight: height
-                property real press: 0
-                property real cell: Math.max(5, 3 / root.pxScale)
-                property real fold: 1
-                property color paperColor: Press.paper
-                fragmentShader: LockTheme.shader("desktop_press")
-            }
-        }
     }
 
     // anod's print. Kept while the next loads (retainWhileLoading); not in the shared pixmap cache.
@@ -121,7 +86,7 @@ Item {
         opacity: LockTheme.seg(root.boot, 0.1, 1)
         onStatusChanged: {
             if (status === Image.Ready) root._has = root._still
-            else if (status === Image.Error) { root._has = false; root._failed = true }
+            else if (status === Image.Error) root._has = false
         }
     }
 

@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -140,9 +141,33 @@ func TestPrintCacheAndPrune(t *testing.T) {
 		p    string
 		w, h int
 		s    float64
-	}{{filepath.Join(dir, "v.mp4"), 40, 30, 1}, {"w.png", 40, 30, 1}, {walls[0], 0, 30, 1}, {walls[0], 40, 30, 9}} {
+	}{{filepath.Join(dir, "v.mp4"), 40, 30, 1}, {"w.png", 40, 30, 1}, {walls[0], 0, 30, 1}, {walls[0], 40, 30, 9},
+		// Too many device px: each side within 16384 logical px, but not once scaled, or not in all.
+		{walls[0], 16384, 16384, 4}, {walls[0], 5000, 10, 4}, {walls[0], 9000, 9000, 1}} {
 		if _, err := pr.Print(ctx, c.p, c.w, c.h, c.s); err == nil {
 			t.Fatalf("%+v: no error", c)
 		}
+	}
+	if decodes != 3 {
+		t.Fatalf("%d decodes: a refused request decoded", decodes)
+	}
+	// A FIFO is refused before ffmpeg would wait on it.
+	fifo := filepath.Join(dir, "pipe.png")
+	if err := syscall.Mkfifo(fifo, 0o600); err == nil {
+		if _, err := pr.Print(ctx, fifo, 40, 30, 1); err == nil {
+			t.Fatal("a FIFO was printed")
+		}
+	}
+	// Stale temp files from a killed write go; a fresh one (a print being written) stays.
+	stale, fresh := filepath.Join(pr.Dir, ".print-old"), filepath.Join(pr.Dir, ".print-new")
+	os.WriteFile(stale, nil, 0o600)
+	os.WriteFile(fresh, nil, 0o600)
+	os.Chtimes(stale, time.Now(), time.Now().Add(-time.Hour))
+	pr.prune()
+	if _, err := os.Stat(stale); err == nil {
+		t.Fatal("stale temp file kept")
+	}
+	if _, err := os.Stat(fresh); err != nil {
+		t.Fatal("fresh temp file removed")
 	}
 }

@@ -21,6 +21,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"sort"
 	"strings"
@@ -33,6 +34,12 @@ var Paper = color.RGBA{0xeb, 0xe6, 0xd9, 0xff}
 
 // Cell is the halftone cell in logical px (the layer's max(5, 3 / pxScale), pxScale 1).
 const Cell = 5.0
+
+// Limits on a print's device size: 16384 px a side, ~70 MP in all (a 8K screen at scale 1 is 33 MP).
+const (
+	maxSide   = 16384
+	maxPixels = 70_000_000
+)
 
 // version goes into the cache key: bump it when the look changes.
 const version = "1"
@@ -169,7 +176,10 @@ type Printer struct {
 	// Decode reads path cropped to w×h's shape at w×h (ffmpeg when nil).
 	Decode func(ctx context.Context, path string, w, h int) (*image.RGBA, error)
 
-	mu sync.Mutex // ponytail: one print at a time; a second screen of the same size then finds it cached
+	// ponytail: one print at a time; a second screen of the same size then finds it cached. A request
+	// superseded by a newer wallpaper still renders (the shell drops its answer); cancel in-flight
+	// renders if rapid wallpaper switching makes that queue up.
+	mu sync.Mutex
 }
 
 var videoExt = []string{".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".ogv"}
@@ -189,12 +199,20 @@ func (p *Printer) Print(ctx context.Context, path string, w, h int, scale float6
 	if slices.Contains(videoExt, strings.ToLower(filepath.Ext(path))) {
 		return "", errors.New("a video has no print")
 	}
-	if w < 1 || h < 1 || w > 16384 || h > 16384 || !(scale >= 0.25 && scale <= 4) {
+	if w < 1 || h < 1 || !(scale >= 0.25 && scale <= 4) {
 		return "", fmt.Errorf("bad size %dx%d@%g", w, h, scale)
+	}
+	// The print is wd×hd device px, 4 bytes each: capped so a bad request can't take anod's memory.
+	wd, hd := int(math.Round(float64(w)*scale)), int(math.Round(float64(h)*scale))
+	if wd < 1 || hd < 1 || wd > maxSide || hd > maxSide || wd*hd > maxPixels {
+		return "", fmt.Errorf("print too large: %dx%d device px", wd, hd)
 	}
 	fi, err := os.Stat(path)
 	if err != nil {
 		return "", err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", fmt.Errorf("not a regular file: %s", path) // a FIFO would stall every print
 	}
 	out := filepath.Join(p.Dir, Key(path, fi, w, h, scale)+".png")
 	p.mu.Lock()
@@ -213,7 +231,7 @@ func (p *Printer) Print(ctx context.Context, path string, w, h int, scale float6
 	if err != nil {
 		return "", err
 	}
-	img := Render(src, int(math.Round(float64(w)*scale)), int(math.Round(float64(h)*scale)), scale)
+	img := Render(src, wd, hd, scale)
 	if err := os.MkdirAll(p.Dir, 0o700); err != nil {
 		return "", err
 	}
@@ -235,6 +253,8 @@ func (p *Printer) Print(ctx context.Context, path string, w, h int, scale float6
 		return "", err
 	}
 	p.prune()
+	img, src = nil, nil
+	debug.FreeOSMemory() // a 4K print is ~60 MB of buffers; hand them back now rather than at the next GC
 	return out, nil
 }
 
@@ -258,6 +278,13 @@ func (p *Printer) prune() {
 	sort.Slice(fs, func(i, j int) bool { return fs[i].t.After(fs[j].t) })
 	for _, x := range fs[min(keep, len(fs)):] {
 		os.Remove(x.path)
+	}
+	// Temp files a crash or kill left behind mid-write.
+	tmps, _ := filepath.Glob(filepath.Join(p.Dir, ".print-*"))
+	for _, t := range tmps {
+		if fi, err := os.Stat(t); err == nil && time.Since(fi.ModTime()) > 10*time.Minute {
+			os.Remove(t)
+		}
 	}
 }
 

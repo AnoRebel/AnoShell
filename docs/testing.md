@@ -300,9 +300,9 @@ sent. The engine itself has Go tests
   `wallpaper_changed` broadcasts): the layer gets the screen's wallpaper (a seeded ImageMagick
   plasma), shows anod's cached print of it with no shader loaded, and a `grim` pixel check finds the
   halftone; a 16:9 disc prints round and the last print stays while the next renders; back to the
-  first wallpaper, the same cached file; plain newsprint with anod stopped and with no wallpaper; each part's switch,
-  on and off byte-identical, its Pss against just before it (budget 30 MB; one shell's change is
-  noisy, the nested-rig rounds below are the real measure), the front page's dateline;
+  first wallpaper, the same cached file; plain newsprint (the paper's colour) with anod stopped and with no wallpaper; each part's switch,
+  on and off byte-identical, its Pss against just before it (a 100 MB sanity ceiling only: one shell's change swings by tens of MB
+  here; the 30 MB budget is the nested-rig rounds below), the front page's dateline;
   broken and missing packages logged and counted as no theme; no QML warnings from the files it
   touches.
 - `scripts/dev/test-settings-book.sh`: the Style Book (`settings.style = book`): nothing loaded
@@ -318,7 +318,8 @@ sent. The engine itself has Go tests
 - anod: `go test ./internal/display ./internal/desktoptheme ./cmd/anod` (each compositor's
   managed-file lines for a theme's `window` block, part off, palette change, unknown roles;
   `theme.print` over the socket), `./internal/press` (Broadsheet's print: the same input prints the
-  same bytes, paper, black, cyan and halftone spread; the cache key; the cache and pruning),
+  same bytes, paper, black, cyan and halftone spread; the cache key; the cache and pruning, stale temp
+  files; refused: videos, FIFOs, over 16384 device px a side or 70 MP),
   `./internal/atelier` (the `desktop-themes` Atelier type), `./cmd/anos` (the doctor's font rows);
   `node scripts/dev/test-desktop-theme-tone.js` (the tone transform, one test vector for Go and
   JS); `node scripts/dev/test-settings-search.js` (search finds the Desktop theme card from
