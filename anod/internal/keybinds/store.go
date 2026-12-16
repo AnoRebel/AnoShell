@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 //go:embed defaults.json
@@ -295,6 +297,15 @@ func SessionCompositor() string {
 func Reload() error {
 	if os.Getenv("SWAYSOCK") != "" { // sway's binds are always ours (bundled config includes them)
 		return exec.Command("swaymsg", "reload").Run()
+	}
+	if sock := os.Getenv("MANGO_INSTANCE_SIGNATURE"); sock != "" { // mango's socket, as the shell's backend uses it
+		c, err := net.DialTimeout("unix", sock, 2*time.Second)
+		if err != nil {
+			return err
+		}
+		defer c.Close()
+		_, err = c.Write([]byte("dispatch reload_config\n"))
+		return err
 	}
 	if !Included(DefaultPaths(), "hyprland") {
 		return nil

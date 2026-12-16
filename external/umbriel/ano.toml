@@ -135,33 +135,12 @@ blur_ignore_alpha = 0.05
 # AnoShell UI (via IPC)
 "Mod" = { action = "spawn qs -c ano ipc call search toggle || pkill rofi || rofi -show drun -show-icons", repeat = false }
 
-# Screenshots (AnoShell's capture; grim fallbacks)
-"Print" = { action = "spawn qs -c ano ipc call screenshot screen || grim - | wl-copy", repeat = false }
-
-# Volume, brightness, media (through the shell so its OSD shows)
-"XF86AudioRaiseVolume" = { action = "spawn qs -c ano ipc call audio increment || wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ -l 1.5", allow_when_locked = true }
-"XF86AudioLowerVolume" = { action = "spawn qs -c ano ipc call audio decrement || wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-", allow_when_locked = true }
-"XF86AudioMute" = { action = "spawn qs -c ano ipc call audio toggleMute || wpctl set-mute @DEFAULT_SINK@ toggle", allow_when_locked = true, repeat = false }
-"XF86AudioMicMute" = { action = "spawn qs -c ano ipc call audio toggleMicMute || wpctl set-mute @DEFAULT_SOURCE@ toggle", allow_when_locked = true, repeat = false }
-"XF86MonBrightnessUp" = { action = "spawn qs -c ano ipc call brightness increment || brightnessctl s 5%+", allow_when_locked = true }
-"XF86MonBrightnessDown" = { action = "spawn qs -c ano ipc call brightness decrement || brightnessctl s 5%-", allow_when_locked = true }
-"XF86KbdBrightnessUp" = "spawn brightnessctl -d '*::kbd_backlight' s 10%+"
-"XF86KbdBrightnessDown" = "spawn brightnessctl -d '*::kbd_backlight' s 10%-"
-"XF86AudioPlay" = { action = "spawn qs -c ano ipc call mpris playPause || playerctl play-pause", allow_when_locked = true, repeat = false }
-"XF86AudioNext" = { action = "spawn qs -c ano ipc call mpris next || playerctl next", allow_when_locked = true, repeat = false }
-"XF86AudioPrev" = { action = "spawn qs -c ano ipc call mpris previous || playerctl previous", allow_when_locked = true, repeat = false }
-"XF86AudioStop" = { action = "spawn qs -c ano ipc call mpris pauseAll || playerctl stop", allow_when_locked = true, repeat = false }
-
 # Apps (default apps go through `anos run`, apps.* in Settings)
 "Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
 
 # Windows
 "Mod+P" = { action = "window-toggle-pinned", repeat = false }
 "Mod+Alt+R" = "window-cycle-secondary-extent"
-
-# Focus
-
-# Move
 
 # Workspaces (per output, numbered from 1)
 "Mod+WheelDown" = { action = "workspace-next", cooldown_ms = 150 }

@@ -41,6 +41,8 @@ var mangoActs = map[string]func([]string) string{
 	"window.fullscreen":   lit("togglefullscreen,"),
 	"window.float":        lit("togglefloating,"),
 	"window.maximize":     lit("togglemaximizescreen,"),
+	"window.center":       lit("centerwin,"),
+	"column.presetWidth":  lit("switch_proportion_preset,"), // the scroller layout's widths
 	"window.resize.left":  lit("resizewin,-40,+0"),
 	"window.resize.right": lit("resizewin,+40,+0"),
 	"window.resize.up":    lit("resizewin,+0,-40"),
@@ -84,11 +86,15 @@ func xkbKey(k string) (string, bool) {
 }
 
 // tilingChord splits a canonical chord into modifiers and an xkb key; a
-// bare key or a pointer bind is not rendered.
+// pointer bind, or a bare modifier key (Super_L tap, Caps_Lock), is not rendered.
+// Bare keys such as Print and the XF86 media keys are.
 func tilingChord(c string) (mods []string, key string, ok bool) {
 	parts := strings.Split(c, "+")
 	key, ok = xkbKey(parts[len(parts)-1])
-	return parts[:len(parts)-1], key, ok && len(parts) > 1
+	if len(parts) == 1 && (key == "catchall" || strings.HasSuffix(key, "_L") || strings.HasSuffix(key, "_R") || strings.HasSuffix(key, "_Lock")) {
+		ok = false
+	}
+	return parts[:len(parts)-1], key, ok
 }
 
 func swayChord(c string) (string, bool) {
@@ -106,6 +112,9 @@ func swayChord(c string) (string, bool) {
 
 func mangoChord(c string) (string, string, bool) {
 	mods, key, ok := tilingChord(c)
+	if len(mods) == 0 {
+		return "NONE", key, ok
+	}
 	return strings.ToUpper(strings.Join(mods, "+")), key, ok
 }
 
@@ -271,7 +280,10 @@ func UmbrielTOML(binds []Bind) string {
 		if x.Locked {
 			extra = ", allow_when_locked = true"
 		}
-		b.WriteString(key + " = { action = " + val + ", repeat = false" + extra + " }\n")
+		if r, _ := x.Hypr["repeating"].(bool); !r { // volume and brightness repeat while held
+			extra = ", repeat = false" + extra
+		}
+		b.WriteString(key + " = { action = " + val + extra + " }\n")
 	}
 	return b.String()
 }
@@ -348,7 +360,11 @@ func LabwcXML(binds []Bind) string {
 		default:
 			act = fn(x.Args)
 		}
-		b.WriteString(`    <keybind key="` + xmlAttr(chord) + `">` + act + "</keybind>\n")
+		locked := ""
+		if x.Locked {
+			locked = ` allowWhenLocked="yes"`
+		}
+		b.WriteString(`    <keybind key="` + xmlAttr(chord) + `"` + locked + `>` + act + "</keybind>\n")
 	}
 	return b.String()
 }

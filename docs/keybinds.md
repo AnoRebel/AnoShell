@@ -8,18 +8,22 @@ chords in a generated block of the bundled `rc.xml`, but not your edits.
 
 - **Neutral actions:** close a window, focus or move left/right/up/down, go to
   or move a window to workspace N, toggle a shell panel, run a command, and so
-  on. On Hyprland they render as `hl.bind(…)`, on niri as `binds { … }`, on
-  sway as `bindsym` lines (`~/.config/sway/ano-managed-binds.conf`) and on
+  on. On Hyprland they render as `hl.bind(…)` (`~/.config/hypr/ano-managed-binds.lua`),
+  on niri as `binds { … }` (`~/.config/niri/ano-managed-binds.kdl`), on
+  sway as `bindsym` lines (`~/.config/sway/ano-managed-binds.conf`), on
   mango as `bind=` lines (`~/.config/mango/ano-managed-binds.conf`) and on
-  Umbriel as a `[keybinds]` table (`~/.config/umbriel/ano-managed-binds.toml`,
-  which Umbriel reloads by itself). The bundled sway, mango and Umbriel configs
-  include those files and keep only their own
-  extras (media keys with fallbacks, layout toggles); anod writes them on
-  first start, and the installer seeds them when it links a bundled config.
-- **Not on sway / mango / Umbriel:** pointer and scroll-wheel binds, and actions the
-  compositor lacks (sway: maximize and the scrolling-column actions; mango:
-  centring, tabs and the column actions; Umbriel: fit-to-screen). A mango command can't contain a
-  comma; such a bind is left out with a comment.
+  Umbriel as a `[keybinds]` table (`~/.config/umbriel/ano-managed-binds.toml`).
+  Every bundled config includes its file and keeps only that
+  compositor's own extras on chords the set leaves free; anod writes the files
+  on first start, the installer seeds them when it links a bundled config, and
+  anod reloads the compositor after a change (niri and Umbriel reload by themselves).
+- **Not everywhere:** pointer and scroll-wheel binds, modifier taps (Super
+  alone) and actions a compositor lacks: sway has no maximize or columns;
+  mango no tabs or column pull in/out; Umbriel no fit-to-screen; labwc (stacking)
+  no directional focus, floating toggle, centring, tabs or columns. A mango
+  command can't contain a comma; such a bind is left out with a comment.
+  `go test ./internal/keybinds -run TestParityTable` with `ANO_PARITY_OUT=file`
+  writes the full table of which chord is bound where.
 - **Compositor-only actions:** a niri column operation or a Hyprland global
   shortcut are kept as that compositor's own action and generated only there.
   `anos keybinds list` shows which compositor each bind is for.
@@ -125,8 +129,10 @@ key triggers.
 
 ## Migration
 
-Until you migrate, your compositor configs keep their own binds and the
-generated files are unused. `anos keybinds migrate`:
+This is for your own Hyprland or niri config (the bundled ones include the
+set already, and migrate leaves them alone). Until you migrate, your own
+configs keep their own binds and the generated files are unused.
+`anos keybinds migrate`:
 
 1. Backs up `~/.config/hypr/hyprland.lua`, any file it `require`s that has
    binds, and `~/.config/niri/config.kdl` (next to them, with a timestamp).

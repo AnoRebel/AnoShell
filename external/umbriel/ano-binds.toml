@@ -34,6 +34,7 @@
 "Mod+L" = { action = "spawn qs -c ano ipc call lock lock", repeat = false }
 "Ctrl+Alt+K" = { action = "spawn qs -c ano ipc call lock lock", repeat = false }
 "Mod+Period" = { action = "spawn wofi-emoji", repeat = false }
+"Print" = { action = "spawn qs -c ano ipc call screenshot screen || grim - | swappy -f -", repeat = false, allow_when_locked = true }
 "Shift+Print" = { action = "spawn qs -c ano ipc call screenshot region || grim -g \"$(slurp)\" - | swappy -f -", repeat = false }
 "Ctrl+Print" = { action = "spawn qs -c ano ipc call screenshot window || grim - | wl-copy", repeat = false, allow_when_locked = true }
 "Mod+Shift+S" = { action = "spawn qs -c ano ipc call screenshot region || grim -g \"$(slurp)\" - | wl-copy", repeat = false }
@@ -41,8 +42,8 @@
 "Mod+Shift+R" = { action = "spawn qs -c ano ipc call recorder toggle", repeat = false, allow_when_locked = true }
 "Mod+Alt+Shift+R" = { action = "spawn qs -c ano ipc call recorder toggleScreen audio", repeat = false, allow_when_locked = true }
 "Mod+Shift+C" = { action = "spawn hyprpicker -a && notify-send -a AnoShell \"Colour picked\" \"$(wl-paste)\"", repeat = false }
-"Mod+Minus" = { action = "spawn qs -c ano ipc call zoom zoomOut", repeat = false }
-"Mod+Equal" = { action = "spawn qs -c ano ipc call zoom zoomIn", repeat = false }
+"Mod+Minus" = { action = "spawn qs -c ano ipc call zoom zoomOut" }
+"Mod+Equal" = { action = "spawn qs -c ano ipc call zoom zoomIn" }
 "Mod+Return" = { action = "spawn anos run terminal", repeat = false }
 "Ctrl+Alt+T" = { action = "spawn ghostty", repeat = false }
 "Mod+E" = { action = "spawn anos run files ~/Downloads", repeat = false }
@@ -60,6 +61,7 @@
 "Mod+Q" = { action = "window-close", repeat = false }
 "Mod+Shift+Q" = { action = "window-close", repeat = false }
 "Alt+F4" = { action = "window-close", repeat = false }
+"XF86Close" = { action = "window-close", repeat = false, allow_when_locked = true }
 "Mod+Space" = { action = "window-toggle-floating", repeat = false }
 "Mod+C" = { action = "column-center", repeat = false }
 "Mod+F" = { action = "window-toggle-maximize", repeat = false }
@@ -70,22 +72,22 @@
 "Mod+Shift+Left" = { action = "column-move-left", repeat = false }
 "Mod+H" = { action = "window-focus-left", repeat = false }
 "Mod+Shift+H" = { action = "column-move-left", repeat = false }
-"Mod+Ctrl+Left" = { action = "window-modify-primary-extent -0.1", repeat = false }
+"Mod+Ctrl+Left" = { action = "window-modify-primary-extent -0.1" }
 "Mod+Right" = { action = "window-focus-right", repeat = false }
 "Mod+Shift+Right" = { action = "column-move-right", repeat = false }
 "Mod+Semicolon" = { action = "window-focus-right", repeat = false }
 "Mod+Shift+Semicolon" = { action = "column-move-right", repeat = false }
-"Mod+Ctrl+Right" = { action = "window-modify-primary-extent +0.1", repeat = false }
+"Mod+Ctrl+Right" = { action = "window-modify-primary-extent +0.1" }
 "Mod+Up" = { action = "window-focus-or-workspace-up", repeat = false }
 "Mod+Shift+Up" = { action = "window-move-or-workspace-up", repeat = false }
 "Mod+K" = { action = "window-focus-or-workspace-up", repeat = false }
 "Mod+Shift+K" = { action = "window-move-or-workspace-up", repeat = false }
-"Mod+Ctrl+Up" = { action = "window-modify-secondary-extent -0.1", repeat = false }
+"Mod+Ctrl+Up" = { action = "window-modify-secondary-extent -0.1" }
 "Mod+Down" = { action = "window-focus-or-workspace-down", repeat = false }
 "Mod+Shift+Down" = { action = "window-move-or-workspace-down", repeat = false }
 "Mod+J" = { action = "window-focus-or-workspace-down", repeat = false }
 "Mod+Shift+J" = { action = "window-move-or-workspace-down", repeat = false }
-"Mod+Ctrl+Down" = { action = "window-modify-secondary-extent +0.1", repeat = false }
+"Mod+Ctrl+Down" = { action = "window-modify-secondary-extent +0.1" }
 "Mod+BracketLeft" = { action = "window-consume-or-expel-left", repeat = false }
 "Mod+BracketRight" = { action = "window-consume-or-expel-right", repeat = false }
 "Mod+R" = { action = "window-cycle-primary-extent", repeat = false }
@@ -124,8 +126,22 @@
 "Mod+Shift+L" = { action = "spawn systemctl suspend || loginctl suspend", repeat = false }
 "Mod+Ctrl+Q" = { action = "session-quit", repeat = false }
 "Mod+Ctrl+Alt+Shift+Delete" = { action = "spawn systemctl poweroff || loginctl poweroff", repeat = false }
+"XF86AudioRaiseVolume" = { action = "spawn qs -c ano ipc call audio increment || wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ -l 1.5", allow_when_locked = true }
+"XF86AudioLowerVolume" = { action = "spawn qs -c ano ipc call audio decrement || wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-", allow_when_locked = true }
+"XF86AudioMute" = { action = "spawn qs -c ano ipc call audio toggleMute || wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", repeat = false, allow_when_locked = true }
+"XF86AudioMicMute" = { action = "spawn qs -c ano ipc call audio toggleMicMute || wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", repeat = false, allow_when_locked = true }
 "Mod+Alt+M" = { action = "spawn qs -c ano ipc call audio toggleMicMute || wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", repeat = false, allow_when_locked = true }
+"XF86MonBrightnessUp" = { action = "spawn qs -c ano ipc call brightness increment || brightnessctl s 5%+", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn qs -c ano ipc call brightness decrement || brightnessctl s 5%-", allow_when_locked = true }
+"XF86AudioPlay" = { action = "spawn qs -c ano ipc call mpris playPause || playerctl play-pause", repeat = false, allow_when_locked = true }
+"XF86AudioPause" = { action = "spawn qs -c ano ipc call mpris playPause || playerctl play-pause", repeat = false, allow_when_locked = true }
+"XF86AudioNext" = { action = "spawn qs -c ano ipc call mpris next || playerctl next", repeat = false, allow_when_locked = true }
+"XF86AudioPrev" = { action = "spawn qs -c ano ipc call mpris previous || playerctl previous", repeat = false, allow_when_locked = true }
+"XF86AudioStop" = { action = "spawn qs -c ano ipc call mpris pauseAll || playerctl stop", repeat = false, allow_when_locked = true }
 "Mod+Shift+P" = { action = "spawn qs -c ano ipc call mpris playPause || playerctl play-pause", repeat = false, allow_when_locked = true }
 "Mod+Shift+N" = { action = "spawn qs -c ano ipc call mpris next || playerctl next", repeat = false, allow_when_locked = true }
-"Alt+XF86MonBrightnessUp" = { action = "spawn brightnessctl -d '*::kbd_backlight' s 10%+", repeat = false, allow_when_locked = true }
-"Alt+XF86MonBrightnessDown" = { action = "spawn brightnessctl -d '*::kbd_backlight' s 10%-", repeat = false, allow_when_locked = true }
+"XF86KbdBrightnessUp" = { action = "spawn brightnessctl -d '*::kbd_backlight' s 10%+", allow_when_locked = true }
+"XF86KbdBrightnessDown" = { action = "spawn brightnessctl -d '*::kbd_backlight' s 10%-", allow_when_locked = true }
+"Alt+XF86MonBrightnessUp" = { action = "spawn brightnessctl -d '*::kbd_backlight' s 10%+", allow_when_locked = true }
+"Alt+XF86MonBrightnessDown" = { action = "spawn brightnessctl -d '*::kbd_backlight' s 10%-", allow_when_locked = true }
+"XF86WLAN" = { action = "spawn systemctl restart NetworkManager", repeat = false }
