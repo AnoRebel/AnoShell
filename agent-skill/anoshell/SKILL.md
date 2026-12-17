@@ -60,8 +60,9 @@ effect once the user's config loads them, at its end.
   outer gaps, dimming and one global blur switch (no per-app blur rules). No
   window-move events, so the infinite desktop's edge push is off.
 - **labwc:** no IPC. Its binds live in its bundled `rc.xml` (a generated block)
-  and are **not** edited by Settings → Keybinds; no window styling from themes.
-  Focus and close still work.
+  and are **not** edited by Settings → Keybinds (doctor and the cheatsheet say
+  "defaults only"); no window styling from themes, no display or cursor control
+  through anod. Focus and close still work.
 - **Umbriel:** `~/.config/umbriel/config.toml`, binds in
   `ano-managed-binds.toml`; check with `umbriel config validate`. Display
   and theme changes are runtime overrides (`umbriel config set …`) that end
@@ -110,8 +111,33 @@ won't update). Where a user's own addition goes, first match wins:
 - `anos wallpaper set IMAGE` / `anos wallpaper next`.
 - `anos atelier list|install|remove`: themes, looks, pieces, plugins, lock
   screens, power menus and desktop themes.
+- `anos run config`: opens the user's override files for this compositor in
+  `$EDITOR`, then runs its checker. `anos run PROGRAM`: runs a program if
+  installed, else notifies (the shared binds use it for optional apps).
+- `anos setup service enable|disable|status`: optional systemd user units
+  (`anod.service`, `anoshell.service`); `anos start` does nothing while they run.
+- `anos setup update` / `anos setup uninstall [--purge]` / `anos welcome`
+  (the first-start wizard again).
 - `anos backup create|list|restore`.
-- `anos --help` lists the rest.
+- `anos --help` lists the rest; `docs/cli.md` has every command.
+
+## Features and their settings
+
+All of these are in Settings (search finds them in plain words); the keys are
+for editing `config.json` directly. Defaults and types are in the checkout's
+`config.json`.
+
+| Feature | Where | Notes |
+|---|---|---|
+| Pill / bar auto-hide | `anoSpot.autoHide`, `bar.autoHide.mode` (`off`/`always`/`smart`), per bar `bars[].autoHide`; `…revealDelay` | Smart hides only when a window covers it (Hyprland, sway report geometry; elsewhere it acts like Always). A hiding bar reserves no space. Super+Alt+B (pill), Super+Alt+Shift+B (bars); IPC `anospot toggleHide`, `bar toggleHide` |
+| Sidebar sides and contents | `sidebar.leftSide`, `sidebar.rightSide` (`left`/`right`), `sidebar.panels` | Panels move, resize and hide in the sidebars' edit mode (the pencil in the header); don't hand-edit `sidebar.panels` unless asked |
+| Bar layout and sizes | `bars[].groups` (with `groups[k].length`), `bars[].moduleWidths` | Edit mode on the bar ("Customize bar…"); Settings → Bar → Reset sizes |
+| Launcher | `search.style` (`list`/`wheel`/`trie`/`catalogue`), `search.face`; `apps.launcher` (`anoshell`/custom) + `apps.launcherCommand` | Super+R runs `anos run launcher`, which follows `apps.launcher` |
+| Desktop theme | `desktopTheme.id` (`""`, `hud`, `mainframe`, `neon-noir`, `broadsheet`), `desktopTheme.parts.*` | A layer over the user's settings; never copies values into them. Turning a part off keeps the user's own setting |
+| Lock screen / power menu | `lock` and `session` blocks; packages in Atelier | Never lock the session or run a power action to test; previews only |
+| AI sidebar | `ai.defaultEngine` (`http`/`pi`/`acp`), `ai.defaultMode` (`chat`/`work`), Settings → Services → AI | API keys live only in `~/.local/share/anoshell/secrets/`; never write them into config |
+| Startup apps | `autostart.entries` | See above; the same on every compositor |
+| Welcome | `onboarding.seen` | `anos welcome` reruns it; Skip changes nothing |
 
 ## How to work
 
