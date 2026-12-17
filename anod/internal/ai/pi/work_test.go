@@ -161,8 +161,8 @@ func TestWorkDenyRememberAndSudo(t *testing.T) {
 	n, ends := 0, 0
 	turn := func(text, answer, note string) (asked bool) {
 		t.Helper()
+		cards := len(r.of(ai.KindApproval)) // before sending: a fast card must count as new
 		r.send(t, "w1", text)
-		cards := len(r.of(ai.KindApproval))
 		for i := 0; i < 1500; i++ {
 			if len(r.of(ai.KindApproval)) > cards || len(r.gates()) > n {
 				break
