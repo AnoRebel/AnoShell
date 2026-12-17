@@ -1057,6 +1057,7 @@ func (e *Engine) Stop(chatID string) error {
 	}
 	t, c, sid := ch.t, ch.c, ch.sid
 	e.mu.Unlock()
+	e.gate().Withdraw(chatID) // cards go now, before the turn's end is reported
 	wait := e.StopTimeout
 	if wait == 0 {
 		wait = 10 * time.Second

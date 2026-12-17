@@ -636,6 +636,7 @@ func (e *Engine) Stop(chatID string) error {
 	}
 	t, p := ch.t, ch.p
 	e.mu.Unlock()
+	e.gate().Withdraw(chatID) // cards go now, before the turn's end is reported
 	if p != nil {
 		p.call(map[string]any{"type": "abort"}, nil)
 	}

@@ -299,6 +299,24 @@ func (p *Approvals) Ask(ctx context.Context, chatID, tool string, input map[stri
 	}
 }
 
+// Withdraw takes back every card still waiting in chatID, at once: a card is
+// gone (and answers to it are refused) before Stop returns, not whenever its
+// Ask notices the cancelled turn. The waiting Asks then return Denied.
+func (p *Approvals) Withdraw(chatID string) {
+	p.mu.Lock()
+	var ids []string
+	for id, w := range p.waits {
+		if w.chat == chatID {
+			ids = append(ids, id)
+			delete(p.waits, id)
+		}
+	}
+	p.mu.Unlock()
+	for _, id := range ids {
+		p.Emit(ai.Event{Chat: chatID, Kind: ai.KindApprovalDone, Data: ai.ApprovalDone{ID: id}})
+	}
+}
+
 // Answer delivers the user's answer (once | chat | outside | deny) to a pending
 // Request. "chat" remembers the exact command for this chat, only when the
 // card offered it (bash, never a privileged command); an answer not offered
