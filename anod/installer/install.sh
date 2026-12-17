@@ -389,8 +389,10 @@ comp_files() {
         umbriel) echo "umbriel/ano.toml umbriel/config.toml" ;;
     esac
 }
+declare -A linked_now=()   # compositors linked to the bundled config in this run
 link_bundled() { # link_bundled NAME
     local src dst stamp; stamp="$(date +%Y%m%d-%H%M%S)"
+    linked_now[$1]=1
     while read -r src dst; do
         src="$dir/external/$src"; dst="$XDG_CONFIG_HOME/$dst"
         [[ -e "$src" ]] || { warn "missing in the checkout: $src"; continue; }
@@ -457,6 +459,7 @@ add_includes() { # add_includes NAME
     [[ -n "$path" ]] || return 0
     if [[ ! -f "$path" ]]; then note "$1: no ${path/#$HOME/\~} to add AnoShell's include to"; return 0; fi
     if [[ -L "$path" ]]; then note "$1: ${path/#$HOME/\~} is a link; not editing it"; return 0; fi
+    if [[ -n "${linked_now[$1]:-}" ]]; then note "$1: uses the bundled config, which loads AnoShell's settings itself"; return 0; fi
     # this line, or an older install's
     if grep -qE 'ano-managed\.(lua|kdl|con)' "$path"; then note "$1: ${path/#$HOME/\~} already includes AnoShell's settings"; return 0; fi
     local stamp; stamp="$(date +%Y%m%d-%H%M%S)"
