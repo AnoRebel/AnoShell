@@ -69,6 +69,14 @@ surfaces (pill items, OSDs, network) respond to what they actually touched.
 - The display OSD (monitor connected/disconnected): clicking it opens Settings → Displays.
 - Keyboard-only users: unchanged (OSDs still appear on keys).
 
+## 7. EasyEffects in Settings (added 2026-12-18)
+- With `audio.easyEffects.enable` on and EasyEffects running, Settings → General → Audio shows an
+  EasyEffects card: global bypass, output preset and input preset (dropdowns from `easyeffects -p`,
+  current from `-s`), audio sharing and microphone monitoring toggles (`--audio-sharing`,
+  `--microphone-monitoring`), "Open EasyEffects" and "Reset". All through its command line
+  (services/EasyEffects.qml), never its config files. Not running: one line saying how to start it.
+- The audio device lists are dropdowns (done, d25d372).
+
 ## Not changing
 - No auto-install of updates; no GitHub API; no force-reset from the UI.
 
