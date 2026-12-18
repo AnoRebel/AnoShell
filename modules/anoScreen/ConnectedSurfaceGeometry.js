@@ -269,7 +269,7 @@ function fillets(packed, ctx, flat) {
     return out;
 }
 
-/// An end that fillets flush into the band or a surface is square there, for the
+/// An end that fillets flush into the band or a surface is square on its inner corner, for the
 /// shader and the blur region alike: a rounded corner inside the fillet drew a
 /// second, shallower curve, and left an unblurred notch between the two.
 /// flat comes from fillets(). Corners are [TL, TR, BR, BL]; ends run along the edge.
@@ -279,9 +279,10 @@ function squareFlush(packed, flat) {
         for (var n = 0; n < flat.length; n++) {
             if (flat[n].i !== i) continue;
             c = c || p.corner.slice();
-            var along = isHorizontal(p.junction.side);
-            var idx = flat[n].end === 0 ? (along ? [0, 3] : [0, 1]) : (along ? [1, 2] : [2, 3]);
-            c[idx[0]] = 0; c[idx[1]] = 0;
+            // Only the inner corner (facing into the screen) meets the fillet; the outer
+            // one sits in the rounded screen corner and keeps its radius.
+            var inner = { top: [3, 2], bottom: [0, 1], left: [1, 2], right: [0, 3] }[p.junction.side];
+            c[inner[flat[n].end]] = 0;
         }
         return c ? Object.assign({}, p, { corner: c }) : p;
     });

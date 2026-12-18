@@ -86,14 +86,19 @@ Singleton {
     }
 
     // Volume protection
+    // A new default speaker (a monitor's HDMI audio coming or going) starts fresh: it
+    // reports 0 until bound, and its real level then looked like a jump from the old
+    // speaker's, which this "blocked" by setting the volume to 0.
+    onSinkChanged: volumeGuard.lastReady = false
     Connections {
+        id: volumeGuard
         target: sink?.audio ?? null
         property bool lastReady: false
         property real lastVolume: 0
         function onVolumeChanged() {
             if (!Config.options.audio.protection.enable) return
             const newVolume = sink.audio.volume
-            if (isNaN(newVolume) || newVolume === undefined || newVolume === null) {
+            if (!sink.ready || isNaN(newVolume) || newVolume === undefined || newVolume === null) {
                 lastReady = false
                 lastVolume = 0
                 return

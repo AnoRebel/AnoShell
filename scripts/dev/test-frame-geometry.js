@@ -30,9 +30,9 @@ a(sb.corner[1]===12&&sb.k[1]===12,'omitted far corner stays round, k fillets it'
 // A flush end is square (shader and blur region), or its rounding leaves an unblurred notch
 // between the band and the body; an end in open air keeps its corners.
 { const fl=[]; G.fillets([bar,sb],fc,fl); const b=G.squareFlush([bar,sb],fl)[1];
-  a(b.corner.join()==='0,0,0,0'&&sb.corner[1]===12,'blur: flush sidebar ends square, shader slot untouched');
+  a(b.corner.join()==='12,0,0,12'&&sb.corner[1]===12,'flush sidebar ends square on the inner corners only, packSlot untouched');
   const sr=G.packSlot({side:'right',x:815,y:5,w:460,h:790,omitStartConnector:true,omitEndConnector:true},fc);
-  const fr=[]; G.fillets([sr],fc,fr); a(G.squareFlush([sr],fr)[0].corner.join()==='0,0,0,0','blur: right sidebar flush with top and bottom bands'); }
+  const fr=[]; G.fillets([sr],fc,fr); a(G.squareFlush([sr],fr)[0].corner.join()==='0,12,12,0','right sidebar: inner corners square, outer ones keep the screen corner'); }
 // Beside a pill (nothing above most of its top), the sidebar's top end gets no
 // fillet in open air; with the pill over its corner, it does.
 const pill=G.packSlot({side:'top',x:600,y:0,w:300,h:36},fc);
