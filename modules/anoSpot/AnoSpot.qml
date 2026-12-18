@@ -12,6 +12,7 @@ import qs.modules.mediaControls
 import qs.modules.controlPanel
 import qs.modules.scratchpad
 import qs.modules.calendar
+import qs.modules.power
 import "."
 import "root:services/anoSpotLogic.js" as AnoSpotLogic
 
@@ -78,21 +79,35 @@ Scope {
 
     // Surfaces the pill can grow into, hosting the same content component the
     // standalone panel uses (one implementation, one state).
-    readonly property var growTargets: ["mediaControls", "controlPanel", "calendar"]
+    readonly property var growTargets: ["mediaControls", "controlPanel", "calendar", "power"]
     function growsInto(target) {
-        return growTargets.includes(target) && (Config.options?.anoSpot?.growInto?.[target] ?? false)
+        return growTargets.includes(target) && (Config.options?.anoSpot?.growInto?.[target] ?? target === "power")
     }
 
-    function _dispatchClick(button, win) {
-        let target = "";
-        if (button === Qt.LeftButton)        target = root.actions.leftClick   ?? "mediaControls";
-        else if (button === Qt.RightButton)  target = root.actions.rightClick  ?? "controlPanel";
-        else if (button === Qt.MiddleButton) target = root.actions.middleClick ?? "anoview";
+    // item: the clicked item's own target (_itemTargetAt), "" elsewhere.
+    function _dispatchClick(button, win, item) {
+        const b = button === Qt.LeftButton ? "left" : button === Qt.RightButton ? "right" : button === Qt.MiddleButton ? "middle" : ""
+        let target = AnoSpotLogic.clickTarget(b, item ?? "", root.actions)
         if (target.length === 0) return
+        // The battery's surface: grown into the pill, or the standalone power panel.
+        if (target === "power" && !(win && root.growsInto("power"))) target = "powerPanel"
         // The scratchpad always grows out of the pill (Scratchpad.open drives it).
         if (target === "scratchpad") { if (Scratchpad.enabled) Scratchpad.open = !Scratchpad.open; return }
         if (win && root.growsInto(target)) { win.grownTarget = win.grownTarget === target ? "" : target; return }
         Quickshell.execDetached(["qs", "-c", "ano", "ipc", "call", target, "toggle"]);
+    }
+
+    // The tagged item (a `pillTarget` property: AnoSpotBattery, the temperature, the time)
+    // under a scene point, searched from `item` down; "" when none.
+    function _itemTargetAt(item, sx, sy) {
+        for (const c of item.children) {
+            if (!c.visible || c.opacity < 0.01) continue
+            const t = c.pillTarget ?? ""
+            if (t !== "") { if (c.contains(c.mapFromItem(null, sx, sy))) return t; continue }
+            const r = root._itemTargetAt(c, sx, sy)
+            if (r !== "") return r
+        }
+        return ""
     }
 
     // ─── Event border ────────────────────────────────────────────────────
@@ -157,7 +172,7 @@ Scope {
         function status(): string {
             return JSON.stringify(Array.from(spotVariants.instances).map(s => Object.assign({ opacity: Math.round(s.pill.contentItem.opacity * 100) / 100,
                 noInput: s.pill.mask === s.pill.noInput, screen: s.pill.modelData?.name ?? "", tuck: Math.round(s.pill.tuck * 100) / 100,
-                strip: s.pill.stripShown, reserve: s.pill.barReserve }, s.pill.hide.status(), { tucked: s.pill.tucked })))
+                strip: s.pill.stripShown, reserve: s.pill.barReserve, grown: s.pill.grownTarget }, s.pill.hide.status(), { tucked: s.pill.tucked })))
         }
         // Brings the focused screen's pill out for a moment.
         function reveal(): void { root._focusedPill()?.hide.flash() }
@@ -172,6 +187,11 @@ Scope {
         // Tests: a touch gesture on the focused screen's edge strip or pill
         // ("tap", "in", "out"), as the touch handlers report it.
         function touch(gesture: string): void { root._focusedPill()?.hide.touched(gesture) }
+        // Tests: a level transient on the pill (no device touched), and its state.
+        function testTransient(kind: string, value: real): bool { return PillTransient.show(kind, value, false, "") }
+        function transient(): string {
+            return JSON.stringify({ kind: PillTransient.kind, value: Math.round(PillTransient.value * 100) / 100, held: PillTransient.held })
+        }
     }
 
     Variants {
@@ -249,7 +269,7 @@ Scope {
             property string grownTarget: ""
             readonly property bool grown: grownTarget !== ""
             readonly property real _maxH: (modelData?.height ?? 1080) * 0.75
-            readonly property real grownW: ({ mediaControls: 440, controlPanel: 380, calendar: 400,
+            readonly property real grownW: ({ mediaControls: 440, controlPanel: 380, calendar: 400, power: 360,
                 scratchpad: Math.min(760, (modelData?.width ?? 1280) - 32) })[grownTarget] ?? 400
             // The scratchpad (Scratchpad.open) grows out of the pill on the
             // focused screen, and closing it here closes the service's state.
@@ -281,7 +301,7 @@ Scope {
                 && PillTransient._takes(_tuckedKinds, PillTransient.kind, PillTransient.critical)
             readonly property string _hostKey: canHostTransient ? "*" : _tuckedKinds.join(",")
             on_HostKeyChanged: PillTransient.setHost(modelData?.name ?? "", canHostTransient, _tuckedKinds)
-            Component.onDestruction: PillTransient.setHost(modelData?.name ?? "", false)
+            Component.onDestruction: { PillTransient.setHost(modelData?.name ?? "", false); PillTransient.hold(modelData?.name ?? "", false) }
             readonly property bool transientShown: !grown && PillTransient.active && canHostTransient
                 && (CompositorService.focusedMonitorName === "" || CompositorService.focusedMonitorName === (modelData?.name ?? ""))
             readonly property real transientLen: Math.max(root.heightPx * 4, (transientView.implicitWidth ?? 0) + 28)
@@ -290,7 +310,10 @@ Scope {
             // Only while growing/shrinking: resting length already springs.
             property bool _growing: false
             onGrownChanged: { _growing = true; growSettle.restart() }
-            onTransientShownChanged: { _growing = true; growSettle.restart() }
+            onTransientShownChanged: { _growing = true; growSettle.restart(); if (transientShown) levelHover.reset() }
+            // The pointer on a level capsule (after it moved there) keeps it shown.
+            readonly property bool _holdsLevel: transientShown && levelHover.engaged && ["volume", "brightness", "mic"].includes(PillTransient.kind)
+            on_HoldsLevelChanged: PillTransient.hold(modelData?.name ?? "", _holdsLevel)
             // The tween's length plus a margin (was a 1.4 s guess).
             Timer { id: growSettle; interval: AnimationConfig.scaledDuration(450) + 60; onTriggered: spotWindow._growing = false }
             // Always animated (after the first appearance): gating on _growing lost
@@ -587,9 +610,12 @@ Scope {
                         if (button === Qt.RightButton && (point.modifiers & Qt.ControlModifier)) GlobalStates.customizeSurface = "pill"
                         // A job-done transient (download, screenshot, recording): open its file.
                         else if (button === Qt.LeftButton && spotWindow.transientShown && PillTransient.target) PillTransient.openTarget()
-                        else root._dispatchClick(button, spotWindow)
+                        else root._dispatchClick(button, spotWindow, faceView.visible
+                            ? root._itemTargetAt(faceView, point.scenePosition.x, point.scenePosition.y) : "")
                     }
                 }
+
+                MovedHoverHandler { id: levelHover }
 
                 // Touches on the pill: a swipe toward its edge tucks it; any touch
                 // keeps a touch-revealed pill out.
@@ -745,7 +771,7 @@ Scope {
                     y: root.position === "bottom" ? parent.height - height - 16 : root.position === "top" ? 16 : Math.round((parent.height - height) / 2)
                     opacity: spotWindow.grown && spotWindow._w >= spotWindow.grownW * 0.85 && spotWindow._h >= spotWindow.grownH * 0.6 ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: AnimationConfig.scaledDuration(160) } }
-                    sourceComponent: ({ mediaControls: grownMedia, controlPanel: grownControl, calendar: grownCalendar, scratchpad: grownScratchpad })[spotWindow.grownTarget] ?? null
+                    sourceComponent: ({ mediaControls: grownMedia, controlPanel: grownControl, calendar: grownCalendar, power: grownPower, scratchpad: grownScratchpad })[spotWindow.grownTarget] ?? null
                 }
                 // Transient: icon + level bar (volume/brightness/mic) or label.
                 GridLayout {
@@ -778,16 +804,29 @@ Scope {
                             screenshot: "screenshot_monitor",
                             media: "music_note"
                         })[PillTransient.kind] ?? "info"
-                    }
-                    Rectangle {
-                        visible: transientView.level && !root.isVertical
-                        implicitWidth: 120; implicitHeight: 6; radius: 3
-                        color: Appearance.colors.colLayer2
-                        Rectangle {
-                            width: parent.width * Math.max(0, Math.min(1, PillTransient.value)); height: parent.height; radius: 3
-                            color: PillTransient.muted ? Appearance.colors.colOutline : Appearance.colors.colPrimary
-                            Behavior on width { NumberAnimation { duration: AnimationConfig.scaledDuration(120); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
+                        // Volume / mic: a mute toggle (a MouseArea takes the press, so the
+                        // pill's own click doesn't also fire).
+                        MouseArea {
+                            anchors.fill: parent; anchors.margins: -4
+                            enabled: ["volume", "mic"].includes(PillTransient.kind) && spotWindow.transientShown
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: PillTransient.kind === "mic" ? Audio.toggleMicMute() : Audio.toggleMute()
                         }
+                    }
+                    // Volume and brightness: a slider (drag, click, wheel), as on the OSD;
+                    // the mic level only shows.
+                    StyledSlider {
+                        id: pillLevel
+                        visible: transientView.level && !root.isVertical
+                        Layout.fillWidth: false
+                        Layout.preferredWidth: 120
+                        configuration: StyledSlider.Configuration.XS
+                        enabled: PillTransient.kind !== "mic"
+                        stepSize: 0.02
+                        Binding on value { value: PillTransient.muted ? 0 : Math.min(1, PillTransient.value) }
+                        highlightColor: PillTransient.muted ? Appearance.colors.colOutline : Appearance.colors.colPrimary
+                        handleColor: highlightColor
+                        onMoved: { Audio.setLevel(PillTransient.kind, value); PillTransient.value = value }
                     }
                     StyledText {
                         visible: transientView.level
@@ -815,6 +854,7 @@ Scope {
                 Component { id: grownMedia; MediaControlsContent { } }
                 Component { id: grownControl; ControlPanelContent { onCloseRequested: spotWindow.grownTarget = "" } }
                 Component { id: grownCalendar; CalendarContent { } }
+                Component { id: grownPower; PowerContent { onCloseRequested: spotWindow.grownTarget = "" } }
                 Component { id: grownScratchpad; ScratchpadContent { onCloseRequested: Scratchpad.open = false } }
             }
         }

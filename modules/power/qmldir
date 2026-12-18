@@ -1,0 +1,3 @@
+module qs.modules.power
+PowerContent 1.0 PowerContent.qml
+PowerPanel 1.0 PowerPanel.qml

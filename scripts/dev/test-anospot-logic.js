@@ -107,3 +107,16 @@ a(ev('notification', { fullscreen: true, critical: true }) && !ev('track', { ful
 a(H.toggleOverride(true, true) === 'shown' && H.toggleOverride(false, true) === '', 'hidden by itself: out, then back to automatic')
 a(H.toggleOverride(false, false) === 'hidden' && H.toggleOverride(true, false) === '', 'shown by itself: in, then back to automatic')
 console.log('anoSpotLogic auto-hide: ok')
+
+// Clicks: an item's own target on a left click, the configured action otherwise.
+const C = new Function(src + ';return {clickTarget};')()
+a(C.clickTarget('left', 'power', {}) === 'power', 'left click on the battery: power')
+a(C.clickTarget('left', 'weatherPanel', { leftClick: 'calendar' }) === 'weatherPanel', 'left click on the temperature: weather, whatever leftClick is')
+a(C.clickTarget('left', '', {}) === 'mediaControls', 'left click elsewhere: the default')
+a(C.clickTarget('left', '', { leftClick: 'calendar' }) === 'calendar', 'left click elsewhere: anoSpot.actions.leftClick')
+a(C.clickTarget('right', 'power', {}) === 'controlPanel', 'right click on the battery keeps the right action')
+a(C.clickTarget('middle', 'weatherPanel', { middleClick: '' }) === '', 'middle click keeps its action (here none)')
+a(C.clickTarget('back', 'power', {}) === '', 'other buttons: nothing')
+a(C.clickTarget('left', 'calendar', { leftClick: 'mediaControls' }) === 'calendar', 'left click on the time: the calendar')
+a(C.clickTarget('right', 'calendar', { rightClick: 'controlPanel' }) === 'controlPanel', 'right click on the time keeps the right action')
+console.log('anoSpotLogic clicks: ok')

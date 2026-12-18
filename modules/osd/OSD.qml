@@ -1,17 +1,22 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
+import qs.modules.settings
 
 /**
  * On-Screen Display — shows volume, brightness, mic, media, keyboard layout,
  * caps lock, and network indicators as a floating pill that auto-hides.
  *
  * Configurable position, timeout, and which indicators are enabled.
+ * Interactive: the pointer on it keeps it up; volume and brightness bars are
+ * sliders (drag, wheel), the volume/mic icon toggles mute, and a display
+ * connected/disconnected OSD opens Settings → Displays on a click.
  */
 Scope {
     id: root
@@ -36,10 +41,36 @@ Scope {
     // Off by default: call apps' gain control moves the mic level constantly.
     readonly property bool enableMicVolume: Config.options?.osd?.indicators?.micVolume ?? false
 
+    // The pointer is on an OSD (any screen's, each window its own; only after
+    // it moved there): it stays up until it leaves, then hides on the normal timeout.
+    readonly property bool hovered: Array.from(osdVariants.instances).some(w => w.hovered)
+    onHoveredChanged: if (!hovered && currentIndicator !== "") hideTimer.restart()
     Timer {
         id: hideTimer
         interval: root.timeout
-        onTriggered: root.currentIndicator = ""
+        onTriggered: if (!root.hovered) root.currentIndicator = ""
+    }
+    readonly property bool isDisplayEvent: currentIndicator === "device" && currentIcon.startsWith("desktop_")
+    function openDisplays() {
+        const i = SettingsRegistry.pages.findIndex(p => p.name === "Displays")
+        if (i >= 0) GlobalStates.settingsPage = i
+        else console.warn("[osd] no Displays page in Settings; opening Settings as it was")
+        GlobalStates.settingsOpen = true
+        root.currentIndicator = ""
+    }
+
+    // Tests: show an indicator without touching a device, and read the state.
+    IpcHandler {
+        target: "osd"
+        function test(indicator: string, value: real, icon: string): void {
+            root.currentIndicator = indicator; root.currentValue = value; root.currentMuted = false
+            root.currentLabel = indicator; root.currentIcon = icon
+            hideTimer.restart()
+        }
+        function status(): string {
+            return JSON.stringify({ indicator: root.currentIndicator, value: Math.round(root.currentValue * 100) / 100,
+                hovered: root.hovered, timeout: root.timeout })
+        }
     }
 
     // Services report their initial values a moment after startup; those are
@@ -146,6 +177,7 @@ Scope {
 
     // ═══ Per-screen instances ═══
     Variants {
+        id: osdVariants
         model: Quickshell.screens
 
         PanelWindow {
@@ -155,6 +187,9 @@ Scope {
 
             // Kept up until the pill has retracted, so the exit animates too.
             readonly property bool wanted: root.currentIndicator.length > 0
+            // A pointer already resting where it appears doesn't keep it up.
+            onWantedChanged: if (wanted) osdHover.reset()
+            readonly property bool hovered: osdHover.engaged && wanted
             property real shown: wanted ? 1 : 0
             Behavior on shown { id: shownMotion; MotionSpring { token: shownMotion.targetValue > 0.5 ? "liquid" : "settle" } }
             visible: wanted || shown > 0.001
@@ -176,6 +211,7 @@ Scope {
                 bottom: root.position !== "top" && !connected ? 40 : 0
             }
 
+            // Only the OSD card takes the pointer.
             mask: Region { item: osdBody }
 
             ConnectedSurfaceLease {
@@ -200,6 +236,8 @@ Scope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: root.position !== "top" ? parent.bottom : undefined
                 anchors.top: root.position === "top" ? parent.top : undefined
+                // The pointer only counts while it's up (not on the retracting card).
+                MovedHoverHandler { id: osdHover }
 
             SurfaceMaterial {
                 id: osdPill
@@ -217,6 +255,9 @@ Scope {
                 color: osdWindow.connected ? "transparent" : (Appearance?.colors.colLayer0 ?? "#1C1B1F")
                 border.width: osdWindow.connected ? 0 : Appearance.borders.width
                 border.color: Appearance.borders.color
+                // A display connected/disconnected: a click opens Settings → Displays.
+                HoverHandler { enabled: root.isDisplayEvent; cursorShape: Qt.PointingHandCursor }
+                TapHandler { enabled: root.isDisplayEvent; onTapped: root.openDisplays() }
                 Behavior on width { NumberAnimation { duration: AnimationConfig.scaledDuration(200); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
 
                 // Progress mode (volume/brightness/mic)
@@ -249,16 +290,30 @@ Scope {
                         color: root.currentMuted
                             ? Appearance?.m3colors.m3error ?? "#BA1A1A"
                             : Appearance?.colors.colPrimary ?? "#65558F"
+                        // Mute toggle (brightness has no off).
+                        HoverHandler { enabled: root.currentIndicator !== "brightness"; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            enabled: root.currentIndicator !== "brightness"
+                            onTapped: root.currentIndicator === "mic" ? Audio.toggleMicMute() : Audio.toggleMute()
+                        }
                     }
 
-                    StyledProgressBar {
+                    // Volume and brightness: a slider (drag or wheel); the mic level only shows.
+                    StyledSlider {
+                        id: levelSlider
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
-                        valueBarHeight: 6
-                        value: root.currentMuted ? 0 : root.currentValue
+                        configuration: StyledSlider.Configuration.XS
+                        enabled: root.currentIndicator !== "mic"
+                        stepSize: 0.02
+                        // A Binding, not `value:`: the slider's own wheel assigns value,
+                        // which would drop a plain binding.
+                        Binding on value { value: root.currentMuted ? 0 : Math.min(1, root.currentValue) }
                         highlightColor: root.currentMuted
                             ? Appearance?.m3colors.m3error ?? "#BA1A1A"
                             : Appearance?.colors.colPrimary ?? "#65558F"
+                        handleColor: highlightColor
+                        onMoved: { Audio.setLevel(root.currentIndicator, value); root.currentValue = value }
                     }
 
                     StyledText {

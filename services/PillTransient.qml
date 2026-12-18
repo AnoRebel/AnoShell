@@ -82,7 +82,16 @@ Singleton {
         root.dismiss()
     }
 
-    Timer { id: hide; onTriggered: root.kind = "" }
+    // A pill with the pointer on its level capsule holds it (per screen); it
+    // hides on the usual timeout once nothing holds it.
+    property var _holds: ({})
+    readonly property bool held: Object.values(_holds).some(v => v)
+    function hold(screen, on) {
+        if (!!root._holds[screen] === on) return
+        const h = Object.assign({}, root._holds); h[screen] = on; root._holds = h
+    }
+    onHeldChanged: if (!held && active) hide.restart()
+    Timer { id: hide; onTriggered: if (!root.held) root.kind = "" }
 
     // Sources the OSD doesn't cover. Startup reports are initial state, not news.
     property bool _armed: false

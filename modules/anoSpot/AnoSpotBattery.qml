@@ -10,6 +10,9 @@ RowLayout {
     spacing: 4
 
     visible: Battery.available && (Config.options?.anoSpot?.showBattery ?? true)
+    // A left click here opens battery and power (AnoSpot._itemTargetAt).
+    readonly property string pillTarget: "power"
+    HoverHandler { cursorShape: Qt.PointingHandCursor }
 
     readonly property int pct: Math.round((Battery.percentage ?? 0) * 100)
     readonly property string symbol: {

@@ -2233,6 +2233,7 @@ Singleton {
                     property bool mediaControls: false
                     property bool controlPanel: false
                     property bool calendar: false
+                    property bool power: true
                 }
                 property JsonObject workspaceHoverPreview: JsonObject {
                     property bool enable: true

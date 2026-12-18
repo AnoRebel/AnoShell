@@ -72,6 +72,17 @@ Singleton {
         sink.audio.volume = Math.max(0, sink.audio.volume - step)
     }
 
+    // A level from a slider (the OSD's, the pill's level capsule): "volume"
+    // unmutes and sets the output; "brightness" the focused screen's.
+    function setLevel(kind, v) {
+        if (kind === "volume" && sink?.audio) {
+            if (sink.audio.muted) sink.audio.muted = false
+            sink.audio.volume = Math.max(0, Math.min(1, v))
+        } else if (kind === "brightness") {
+            Brightness.focusedMonitor()?.setBrightness(v)
+        }
+    }
+
     function setDefaultSink(node) {
         Pipewire.preferredDefaultAudioSink = node
     }

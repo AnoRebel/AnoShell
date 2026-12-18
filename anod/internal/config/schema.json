@@ -48,6 +48,7 @@
   "anoSpot.growInto.calendar": "bool",
   "anoSpot.growInto.controlPanel": "bool",
   "anoSpot.growInto.mediaControls": "bool",
+  "anoSpot.growInto.power": "bool",
   "anoSpot.heightPx": "int",
   "anoSpot.hideOnFullscreen": "bool",
   "anoSpot.inBar": "bool",

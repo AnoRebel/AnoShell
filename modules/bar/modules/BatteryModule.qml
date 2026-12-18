@@ -1,3 +1,4 @@
+import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
@@ -6,7 +7,7 @@ import QtQuick.Layouts
 
 /**
  * Battery bar module with rich hover popup showing health, time estimate,
- * power rate, and visual gauge.
+ * power rate, and visual gauge; a click opens the power panel.
  */
 Item {
     id: root
@@ -52,11 +53,16 @@ Item {
         id: batteryMA
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.NoButton
+        // A click opens the power panel (charge, profile, session menu).
+        // Off on the Modules page (anoPowerPanel): no click.
+        acceptedButtons: PanelGate.enabled("anoPowerPanel") ? Qt.LeftButton : Qt.NoButton
+        cursorShape: PanelGate.enabled("anoPowerPanel") ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: { GlobalStates.powerPanelOpen = !GlobalStates.powerPanelOpen; if (GlobalStates.powerPanelOpen) batteryPopout.dismiss() }
     }
 
     // Rich hover popup
     BarModulePopout {
+        id: batteryPopout
         shown: root.hovered
         popupWidth: 240; popupHeight: popupCol.implicitHeight + 24
 
@@ -106,6 +112,7 @@ Item {
                     StyledText { text: modelData.value; font.pixelSize: Appearance.font.pixelSize.smaller; font.family: Appearance?.font.family.mono ?? "monospace" }
                 }
             }
+            StyledText { text: "Click for power options"; font.pixelSize: Appearance.font.pixelSize.smallest; opacity: 0.3; Layout.alignment: Qt.AlignHCenter }
         }
     }
 }

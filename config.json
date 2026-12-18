@@ -616,7 +616,8 @@
     "growInto": {
       "mediaControls": false,
       "controlPanel": false,
-      "calendar": false
+      "calendar": false,
+      "power": true
     },
     "workspaceHoverPreview": {
       "enable": true,

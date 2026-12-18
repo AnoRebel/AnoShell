@@ -488,6 +488,13 @@ ColumnLayout {
             checked: Config.options?.anoSpot?.growInto?.calendar ?? false
             onCheckedChanged: Config.setNestedValue("anoSpot.growInto.calendar", checked)
         }
+        ConfigSwitch {
+            label: "Battery and power"
+            configKey: "anoSpot.growInto.power"
+            sublabel: "Left click on the battery; off opens the power panel"
+            checked: Config.options?.anoSpot?.growInto?.power ?? true
+            onCheckedChanged: Config.setNestedValue("anoSpot.growInto.power", checked)
+        }
     }
 
     // ═══ Transient states ═══
