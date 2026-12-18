@@ -179,8 +179,11 @@ PopupWindow {
                 anchors { fill: parent; margins: popupBackground.padding }
                 // A submenu slides in from the side it opens towards (and back on
                 // pop) while SubMenu fades itself; reduced motion keeps the fade only.
-                readonly property real slide: AnimationConfig.reducedMotion ? 0 : 28
-                readonly property int slideMs: AnimationConfig.scaledDuration(220)
+                // mango stops sending a popup new frames mid-animation, which froze a
+                // submenu half-faded over its parent: there it switches instantly.
+                readonly property bool instant: CompositorService.compositor === "mango"
+                readonly property real slide: AnimationConfig.reducedMotion || instant ? 0 : 28
+                readonly property int slideMs: instant ? 0 : AnimationConfig.scaledDuration(220)
                 pushEnter: Transition { NumberAnimation { property: "x"; from: stackView.slide; to: 0; duration: stackView.slideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
                 pushExit: Transition { NumberAnimation { property: "x"; from: 0; to: -stackView.slide; duration: stackView.slideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
                 popEnter: Transition { NumberAnimation { property: "x"; from: -stackView.slide; to: 0; duration: stackView.slideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
@@ -200,8 +203,9 @@ PopupWindow {
         property bool isSubMenu: false
         property bool shown: false
         opacity: shown ? 1 : 0
+        visible: shown || opacity > 0
 
-        Behavior on opacity { NumberAnimation { duration: AnimationConfig.scaledDuration(150); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
+        Behavior on opacity { enabled: !stackView.instant; NumberAnimation { duration: AnimationConfig.scaledDuration(150); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
 
         Component.onCompleted: shown = true
         StackView.onActivating: shown = true
