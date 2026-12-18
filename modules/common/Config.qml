@@ -2227,6 +2227,7 @@ Singleton {
                     property bool device: true
                     property bool download: true
                     property bool screenshot: true
+                    property bool media: true   // a new track's title
                 }
                 property JsonObject growInto: JsonObject {
                     property bool mediaControls: false

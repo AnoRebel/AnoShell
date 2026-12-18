@@ -8,7 +8,7 @@
 // A transient on show is only replaced by one of at least its rank. Levels
 // (volume, brightness, mic, keyboard) are the user's own hand: rank 0, so
 // anything replaces them, and they replace anything (always shown at once).
-const RANK = { notification: 1, device: 1, charging: 2, recording: 3, download: 3, screenshot: 3 }
+const RANK = { notification: 1, device: 1, charging: 2, recording: 3, download: 3, screenshot: 3, media: 1 }
 const LEVELS = ["volume", "brightness", "mic", "keyboard"]
 
 function replaces(current, next) {

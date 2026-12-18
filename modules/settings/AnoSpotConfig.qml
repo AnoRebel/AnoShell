@@ -558,6 +558,13 @@ ColumnLayout {
             onCheckedChanged: Config.setNestedValue("anoSpot.transients.screenshot", checked)
         }
         ConfigSwitch {
+            label: "New track"
+            configKey: "anoSpot.transients.media"
+            sublabel: "The title and artist when a new song starts"
+            checked: Config.options?.anoSpot?.transients?.media ?? true
+            onCheckedChanged: Config.setNestedValue("anoSpot.transients.media", checked)
+        }
+        ConfigSwitch {
             label: "Device events"
             configKey: "anoSpot.transients.device"
             sublabel: "Bluetooth, USB, audio output, displays (Settings → Modules → Device events)"

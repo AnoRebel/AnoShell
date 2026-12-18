@@ -3051,6 +3051,15 @@
  {
   "page": 7,
   "card": "",
+  "label": "New track",
+  "sublabel": "The title and artist when a new song starts",
+  "keys": [
+   "anoSpot.transients.media"
+  ]
+ },
+ {
+  "page": 7,
+  "card": "",
   "label": "Device events",
   "sublabel": "Bluetooth, USB, audio output, displays (Settings → Modules → Device events)",
   "keys": [

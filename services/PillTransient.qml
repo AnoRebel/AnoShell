@@ -32,7 +32,7 @@ Singleton {
     property string target: ""
     readonly property bool active: kind !== ""
 
-    readonly property var kinds: ["volume", "brightness", "mic", "keyboard", "notification", "charging", "recording", "device", "download", "screenshot"]
+    readonly property var kinds: ["volume", "brightness", "mic", "keyboard", "notification", "charging", "recording", "device", "download", "screenshot", "media"]
     // Screens whose pill can show a transient right now (visible, revealed,
     // not tucked, not grown); set by AnoSpot. If the focused screen's can't,
     // the standalone OSD shows it instead of nothing.

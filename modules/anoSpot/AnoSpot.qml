@@ -775,7 +775,8 @@ Scope {
                             recording: PillTransient.muted ? "stop_circle" : "fiber_manual_record",
                             device: PillTransient.icon || "devices",
                             download: "download_done",
-                            screenshot: "screenshot_monitor"
+                            screenshot: "screenshot_monitor",
+                            media: "music_note"
                         })[PillTransient.kind] ?? "info"
                     }
                     Rectangle {

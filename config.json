@@ -610,7 +610,8 @@
       "recording": true,
       "device": true,
       "download": true,
-      "screenshot": true
+      "screenshot": true,
+      "media": true
     },
     "growInto": {
       "mediaControls": false,
