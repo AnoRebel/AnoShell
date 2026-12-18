@@ -327,6 +327,9 @@ Singleton {
     readonly property string _visibleKey: (wifiDevice?.networks.values ?? [])
         .filter(n => n.name && (n.signalStrength > 0 || n.connected)).map(n => n.name).join("\n")
     on_VisibleKeyChanged: _rebuildNetworks()
+    // Deferred: during completion apComp.createObject still returns null, and the
+    // key doesn't change again if the device list was already filled.
+    Component.onCompleted: Qt.callLater(_rebuildNetworks)
     // Also when the model's objects change under the same names, so no
     // entry keeps a destroyed WifiNetwork.
     Connections {
@@ -346,7 +349,9 @@ Singleton {
 
     function _rebuildNetworks(): void {
         const nets = (wifiDevice?.networks.values ?? []).filter(n => n.name && (n.signalStrength > 0 || n.connected))
-        const old = Array.from(root.wifiNetworks)
+        // A destroyed entry reads as null in the list; one null made every rebuild
+        // throw, and the list stayed empty for good.
+        const old = Array.from(root.wifiNetworks).filter(a => a)
         const next = []
         for (const n of nets) {
             if (next.some(a => a.ssid === n.name)) continue
@@ -354,10 +359,13 @@ Singleton {
             if (match) { match.network = n; next.push(match) }
             else {
                 const ssid = n.name
-                next.push(apComp.createObject(root, { ssid: ssid, network: n, extra: Qt.binding(() => root._apExtra[ssid] ?? {}) }))
+                // null while the service is still being built (apComp not ready yet):
+                // Component.onCompleted rebuilds once it is.
+                const ap = apComp.createObject(root, { ssid: ssid, network: n, extra: Qt.binding(() => root._apExtra[ssid] ?? {}) })
+                if (ap) next.push(ap)
             }
         }
-        if (next.length === old.length && next.every((a, i) => a === old[i])) return
+        if (next.length === root.wifiNetworks.length && next.every((a, i) => a === root.wifiNetworks[i])) return
         const gone = old.filter(a => !next.includes(a))
         // Replaced as a whole, never edited in place.
         root.wifiNetworks = next
