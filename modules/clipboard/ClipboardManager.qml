@@ -205,7 +205,7 @@ Scope {
                         readonly property bool pinned: Cliphist.isPin(modelData)
                         readonly property var info: pinned ? Cliphist.pinInfo(modelData) : Cliphist.entryInfo(modelData)
                         readonly property bool selected: ListView.isCurrentItem
-                        readonly property real contentWidth: entryList.width - 160 // minus the icon and the three actions
+                        readonly property real contentWidth: entryList.width - 200 // minus the icon and the four actions (pin, copy, paste, delete)
                         width: entryList.width
                         implicitHeight: entryContent.implicitHeight + 12
                         radius: Appearance?.rounding.small ?? 8
@@ -238,7 +238,8 @@ Scope {
                             }
 
                             ColumnLayout {
-                                Layout.fillWidth: true; spacing: 4
+                                // Takes only what's left, so a wide image never pushes the actions out.
+                                Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 4
 
                                 // ── Image: a thumbnail at the image's own shape ──
                                 Rectangle {
