@@ -416,7 +416,7 @@ Scope {
                 // Footer
                 RowLayout {
                     Layout.fillWidth: true; spacing: 8
-                    StyledText { text: "↑↓ select · Enter paste · Space preview · Ctrl+P pin · Delete remove · Right-click copy · Esc close"; font.pixelSize: Appearance.font.pixelSize.smaller; opacity: 0.3; Layout.fillWidth: true }
+                    StyledText { text: "↑↓ select · Enter paste · Space preview · Ctrl+P pin · Delete remove · Right-click copy · Esc close"; font.pixelSize: Appearance.font.pixelSize.smaller; opacity: 0.3; Layout.fillWidth: true; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter }
                 }
             }
 
