@@ -439,7 +439,9 @@
   "updates": {
     "enable": false,
     "intervalMin": 120,
-    "command": ""
+    "command": "",
+    "channel": "stable",
+    "autoCheck": true
   },
   "performance": {
     "onGameMode": true,

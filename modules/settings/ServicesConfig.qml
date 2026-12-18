@@ -23,7 +23,7 @@ ColumnLayout {
         title: "Services"
         subtitle: "AI, Startup applications, GameMode, Performance mode, Updates, PowerProfiles, Network, VPN, NightLight, Lyrics, Calendar, Resources, Brightness, Weather, Recording, Screen sharing, Drives"
         configRoots: [
-            "ai", "autostart", "gameMode", "performance", "updates", "musicRecognition", "powerProfiles", "network", "vpn", "kdeConnect",
+            "ai", "autostart", "gameMode", "performance", "updates.enable", "updates.intervalMin", "updates.command", "musicRecognition", "powerProfiles", "network", "vpn", "kdeConnect",
             "nightLight", "location", "lyrics", "calendar", "resources", "light",
             "shell", "weather", "recording", "sharePicker", "screenFilter", "drives"
         ]
@@ -452,7 +452,7 @@ ColumnLayout {
         icon: "system_update_alt"
         title: "Package updates"
         subtitle: "Counts pending updates (checkupdates, plus paru/yay -Qua for the AUR) and shows them in the bar module \"updates\". The shell never updates by itself: clicking opens the update in your terminal. Needs `pacman-contrib`."
-        configKeys: ["updates"]
+        configKeys: ["updates.enable", "updates.intervalMin", "updates.command"]
 
         ConfigSwitch {
             label: "Check for updates"

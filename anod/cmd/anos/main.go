@@ -35,6 +35,8 @@ const usage = `usage: anos <command> [args]
   config validate [--file F] [--json]
   config migrate  [--file F] [--prune-unknown] [--dry-run]
   setup status|install|update|refresh [flags]   manage the checkout and binaries (anos setup help)
+  update [--check] [--channel stable|dev] [--allow-switch] [--json]
+                                                 update AnoShell from its channel (Settings → Updates)
   backup categories|create|list|restore [flags]  back up and restore your setup (anos backup)
   looks list|validate [FILE…] [--json]          list looks, or check look files (exit 1 on errors)
   wallpaper set IMAGE [--output O] [--mode dark|light]   apply (awww, colours, hooks) via anod
@@ -87,6 +89,8 @@ func main() {
 		os.Exit(configCmd(args))
 	case "setup":
 		os.Exit(setupCmd(args))
+	case "update":
+		os.Exit(updateCmd(args))
 	case "backup":
 		os.Exit(backupCmd(args))
 	case "wallpaper":

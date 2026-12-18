@@ -302,8 +302,8 @@ Singleton {
         void root.deltaRevision; // a binding calling this re-runs on every write
         const d = root._userDelta;
         if (!d || !roots) return false;
-        for (const r of roots)
-            if (d[r] !== undefined) return true;
+        for (const r of roots) // a dotted root ("updates.channel") is one key inside its parent
+            if (r.includes(".") ? root.originOf(r) === "user" : d[r] !== undefined) return true;
         return false;
     }
 
@@ -2005,10 +2005,14 @@ Singleton {
             }
 
             // Pending package updates (services/Updates.qml, bar module "updates")
+            // and AnoShell's own updates (channel, autoCheck: anod's daily
+            // check, services/ShellUpdates.qml, Settings → Updates)
             property JsonObject updates: JsonObject {
                 property bool enable: false
                 property int intervalMin: 120
                 property string command: ""      // "" = AUR helper -Syu, else sudo pacman -Syu
+                property string channel: "stable" // stable (newest release) | dev (the dev branch)
+                property bool autoCheck: true    // anod checks the channel once a day
             }
 
             // Performance mode (services/GameMode.qml): what turns it on and

@@ -23,6 +23,7 @@ import (
 	"ano/anod/internal/config"
 	"ano/anod/internal/ipc"
 	"ano/anod/internal/overrides"
+	"ano/anod/internal/updates"
 )
 
 const defaultRepo = "https://github.com/AnoRebel/AnoShell.git"
@@ -440,24 +441,7 @@ func binPath(name string) string {
 	return filepath.Join(h, ".local", "bin", name)
 }
 
-// keepLegacyEdits copies your edits in the checkout's old
-// external/hyprland/custom/*.lua (and any a --force update stashed) to
-// ~/.config/anoshell/compositors/hyprland, then puts each tracked file that
-// was copied back to the checkout's version, so it no longer blocks updates.
+// keepLegacyEdits: updates.KeepLegacyEdits, reporting on stdout.
 func keepLegacyEdits(dir string) {
-	cfgHome, stateHome := overrides.Homes()
-	res, err := overrides.Ensure(cfgHome, stateHome, dir)
-	overrides.Report(res, err, func(f string, a ...any) { fmt.Printf(f+"\n", a...) })
-	changed, _ := git(dir, "diff", "--name-only", "HEAD", "--", "external/hyprland/custom")
-	for _, rel := range strings.Fields(changed) {
-		cur, err := os.ReadFile(filepath.Join(dir, rel))
-		if err != nil {
-			continue
-		}
-		if mine, err := os.ReadFile(filepath.Join(overrides.Dir(cfgHome), "hyprland", filepath.Base(rel))); err == nil && string(mine) == string(cur) {
-			if _, err := git(dir, "checkout", "HEAD", "--", rel); err == nil {
-				fmt.Printf("%s is in %s now; the checkout's copy is back to its version\n", rel, overrides.Dir(cfgHome))
-			}
-		}
-	}
+	updates.KeepLegacyEdits(dir, func(f string, a ...any) { fmt.Printf(f+"\n", a...) })
 }

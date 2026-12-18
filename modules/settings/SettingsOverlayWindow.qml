@@ -210,6 +210,7 @@ PanelWindow {
                                 case "Keybinds": return keybindsPage
                                 case "Atelier": return atelierPage
                                 case "Actions": return actionsPage
+                                case "Updates": return updatesPage
                                 case "Home": return aboutPage
                                 case "Player": return playerPage
                                 default: return generalPage
@@ -347,6 +348,10 @@ PanelWindow {
     Component {
         id: aboutPage
         AboutPage {}
+    }
+    Component {
+        id: updatesPage
+        UpdatesPage {}
     }
     Component {
         id: playerPage
