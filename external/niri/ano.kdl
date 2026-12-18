@@ -451,74 +451,12 @@ window-rule {
 
 // ─── Layer Rules ─────────────────────────────────────────────────────────────
 
-// QuickShell surfaces — all ano namespaces.
-// niri 26.04: backdrop blur on QuickShell surfaces. Blur only renders where
-// transparency exists, so opaque overlay rules below are no-ops for the blur
-// pass.
-//
-// Future refactor: niri 26.04 also added `match layer="top|overlay|bottom|background"`
-// matchers — could narrow these rules by layer-shell layer name instead of (or
-// in addition to) the namespace pattern when surfaces grow more diverse.
-layer-rule {
-    match namespace=r#"^quickshell:"#
-    opacity 0.95
-    background-effect {
-        blur true
-        xray true
-    }
-    shadow {
-        on
-        softness 15
-        spread 3
-        offset x=0 y=3
-        color "#00000050"
-    }
-}
-
-// Polkit prompt with polkit.blur off: dimmed only, and not faded (it is a
-// security prompt; the global rule's opacity would fade it).
-layer-rule {
-    match namespace=r#"^quickshell:polkitPlain$"#
-    opacity 1.0
-    background-effect {
-        blur false
-    }
-}
-
-// QuickShell bar specifically — tighter shadow
-layer-rule {
-    match namespace="quickshell:bar"
-    opacity 0.95
-    background-effect {
-        blur true
-        xray true
-    }
-    shadow {
-        on
-        softness 10
-        spread 2
-        offset x=0 y=2
-        color "#0000004a"
-    }
-}
-
-// QuickShell overlays (overview, settings, session) — full opacity.
-// background-effect is a no-op at opacity 1.0 (no transparency to blur)
-// but kept for consistency with the other QS rules so any future
-// per-overlay opacity tuning gets blur for free.
-layer-rule {
-    match namespace="quickshell:anoview"
-    match namespace="quickshell:settings"
-    match namespace="quickshell:session"
-    match namespace="quickshell:lock"
-    match namespace="quickshell:search"
-    match namespace="quickshell:altSwitcher"
-    opacity 1.0
-    background-effect {
-        blur true
-        xray true
-    }
-}
+// QuickShell surfaces: no niri-side blur, shadow or opacity. The shell's
+// windows are mostly transparent (the pill's window, sidebars, the frame), and
+// a niri `blur true` rule blurs the whole surface, which covered windows with
+// blurred rectangles. AnoShell requests blur itself, shaped to each panel,
+// through ext-background-effect (which niri follows exactly), and draws its
+// own shadows.
 
 // Rofi launcher
 layer-rule {
