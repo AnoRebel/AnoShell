@@ -78,6 +78,7 @@
   "anoSpot.transients.device": "bool",
   "anoSpot.transients.download": "bool",
   "anoSpot.transients.keyboard": "bool",
+  "anoSpot.transients.media": "bool",
   "anoSpot.transients.mic": "bool",
   "anoSpot.transients.notification": "bool",
   "anoSpot.transients.recording": "bool",
