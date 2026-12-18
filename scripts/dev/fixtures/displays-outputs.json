@@ -1,0 +1,11 @@
+[{"name":"HDMI-A-1","make":"AOC","model":"24G2W1G4","serial":"0x0001","active":true,"scale":1.0,"transform":"normal",
+  "rect":{"x":0,"y":0,"width":1920,"height":1080},"adaptive_sync_status":"disabled",
+  "current_mode":{"width":1920,"height":1080,"refresh":60000},
+  "modes":[{"width":1920,"height":1080,"refresh":60000},{"width":1920,"height":1080,"refresh":59940},{"width":1920,"height":1080,"refresh":59934},
+    {"width":1920,"height":1080,"refresh":50000},{"width":1680,"height":1050,"refresh":59883},{"width":1280,"height":1024,"refresh":60020},
+    {"width":1280,"height":720,"refresh":60000},{"width":1280,"height":720,"refresh":59940},{"width":1280,"height":720,"refresh":60000},
+    {"width":1024,"height":768,"refresh":60004},{"width":800,"height":600,"refresh":60317},{"width":640,"height":480,"refresh":59940}]},
+ {"name":"eDP-1","make":"BOE","model":"0x0BCA","serial":"","active":true,"scale":1.25,"transform":"normal",
+  "rect":{"x":1920,"y":0,"width":1536,"height":960},"adaptive_sync_status":"disabled",
+  "current_mode":{"width":1920,"height":1200,"refresh":60026},
+  "modes":[{"width":1920,"height":1200,"refresh":60026},{"width":1920,"height":1200,"refresh":48021}]}]

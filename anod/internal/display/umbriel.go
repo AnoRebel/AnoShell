@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os/exec"
 	"sort"
 	"strconv"
@@ -49,7 +50,11 @@ func (u Umbriel) Current() ([]Output, error) {
 		Scale                     float64
 		Transform                 string
 		Position                  struct{ X, Y int }
-		Modes                     []struct {
+		PhysicalSize              struct {
+			WidthMM  int `json:"width_mm"`
+			HeightMM int `json:"height_mm"`
+		} `json:"physical_size"`
+		Modes []struct {
 			Width, Height int
 			RefreshMHz    int `json:"refresh_mhz"`
 			Current       bool
@@ -61,7 +66,8 @@ func (u Umbriel) Current() ([]Output, error) {
 	out := make([]Output, 0, len(list))
 	for _, m := range list {
 		o := Output{Name: m.Name, Make: m.Make, Model: m.Model, Serial: m.Serial, Enabled: m.Enabled,
-			X: m.Position.X, Y: m.Position.Y, Scale: m.Scale, VRR: u.vrr(m.Name)}
+			X: m.Position.X, Y: m.Position.Y, Scale: m.Scale, VRR: u.vrr(m.Name),
+			WidthMM: m.PhysicalSize.WidthMM, HeightMM: m.PhysicalSize.HeightMM}
 		if o.Scale <= 0 {
 			o.Scale = 1
 		}
@@ -92,6 +98,49 @@ func (u Umbriel) vrr(name string) bool {
 	}
 	var v struct{ Value string }
 	return json.Unmarshal(b, &v) == nil && v.Value != "" && v.Value != "disabled"
+}
+
+// AutoScale gives monitors left at umbriel's default scale (1, no scale in
+// its config and no override) the scale niri would pick, and packs a row of
+// monitors left to right again so the scaled one leaves no gap.
+// ponytail: re-packs only a single row (all at y=0, umbriel's own placement);
+// any other layout keeps its positions.
+func (u Umbriel) AutoScale(cur []Output) []Output {
+	out := append([]Output{}, cur...)
+	changed := false
+	for i, o := range out {
+		if !o.Enabled || o.Scale != 1 {
+			continue
+		}
+		if _, err := u.run("config", "get", "--json", `output."`+o.Name+`".scale`); err == nil {
+			continue // the config or an override sets it, even to 1
+		}
+		if g := GuessScale(o.Width, o.Height, o.WidthMM, o.HeightMM); g != 1 {
+			out[i].Scale, changed = g, true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	row := true
+	for _, o := range out {
+		row = row && (!o.Enabled || o.Y == 0)
+	}
+	if row {
+		sort.SliceStable(out, func(i, j int) bool { return out[i].X < out[j].X })
+		x := 0
+		for i, o := range out {
+			if o.Enabled {
+				out[i].X = x
+				w := o.Width
+				if o.Transform%2 == 1 {
+					w = o.Height
+				}
+				x += int(math.Round(float64(w) / o.Scale))
+			}
+		}
+	}
+	return out
 }
 
 // umbrielSet is one `config set`: the key, the new TOML value and the value

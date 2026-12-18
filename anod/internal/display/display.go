@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +37,9 @@ type Output struct {
 	Enabled   bool    `json:"enabled"`
 	// Modes the monitor offers ("1920x1200@60.026"), for Settings; not applied.
 	Modes []string `json:"modes,omitempty"`
+	// Physical size in mm, where the backend reports it (for AutoScale).
+	WidthMM  int `json:"-"`
+	HeightMM int `json:"-"`
 }
 
 // ID identifies the physical monitor (survives a port change).
@@ -625,13 +629,56 @@ func (s *Service) OutputsChanged() (string, error) {
 		}
 	}
 	if pick == nil {
-		return "", nil
+		return s.autoScaleLocked(cur)
 	}
 	if err := s.Backend.Apply(byIdentity(pick.Outputs, cur)); err != nil {
 		return "", err
 	}
 	s.notify("display_profile", map[string]any{"name": pick.Name})
 	return pick.Name, nil
+}
+
+// autoScaler is a backend that starts every monitor at scale 1 (Umbriel has
+// no automatic scale, unlike niri), so anod picks one for monitors no profile
+// covers. AutoScale returns the outputs to change, nil for none.
+type autoScaler interface {
+	AutoScale(cur []Output) []Output
+}
+
+func (s *Service) autoScaleLocked(cur []Output) (string, error) {
+	a, ok := s.Backend.(autoScaler)
+	if !ok {
+		return "", nil
+	}
+	ch := a.AutoScale(cur)
+	if len(ch) == 0 {
+		return "", nil
+	}
+	if err := s.Backend.Apply(ch); err != nil {
+		return "", err
+	}
+	s.notify("display_autoscale", map[string]any{})
+	return "automatic scale", nil
+}
+
+// GuessScale picks a scale from the panel's density, the way niri and GNOME
+// do: about 135 dpi per logical inch below 20", 110 above, in quarter steps,
+// at least 1, and leaving at least 800×480 logical pixels.
+// ponytail: no EDID quirk table; a monitor reporting a bogus size gets 1.
+func GuessScale(w, h, wmm, hmm int) float64 {
+	if w <= 0 || h <= 0 || wmm < 50 || hmm < 50 { // unknown, or an aspect ratio posing as a size
+		return 1
+	}
+	diag := math.Hypot(float64(wmm), float64(hmm)) / 25.4
+	target := 135.0
+	if diag >= 20 {
+		target = 110
+	}
+	sc := math.Round(math.Hypot(float64(w), float64(h))/diag/target*4) / 4
+	for sc > 1 && float64(w)/sc*float64(h)/sc < 800*480 {
+		sc -= 0.25
+	}
+	return math.Max(1, math.Min(4, sc))
 }
 
 // byIdentity re-points saved outputs at the connectors the same monitors
