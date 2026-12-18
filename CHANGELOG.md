@@ -9,6 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-18
+
+### Fixed
+- Changing a display's scale left a gap (or an overlap) next to the monitor beside it: a monitor flush against the changed one's right or bottom edge now moves with it.
+- A scale change could be undone by an older saved display profile, with a second "Keep these display settings?" prompt: anod now applies a saved profile only when a monitor is really plugged in or unplugged.
+
 ## [0.4.0] - 2026-12-18
 
 ### New
