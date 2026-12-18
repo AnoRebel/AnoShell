@@ -110,6 +110,20 @@ leaves it at 1 again. labwc's desktops don't say which windows they hold
 managed file are loaded, no second polkit agent or notification daemon runs,
 and the portal backend for screen sharing is installed.
 
+**Another notification daemon taking over at login.** swaync, mako and dunst
+ship a D-Bus activation file that claims the notification service. If an app
+notifies before AnoShell is up, D-Bus starts that daemon and AnoShell can't
+take notifications back (`anos doctor` warns). To stop it, for swaync:
+
+```
+systemctl --user mask swaync
+mkdir -p ~/.local/share/dbus-1/services
+printf '[D-BUS Service]\nName=org.freedesktop.Notifications\nExec=/bin/false\n' \
+  > ~/.local/share/dbus-1/services/org.erikreider.swaync.service
+```
+
+Undo with `systemctl --user unmask swaync` and deleting that file.
+
 ## Bundled configs
 
 `external/` has an AnoShell config for each compositor: it starts the shell

@@ -876,6 +876,15 @@ func sessionChecks(comp string, polkit bool) []check {
 	if other := runningMatching([]string{"swaync", "mako", "dunst", "fnott", "notification-daemon", "xfce4-notifyd"}); len(other) > 0 {
 		add("warn", "session: notifications", "%s running: only one notification daemon gets org.freedesktop.Notifications; AnoShell is one", strings.Join(other, ", "))
 	}
+	// A D-Bus activation file that claims notifications starts that daemon whenever an
+	// app notifies before AnoShell is up (at login), and AnoShell then can't take over.
+	for _, f := range []string{"org.erikreider.swaync.service", "fr.emersion.mako.service", "org.knopwob.dunst.service"} {
+		sys := "/usr/share/dbus-1/services/" + f
+		user := filepath.Join(os.Getenv("HOME"), ".local/share/dbus-1/services", f)
+		if fileExists(sys) && !fileExists(user) {
+			add("warn", "session: notifications", "%s can start on D-Bus at login and take notifications from AnoShell; override it with an Exec=/bin/false copy in ~/.local/share/dbus-1/services/ (docs: notifications)", f)
+		}
+	}
 	// The portal backend for screen sharing / screenshots, as xdg-desktop-portal picks it.
 	if desk := strings.Split(os.Getenv("XDG_CURRENT_DESKTOP"), ":")[0]; desk != "" {
 		be, from := portalBackend(cfg, strings.ToLower(desk))
