@@ -133,6 +133,16 @@ Singleton {
         return { side: "shelf", tab: -1 }
     }
 
+    // Opens the sidebar holding a panel, on that panel's tab. False if it's on the shelf.
+    function showPanel(id) {
+        const w = whereIs(id)
+        if (w.side === "shelf") return false
+        setActive(w.side, w.tab)
+        if (w.side === "left") GlobalStates.sidebarLeftOpen = true
+        else GlobalStates.sidebarRightOpen = true
+        return true
+    }
+
     // ── Edit mode ──
     property bool editing: false
     // Bar popouts close when arranging starts and when a drag starts: a drop never lands under one

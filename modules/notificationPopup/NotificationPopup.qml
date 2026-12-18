@@ -7,6 +7,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.services
+import qs.modules.sidebars
 
 /**
  * Floating notification popups. Appear at a configurable screen corner,
@@ -301,7 +302,8 @@ Scope {
                             }
                         }
 
-                        // Click to open sidebar
+                        // Click: the app's own default action (usually focuses what the
+                        // notification is about), else the notifications panel, wherever it is.
                         MouseArea {
                             id: cardHover
                             anchors.fill: parent
@@ -309,8 +311,13 @@ Scope {
                             acceptedButtons: Qt.LeftButton
                             z: -1 // Below dismiss button
                             onClicked: {
-                                Notifications.timeoutNotification(modelData.notificationId)
-                                GlobalStates.sidebarLeftOpen = true
+                                const id = modelData.notificationId
+                                if (modelData.actions.some(a => a.identifier === "default")) {
+                                    Notifications.attemptInvokeAction(id, "default")
+                                } else {
+                                    Notifications.timeoutNotification(id)
+                                    Arrange.showPanel("notifications")
+                                }
                             }
 
                             // Swipe handling

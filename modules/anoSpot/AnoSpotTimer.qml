@@ -4,6 +4,7 @@ import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
+import qs.modules.sidebars
 import "root:services/anoSpotLogic.js" as AnoSpotLogic
 
 /**
@@ -25,7 +26,7 @@ RowLayout {
 
     function open() {
         const mode = root.activity?.mode ?? ""
-        if (mode === "focus" && (Config.options?.pomodoro?.enable ?? false)) { GlobalStates.sidebarRightOpen = true; return }
+        if (mode === "focus" && (Config.options?.pomodoro?.enable ?? false)) { Arrange.showPanel("pomodoro"); return }
         GlobalStates.clockTab = mode === "stopwatch" ? "stopwatch" : "timer"
         GlobalStates.clockOpen = true
     }
