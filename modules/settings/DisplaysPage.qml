@@ -10,7 +10,8 @@ import "displayModes.js" as DisplayModes
 /**
  * Displays — arrangement (drag), mode, scale, rotation, VRR and on/off per
  * monitor, profiles, and the cursor; through anod (`display.*`, `cursor.*`)
- * on Hyprland, niri, sway and Umbriel. Risky changes ask "Keep these display settings?"
+ * on Hyprland, niri, sway, Umbriel and mango (monitor rules + reload); labwc
+ * gets a note (wlr-randr, kanshi). Risky changes ask "Keep these display settings?"
  * and go back on their own after 15 s (DisplayConfirm).
  */
 ColumnLayout {
@@ -37,8 +38,9 @@ ColumnLayout {
     readonly property bool dirty: JSON.stringify(root.edited) !== JSON.stringify(root.outputs)
 
     property bool loading: false
+    readonly property bool labwc: CompositorService.compositor === "labwc"
     function reload() {
-        if (!Anod.available) return
+        if (!Anod.available || root.labwc) return
         root.loading = true
         Anod.call("display.get", {}, (r, e) => {
             root.loading = false
@@ -106,7 +108,14 @@ ColumnLayout {
     NoticeBox {
         Layout.fillWidth: true
         visible: Anod.available && !root.included
-        text: "Changes apply now, but your compositor config doesn't load AnoShell's managed file yet, so they reset when the compositor restarts. `anos keybinds migrate` adds the include line (with a backup; --revert undoes it)."
+        text: CompositorService.compositor === "mango"
+            ? "Your mango config doesn't load AnoShell's monitor rules, so changes here don't apply. Add `source_optional=~/.config/mango/ano-managed-outputs.conf` to ~/.config/mango/config.conf, before your custom.conf (the bundled config has it)."
+            : "Changes apply now, but your compositor config doesn't load AnoShell's managed file yet, so they reset when the compositor restarts. `anos keybinds migrate` adds the include line (with a backup; --revert undoes it)."
+    }
+    NoticeBox {
+        Layout.fillWidth: true
+        visible: root.labwc
+        text: "labwc has no display settings of its own, so they can't be changed here. Use `wlr-randr`: a line like `wlr-randr --output eDP-1 --scale 1.25` in ~/.config/anoshell/compositors/labwc/custom-autostart sets it at login. Or `kanshi`, for profiles that switch when you plug a monitor in."
     }
     NoticeBox {
         Layout.fillWidth: true
@@ -121,7 +130,7 @@ ColumnLayout {
     }
     NoticeBox {
         Layout.fillWidth: true
-        visible: Anod.available && root.edited.length === 0 && root.message === ""
+        visible: Anod.available && !root.labwc && root.edited.length === 0 && root.message === ""
         iconName: root.loading ? "progress_activity" : "info"
         text: root.loading ? "Reading your monitors…" : "anod reported no monitors."
     }

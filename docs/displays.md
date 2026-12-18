@@ -1,8 +1,8 @@
 # Displays and cursor
 
 Settings → **Displays** arranges your monitors and sets each one's mode,
-scale, rotation, variable refresh rate and on/off, on Hyprland, niri, sway
-and Umbriel. It
+scale, rotation, variable refresh rate and on/off, on Hyprland, niri, sway,
+Umbriel and mango (labwc can't: see [labwc](#labwc)). It
 also holds display profiles and the cursor. anod does the work
 ([anod.md](anod.md)), so it has to be running.
 
@@ -25,7 +25,9 @@ also holds display profiles and the cursor. anod does the work
 - **Apply** sends the change to the compositor straight away:
   `hl.monitor{…}` on Hyprland, `niri msg output …` on niri, `output …` on
   sway, `umbriel config set 'output."NAME".…'` on Umbriel (all values are
-  checked first; if Umbriel refuses one, the ones already set go back).
+  checked first; if Umbriel refuses one, the ones already set go back). On
+  mango, which has no command for it, anod writes `monitor_rule=` lines (see
+  [mango](#mango)), checks them with `mango -p` and reloads mango.
 - A change that could leave you without a usable screen asks
   **Keep these display settings?** on every monitor, with a 15 s countdown:
   a new mode, scale, rotation, or turning a monitor off. Enter keeps it and
@@ -44,6 +46,7 @@ rewritten:
 | Hyprland | `~/.config/hypr/ano-managed.lua` |
 | niri | `~/.config/niri/ano-managed.kdl` |
 | sway | `~/.config/sway/ano-managed.conf` (monitors only) |
+| mango | `~/.config/mango/ano-managed-outputs.conf` (monitors only) |
 | Umbriel | none: its runtime overrides end when umbriel exits, so anod reapplies the profile saved for your monitors when it starts |
 
 Umbriel has no automatic scale: a monitor its config doesn't scale starts at
@@ -66,6 +69,53 @@ pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
 ```kdl
 include optional=true "ano-managed.kdl"
 ```
+
+### mango
+
+mango has no way to change a monitor while it runs other than its config, so
+**Apply** writes one `monitor_rule=` line per monitor to
+`~/.config/mango/ano-managed-outputs.conf`, for example
+
+```
+monitor_rule=name:^eDP-1$,width:1920,height:1200,refresh:60.026,x:0,y:0,scale:1.25,rr:0,vrr:0
+```
+
+checks the file with `mango -p -c` (nothing goes live if mango rejects it) and
+reloads mango, which applies the rules to every monitor. Keep or revert
+works as elsewhere: reverting writes the old rules back and reloads again.
+The bundled config loads the file just before your
+`~/.config/anoshell/compositors/mango/custom.conf`; with your own mango
+config, add `source_optional=~/.config/mango/ano-managed-outputs.conf` before
+your own monitor rules (Settings and `anos doctor` say when it's missing).
+
+A monitor that your custom.conf has a `monitor_rule` for is yours: anod
+leaves it out of the file and Settings refuses to change it (mango takes the
+first matching rule when it starts but the last one on a reload, so neither
+order would let both win). mango doesn't report modes or refresh rates, so
+anod reads them from the monitor's EDID in `/sys/class/drm`; sizes the EDID
+doesn't time (TV modes) are offered at 60 Hz, and mango picks the nearest
+rate it has at that size.
+
+### labwc
+
+labwc has no display settings of its own, so Settings → Displays only says
+what to use instead:
+
+- [`wlr-randr`](https://gitlab.freedesktop.org/emersion/wlr-randr) sets a
+  monitor once. Put the line in
+  `~/.config/anoshell/compositors/labwc/custom-autostart` to set it at login:
+
+  ```sh
+  wlr-randr --output eDP-1 --scale 1.25
+  wlr-randr --output HDMI-A-1 --mode 1920x1080@100 --pos 1536,0
+  ```
+
+  (`wlr-randr` alone lists the output names and modes.)
+- [`kanshi`](https://gitlab.freedesktop.org/emersion/kanshi) keeps profiles
+  and switches between them when you plug a monitor in or out. Start it from
+  the same `custom-autostart` (`kanshi &`).
+
+`anos doctor` mentions both on labwc when neither is installed.
 
 ## Profiles
 
