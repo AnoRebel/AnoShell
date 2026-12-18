@@ -236,6 +236,9 @@ func TestChannelSwitch(t *testing.T) {
 	if b := run(t, user, "branch", "--show-current"); b != "dev" {
 		t.Fatalf("on %s", b)
 	}
+	if ResolveChannel(user, "") != "dev" || ResolveChannel(user, "stable") != "stable" {
+		t.Error("a dev checkout without a set channel should resolve to dev, a set one wins")
+	}
 
 	// dev → stable: dev's commit isn't in the release, so it needs consent.
 	Fetch(user, "stable")

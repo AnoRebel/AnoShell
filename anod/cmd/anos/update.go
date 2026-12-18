@@ -40,13 +40,13 @@ func updateCmd(args []string) int {
 	allow := fs.Bool("allow-switch", false, "allow a channel switch that leaves local commits")
 	asJSON := fs.Bool("json", false, "JSON output")
 	fs.Parse(args)
-	if *channel == "" {
-		m, _ := config.Effective()
-		*channel = config.String(m, "updates.channel", "stable")
-	}
-	if *channel != "stable" && *channel != "dev" {
+	if *channel != "" && *channel != "stable" && *channel != "dev" {
 		fmt.Fprintln(os.Stderr, "anos update: --channel is stable or dev")
 		return 2
+	}
+	if *channel == "" { // updates.channel when you set it, else the checkout's branch
+		m, _ := config.Load(config.UserPath())
+		*channel = updates.ResolveChannel(config.ShellDir(), config.String(m, "updates.channel", ""))
 	}
 	if config.Packaged() {
 		fmt.Fprintf(os.Stderr, "anos update: the shell at %s came from a package; update it with your package manager\n", config.ShellDir())

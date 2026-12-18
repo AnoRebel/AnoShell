@@ -30,6 +30,19 @@ func Branch(channel string) string {
 	return "main"
 }
 
+// ResolveChannel is the channel to use: the one asked for (the request,
+// --channel, or updates.channel in the user's config), else the checkout's
+// own: dev on the dev branch, stable otherwise (as anod/install.sh picks).
+func ResolveChannel(dir, explicit string) string {
+	if explicit == "stable" || explicit == "dev" {
+		return explicit
+	}
+	if b, _ := Git(dir, "branch", "--show-current"); b == "dev" {
+		return "dev"
+	}
+	return "stable"
+}
+
 // Status is what a check found.
 type Status struct {
 	Channel      string    `json:"channel"`

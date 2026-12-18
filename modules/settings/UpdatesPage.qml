@@ -44,7 +44,7 @@ ColumnLayout {
         ConfigRow {
             label: "Update channel"
             configKey: "updates.channel"
-            sublabel: "Stable: the newest release. Dev: the dev branch, with changes before they're released. Switching only changes what is offered; nothing moves until you press Update"
+            sublabel: "Stable: the newest release. Dev: the dev branch, with changes before they're released. Until you pick one, it follows your checkout's branch. Switching only changes what is offered; nothing moves until you press Update"
             ChoiceRow {
                 model: [{ value: "stable", label: "Stable", icon: "verified" }, { value: "dev", label: "Dev", icon: "science" }]
                 current: ShellUpdates.channel

@@ -15,6 +15,9 @@ the package manager.
 | Stable (default) | the newest release tag (`vX.Y.Z`) on the `main` branch |
 | Dev | the tip of the `dev` branch: changes before they're released |
 
+Until you pick one, the channel follows the checkout's branch: Dev when it is
+on `dev`, Stable otherwise (the installer's choice too).
+
 Switching the channel only changes what is checked and offered; nothing moves
 until you press **Update** (or **Switch**). Stable → Dev is normally a
 fast-forward. Dev → Stable moves the checkout back to the release; when the
@@ -92,7 +95,7 @@ anod does the work when it runs (so Settings sees the result); without anod,
 
 | Key | Default | |
 |---|---|---|
-| `updates.channel` | `"stable"` | `stable` or `dev` |
+| `updates.channel` | `"stable"` | `stable` or `dev`; while it isn't in your own config, the checkout's branch decides (dev → Dev) |
 | `updates.autoCheck` | `true` | anod checks the channel once a day and notifies once per new version |
 
 The other `updates.*` keys (`enable`, `intervalMin`, `command`) are for your

@@ -23,7 +23,10 @@ import qs.services
 Singleton {
     id: root
 
-    readonly property string channel: Config.options?.updates?.channel ?? "stable"
+    // updates.channel when you set it, else what anod resolved: the
+    // checkout's own branch (dev on dev, else stable).
+    readonly property bool channelSet: Config.originOf("updates.channel") === "user"
+    readonly property string channel: root.channelSet ? (Config.options?.updates?.channel ?? "stable") : (root.status?.channel ?? "stable")
     property var status: null
     property var result: null
     property var changelog: []      // every version of the checkout's CHANGELOG.md
@@ -33,7 +36,7 @@ Singleton {
 
     readonly property bool available: !!root.status?.available && !root.status?.error
 
-    function _channelParams() { return { channel: root.channel } }
+    function _channelParams() { return { channel: root.channelSet ? root.channel : "" } }
 
     // The status as anod last saw it (no network).
     function refresh() {
@@ -58,7 +61,7 @@ Singleton {
         root.applying = true
         root.error = ""
         root.result = null
-        Anod.call("updates.apply", { channel: root.channel, allowSwitch: !!allowSwitch }, (r, e) => {
+        Anod.call("updates.apply", Object.assign(root._channelParams(), { allowSwitch: !!allowSwitch }), (r, e) => {
             root.applying = false
             if (e) { root.error = e.message ?? String(e.code); return }
             root.result = r
@@ -74,7 +77,11 @@ Singleton {
         return (root.result?.result?.actions ?? []).some(a => a.kind === kind)
     }
 
-    onChannelChanged: { root.result = null; root.refresh() }
+    onChannelSetChanged: { root.result = null; root.refresh() }
+    Connections {
+        target: Config.options?.updates ?? null
+        function onChannelChanged() { if (root.channelSet) { root.result = null; root.refresh() } }
+    }
     Component.onCompleted: if (Anod.available) { root.refresh(); root.loadChangelog() }
     Connections {
         target: Anod

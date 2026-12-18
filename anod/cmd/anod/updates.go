@@ -33,7 +33,7 @@ import (
 func registerUpdates(ctx context.Context, srv *ipc.Server) {
 	u := &updater{srv: srv, state: filepath.Join(xdgState(), "anoshell", "updates.json")}
 	u.load()
-	srv.Handle("updates.status", func(raw json.RawMessage) (any, error) {
+	srv.HandleSlow("updates.status", func(raw json.RawMessage) (any, error) {
 		return u.status(u.channel(raw), false), nil
 	})
 	srv.HandleSlow("updates.check", func(raw json.RawMessage) (any, error) {
@@ -80,20 +80,24 @@ func (u *updater) save() {
 	}
 }
 
-// channel: the request's, else updates.channel.
+// channel: the request's, else updates.channel when you set it, else the
+// checkout's branch (updates.ResolveChannel).
 func (u *updater) channel(raw json.RawMessage) string {
 	var p struct {
 		Channel string `json:"channel"`
 	}
 	json.Unmarshal(raw, &p)
-	if p.Channel == "stable" || p.Channel == "dev" {
-		return p.Channel
+	if p.Channel == "" {
+		p.Channel = userChannel()
 	}
-	m, _ := config.Effective()
-	if config.String(m, "updates.channel", "stable") == "dev" {
-		return "dev"
-	}
-	return "stable"
+	return updates.ResolveChannel(config.ShellDir(), p.Channel)
+}
+
+// userChannel is updates.channel from the user's own config ("" when unset:
+// the bundled default doesn't count, so a dev checkout stays on dev).
+func userChannel() string {
+	m, _ := config.Load(config.UserPath())
+	return config.String(m, "updates.channel", "")
 }
 
 func (u *updater) status(channel string, fetch bool) updates.Status {
