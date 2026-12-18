@@ -48,6 +48,9 @@ Singleton {
     readonly property bool _region: _mode === "region" || _mode === "ocr"
 
     function capture(mode: string, delaySec: int): void {
+        // niri's own screenshot UI says nothing when it's cancelled (Esc), so we'd
+        // wait out the 2 min: asking again means that one was dropped.
+        if (waitFile.running) { waitFile.stop(); root._finish(1) }
         if (root.busy || root.preparing || root.countdown > 0 || !["region", "window", "screen", "ocr"].includes(mode)) return
         root._mode = mode
         root._cancelled = false
