@@ -25,6 +25,9 @@ Item {
     property real thumbH: -1
     property var clientInfo: ({})
     property bool hovered: false
+    // Off a moment after the overview closes: window captures are let go while
+    // the overview window still lives (see AnoView capturesOn).
+    property bool capture: true
     property real targetX: -1000
     property real targetY: -1000
     property real targetZ: 0
@@ -115,7 +118,7 @@ Item {
             id: thumbLoader
             anchors.fill: parent
             // Window capture is Hyprland's (toplevel export); elsewhere the app's icon stands in.
-            active: !!thumbContainer.wHandle && (CompositorService.supports.windowCapture ?? false)
+            active: thumbContainer.capture && !!thumbContainer.wHandle && (CompositorService.supports.windowCapture ?? false)
             sourceComponent: ScreencopyView {
                 id: thumb
                 anchors.fill: parent

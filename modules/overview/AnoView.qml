@@ -21,6 +21,18 @@ import "."
 Scope {
     id: anoView
 
+    // Window captures: on while open and for the closing fade, then released
+    // (their textures go with the window still alive).
+    property bool capturesOn: GlobalStates.overviewOpen
+    Connections {
+        target: GlobalStates
+        function onOverviewOpenChanged() {
+            if (GlobalStates.overviewOpen) { captureGrace.stop(); anoView.capturesOn = true }
+            else captureGrace.restart()
+        }
+    }
+    Timer { id: captureGrace; interval: 1000; onTriggered: anoView.capturesOn = false }
+
     Variants {
         model: Quickshell.screens
 
@@ -31,7 +43,10 @@ Scope {
             // it synchronously on the keypress stalled its opening ~200 ms. Kept
             // for 90 s after closing (WarmKeeper), so a reopen skips the build
             // (rebuilding on every open dropped frames as it appeared).
-            activeAsync: keeper.warm
+            // Never torn down while window captures still live in it: quickshell
+            // 0.3.2 (built against Qt 6.12.0, run on 6.12.1) crashes destroying a
+            // window that holds screencopy textures.
+            activeAsync: keeper.warm || anoView.capturesOn
             property WarmKeeper keeper: WarmKeeper { wanted: GlobalStates.overviewOpen }
 
             component: PanelWindow {
@@ -126,7 +141,16 @@ Scope {
                     GlobalStates.overviewOpen = false
                     root.animateWindows = false
                     root.lastPositions = {}
-                    CompositorService.focusWindow(win)
+                    // After the overview gives the keyboard back: Hyprland refuses
+                    // to focus a window while a layer holds it exclusively.
+                    focusLater.win = win
+                    focusLater.restart()
+                }
+                Timer {
+                    id: focusLater
+                    property var win: null
+                    interval: 80
+                    onTriggered: { CompositorService.focusWindow(win); win = null }
                 }
 
                 function closeWindow(win) { CompositorService.closeWindow(win) }
@@ -220,6 +244,7 @@ Scope {
 
                                     delegate: WindowThumbnail {
                                         hWin: modelData?.win
+                                        capture: anoView.capturesOn
                                         wHandle: hWin?.toplevel ?? null
                                         winKey: String(modelData?.address ?? modelData?.win?.address ?? index)
                                         thumbW: modelData?.width ?? 0
