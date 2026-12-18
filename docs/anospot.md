@@ -66,7 +66,8 @@ actions (LocalSend, Open, Copy path, Move to…, Reveal, your own), and below
 them your pins and the newest copies and screenshots (`anoSpot.shelfSize`,
 8 of each). Click an item to copy it (a picture goes in as a picture), drag
 it out into another app (files and pictures as files, text as text), or pin
-it with its corner pin. Pins are the clipboard's pins (kept across restarts
+it with its corner pin. Copies and pins show when they were copied (as in
+the clipboard history). Pins are the clipboard's pins (kept across restarts
 and a cleared history; a pinned screenshot is copied, so it outlives the
 temporary file). Open it any time with `qs -c ano ipc call shelf toggle`, or
 set a pill click to `"shelf"`.

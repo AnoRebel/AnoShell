@@ -9,6 +9,7 @@ import qs.modules.common.widgets
 import qs.services
 import "."
 import "root:services/anoSpotLogic.js" as AnoSpotLogic
+import "root:services/clipTimes.js" as ClipTimes
 
 /**
  * Popout panel anchored beneath/above the AnoSpot pill that lists items
@@ -130,6 +131,7 @@ Scope {
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 6
+                anchors.bottomMargin: cell.src === "shot" ? 6 : 18 // clear of the copy time
                 visible: !shelfThumb.visible
                 spacing: 2
                 Rectangle {
@@ -154,6 +156,22 @@ Scope {
                     maximumLineCount: cell.kind === "text" ? 4 : 2
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     color: Appearance?.colors?.colOnLayer0 ?? "#cdd6f4"
+                }
+            }
+            // When it was copied (pins: when pinned, unless the copy time is known).
+            Rectangle {
+                readonly property string when: cell.src === "shot" ? "" : ClipTimes.label(Cliphist.timeOf(cell.src === "pin" ? cell.modelData.pin : cell.modelData.line), Cliphist.now)
+                visible: when !== ""
+                anchors { left: parent.left; bottom: parent.bottom; margins: 3 }
+                width: whenText.implicitWidth + 8; height: whenText.implicitHeight + 2
+                radius: height / 2
+                color: Qt.rgba(0, 0, 0, 0.5)
+                StyledText {
+                    id: whenText
+                    anchors.centerIn: parent
+                    text: parent.when
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    color: "#ffffff"
                 }
             }
             // Copied.

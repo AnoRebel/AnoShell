@@ -8,6 +8,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.services
+import "root:services/clipTimes.js" as ClipTimes
 
 /**
  * Clipboard manager overlay — browse clipboard history from cliphist,
@@ -19,15 +20,17 @@ Scope {
     id: root
     ServiceLease { service: Cliphist; name: "clipboardPanel"; active: GlobalStates.clipboardOpen }
     property string searchQuery: ""
+    property string timeFilter: "all"   // a ClipTimes.FILTERS key
 
-    // Pins first (objects), then cliphist entries (lines).
+    // Pins first (objects), then cliphist entries (lines); by search and by when copied.
     readonly property var filteredEntries: {
         if (!GlobalStates.clipboardOpen) return []
-        if (searchQuery.length === 0) return Cliphist.pins.concat(Cliphist.entries)
+        const f = root.timeFilter, now = Cliphist.now, times = Cliphist.times // dependencies
+        const when = item => f === "all" || ClipTimes.matches(Cliphist.timeOf(item), f, now)
         const q = searchQuery.toLowerCase()
-        return Cliphist.pins.filter(p => (p.text ?? "").toLowerCase().includes(q)).concat(Cliphist.entries.filter(entry => {
-            const text = entry.split("\t").slice(1).join("\t").toLowerCase()
-            return text.includes(q)
+        return Cliphist.pins.filter(p => when(p) && (!q || (p.text ?? "").toLowerCase().includes(q))).concat(Cliphist.entries.filter(entry => {
+            if (!when(entry)) return false
+            return !q || entry.split("\t").slice(1).join("\t").toLowerCase().includes(q)
         }))
     }
 
@@ -58,7 +61,7 @@ Scope {
         target: GlobalStates
         function onClipboardOpenChanged() {
             root.previewPath = ""
-            if (GlobalStates.clipboardOpen) { root.searchQuery = ""; Cliphist.refresh() }
+            if (GlobalStates.clipboardOpen) { root.searchQuery = ""; root.timeFilter = "all"; Cliphist.refresh() }
         }
     }
 
@@ -103,7 +106,7 @@ Scope {
             Behavior on scale { id: scaleMotion; NumberAnimation { duration: AnimationConfig.scaledDuration(250); easing.type: Easing.BezierSpline; easing.bezierCurve: (scaleMotion.targetValue > 0.96 ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel) } }
 
             ColumnLayout {
-                anchors { fill: parent; margins: 16 }
+                anchors { fill: parent; margins: 16; topMargin: 20 } // the drag grip sits above the header
                 spacing: 12
 
                 // Header
@@ -167,6 +170,25 @@ Scope {
                     }
                 }
 
+                // When copied: one chip at a time, with the search.
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Repeater {
+                        model: ClipTimes.FILTERS
+                        delegate: RippleButton {
+                            required property var modelData
+                            buttonText: modelData.label
+                            toggled: root.timeFilter === modelData.key
+                            colBackground: Appearance.colors.colLayer1
+                            buttonRadius: height / 2
+                            implicitHeight: 30
+                            leftPadding: 12; rightPadding: 12
+                            onClicked: { root.timeFilter = modelData.key; entryList.currentIndex = 0 }
+                        }
+                    }
+                }
+
                 // Entry list — virtualized: history can hold hundreds of entries,
                 // and building every row up front froze the shell for seconds.
                 ListView {
@@ -188,9 +210,10 @@ Scope {
                         width: parent.width - 40
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: 40
-                        icon: root.searchQuery.length > 0 ? "search_off" : "content_paste"
-                        title: root.searchQuery.length > 0 ? "No matching entries" : "The clipboard history is empty"
-                        hint: root.searchQuery.length > 0 ? "Try other words, or fewer" : "Copy something and it shows here"
+                        readonly property bool narrowed: root.searchQuery.length > 0 || root.timeFilter !== "all"
+                        icon: narrowed ? "search_off" : "content_paste"
+                        title: narrowed ? "No matching entries" : "The clipboard history is empty"
+                        hint: root.searchQuery.length > 0 ? "Try other words, or fewer" : root.timeFilter !== "all" ? "Nothing copied then; try another chip" : "Copy something and it shows here"
                     }
 
                     // Keyboard: the search field drives the selection.
@@ -277,6 +300,7 @@ Scope {
                                 }
                                 StyledText {
                                     visible: info.kind === "image"
+                                    Layout.fillWidth: true // else the column stays narrow and the actions follow it
                                     text: info.kind === "image" ? `${info.ext.toUpperCase()} · ${info.width}×${info.height} · ${info.size}` : ""
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     color: Appearance.colors.colSubtext
@@ -352,6 +376,7 @@ Scope {
                                 // ── A colour value: its swatch ──
                                 RowLayout {
                                     visible: info.kind === "color"
+                                    Layout.fillWidth: true // with the filler below: else the column stays narrow and the actions follow it
                                     spacing: 8
                                     Rectangle {
                                         implicitWidth: 28; implicitHeight: 28; radius: 14
@@ -359,6 +384,7 @@ Scope {
                                         border.width: 1; border.color: Appearance.colors.colOutlineVariant
                                     }
                                     StyledText { text: info.text; font.family: Appearance.font.family.mono; font.pixelSize: Appearance.font.pixelSize.small }
+                                    Item { Layout.fillWidth: true }
                                 }
 
                                 // ── Text ──
@@ -371,9 +397,11 @@ Scope {
                                 }
                             }
 
-                            // Actions
-                            RowLayout {
-                                spacing: 2; Layout.alignment: Qt.AlignTop
+                            // Actions, and when it was copied under them
+                            ColumnLayout {
+                              spacing: 0; Layout.alignment: Qt.AlignTop
+                              RowLayout {
+                                spacing: 2; Layout.alignment: Qt.AlignRight
                                 ToolbarButton {
                                     iconName: "push_pin"; iconSize: 14; iconFill: row.pinned ? 1 : 0
                                     toolTipText: row.pinned ? "Unpin (Ctrl+P)" : "Pin: kept even when the history is cleared (Ctrl+P)"
@@ -394,6 +422,16 @@ Scope {
                                     toolTipText: row.pinned ? "Unpin" : "Delete entry"
                                     onClicked: Cliphist.deleteItem(modelData)
                                 }
+                              }
+                              StyledText {
+                                  readonly property real when: Cliphist.timeOf(row.modelData)
+                                  Layout.alignment: Qt.AlignRight
+                                  Layout.rightMargin: 4
+                                  visible: text !== ""
+                                  text: ClipTimes.label(when, Cliphist.now)
+                                  font.pixelSize: Appearance.font.pixelSize.smallest
+                                  color: Appearance.colors.colSubtext
+                              }
                             }
                         }
 
@@ -458,6 +496,9 @@ Scope {
                 }
             }
         }
+
+        // Drag the card by its top edge; double-click centres it (kept for the session).
+        PanelDragHandle { panelCard: clipCard; key: "clipboard" }
     }
 
     IpcHandler {

@@ -465,6 +465,17 @@ moves on; Finish writes the chosen keys; no QML warnings from `Welcome.qml`. `we
 wizard's state as JSON. `SHOT=1` also saves the screen on the Desktop theme step (the docs picture is a
 crop of the card).
 
+## Clipboard times
+
+`scripts/dev/test-clipboard-times.sh` (headless sway, its own D-Bus session, HOME and XDG dirs, so its
+own cliphist database and `clipboard-times.json`; `TZ=UTC`): entries stored before the times file
+exists get no time and a copy after it is stamped; a seeded file loses an id no longer listed and
+keeps the rest; then shots of the manager (`clipboard.png`, the docs picture is a 640×690 crop of
+the card), the Today chip clicked (`clipboard-today.png`) and the card dragged by its grip
+(`clipboard-moved.png`), with the rig pointer (`fixtures/rig-pointer.c`). No QML warnings from the
+files it covers. `node scripts/dev/test-clip-times.js` checks the stamping, labels and day filters
+against a fixed "now".
+
 ## Safety rules
 
 - **Never engage a real session lock to test, and never type a wrong password

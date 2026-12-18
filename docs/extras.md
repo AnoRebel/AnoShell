@@ -233,6 +233,21 @@ Alt+V opens the clipboard history (cliphist). Entries show what they are:
   from each video (with a play badge), an icon for audio, PDFs and the rest.
 - **Colours** (`#rrggbb`) with a swatch.
 
+Each row says when it was copied: "2 min ago" within the hour, "14:02" today,
+"Mon 14:02" this week, "12 Dec" before that. The chips under the search
+(**All · Today · Yesterday · This week · Older**) narrow the list, together
+with the search; This week is the last 7 days, today included. Times are kept
+in `$XDG_STATE_HOME/anoshell/clipboard-times.json` (entry id → time) and
+dropped with their entries. Every copy already tells the shell
+(`cliphistService update` after `cliphist store`), which stamps an entry the
+first time it lists it; entries from before this file existed have no time
+and count as **Older**, and a copy made while the shell wasn't running gets
+the time the shell next lists it. A pin's time is its entry's copy time, or
+when it was pinned. The shelf (AnoSpot) shows the same times on its items.
+
+Drag the panel by the grip on its top edge; double-click the grip to centre
+it again. It stays where you put it until the shell restarts.
+
 Previews are made only for rows in view, two at a time, under
 `/tmp/quickshell-anoshell/media/cliphist` (cleared when the shell starts;
 an image's preview goes when its entry does). Space, or the corner button,
