@@ -24,6 +24,9 @@ Singleton {
             "identifier": action.identifier,
             "text": action.text,
         })) ?? []
+        // The ones shown as buttons: "default" is what clicking the notification
+        // runs, and apps often send it (or others) with no label, a blank button.
+        readonly property list<var> buttons: actions.filter(a => a.identifier !== "default" && (a.text ?? "").trim() !== "")
         property bool popup: false
         property bool isTransient: notification?.hints.transient ?? false
         property string appIcon: notification?.appIcon ?? ""

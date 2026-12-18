@@ -260,7 +260,7 @@ Scope {
 
                                 // Actions
                                 RowLayout {
-                                    spacing: 4; visible: (modelData?.actions?.length ?? 0) > 0 || (modelData?.canReply ?? false)
+                                    spacing: 4; visible: (modelData?.buttons?.length ?? 0) > 0 || (modelData?.canReply ?? false)
                                     Layout.fillWidth: true
                                     RippleButton {
                                         visible: (popupDelegate.modelData?.canReply ?? false) && popupWindow.replyingId !== popupDelegate.modelData.notificationId
@@ -274,7 +274,7 @@ Scope {
                                         }
                                     }
                                     Repeater {
-                                        model: modelData?.actions ?? []
+                                        model: modelData?.buttons ?? []
                                         RippleButton {
                                             required property var modelData
                                             buttonText: modelData.text

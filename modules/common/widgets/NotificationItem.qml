@@ -18,7 +18,7 @@ Item {
     property bool showActions: true
     property bool expanded: false
     readonly property bool expandable: root.expanded || bodyText.truncated
-        || (root.compact && root.showActions && (root.notification?.actions?.length ?? 0) > 0)
+        || (root.compact && root.showActions && (root.notification?.buttons?.length ?? 0) > 0)
 
     signal dismissed(int notificationId)
     signal actionInvoked(int notificationId, string identifier)
@@ -104,7 +104,7 @@ Item {
                 // Actions
                 RowLayout {
                     spacing: 4
-                    visible: root.showActions && (!root.compact || root.expanded) && ((root.notification?.actions?.length ?? 0) > 0 || (root.notification?.canReply ?? false))
+                    visible: root.showActions && (!root.compact || root.expanded) && ((root.notification?.buttons?.length ?? 0) > 0 || (root.notification?.canReply ?? false))
                     Layout.fillWidth: true
                     RippleButton {
                         visible: root.notification?.canReply ?? false
@@ -115,7 +115,7 @@ Item {
                         onClicked: { root.replying = true; Qt.callLater(() => replyField.focusField()) }
                     }
                     Repeater {
-                        model: root.notification?.actions ?? []
+                        model: root.notification?.buttons ?? []
                         RippleButton {
                             required property var modelData
                             buttonText: modelData.text
