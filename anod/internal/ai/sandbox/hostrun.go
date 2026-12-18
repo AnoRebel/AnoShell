@@ -37,7 +37,7 @@ func HostRun(ctx context.Context, command, dir string, timeout time.Duration) st
 	cmd := exec.Command("/bin/bash", "-c", command) // the line the user read on the card
 	cmd.Dir = dir
 	cmd.Env = os.Environ()
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Pdeathsig: syscall.SIGKILL}
 	cmd.WaitDelay = 2 * time.Second
 	out := &lastBytes{}
 	cmd.Stdout, cmd.Stderr = out, out

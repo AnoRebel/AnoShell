@@ -60,7 +60,7 @@ func spawn(ctx context.Context, bin string, args []string, dir string, env []str
 	if env != nil { // the whole environment (nil: anod's)
 		cmd.Env = env
 	}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Pdeathsig: syscall.SIGTERM}
 	cmd.WaitDelay = 2 * time.Second // a descendant holding stderr can't stall Wait
 	p := &proc{cmd: cmd, pending: map[string]func(response){}, stderr: &tail{max: 8 << 10}, done: make(chan struct{})}
 	cmd.Stderr = p.stderr

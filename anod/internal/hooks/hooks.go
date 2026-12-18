@@ -124,7 +124,7 @@ func (r *Runner) run(event, cmdline string, data map[string]string, timeout time
 		}
 	}
 	cmd.Env = append(cmd.Env, "ANO_EVENT="+event)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	// On timeout the whole group goes (sh and what it started in the foreground).
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	// Programs a hook starts in the background inherit the output pipe; don't

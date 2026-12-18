@@ -621,7 +621,10 @@ func (p *Pipeline) run(ctx context.Context, name string, timeout time.Duration, 
 	defer cancel()
 	cmd := exec.CommandContext(c, argv[0], argv[1:]...)
 	cmd.Env = append(os.Environ(), env...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	// Its own session, not just a process group: anod may run in the compositor's tty
+	// session, where a background child that touches the terminal (pywal's kitten @
+	// set-colors) is stopped by SIGTTOU and hangs until the timeout. Still a group leader.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	// A hook that leaves a background child holding stderr must not block
 	// Wait (and the pipeline lock) after the hook itself exits.

@@ -356,8 +356,10 @@
         "enable": true,
         "command": [
           "swaync-client",
+          "--skip-wait",
           "--reload-css"
-        ]
+        ],
+        "timeoutSeconds": 5
       },
       {
         "name": "apps",

@@ -576,7 +576,7 @@ func (e *Engine) createTerm(ch *chat, t *turn, folder string, raw json.RawMessag
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = dir
 	cmd.Env = cmdEnv
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Pdeathsig: syscall.SIGKILL}
 	limit := 1 << 20
 	if p.OutputByteLimit != nil && *p.OutputByteLimit >= 0 {
 		limit = min(*p.OutputByteLimit, maxFile)

@@ -77,7 +77,7 @@ func start(ctx context.Context, argv []string, dir string, env []string, h handl
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = dir
 	cmd.Env = env // the whole environment
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Pdeathsig: syscall.SIGTERM}
 	cmd.WaitDelay = 2 * time.Second // a descendant holding stderr can't stall Wait
 	c := &conn{cmd: cmd, pending: map[int64]chan wire{}, stderr: &tail{max: 8 << 10}, done: make(chan struct{}),
 		slots: make(chan struct{}, maxRequests)}

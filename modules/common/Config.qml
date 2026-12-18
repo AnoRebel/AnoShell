@@ -1334,7 +1334,7 @@ Singleton {
                 // Skipped when not installed, disabled, or in fixed colour mode.
                 property var hooks: [
                     { "name": "pywal", "enable": true, "command": ["wal", "-i", "{image}", "-n", "-q"], "timeoutSeconds": 30 },
-                    { "name": "swaync", "enable": true, "command": ["swaync-client", "--reload-css"] },
+                    { "name": "swaync", "enable": true, "command": ["swaync-client", "--skip-wait", "--reload-css"], "timeoutSeconds": 5 }, // --skip-wait: without it, a stopped swaync made it wait forever (20 s per wallpaper)
                     { "name": "apps", "enable": true, "command": ["{shell}/scripts/colors/applycolor.sh", "--mode", "{mode}"], "timeoutSeconds": 30 },
                     { "name": "cava", "enable": true, "builtin": "cava" },
                     { "name": "themes", "enable": true, "command": ["~/.config/awww/scripts/awww_generate_themes.sh"], "timeoutSeconds": 30 }

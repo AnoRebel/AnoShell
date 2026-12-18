@@ -1039,7 +1039,7 @@ func (e *Engine) Models(ctx context.Context, provider string, refresh bool) ([]s
 		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, bin, append(append([]string{"--no-tools"}, plainArgs(ext)...), "--list-models")...)
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Pdeathsig: syscall.SIGTERM}
 		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) } // the group
 		cmd.WaitDelay = 2 * time.Second
 		var out, errb tail

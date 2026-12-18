@@ -100,7 +100,7 @@ func (s *Supervisor) Run(ctx context.Context) State {
 	for {
 		cmd := exec.Command(s.Cmd[0], s.Cmd[1:]...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		if err := cmd.Start(); err != nil {
 			s.set(func() { s.lastExit = err.Error() })
 			if s.crashed(ctx) {
