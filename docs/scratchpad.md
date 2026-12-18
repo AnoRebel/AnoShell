@@ -7,8 +7,9 @@ of the pill, on whichever edge the pill sits; with the pill off it opens as a
 card on that edge.
 
 Off by default: turn it on in **Settings → Sidebars → Productivity → Scratchpad
-& Pins** (`scratchpad.enable`). It uses the notepad and the to-do list even
-when their own switches are off.
+& Pins** (`scratchpad.enable`), or press Super+Y while it's off: a
+notification says so, with a **Turn on** button. It uses the notepad and the
+to-do list even when their own switches are off.
 
 ![The scratchpad grown from the pill: notes, pins and the prompt bar](images/scratchpad.webp)
 

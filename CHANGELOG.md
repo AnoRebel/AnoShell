@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-18
+
 ### New
 - **Updates from Settings:** Settings → Updates checks your update channel (Stable: the newest release; Dev: the dev branch) once a day, or when you press Check now, and notifies once per new version. Home shows a card when one is waiting, with what changed since your version. Update installs it the same way `anos setup update` does (fast-forward only; a checkout with uncommitted changes or its own diverging commits is left alone, with the reason), rebuilds anod when it changed, then says what's left: the shell reloads by itself, Restart now when anod changed, your compositor's config is reloaded when its bundled config changed, and Log out to finish when environment settings or session units changed.
 - **Update channel** setting (`updates.channel`): switching only changes what is offered. Moving from Dev back to Stable asks first when you have commits the release doesn't, and keeps them on an `ano-backup/<time>` branch.
@@ -21,6 +23,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Wi-Fi feedback:** every Wi-Fi list shows a spinner while joining, "Waiting for password…" while its prompt is open, and why a join failed. Picking another network while one is connecting switches to it.
 - **EasyEffects card** in Settings → Audio while EasyEffects runs: bypass, output and input presets, audio sharing, microphone monitoring, Open and Reset.
 
+- **Settings → Displays on mango:** monitors with their real modes and refresh rates (read from the monitor's EDID, since mango doesn't report them), scale, position, rotation, VRR and on/off. Apply writes AnoShell's managed rules file, checks it with `mango -p` and reloads mango. A monitor your `custom.conf` already has a `monitor_rule` for is edited in that line instead, so Settings and hand edits work together.
+- **labwc display guidance:** Settings → Displays, the docs and `anos doctor` point to `wlr-randr` or `kanshi`, since labwc has no display settings of its own.
+- **Custom display scale:** type any scale (0.25–4) next to the presets; display modes are a dropdown with duplicates merged.
 ### Fixed
 - Volume dropped to 0 when a monitor (and its audio output) was connected or disconnected.
 - The connected frame's sidebar corner where it meets the band.
@@ -28,6 +33,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The media controls' players row scrolls instead of cutting off players.
 - Image rows in the clipboard manager showed no delete button when the image was wide; the key hints no longer clip.
 - Settings pages with nested settings (General, Modules, Appearance) now show their Reset button when one is changed.
+- niri and mango drew blurred rectangles (and a full-screen blurred overlay with rofi or Settings) because their configs blurred AnoShell's mostly transparent windows whole; AnoShell shapes its own blur.
+- Settings only softens the wallpaper of the screen it opened on (on Umbriel the other screen became a blurred overlay).
+- Sidebars opened on the laptop screen on niri even with the other monitor focused.
+- Sidebars beside a top or bottom pill stopped a pill-height short of the band and showed a second corner.
+- The screenshot preview joins the connected frame.
+- A screenshot cancelled with Esc on niri blocked new ones for two minutes.
+- Wallpapers at login: each screen keeps its own instead of all switching to one image.
+- Umbriel gets an automatic display scale when its config sets none.
+- The Wi-Fi list could stay empty after the shell started, and the Wi-Fi tile could say Disconnected while connected.
+- Notifications showed blank buttons for unlabelled or default actions.
+- Tray menus on mango: they open once their entries load, submenus switch without half-drawn pages, aren't cut off, and going back no longer closes the menu.
+- Super+Y with the scratchpad off now says so, with a Turn on button, instead of doing nothing.
+- `anos doctor` warns when swaync, mako or dunst can start on D-Bus at login and take notifications from AnoShell; the compositor docs show how to stop it.
 
 ## [0.3.3] - 2026-12-18
 

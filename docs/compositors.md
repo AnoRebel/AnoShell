@@ -35,7 +35,7 @@ Hyprland, niri, sway, mango and Umbriel (labwc keeps its bundled binds). What ea
 
 | | niri | sway | mango | Umbriel |
 |---|---|---|---|---|
-| Display settings (overlay, Settings → Displays) | `niri msg output` | `output …`; kept in `~/.config/sway/ano-managed.conf` (the installer adds the include at the end of your sway config) | — | `umbriel config set 'output."NAME".…'` overrides through anod, with the "Keep?" prompt and profiles; overrides end with umbriel, so anod reapplies the saved profile when it starts (no managed file) |
+| Display settings (overlay, Settings → Displays) | `niri msg output` | `output …`; kept in `~/.config/sway/ano-managed.conf` (the installer adds the include at the end of your sway config) | `monitor_rule` lines in `~/.config/mango/ano-managed-outputs.conf`, checked with `mango -p` and reloaded; a monitor your custom.conf has a rule for is edited there (see [displays.md](displays.md#mango)) | `umbriel config set 'output."NAME".…'` overrides through anod, with the "Keep?" prompt and profiles; overrides end with umbriel, so anod reapplies the saved profile when it starts (no managed file) |
 | Screen-sharing indicator | `CastsChanged` events | — | — | — |
 | Shaped blur (ext-background-effect-v1) | yes | — | — | yes |
 | Reserved space (`reservedOf`) | — | yes | — | `usable_area` |
@@ -91,9 +91,9 @@ control). What stays different is each compositor's own:
 | Extra binds of its own | Caps/Num Lock OSD, Super tap search, region search, pyprland | — | reload on Super+Ctrl+Shift+R, Super tap search, mode_toggle, sticky, splits, scratchpad | reload on Super+Ctrl+Shift+R, global, minimize, layouts, tagmon, scratchpad | Super tap search, snap to edges, always on top | Super tap search, pinned, wheel workspaces, scratchpads |
 | Workspaces | numbered, shared | dynamic, per output | numbered, shared | tags 1–9 per output | 9 desktops | dynamic, per output |
 | Scrolling layout | built-in | always | — | scroller tags | — | its own (per workspace) |
-| Displays, cursor, keyboard layouts (anod) | managed file, live | managed file (niri reloads) | managed file, live (`swaymsg`) | — (its own config) | — | outputs and cursor at runtime (`umbriel config set`) |
+| Displays, cursor, keyboard layouts (anod) | managed file, live | managed file (niri reloads) | managed file, live (`swaymsg`) | displays: managed rules file + reload (modes from EDID); cursor: GTK only | — (`wlr-randr`/`kanshi`) | outputs and cursor at runtime (`umbriel config set`) |
 | Window styling of a desktop theme | most | most, no dimming | border colours | shadow, dimming, colours | — | colours, shadow |
-| Blur behind the shell | layer rules | layer rules | — | one global switch | — | ext-background-effect |
+| Blur behind the shell | layer rules | ext-background-effect (no niri layer rule: it blurs a whole surface) | — | one global switch, mostly-transparent shell windows and rofi excluded | — | ext-background-effect |
 | Screen-share portal | `-hyprland` | `-gnome` | `-wlr` | `-wlr` | `-wlr` | `-umbriel` |
 | Activation environment | the config imports it | the config / niri-session | `/etc/sway/config.d` | mango itself | labwc itself | Umbriel itself |
 | Reaches graphical-session.target (for `anos setup service`; where it doesn't, the config's `anos start` starts the services) | yes (`hyprland-session.target`, Hyprland 0.57; or uwsm) | as `niri-session` | no | yes (`mango-session.target`) | only with the commented `labwc-session.target` line in `autostart` | as `start-umbriel` |
