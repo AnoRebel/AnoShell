@@ -91,7 +91,9 @@ Scope {
             Timer { id: _remap; interval: 30; onTriggered: { sidebarRoot._mapped = true; sidebarRoot._mappedGen = GlobalStates.frameGeneration } }
             Component.onCompleted: if (shouldShow) _ensureMapped()
             // Arranging, only the body takes input, so both sidebars can be used at once.
-            mask: parked ? noInput : (Arrange.editing ? bodyOnly : null)
+            // Closing (or arranging), only the body takes input: a retract that never
+            // settles must not leave a full-screen window swallowing clicks and hover.
+            mask: parked ? noInput : (Arrange.editing || !shouldShow ? bodyOnly : null)
             Region { id: noInput; item: null } // an empty input region: clicks pass through
             Region { id: bodyOnly; item: contentLoader }
             // This window's top-left on the screen, for drags between the two sidebars. Both
@@ -118,11 +120,14 @@ Scope {
             // delay cut the retract short).
             Timer {
                 id: _closeTimer; interval: 100
+                property int _tries: 0
+                onRunningChanged: if (!running && sidebarRoot.shouldShow) _tries = 0
                 onTriggered: {
                     if (sidebarRoot.shouldShow) return
                     // Open on another monitor: nothing retracts here, hide now.
-                    if (GlobalStates.sidebarLeftOpen
-                        || Math.abs(Math.abs(slide.x) - sidebarRoot._slideAway) < 1) sidebarRoot.parked = true
+                    // ponytail: hard cap of 15 tries (1.5 s) in case the spring never reports settling.
+                    if (GlobalStates.sidebarLeftOpen || ++_tries >= 15
+                        || Math.abs(Math.abs(slide.x) - sidebarRoot._slideAway) < 1) { _tries = 0; sidebarRoot.parked = true }
                     else restart()
                 }
             }
