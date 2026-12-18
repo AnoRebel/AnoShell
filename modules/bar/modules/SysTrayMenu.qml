@@ -69,12 +69,28 @@ PopupWindow {
         return result + popupBackground.padding * 2 + root.padding * 2;
     }
 
+    // Shown only once the entries have arrived over D-Bus and given it a size:
+    // shown empty (24×24) and then grown, mango dismissed the popup a moment later.
+    readonly property bool _sized: implicitHeight > (popupBackground.padding + root.padding) * 2 + 4
+    property bool _wantOpen: false
+    on_SizedChanged: if (_sized && _wantOpen) _show()
+    Timer { id: openFallback; interval: 400; onTriggered: if (root._wantOpen) root._show() }
     function open() {
+        root._wantOpen = true
+        if (root._sized) root._show(); else openFallback.restart()
+    }
+    function _show() {
+        root._wantOpen = false
+        openFallback.stop()
         root.visible = true;
         root.menuOpened(root);
     }
 
-    function close() { root.visible = false }
+    function close() {
+        const was = root.visible
+        root._wantOpen = false; openFallback.stop(); root.visible = false
+        if (!was) root.menuClosed() // never shown: no visibleChanged to report it
+    }
     function _closed() {
         while (stackView.depth > 1)
             stackView.pop();

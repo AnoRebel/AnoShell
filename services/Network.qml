@@ -88,7 +88,9 @@ Singleton {
         const d = root.wifiDevice
         if (!d) return "disconnected"
         if (!Networking.wifiEnabled || !Networking.wifiHardwareEnabled) return "disabled"
-        if (d.state === ConnectionState.Connected)
+        // The device state can lag (it read Disconnected for a while with the
+        // network itself reporting connected): either one counts.
+        if (d.state === ConnectionState.Connected || (d.networks?.values ?? []).some(n => n.connected))
             return Networking.connectivity === NetworkConnectivity.Limited ? "limited" : "connected"
         if (d.state === ConnectionState.Connecting) return "connecting"
         return "disconnected"
