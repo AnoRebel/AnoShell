@@ -332,3 +332,82 @@ func TestWriteColorsCallsOnColors(t *testing.T) {
 		t.Fatal("OnColors not called after colors.json changed")
 	}
 }
+
+// At login awww-daemon restores each output's own image: anod's rotation must
+// not touch them before its first interval, and then deals one image per
+// output (never one for all). One output works the same.
+func TestRotationLeavesRestoredWallpapersAtStart(t *testing.T) {
+	for _, outs := range [][]string{{"eDP-1", "HDMI-A-1"}, {"eDP-1"}} {
+		bin, home, p := setup(t)
+		query := ""
+		for _, o := range outs {
+			query += ": " + o + ": 1920x1080, scale: 1, currently displaying: image: /old.png\n"
+		}
+		fakeBin(t, bin, "awww", `[ "$1" = query ] && printf '`+query+`'; exit 0`)
+		dir := filepath.Join(home, "walls")
+		os.MkdirAll(dir, 0o755)
+		for _, n := range []string{"a.png", "b.png", "c.png"} {
+			os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o644)
+		}
+		interval := time.Hour
+		r := &Rotator{Pipeline: p, BagPath: filepath.Join(home, "bag.json"),
+			Settings: func() (RotationSettings, Settings) {
+				return RotationSettings{Enable: true, Dir: dir, Interval: interval}, Settings{SkipColors: true}
+			}}
+		p.saveState("/old.png", nil, "crop") // applied before (awww restores it)
+		os.Remove(filepath.Join(bin, "awww.log"))
+		before := p.LoadState()
+		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		r.Run(ctx)
+		cancel()
+		log, _ := os.ReadFile(filepath.Join(bin, "awww.log"))
+		if strings.Contains(string(log), "img") {
+			t.Fatalf("%v: rotation set a wallpaper at start:\n%s", outs, log)
+		}
+		if !p.LoadState().At.Equal(before.At) {
+			t.Fatalf("%v: state rewritten at start", outs)
+		}
+
+		// The first tick: each output its own image.
+		r.step(context.Background(), false)
+		log, _ = os.ReadFile(filepath.Join(bin, "awww.log"))
+		var imgs []string
+		for line := range strings.SplitSeq(strings.TrimSpace(string(log)), "\n") {
+			if !strings.HasPrefix(line, "img") {
+				continue
+			}
+			if !strings.Contains(line, "--outputs") {
+				t.Fatalf("%v: an image for every output: %s", outs, line)
+			}
+			imgs = append(imgs, line[strings.LastIndex(line, " ")+1:])
+		}
+		if len(imgs) != len(outs) || len(outs) == 2 && imgs[0] == imgs[1] {
+			t.Fatalf("%v: want a different image per output, got %v", outs, imgs)
+		}
+		st := p.LoadState()
+		if len(st.Outputs) != len(outs)+1 || st.Outputs["*"] != "/old.png" || st.Outputs[outs[0]] == "/old.png" {
+			t.Fatalf("%v: state outputs %v", outs, st.Outputs)
+		}
+	}
+}
+
+// First start (nothing ever applied): rotation deals one per output at once
+// rather than leaving the screens blank for an interval.
+func TestRotationFirstStartSetsWallpaper(t *testing.T) {
+	bin, home, p := setup(t)
+	fakeBin(t, bin, "awww", `[ "$1" = query ] && printf ': eDP-1: 1920x1080\n: HDMI-A-1: 1920x1080\n'; exit 0`)
+	dir := filepath.Join(home, "walls")
+	image(t, dir, "a.png")
+	image(t, dir, "b.png")
+	r := &Rotator{Pipeline: p, BagPath: filepath.Join(home, "bag.json"),
+		Settings: func() (RotationSettings, Settings) {
+			return RotationSettings{Enable: true, Dir: dir, Interval: time.Hour}, Settings{SkipColors: true}
+		}}
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	r.Run(ctx)
+	st := p.LoadState()
+	if st.Outputs["eDP-1"] == "" || st.Outputs["HDMI-A-1"] == "" || st.Outputs["eDP-1"] == st.Outputs["HDMI-A-1"] {
+		t.Fatalf("first start: want an image per output, got %v", st.Outputs)
+	}
+}

@@ -55,8 +55,22 @@ Scope {
             if (outs.length === 0) { for (const k in m) delete m[k]; m["*"] = data.wallpaper }
             else for (const o of outs) m[o] = data.wallpaper
             root.images = m
+            root._seeded = true
         }
+        // At login: each screen's last image from anod's record, not
+        // wallpaperPath (the last one set, on any screen) on all of them.
+        function onAvailableChanged() { root._seed() }
     }
+    property bool _seeded: false
+    function _seed() {
+        if (Anod.available && !root._seeded) Anod.call("wallpaper.status", null, (res, err) => {
+            const outs = res?.state?.outputs
+            if (err || root._seeded || !outs || Object.keys(outs).length === 0) return
+            root.images = Object.assign({}, outs)
+            root._seeded = true
+        })
+    }
+    Component.onCompleted: root._seed()
     // Set without anod. With anod its per-screen announcements decide (a
     // pick for one screen must not switch the others).
     Connections {

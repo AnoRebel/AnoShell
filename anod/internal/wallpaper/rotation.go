@@ -140,6 +140,11 @@ func (r *Rotator) Run(ctx context.Context) {
 	}
 	kick := r.kick
 	r.mu.Unlock()
+	// At login awww-daemon restores each output's last image, so the first
+	// change waits an interval. Never set one yet (first start): deal now.
+	if rs, _ := r.Settings(); rs.Enable && r.Pipeline.LoadState().Image == "" {
+		r.step(ctx, false)
+	}
 	for {
 		rs, _ := r.Settings()
 		wait := max(rs.Interval, 10*time.Second)
