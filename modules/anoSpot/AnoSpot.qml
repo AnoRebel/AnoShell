@@ -471,11 +471,19 @@ Scope {
                 height: spotWindow.tuck > 0.99 ? 0 : pillBody.height
             }
 
-            // Its widest span along the edge (the window is that size), so a
-            // sidebar beside it can skip its reserved zone (PanelRegistry.insetBeside).
-            readonly property var _span: root.isVertical
-                ? { "edge": root.position, "from": pillLease._o.y, "to": pillLease._o.y + spotWindow._maxAlong }
-                : { "edge": root.position, "from": pillLease._o.x, "to": pillLease._o.x + spotWindow._maxAlong }
+            // Its resting span along the edge (its current length, centred), so a sidebar beside it can skip its reserved zone
+            // (PanelRegistry.insetBeside) and join the band. Not the window's
+            // widest (grown/transient) size: on a laptop screen that always
+            // reached the sidebar, which then stopped a pill-height short and
+            // left a strip of desktop with its own corner above it.
+            // ponytail: a grown pill wider than this can overlap an open
+            // sidebar's top; it's on the overlay layer, so it draws over it.
+            readonly property real _restLen: spotWindow.length // as shown now (a bar-mode pill's widthPx is 820+, far wider than it draws)
+            readonly property var _span: {
+                const o = root.isVertical ? pillLease._o.y : pillLease._o.x
+                const mid = o + (root.isVertical ? spotWindow.height : spotWindow.width) / 2
+                return { "edge": root.position, "from": mid - _restLen / 2, "to": mid + _restLen / 2 }
+            }
             on_SpanChanged: PanelRegistry.setPillSpan(spotWindow.modelData?.name ?? "", _span)
 
             ConnectedSurfaceLease {
