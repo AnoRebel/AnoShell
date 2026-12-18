@@ -137,6 +137,22 @@ func TestProfilesFollowTheMonitors(t *testing.T) {
 	}
 }
 
+// A scale change (the shell sees new screen geometry) isn't a hotplug: the
+// saved profile mustn't come back over it.
+func TestSeenStopsProfileOnScaleChange(t *testing.T) {
+	ext := Output{Name: "HDMI-A-1", Make: "Dell", Model: "U2720Q", Serial: "ABC", Width: 3840, Height: 2160, Refresh: 60, Scale: 2, X: 1280, Enabled: true}
+	f := &fake{outs: []Output{edp, ext}}
+	s, _ := newSvc(t, f)
+	if err := s.SaveProfile("Desk"); err != nil {
+		t.Fatal(err)
+	}
+	s.Seen()
+	f.outs[1].Scale = 1.5
+	if name, _ := s.OutputsChanged(); name != "" || f.outs[1].Scale != 1.5 {
+		t.Fatalf("profile %q put back over a scale change: %+v", name, f.outs[1])
+	}
+}
+
 func TestBackendsRead(t *testing.T) {
 	b, _ := os.ReadFile("testdata/hypr_monitors.json")
 	outs, err := Hyprland{Run: func(...string) ([]byte, error) { return b, nil }}.Current()

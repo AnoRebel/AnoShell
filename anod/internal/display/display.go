@@ -603,6 +603,18 @@ func (s *Service) ListProfiles() ([]Profile, error) { return s.loadProfiles() }
 
 // OutputsChanged applies the profile saved for the monitors now connected
 // (a named one before "Last used"), and says which one it applied.
+// Seen records the monitors there now, so only a real plug or unplug applies
+// a saved profile. Without it, the first screen change anod heard about (a
+// scale change: the shell sees new screen geometry) put the old profile back
+// over a change you had just kept.
+func (s *Service) Seen() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if cur, err := s.Backend.Current(); err == nil {
+		s.lastFP = Fingerprint(cur)
+	}
+}
+
 func (s *Service) OutputsChanged() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

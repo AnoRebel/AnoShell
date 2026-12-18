@@ -81,7 +81,30 @@ ColumnLayout {
     function logicalW(o) { return Math.round((o.transform % 2 ? o.height : o.width) / (o.scale || 1)) }
     function logicalH(o) { return Math.round((o.transform % 2 ? o.width : o.height) / (o.scale || 1)) }
 
+    // A monitor whose size on the desktop changed (scale, mode, rotation)
+    // pushes or pulls the ones that sat flush against its right or bottom edge
+    // by the same amount, so a scale change leaves no gap and no overlap.
+    function repack(outs) {
+        const res = outs.map(o => Object.assign({}, o))
+        for (const o of res) {
+            const c = root.outputs.find(x => x.name === o.name)
+            if (!c || !c.enabled || !o.enabled) continue
+            const dw = root.logicalW(o) - root.logicalW(c), dh = root.logicalH(o) - root.logicalH(c)
+            if (!dw && !dh) continue
+            const right = c.x + root.logicalW(c), bottom = c.y + root.logicalH(c)
+            for (const n of res) {
+                if (n === o) continue
+                const nc = root.outputs.find(x => x.name === n.name)
+                if (!nc || n.x !== nc.x || n.y !== nc.y) continue // moved by hand: left where it was put
+                if (dw && Math.abs(nc.x - right) <= 1) n.x += dw
+                if (dh && Math.abs(nc.y - bottom) <= 1) n.y += dh
+            }
+        }
+        return res
+    }
+
     function apply(outs) {
+        outs = root.repack(outs)
         // Positions start at 0,0 (dragging can leave them anywhere).
         const on = outs.filter(o => o.enabled)
         const minX = Math.min(...on.map(o => o.x)), minY = Math.min(...on.map(o => o.y))

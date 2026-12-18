@@ -1020,6 +1020,9 @@ func main() {
 		})
 		// Umbriel forgets runtime overrides when it exits: put this monitor
 		// set's saved profile back now (the other compositors read their managed file).
+		if dispBackend.Name() != "umbriel" {
+			go disp.Seen() // the managed file already restored them
+		}
 		if dispBackend.Name() == "umbriel" {
 			go func() {
 				disp.RestoreCursor()
