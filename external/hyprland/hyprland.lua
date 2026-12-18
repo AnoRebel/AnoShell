@@ -81,7 +81,21 @@ hl.env("CLUTTER_BACKEND", "wayland")
 -- Flatpak XDG_DATA_DIRS
 hl.env(
 	"XDG_DATA_DIRS",
-	"$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+	-- Built here: hl.env doesn't expand $VARS, and a literal "${XDG_DATA_DIRS...}"
+	-- leaves apps without /usr/share (GTK apps then abort: no GSettings schemas).
+	-- Each part once, so a config reload doesn't prepend them again.
+	(function()
+		local cur = os.getenv("XDG_DATA_DIRS") or ""
+		if cur == "" then cur = "/usr/local/share:/usr/share" end
+		local out, seen = {}, {}
+		for _, d in ipairs({ (os.getenv("HOME") or "") .. "/.local/share/flatpak/exports/share", "/var/lib/flatpak/exports/share" }) do
+			out[#out + 1] = d; seen[d] = true
+		end
+		for d in cur:gmatch("[^:]+") do
+			if not seen[d] then out[#out + 1] = d; seen[d] = true end
+		end
+		return table.concat(out, ":")
+	end)()
 )
 
 -- Theming
