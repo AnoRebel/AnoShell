@@ -30,7 +30,11 @@ PopupWindow {
     // A click elsewhere dismisses it (the grab hides the window). Before, it stayed
     // open until an entry was chosen.
     grabFocus: true
-    onVisibleChanged: if (!visible && !root._remapping) root._closed()
+    onVisibleChanged: {
+        if (root._remapping) return
+        if (visible) { root._peakHeight = root._contentHeight; root._peakWidth = root._contentWidth }
+        else root._closed()
+    }
     // mango keeps a popup at the size it was first shown at: a taller submenu was
     // cut off at the top (back row included). There it's shown again at the new
     // size whenever the page changes it.
