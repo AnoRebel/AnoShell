@@ -29,6 +29,7 @@ Move the dock onto the pill's edge, or the pill onto the dock's, and the two
 | Left click | Media controls (`anoSpot.actions.leftClick`) |
 | Left click on the battery | Battery and power: charge, time left, power profile, a Session… button that opens the session menu (it grows into it, `anoSpot.growInto.power`; off: the power panel) |
 | Left click on the temperature | The weather panel |
+| Left click on the time | The calendar (grows into it with `anoSpot.growInto.calendar`; otherwise the calendar panel) |
 | Right click | Control panel (`anoSpot.actions.rightClick`) |
 | Middle click | Overview (`anoSpot.actions.middleClick`) |
 | Wheel over the media | Volume |
@@ -40,9 +41,13 @@ With **Grow into** on for a panel, a click grows the pill into that panel
 inline (the same panel, same state) instead of opening it separately; click
 again or press Escape to shrink it back. Battery and power is on by default
 (`anoSpot.growInto.power`); with it off the battery opens the standalone power
-panel (`qs -c ano ipc call powerPanel toggle`, also the bar's battery click).
-A click anywhere else on the pill, and right and middle clicks on the battery
-or temperature, keep the configured actions.
+panel (`qs -c ano ipc call powerPanel toggle`, also the bar's battery click;
+Esc or a click outside closes it). The power panel is a module (Settings →
+Modules → Power Panel, `anoPowerPanel`): switched off, the bar's battery
+click does nothing and the pill's battery only works with grow on. The bar's
+clock opens the calendar the same way (middle click: the Clock panel). A
+click anywhere else on the pill, and right and middle clicks on the battery,
+temperature or time, keep the configured actions.
 
 The [scratchpad](scratchpad.md) always grows out of the pill (Super+Y, or a
 click action set to `"scratchpad"`), on the focused screen.
@@ -83,6 +88,13 @@ The pill briefly morphs into a volume, brightness or microphone level capsule,
 the keyboard layout, a notification, charging or recording, a finished
 download or a screenshot, then returns to its face. Each can be turned off;
 whatever the pill shows, the separate on-screen display doesn't.
+
+The level capsule works like the on-screen display: with the pointer moved
+onto it, it stays (a pointer already resting where it appears doesn't count)
+and goes on the usual timeout once the pointer leaves; its bar is a slider
+(drag, click, wheel) for volume and brightness, and the volume or microphone
+icon toggles mute. `qs -c ano ipc call anospot testTransient volume 0.4`
+shows one without touching a device; `anospot transient` reads it.
 
 "Recording saved", a finished download and "Screenshot taken" stay as long as
 a notification; click the pill then to open the file. A transient isn't

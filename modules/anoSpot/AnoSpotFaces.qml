@@ -237,6 +237,8 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
                 visible: Config.options?.anoSpot?.showClockWeather ?? true
                 spacing: -2
+                readonly property string pillTarget: "calendar"
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
                 readonly property var _hm: (AnoSpotState.clockWeather.time ?? "").split(/[:.]/)
                 StyledText { Layout.alignment: Qt.AlignHCenter; text: parent._hm[0] ?? ""; font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.Bold; font.family: Appearance.font.family.numbers }
                 StyledText { Layout.alignment: Qt.AlignHCenter; text: (parent._hm[1] ?? "").slice(0, 2); font.pixelSize: Appearance.font.pixelSize.small; font.family: Appearance.font.family.numbers; opacity: 0.8 }
@@ -266,6 +268,7 @@ Item {
                 visible: Battery.available && (Config.options?.anoSpot?.showBattery ?? true)
                 spacing: 0
                 readonly property string pillTarget: "power"
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
                 MaterialSymbol {
                     Layout.alignment: Qt.AlignHCenter
                     text: Battery.isCharging ? "battery_charging_full" : "battery_full"

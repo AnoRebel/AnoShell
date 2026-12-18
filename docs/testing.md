@@ -453,11 +453,13 @@ resting box, overlap, touch gesture per edge, event rules, toggle).
 
 `scripts/dev/test-osd-interactive.sh` (headless sway, its own D-Bus session and HOME, the rig pointer;
 no audio or backlight is touched: `osd test` shows an OSD without a device): an OSD with no pointer
-on it hides on its timeout; the pointer on it keeps it up past the timeout and it hides on the
-timeout after the pointer leaves; a click on its level bar sets the level; a display OSD's click
-opens Settings → Displays; `powerPanel toggle` opens and closes the power panel.
+on it, or appearing under a resting pointer, hides on its timeout; the pointer moved onto it keeps
+it up past the timeout and it hides on the timeout after the pointer leaves; a click on its level
+bar sets the level; a display OSD's click opens Settings → Displays; `powerPanel toggle` opens and
+closes the power panel and a click outside closes it; the pill's level capsule (`anospot
+testTransient`) follows the same hover rules and a click on its bar sets the level.
 `node scripts/dev/test-anospot-logic.js` covers which surface a pill click opens (the battery, the
-temperature, anywhere else; each button).
+temperature, the time, anywhere else; each button).
 
 ## Welcome wizard
 

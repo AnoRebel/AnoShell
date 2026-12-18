@@ -2,11 +2,14 @@
 # Rig test for the interactive OSD (modules/osd/OSD.qml) and the power panel (modules/power): a headless
 # sway with its own shell, XDG dirs, D-Bus session and HOME, no anod; no audio or backlight is touched
 # (the OSD is shown with `osd test`, which reads no device). Checks:
-#   - an OSD with no pointer on it hides on its timeout;
-#   - the pointer on it keeps it up past the timeout, and it hides on the timeout after the pointer leaves;
+#   - an OSD with no pointer on it hides on its timeout, and so does one appearing under a resting pointer;
+#   - the pointer moved onto it keeps it up past the timeout, and it hides on the timeout after it leaves;
 #   - a click on the level bar (a slider now) sets the level;
 #   - a display connected/disconnected OSD opens Settings → Displays on a click;
-#   - powerPanel toggle opens and closes the power panel.
+#   - powerPanel toggle opens and closes the power panel; a click outside it closes it;
+#   - the pill's level capsule (anospot testTransient): a resting pointer doesn't hold it, the pointer
+#     moved onto it does (past the timeout), it hides after the pointer leaves, and a click on its
+#     bar sets the level.
 # Run: bash scripts/dev/test-osd-interactive.sh   (RIG=<dir> keeps the rig's files and logs there)
 set -euo pipefail
 [[ -n "${RIG_DBUS:-}" ]] || exec env RIG_DBUS=1 dbus-run-session --config-file="$(dirname "$0")/fixtures/rig-session-bus.conf" -- bash "$0" "$@"
@@ -77,6 +80,12 @@ q osd test volume 0.4 "" >/dev/null
 sleep 2.3
 [[ "$(field indicator)" == "" ]] || fail "it didn't hide on its timeout: $(st)"
 echo "ok: hides on its timeout with no pointer on it"
+cur "$OX" "$OY"; sleep 0.3
+q osd test volume 0.4 "" >/dev/null
+sleep 2.3
+[[ "$(field indicator)" == "" ]] || fail "a pointer resting where it appeared kept it up: $(st)"
+cur 640 200
+echo "ok: a pointer resting where it appears doesn't keep it up"
 
 # 2. The pointer on it keeps it up; it hides on the timeout after the pointer leaves.
 q osd test volume 0.4 "" >/dev/null
@@ -118,7 +127,45 @@ q powerPanel toggle >/dev/null
 q powerPanel status | jq -e '.open' >/dev/null || fail "powerPanel toggle didn't open it"
 q powerPanel toggle >/dev/null
 q powerPanel status | jq -e '.open | not' >/dev/null || fail "powerPanel toggle didn't close it"
-echo "ok: powerPanel toggles"
+sleep 0.5
+q powerPanel open >/dev/null
+sleep 0.8
+click 60 60
+for _ in $(seq 30); do q powerPanel status | jq -e '.open | not' >/dev/null && break; sleep 0.1; done
+q powerPanel status | jq -e '.open | not' >/dev/null || fail "a click outside the power panel didn't close it"
+echo "ok: powerPanel toggles; a click outside closes it"
+
+# 6. The pill's level capsule. The pill on (top), taking volume.
+q config set anoSpot.enable true >/dev/null
+q config set anoSpot.transients.volume true >/dev/null
+q config set anoSpot.transients.brightness true >/dev/null
+for _ in $(seq 60); do q anospot status 2>/dev/null | jq -e '.[0].opacity == 1' >/dev/null 2>&1 && break; sleep 0.1; done
+PY=$(q anospot status | jq '.[0].rect | (.y + .h / 2) | floor')
+pt() { q anospot transient; }
+pfield() { pt | jq -r ".$1"; }
+sleep 1
+cur 640 "$PY"; sleep 0.3
+[[ "$(q anospot testTransient volume 0.3)" == true ]] || fail "the pill didn't take the transient: $(q anospot status)"
+sleep 2.3
+[[ "$(pfield kind)" == "" ]] || fail "a pointer resting on the pill held the level capsule: $(pt)"
+cur 640 400
+q anospot testTransient volume 0.3 >/dev/null
+sleep 0.6
+cur 600 "$PY"; sleep 0.1; cur 610 "$PY"
+sleep 2.3
+[[ "$(pfield kind)" == volume && "$(pfield held)" == true ]] || fail "the pointer on the capsule didn't hold it: $(pt)"
+cur 640 400
+sleep 2.1
+[[ "$(pfield kind)" == "" ]] || fail "the capsule didn't hide after the pointer left: $(pt)"
+echo "ok: the pill's level capsule: resting pointer no, moved pointer holds, hides after"
+# The capsule: icon, 120 px bar, number, centred: the bar is about x 576..696.
+q anospot testTransient brightness 0.2 >/dev/null
+sleep 0.6
+click 690 "$PY"
+sleep 0.3
+awk -v v="$(pfield value)" 'BEGIN { exit !(v > 0.7) }' || fail "a click on the pill's level bar didn't set it: $(pt)"
+cur 640 400
+echo "ok: the pill's level bar takes a click ($(pfield value))"
 
 if grep -E 'OSD\.qml|modules/power/|StyledSlider\.qml' "$RIG/qs.log" | grep -Ei 'warn|error|TypeError|ReferenceError|is not a type|undefined'; then
     fail "QML warnings above"

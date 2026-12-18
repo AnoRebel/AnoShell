@@ -539,12 +539,13 @@ the keyboard; elsewhere the switcher sees the release itself.
 
 ## On-screen display
 
-The volume and brightness OSDs take the pointer: while it's on one, it stays
-up; it hides on the usual timeout (`osd.timeout`) once the pointer leaves. Its
+The volume and brightness OSDs take the pointer: while it's on one (moved
+there; a pointer resting where it appears doesn't count), it stays up; it hides on the usual timeout (`osd.timeout`) once the pointer leaves. Its
 bar is a slider (drag it, or the wheel over it), and the volume (or
 microphone) icon toggles mute. A display connected or disconnected OSD opens
 Settings → Displays on a click. Only the OSD card takes clicks; the rest of
-its strip lets them through. Keys work as before.
+its strip lets them through. Keys work as before. When the pill shows the
+level instead, its capsule does the same ([AnoSpot](anospot.md)).
 `qs -c ano ipc call osd test volume 0.4 ""` shows one without touching a device
 (the third argument is an icon; `desktop_windows` makes it a display OSD);
 `osd status` reads it as JSON.

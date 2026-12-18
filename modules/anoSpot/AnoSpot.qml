@@ -97,7 +97,7 @@ Scope {
         Quickshell.execDetached(["qs", "-c", "ano", "ipc", "call", target, "toggle"]);
     }
 
-    // The tagged item (a `pillTarget` property: AnoSpotBattery, the temperature)
+    // The tagged item (a `pillTarget` property: AnoSpotBattery, the temperature, the time)
     // under a scene point, searched from `item` down; "" when none.
     function _itemTargetAt(item, sx, sy) {
         for (const c of item.children) {
@@ -187,6 +187,11 @@ Scope {
         // Tests: a touch gesture on the focused screen's edge strip or pill
         // ("tap", "in", "out"), as the touch handlers report it.
         function touch(gesture: string): void { root._focusedPill()?.hide.touched(gesture) }
+        // Tests: a level transient on the pill (no device touched), and its state.
+        function testTransient(kind: string, value: real): bool { return PillTransient.show(kind, value, false, "") }
+        function transient(): string {
+            return JSON.stringify({ kind: PillTransient.kind, value: Math.round(PillTransient.value * 100) / 100, held: PillTransient.held })
+        }
     }
 
     Variants {
@@ -296,7 +301,7 @@ Scope {
                 && PillTransient._takes(_tuckedKinds, PillTransient.kind, PillTransient.critical)
             readonly property string _hostKey: canHostTransient ? "*" : _tuckedKinds.join(",")
             on_HostKeyChanged: PillTransient.setHost(modelData?.name ?? "", canHostTransient, _tuckedKinds)
-            Component.onDestruction: PillTransient.setHost(modelData?.name ?? "", false)
+            Component.onDestruction: { PillTransient.setHost(modelData?.name ?? "", false); PillTransient.hold(modelData?.name ?? "", false) }
             readonly property bool transientShown: !grown && PillTransient.active && canHostTransient
                 && (CompositorService.focusedMonitorName === "" || CompositorService.focusedMonitorName === (modelData?.name ?? ""))
             readonly property real transientLen: Math.max(root.heightPx * 4, (transientView.implicitWidth ?? 0) + 28)
@@ -305,7 +310,10 @@ Scope {
             // Only while growing/shrinking: resting length already springs.
             property bool _growing: false
             onGrownChanged: { _growing = true; growSettle.restart() }
-            onTransientShownChanged: { _growing = true; growSettle.restart() }
+            onTransientShownChanged: { _growing = true; growSettle.restart(); if (transientShown) levelHover.reset() }
+            // The pointer on a level capsule (after it moved there) keeps it shown.
+            readonly property bool _holdsLevel: transientShown && levelHover.engaged && ["volume", "brightness", "mic"].includes(PillTransient.kind)
+            on_HoldsLevelChanged: PillTransient.hold(modelData?.name ?? "", _holdsLevel)
             // The tween's length plus a margin (was a 1.4 s guess).
             Timer { id: growSettle; interval: AnimationConfig.scaledDuration(450) + 60; onTriggered: spotWindow._growing = false }
             // Always animated (after the first appearance): gating on _growing lost
@@ -607,6 +615,8 @@ Scope {
                     }
                 }
 
+                MovedHoverHandler { id: levelHover }
+
                 // Touches on the pill: a swipe toward its edge tucks it; any touch
                 // keeps a touch-revealed pill out.
                 PointHandler {
@@ -793,16 +803,29 @@ Scope {
                             download: "download_done",
                             screenshot: "screenshot_monitor"
                         })[PillTransient.kind] ?? "info"
-                    }
-                    Rectangle {
-                        visible: transientView.level && !root.isVertical
-                        implicitWidth: 120; implicitHeight: 6; radius: 3
-                        color: Appearance.colors.colLayer2
-                        Rectangle {
-                            width: parent.width * Math.max(0, Math.min(1, PillTransient.value)); height: parent.height; radius: 3
-                            color: PillTransient.muted ? Appearance.colors.colOutline : Appearance.colors.colPrimary
-                            Behavior on width { NumberAnimation { duration: AnimationConfig.scaledDuration(120); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
+                        // Volume / mic: a mute toggle (a MouseArea takes the press, so the
+                        // pill's own click doesn't also fire).
+                        MouseArea {
+                            anchors.fill: parent; anchors.margins: -4
+                            enabled: ["volume", "mic"].includes(PillTransient.kind) && spotWindow.transientShown
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: PillTransient.kind === "mic" ? Audio.toggleMicMute() : Audio.toggleMute()
                         }
+                    }
+                    // Volume and brightness: a slider (drag, click, wheel), as on the OSD;
+                    // the mic level only shows.
+                    StyledSlider {
+                        id: pillLevel
+                        visible: transientView.level && !root.isVertical
+                        Layout.fillWidth: false
+                        Layout.preferredWidth: 120
+                        configuration: StyledSlider.Configuration.XS
+                        enabled: PillTransient.kind !== "mic"
+                        stepSize: 0.02
+                        Binding on value { value: PillTransient.muted ? 0 : Math.min(1, PillTransient.value) }
+                        highlightColor: PillTransient.muted ? Appearance.colors.colOutline : Appearance.colors.colPrimary
+                        handleColor: highlightColor
+                        onMoved: { Audio.setLevel(PillTransient.kind, value); PillTransient.value = value }
                     }
                     StyledText {
                         visible: transientView.level

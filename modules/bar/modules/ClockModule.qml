@@ -7,7 +7,7 @@ import QtQuick.Layouts
 
 /**
  * Clock bar module with morph-capable popout showing calendar, uptime, weather summary.
- * Middle-click opens the Clock panel; the popout shows the next alarm.
+ * Click opens the calendar; middle-click the Clock panel; the popout shows the next alarm.
  */
 Item {
     id: root
@@ -35,14 +35,21 @@ Item {
         StyledText { visible: root.showDate && !root.vertical; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance?.colors.colOnLayer1 ?? "#E6E1E5"; text: DateTime.date }
     }
 
-    // Middle-click: the Clock panel (alarms, world clocks, timer).
+    // Click: the calendar (its hover popout closes); middle-click: the Clock
+    // panel (alarms, world clocks, timer).
     MouseArea {
         id: clockMA; anchors.fill: parent; hoverEnabled: true
-        acceptedButtons: PanelGate.enabled("anoClock") ? Qt.MiddleButton : Qt.NoButton
-        onClicked: GlobalStates.clockOpen = !GlobalStates.clockOpen
+        acceptedButtons: (PanelGate.enabled("anoCalendar") ? Qt.LeftButton : Qt.NoButton) | (PanelGate.enabled("anoClock") ? Qt.MiddleButton : Qt.NoButton)
+        cursorShape: Qt.PointingHandCursor
+        onClicked: mouse => {
+            if (mouse.button === Qt.MiddleButton) { GlobalStates.clockOpen = !GlobalStates.clockOpen; return }
+            GlobalStates.calendarOpen = !GlobalStates.calendarOpen
+            if (GlobalStates.calendarOpen) clockPopout.dismiss()
+        }
     }
 
     BarModulePopout {
+        id: clockPopout
         shown: root.hovered
         popupWidth: 300; popupHeight: popoutCol.implicitHeight + 24
 

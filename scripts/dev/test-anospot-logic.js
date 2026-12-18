@@ -117,4 +117,6 @@ a(C.clickTarget('left', '', { leftClick: 'calendar' }) === 'calendar', 'left cli
 a(C.clickTarget('right', 'power', {}) === 'controlPanel', 'right click on the battery keeps the right action')
 a(C.clickTarget('middle', 'weatherPanel', { middleClick: '' }) === '', 'middle click keeps its action (here none)')
 a(C.clickTarget('back', 'power', {}) === '', 'other buttons: nothing')
+a(C.clickTarget('left', 'calendar', { leftClick: 'mediaControls' }) === 'calendar', 'left click on the time: the calendar')
+a(C.clickTarget('right', 'calendar', { rightClick: 'controlPanel' }) === 'controlPanel', 'right click on the time keeps the right action')
 console.log('anoSpotLogic clicks: ok')

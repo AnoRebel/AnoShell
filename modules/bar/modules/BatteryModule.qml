@@ -54,13 +54,15 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         // A click opens the power panel (charge, profile, session menu).
-        acceptedButtons: Qt.LeftButton
-        cursorShape: Qt.PointingHandCursor
-        onClicked: GlobalStates.powerPanelOpen = !GlobalStates.powerPanelOpen
+        // Off on the Modules page (anoPowerPanel): no click.
+        acceptedButtons: PanelGate.enabled("anoPowerPanel") ? Qt.LeftButton : Qt.NoButton
+        cursorShape: PanelGate.enabled("anoPowerPanel") ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: { GlobalStates.powerPanelOpen = !GlobalStates.powerPanelOpen; if (GlobalStates.powerPanelOpen) batteryPopout.dismiss() }
     }
 
     // Rich hover popup
     BarModulePopout {
+        id: batteryPopout
         shown: root.hovered
         popupWidth: 240; popupHeight: popupCol.implicitHeight + 24
 

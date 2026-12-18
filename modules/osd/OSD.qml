@@ -41,9 +41,9 @@ Scope {
     // Off by default: call apps' gain control moves the mic level constantly.
     readonly property bool enableMicVolume: Config.options?.osd?.indicators?.micVolume ?? false
 
-    // The pointer is on an OSD (any screen's): it stays up until it leaves,
-    // then hides on the normal timeout.
-    property bool hovered: false
+    // The pointer is on an OSD (any screen's, each window its own; only after
+    // it moved there): it stays up until it leaves, then hides on the normal timeout.
+    readonly property bool hovered: Array.from(osdVariants.instances).some(w => w.hovered)
     onHoveredChanged: if (!hovered && currentIndicator !== "") hideTimer.restart()
     Timer {
         id: hideTimer
@@ -52,7 +52,9 @@ Scope {
     }
     readonly property bool isDisplayEvent: currentIndicator === "device" && currentIcon.startsWith("desktop_")
     function openDisplays() {
-        GlobalStates.settingsPage = Math.max(0, SettingsRegistry.pages.findIndex(p => p.name === "Displays"))
+        const i = SettingsRegistry.pages.findIndex(p => p.name === "Displays")
+        if (i >= 0) GlobalStates.settingsPage = i
+        else console.warn("[osd] no Displays page in Settings; opening Settings as it was")
         GlobalStates.settingsOpen = true
         root.currentIndicator = ""
     }
@@ -175,6 +177,7 @@ Scope {
 
     // ═══ Per-screen instances ═══
     Variants {
+        id: osdVariants
         model: Quickshell.screens
 
         PanelWindow {
@@ -184,6 +187,9 @@ Scope {
 
             // Kept up until the pill has retracted, so the exit animates too.
             readonly property bool wanted: root.currentIndicator.length > 0
+            // A pointer already resting where it appears doesn't keep it up.
+            onWantedChanged: if (wanted) osdHover.reset()
+            readonly property bool hovered: osdHover.engaged && wanted
             property real shown: wanted ? 1 : 0
             Behavior on shown { id: shownMotion; MotionSpring { token: shownMotion.targetValue > 0.5 ? "liquid" : "settle" } }
             visible: wanted || shown > 0.001
@@ -231,7 +237,7 @@ Scope {
                 anchors.bottom: root.position !== "top" ? parent.bottom : undefined
                 anchors.top: root.position === "top" ? parent.top : undefined
                 // The pointer only counts while it's up (not on the retracting card).
-                HoverHandler { onHoveredChanged: root.hovered = hovered && osdWindow.wanted }
+                MovedHoverHandler { id: osdHover }
 
             SurfaceMaterial {
                 id: osdPill
@@ -307,15 +313,7 @@ Scope {
                             ? Appearance?.m3colors.m3error ?? "#BA1A1A"
                             : Appearance?.colors.colPrimary ?? "#65558F"
                         handleColor: highlightColor
-                        onMoved: {
-                            if (root.currentIndicator === "volume" && Audio.sink?.audio) {
-                                if (Audio.sink.audio.muted) Audio.sink.audio.muted = false
-                                Audio.sink.audio.volume = value
-                            } else if (root.currentIndicator === "brightness") {
-                                Brightness.focusedMonitor()?.setBrightness(value)
-                            }
-                            root.currentValue = value
-                        }
+                        onMoved: { Audio.setLevel(root.currentIndicator, value); root.currentValue = value }
                     }
 
                     StyledText {

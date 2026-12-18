@@ -10,6 +10,7 @@ import qs.services
 /**
  * Standalone battery and power panel (PowerContent): the bar's battery click,
  * a pill battery click when the pill doesn't grow into it, or IPC powerPanel.
+ * Esc or a click outside the card closes it.
  */
 Scope {
     id: root
@@ -30,11 +31,14 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "quickshell:power"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: GlobalStates.powerPanelOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-        // Non-modal: input only on the card.
-        mask: Region { x: powerCard.x; y: powerCard.y; width: powerCard.width; height: powerCard.height }
+        // Esc right away (as the clipboard manager); a click outside the card closes it.
+        WlrLayershell.keyboardFocus: GlobalStates.powerPanelOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // Fading out: no input.
+        mask: GlobalStates.powerPanelOpen ? null : noInput
+        Region { id: noInput; item: null }
         anchors { top: true; bottom: true; left: true; right: true }
         Shortcut { sequence: "Escape"; autoRepeat: false; onActivated: GlobalStates.powerPanelOpen = false }
+        MouseArea { anchors.fill: parent; onClicked: GlobalStates.powerPanelOpen = false }
 
         PanelDragHandle { panelCard: powerCard; key: "power" }
 
@@ -52,6 +56,9 @@ Scope {
             scale: GlobalStates.powerPanelOpen ? 1 : 0.9
             Behavior on opacity { id: opacityMotion; NumberAnimation { duration: AnimationConfig.scaledDuration(250); easing.type: Easing.BezierSpline; easing.bezierCurve: (opacityMotion.targetValue > 0.5 ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel) } }
             Behavior on scale { id: scaleMotion; NumberAnimation { duration: AnimationConfig.scaledDuration(250); easing.type: Easing.BezierSpline; easing.bezierCurve: (scaleMotion.targetValue > 0.96 ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel) } }
+
+            // Clicks on the card itself stay on it.
+            MouseArea { anchors.fill: parent }
 
             PowerContent {
                 id: powerContent

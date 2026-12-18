@@ -10,6 +10,9 @@ RowLayout {
     ServiceLease { service: Weather; name: "anoSpotWeather"; active: parent?.visible ?? true }
 
     StyledText {
+        // A left click on the time opens the calendar (AnoSpot._itemTargetAt).
+        readonly property string pillTarget: "calendar"
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
         text: AnoSpotState.clockWeather.time
         font.pixelSize: Appearance.font.pixelSize.smaller
         font.weight: Font.Medium
