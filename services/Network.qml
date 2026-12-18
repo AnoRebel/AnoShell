@@ -151,16 +151,17 @@ Singleton {
         if (connectProc.running) { root._nextConnect = req; connectProc.running = false; return }
         root._runConnect(req)
     }
-    // The password goes in on nmcli's stdin (--ask: it asks for missing secrets)
-    // from a here-document filled from the environment: never in an argv (`ps`
-    // shows those to every user). `exec`, so stopping the process stops nmcli.
-    // The SSID is its own argv element.
+    // SSID and password are separate argv elements (no shell).
+    // ponytail: the password is in nmcli's argv for the seconds the connect runs
+    // (visible in `ps` to other local users). nmcli documents --ask as
+    // interactive-only, and `device wifi connect` takes no passwd-file; a
+    // pre-made profile + `connection up passwd-file` would hide it if needed.
     function _runConnect(req): void {
         root.wifiConnectTarget = req.ap
         connectProc.secure = req.ap.isSecure
         if (req.password) connectProc.exec({
-            command: ["sh", "-c", 'exec nmcli --ask dev wifi connect "$1" <<EOF\n$PW\nEOF\n', "sh", req.ap.ssid],
-            environment: ({ PW: req.password, LANG: "C", LC_ALL: "C" })
+            command: ["nmcli", "dev", "wifi", "connect", req.ap.ssid, "password", req.password],
+            environment: ({ LANG: "C", LC_ALL: "C" })
         })
         else connectProc.exec({ command: ["nmcli", "dev", "wifi", "connect", req.ap.ssid], environment: ({ LANG: "C", LC_ALL: "C" }) })
     }
