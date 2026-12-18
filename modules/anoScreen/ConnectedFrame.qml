@@ -92,7 +92,10 @@ Item {
             const s = (i < src.length) ? src[i] : null
             out.push(s ? SurfaceGeometry.packSlot(s, ctx) : SurfaceGeometry.emptySlot())
         }
-        return out
+        const flat = []
+        SurfaceGeometry.fillets(out, { cutL: ctx.cutL, cutT: ctx.cutT, cutR: ctx.cutR, cutB: ctx.cutB,
+            width: root.width, height: root.height }, flat)
+        return SurfaceGeometry.squareFlush(out, flat)
     }
 
     readonly property var _slots: root._packed.map((p, i) => {
@@ -206,7 +209,11 @@ Item {
         const progress = root._packed.map((p, i) => src[i]?.progress ?? 1)
         const still = root._packed.map((p, i) => {
             const held = prev && same(p.rect, prev.packed[i]?.rect) && progress[i] === prev.progress[i]
-            const ok = p.active && held && progress[i] >= 1
+            // Opening, the body only grows: where it was at the last snapshot is
+            // inside where it is now, so it blurs as it slides in instead of
+            // showing see-through until it settles. Closing ones wait (they shrink).
+            const growing = prev && progress[i] < 1 && (!prev.packed[i]?.active || progress[i] > prev.progress[i])
+            const ok = p.active && ((held && progress[i] >= 1) || growing)
             // Wait for it only while it changes: a surface parked part-way
             // (an auto-hidden bar keeps its slot) stays out without polling.
             if (p.active && !held) pending = true
@@ -218,10 +225,8 @@ Item {
         root._blurPending = pending
         const cut = ringStill ? { cutL: ring[0], cutT: ring[1], cutR: ring[2], cutB: ring[3], cutRadius: ring[4] }
             : { cutL: 0, cutT: 0, cutR: root.width, cutB: root.height, cutRadius: 0 }
-        const flat = []
-        const fl = SurfaceGeometry.fillets(still, { cutL: cut.cutL, cutT: cut.cutT, cutR: cut.cutR, cutB: cut.cutB,
-            width: root.width, height: root.height }, flat)
-        root._b = Object.assign(cut, { packed: SurfaceGeometry.blurSlots(still, flat), fillets: fl })
+        root._b = Object.assign(cut, { packed: still, fillets: SurfaceGeometry.fillets(still, { cutL: cut.cutL,
+            cutT: cut.cutT, cutR: cut.cutR, cutB: cut.cutB, width: root.width, height: root.height }) })
     }
     Component.onCompleted: blurThrottle.start()
     function _blurChanged() { root._blurDirty = true; if (!blurThrottle.running) blurThrottle.start() }

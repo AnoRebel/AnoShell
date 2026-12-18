@@ -1,6 +1,6 @@
 // Check for the connected-frame slot packing (meniscus swell, detached neck). Run: node scripts/dev/test-frame-geometry.js
 const fs=require('fs'); const src=fs.readFileSync(require('path').join(__dirname,'../../modules/anoScreen/ConnectedSurfaceGeometry.js'),'utf8').replace('.pragma library','');
-const G=new Function(src+';return {packSlot,meniscusK,fillets,blurSlots};')();
+const G=new Function(src+';return {packSlot,meniscusK,fillets,squareFlush};')();
 const ctx={cutL:5,cutT:5,cutR:1275,cutB:795,connectedRadius:18,surfaceRadius:12,dpr:1.5};
 const a=(c,m)=>{if(!c)throw new Error(m)};
 const full=G.packSlot({side:'left',x:0,y:42,w:460,h:758},ctx);
@@ -27,18 +27,18 @@ f=G.fillets([bar,sb],fc);
 a(f.some(q=>Math.abs(q.x-465)<1&&q.y===42&&Math.abs(q.cx-477)<1&&q.cy===54),'sidebar fillets into the bar');
 a(f.some(q=>Math.abs(q.x-465)<1&&Math.abs(q.y-(795-12))<1),'sidebar fillets into the bottom band');
 a(sb.corner[1]===12&&sb.k[1]===12,'omitted far corner stays round, k fillets it');
-// In the blur region a flush end is square, or its rounding leaves an unblurred notch
+// A flush end is square (shader and blur region), or its rounding leaves an unblurred notch
 // between the band and the body; an end in open air keeps its corners.
-{ const fl=[]; G.fillets([bar,sb],fc,fl); const b=G.blurSlots([bar,sb],fl)[1];
+{ const fl=[]; G.fillets([bar,sb],fc,fl); const b=G.squareFlush([bar,sb],fl)[1];
   a(b.corner.join()==='0,0,0,0'&&sb.corner[1]===12,'blur: flush sidebar ends square, shader slot untouched');
   const sr=G.packSlot({side:'right',x:815,y:5,w:460,h:790,omitStartConnector:true,omitEndConnector:true},fc);
-  const fr=[]; G.fillets([sr],fc,fr); a(G.blurSlots([sr],fr)[0].corner.join()==='0,0,0,0','blur: right sidebar flush with top and bottom bands'); }
+  const fr=[]; G.fillets([sr],fc,fr); a(G.squareFlush([sr],fr)[0].corner.join()==='0,0,0,0','blur: right sidebar flush with top and bottom bands'); }
 // Beside a pill (nothing above most of its top), the sidebar's top end gets no
 // fillet in open air; with the pill over its corner, it does.
 const pill=G.packSlot({side:'top',x:600,y:0,w:300,h:36},fc);
 const sb2=G.packSlot({side:'left',x:5,y:36,w:460,h:759,omitStartConnector:true,omitEndConnector:true},fc);
 a(!G.fillets([pill,sb2],fc).some(q=>Math.abs(q.x-465)<1&&q.y===36),'no fillet into open desktop');
-{ const fl=[]; G.fillets([pill,sb2],fc,fl); a(G.blurSlots([pill,sb2],fl)[1].corner[1]===12,'blur: end in open air stays round'); }
+{ const fl=[]; G.fillets([pill,sb2],fc,fl); a(G.squareFlush([pill,sb2],fl)[1].corner[1]===12,'blur: end in open air stays round'); }
 const pill2=G.packSlot({side:'top',x:400,y:0,w:300,h:36},fc);
 a(G.fillets([pill2,sb2],fc).some(q=>Math.abs(q.x-465)<1&&q.y===36),'fillet into the pill above');
 // A young OSD (shallower than its swollen fillet) uses one k per side, so the

@@ -269,10 +269,11 @@ function fillets(packed, ctx, flat) {
     return out;
 }
 
-/// The slots for the blur region: an end that fillets flush into the band or a
-/// surface is square there (its rounded corner would leave an unblurred notch
-/// between the two). Corners are [TL, TR, BR, BL]; ends run along the edge.
-function blurSlots(packed, flat) {
+/// An end that fillets flush into the band or a surface is square there, for the
+/// shader and the blur region alike: a rounded corner inside the fillet drew a
+/// second, shallower curve, and left an unblurred notch between the two.
+/// flat comes from fillets(). Corners are [TL, TR, BR, BL]; ends run along the edge.
+function squareFlush(packed, flat) {
     return packed.map(function (p, i) {
         var c = null;
         for (var n = 0; n < flat.length; n++) {
