@@ -129,15 +129,34 @@ Scope {
         visible: root.shown || card.opacity > 0.01 || Screenshot.countdown > 0 || Screenshot.preparing
         screen: Quickshell.screens.find(s => s.name === CompositorService.focusedMonitorName) ?? Quickshell.screens[0]
         color: "transparent"
-        exclusionMode: ExclusionMode.Ignore
+        // Connected frame: inside the frame's zones and flush with them, so the
+        // card joins the frame in its corner (like notifications) instead of
+        // floating with its own corners.
+        readonly property bool connected: PanelRegistry.enabled
+        exclusionMode: connected ? ExclusionMode.Normal : ExclusionMode.Ignore
         WlrLayershell.namespace: "quickshell:screenshot"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         anchors { top: root.onTop; bottom: !root.onTop; left: root.onLeft; right: !root.onLeft }
-        margins { top: 16; bottom: 16; left: 16; right: 16 }
+        margins { readonly property int m: win.connected ? 0 : 16; top: m; bottom: m; left: m; right: m }
         implicitWidth: 360
         implicitHeight: 300
         mask: Region { item: Screenshot.countdown > 1 ? countdownPill : card }
+
+        ConnectedSurfaceLease {
+            key: "screenshot:" + (win.screen?.name ?? "")
+            kind: "screenshot"; edge: root.onTop ? "top" : "bottom"; priority: 7
+            screenName: win.screen?.name ?? ""
+            active: win.connected && win.visible && card.opacity > 0.01 && !(Screenshot.countdown > 1)
+            progress: card.opacity
+            readonly property point _o: PanelRegistry.windowOrigin(win)
+            x: _o.x + card.x; y: _o.y + card.y
+            w: card.width; h: card.height
+            surfaceRadius: Appearance.rounding.normal
+            readonly property string _sn: win.screen?.name ?? ""
+            omitStartConnector: x <= PanelRegistry.inset(_sn, "left") + 0.5
+            omitEndConnector: x + w >= (win.screen?.width ?? 0) - PanelRegistry.inset(_sn, "right") - 0.5
+        }
 
         // A delayed capture counts down here (and leaves before the shot).
         Rectangle {
@@ -170,7 +189,8 @@ Scope {
             anchors { right: root.onLeft ? undefined : parent.right; left: root.onLeft ? parent.left : undefined
                       top: root.onTop ? parent.top : undefined; bottom: root.onTop ? undefined : parent.bottom }
             radius: Appearance.rounding.normal
-            color: Appearance.m3colors.m3surfaceContainer
+            // Connected: the frame draws the surface (and its joins).
+            color: win.connected ? "transparent" : Appearance.m3colors.m3surfaceContainer
             // Slides in from its own side.
             opacity: root.shown && !Screenshot.preparing ? 1 : 0
             transform: Translate {
