@@ -50,4 +50,29 @@ a(J.reduce(failed, { type: 'start', ssid: 'Open', secure: false }).phase === 'jo
 a(J.reduce(J.reduce(J.idle(), { type: 'start', ssid: 'Cafe', secure: true, known: false }), { type: 'exited', code: 1, stderr: SECRETS, secure: true }).phase === 'password',
     'a stray exit while the prompt is open changes nothing')
 
+// The prompt's submit: password → joining, and the prompt closing afterwards
+// (Orbit clears its prompt after submitting) doesn't cancel the join.
+s = J.reduce(J.idle(), { type: 'start', ssid: 'Cafe', secure: true, known: false })
+s = J.reduce(s, { type: 'submit', ssid: 'Cafe' })
+a(s.phase === 'joining' && J.reduce(s, { type: 'cancel' }) === s, 'submit then the prompt closing: still joining')
+
+// Another network while one joins: the new one replaces it.
+s = J.reduce(J.reduce(J.idle(), { type: 'start', ssid: 'A', secure: false }), { type: 'start', ssid: 'B', secure: false })
+a(s.ssid === 'B' && s.phase === 'joining' && J.status(s, 'A') === '', "B replaces A's join")
+s = J.reduce(J.reduce(J.idle(), { type: 'start', ssid: 'A', secure: false }), { type: 'submit', ssid: 'B' })
+a(s.ssid === 'B' && s.tried, "a password for B while A joins: B's join")
+
+// Stale states expire; a join whose nmcli still runs doesn't.
+const pw = J.reduce(J.idle(), { type: 'start', ssid: 'Cafe', secure: true, known: false })
+a(J.reduce(pw, { type: 'expire' }).phase === 'idle', 'an unanswered prompt expires')
+const jn = J.reduce(J.idle(), { type: 'start', ssid: 'Home', secure: true, known: true })
+a(J.reduce(jn, { type: 'expire', running: true }) === jn, 'a running join does not expire')
+a(J.reduce(jn, { type: 'expire', running: false }).phase === 'idle', 'a join with no nmcli left expires')
+a(J.reduce(J.idle(), { type: 'expire' }).phase === 'idle', 'idle stays idle')
+
+// The network left the list.
+a(J.reduce(pw, { type: 'gone', ssid: 'Cafe' }).phase === 'idle', 'its prompt goes with it')
+a(J.reduce(jn, { type: 'gone', ssid: 'Home' }).phase === 'idle', 'a join goes with it')
+a(J.reduce(jn, { type: 'gone', ssid: 'Other' }) === jn, 'another network leaving changes nothing')
+
 console.log('wifi-join: ok')

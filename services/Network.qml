@@ -60,9 +60,15 @@ Singleton {
         for (const ap of root.wifiNetworks) ap.askingPassword = next.phase === "password" && ap.ssid === next.ssid
         const t = root.wifiNetworks.find(ap => ap.ssid === next.ssid)
         if (t) t.connectionError = next.phase === "failed" ? next.reason : ""
-        if (next.phase === "failed") joinClear.restart()
+        // Nothing stays forever: a failure shows 10 s, an unanswered prompt 2 min,
+        // a join whose nmcli is gone is dropped after 2 min (nmcli itself gives up at 90 s).
+        if (next.phase === "idle") joinClear.stop()
+        else { joinClear.interval = next.phase === "failed" ? 10000 : 120000; joinClear.restart() }
     }
-    Timer { id: joinClear; interval: 10000; onTriggered: root._join({ type: "clear" }) }
+    Timer { id: joinClear; onTriggered: root._join({ type: "expire", running: connectProc.running }) }
+    // The network being joined left the list (and stayed away 5 s, past a scan's flicker).
+    readonly property bool _joinMissing: root.join.phase !== "idle" && !root.wifiNetworks.some(a => a.ssid === root.join.ssid)
+    Timer { interval: 5000; running: root._joinMissing; onTriggered: root._join({ type: "gone", ssid: root.join.ssid }) }
 
     // Hotspot — on while the Wi-Fi device runs in access-point mode.
     // Toggled via nmcli device wifi hotspot / nmcli connection down.
@@ -125,25 +131,38 @@ Singleton {
     // A secured network with no saved profile opens its password prompt
     // first (askingPassword) instead of a connect that can only fail.
     function connectToWifiNetwork(accessPoint): void {
-        if (connectProc.running) return
-        accessPoint.askingPassword = false
         root._join({ type: "start", ssid: accessPoint.ssid, secure: accessPoint.isSecure, known: accessPoint.known })
-        if (root.join.phase !== "joining") return
-        root.wifiConnectTarget = accessPoint
-        connectProc.secure = accessPoint.isSecure
-        connectProc.exec(["nmcli", "dev", "wifi", "connect", accessPoint.ssid])
+        if (root.join.phase === "joining") root._connect(accessPoint, "")
     }
 
-    // Connect with a password typed into a UI (SSID and password are separate
-    // argv elements, never part of a shell string). A wrong password leaves
-    // the access point asking for one again (askingPassword).
+    // Connect with a password typed into a UI. A wrong password leaves the
+    // access point asking for one again (askingPassword).
     function connectToWifiNetworkWithPassword(accessPoint, password: string): void {
-        if (connectProc.running) return
-        accessPoint.askingPassword = false
         root._join({ type: "submit", ssid: accessPoint.ssid })
-        root.wifiConnectTarget = accessPoint
-        connectProc.secure = accessPoint.isSecure
-        connectProc.exec(["nmcli", "dev", "wifi", "connect", accessPoint.ssid, "password", password])
+        root._connect(accessPoint, password)
+    }
+
+    // One connect at a time: a new one (another network, or a password typed
+    // meanwhile) stops the running nmcli and starts once it has exited; the
+    // old one's exit counts for nothing (join already belongs to the new one).
+    property var _nextConnect: null
+    function _connect(accessPoint, password: string): void {
+        const req = { ap: accessPoint, password: password }
+        if (connectProc.running) { root._nextConnect = req; connectProc.running = false; return }
+        root._runConnect(req)
+    }
+    // The password goes in on nmcli's stdin (--ask: it asks for missing secrets)
+    // from a here-document filled from the environment: never in an argv (`ps`
+    // shows those to every user). `exec`, so stopping the process stops nmcli.
+    // The SSID is its own argv element.
+    function _runConnect(req): void {
+        root.wifiConnectTarget = req.ap
+        connectProc.secure = req.ap.isSecure
+        if (req.password) connectProc.exec({
+            command: ["sh", "-c", 'exec nmcli --ask dev wifi connect "$1" <<EOF\n$PW\nEOF\n', "sh", req.ap.ssid],
+            environment: ({ PW: req.password, LANG: "C", LC_ALL: "C" })
+        })
+        else connectProc.exec({ command: ["nmcli", "dev", "wifi", "connect", req.ap.ssid], environment: ({ LANG: "C", LC_ALL: "C" }) })
     }
 
     function disconnectWifiNetwork(): void {
@@ -275,6 +294,9 @@ Singleton {
         // keeps its reason in `join` (and the network's connectionError).
         onExited: (exitCode, exitStatus) => {
             root.wifiConnectTarget = null
+            const next = root._nextConnect
+            root._nextConnect = null
+            if (next) { root._runConnect(next); return }
             root._join({ type: "exited", code: exitCode, stderr: connectErr.text, secure: connectProc.secure })
         }
     }

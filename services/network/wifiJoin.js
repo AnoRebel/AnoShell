@@ -13,6 +13,8 @@
 //         "failed"   the reason is shown inline until the next try (or a while)
 //   reason  why the last try failed ("" when none)
 //   tried   a password was typed for this try
+// A new start or submit replaces whatever was going on (the caller stops
+// the old connect).
 
 function idle() { return { ssid: "", phase: "idle", reason: "", tried: false } }
 
@@ -42,8 +44,12 @@ function reduce(state, ev) {
         return { ssid: ev.ssid, phase: "joining", reason: "", tried: true }
     case "cancel":
         return st.phase === "password" || st.phase === "failed" ? idle() : st
-    case "clear":
+    case "clear": // failures fade
         return st.phase === "failed" ? idle() : st
+    case "expire": // a stale state: a failure, an unanswered prompt, a join whose nmcli is gone
+        return st.phase === "failed" || st.phase === "password" || (st.phase === "joining" && !ev.running) ? idle() : st
+    case "gone": // the network left the list (for a while): nothing to show it on
+        return st.ssid === ev.ssid ? idle() : st
     case "connected":
         return st.ssid === ev.ssid && st.phase !== "idle" ? idle() : st
     case "exited": {

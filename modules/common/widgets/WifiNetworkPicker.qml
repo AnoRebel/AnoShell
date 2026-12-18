@@ -19,6 +19,13 @@ Rectangle {
     color: Appearance?.colors.colLayer1 ?? "#E5E1EC"
     implicitHeight: col.implicitHeight + 20
 
+    // Its host says when it's out of sight: a password prompt left open there
+    // is cancelled, as when the picker goes (an unpinned bar popout).
+    property bool shown: true
+    function _dropPrompt() { if (Network.join.phase === "password") Network.cancelJoin() }
+    onShownChanged: if (!shown) root._dropPrompt()
+    Component.onDestruction: root._dropPrompt()
+
     function strengthIcon(s) {
         return s > 83 ? "signal_wifi_4_bar"
             : s > 67 ? "network_wifi"

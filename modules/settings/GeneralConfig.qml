@@ -167,8 +167,12 @@ ColumnLayout {
         title: "EasyEffects"
         subtitle: "Bypass, presets, audio sharing and microphone monitoring, through EasyEffects' own command line (never its files). Needs `easyeffects`"
         configKeys: []
-        onVisibleChanged: if (visible) EasyEffects.refresh()
+        onVisibleChanged: { if (visible) EasyEffects.refresh(); else page.confirmEeReset = false }
         Component.onCompleted: EasyEffects.refresh()
+        Connections {
+            target: EasyEffects
+            function onAvailableChanged() { if (!EasyEffects.available) page.confirmEeReset = false }
+        }
 
         StyledText {
             visible: !EasyEffects.available

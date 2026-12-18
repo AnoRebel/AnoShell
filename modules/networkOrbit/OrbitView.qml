@@ -379,12 +379,15 @@ Item {
     }
     // The prompt closed without a password (Esc, another mode, the orbit closing).
     onPendingWifiSsidChanged: if (root.pendingWifiSsid === "" && Network.join.phase === "password") Network.cancelJoin()
+    // Submit first (the join turns "joining"), then close the prompt: closing
+    // a prompt only cancels a join still waiting for its password.
     function submitPassword(password) {
         const ap = root.findAp(root.pendingWifiSsid)
+        if (ap && password !== "") {
+            root._connectTarget = ap
+            Network.connectToWifiNetworkWithPassword(ap, password)
+        }
         root.pendingWifiSsid = ""
-        if (!ap || password === "") return
-        root._connectTarget = ap
-        Network.connectToWifiNetworkWithPassword(ap, password)
     }
 
     // Bluetooth: pair first, then connect once pairing lands.
@@ -423,7 +426,7 @@ Item {
         root.failedId = ""
         if (root.activeMode === "wifi") {
             const ap = root.findAp(id)
-            if (!ap || Network.wifiConnecting) return
+            if (!ap) return // a connect in flight is replaced (Network._connect)
             root._connectTarget = ap
             Network.connectToWifiNetwork(ap)
         } else if (root.activeMode === "bt") {
