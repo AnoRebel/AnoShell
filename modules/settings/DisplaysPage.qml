@@ -5,6 +5,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 import "."
+import "displayModes.js" as DisplayModes
 
 /**
  * Displays — arrangement (drag), mode, scale, rotation, VRR and on/off per
@@ -21,9 +22,18 @@ ColumnLayout {
     property var profiles: []
     property int selected: 0
     property string message: ""
+    property string adjusted: ""  // a scale the compositor changed on Apply
+    onSelectedChanged: scaleInput.text = ""
     property string profileName: ""
     property bool included: true   // the compositor config includes anod's managed file
     readonly property var sel: root.edited[root.selected] ?? null
+    readonly property var modeList: root.sel ? DisplayModes.list(root.sel.modes, root.sel) : []
+    readonly property var scalePresets: [1, 1.25, 1.5, 1.75, 2]
+    // The typed scale (empty: none): ok, scale, and a note when the compositor would change it.
+    readonly property var scaleCheck: scaleInput.text.trim() === "" || !root.sel
+        ? ({ ok: false, scale: 0, note: "" })
+        : DisplayModes.checkScale(scaleInput.text, root.sel.width, root.sel.height, CompositorService.compositor)
+    property var requested: null   // what Apply asked for, to say when the compositor changed a scale
     readonly property bool dirty: JSON.stringify(root.edited) !== JSON.stringify(root.outputs)
 
     property bool loading: false
@@ -34,6 +44,13 @@ ColumnLayout {
             root.loading = false
             if (e) { root.message = e.message; return }
             root.outputs = r.outputs ?? []
+            if (root.requested) {
+                const moved = root.requested.filter(q => q.enabled).map(q => [q, root.outputs.find(o => o.name === q.name)])
+                    .filter(([q, o]) => o && Math.abs(o.scale - q.scale) > 0.001)
+                    .map(([q, o]) => `${o.name}: asked for ${+(+q.scale).toFixed(4)}×, the compositor uses ${+(+o.scale).toFixed(4)}×`)
+                root.requested = null
+                root.adjusted = moved.join("; ")
+            }
             root.edited = JSON.parse(JSON.stringify(root.outputs))
             root.profiles = r.profiles ?? []
             root.included = r.included ?? true
@@ -69,6 +86,8 @@ ColumnLayout {
         const norm = outs.map(o => Object.assign({}, o, { x: o.x - (isFinite(minX) ? minX : 0), y: o.y - (isFinite(minY) ? minY : 0) }))
         Anod.call("display.apply", { outputs: norm }, (r, e) => {
             root.message = e ? e.message : ""
+            root.requested = e ? null : norm
+            root.adjusted = ""
             root.reload()
         })
     }
@@ -94,6 +113,11 @@ ColumnLayout {
         visible: root.message !== ""
         level: "error"
         text: root.message
+    }
+    NoticeBox {
+        Layout.fillWidth: true
+        visible: root.adjusted !== ""
+        text: root.adjusted
     }
     NoticeBox {
         Layout.fillWidth: true
@@ -182,19 +206,53 @@ ColumnLayout {
             onCheckedChanged: if (root.sel && checked !== root.sel.enabled) root.set("enabled", checked)
         }
         ConfigRow {
-            visible: root.sel !== null && (root.sel?.modes ?? []).length > 0
+            visible: root.sel !== null && root.modeList.length > 0
             label: "Mode"
-            sublabel: root.sel ? `${root.sel.width}×${root.sel.height} @ ${(+root.sel.refresh).toFixed(2)} Hz` : ""
-            Flow {
-                Layout.fillWidth: true
-                spacing: 4
+            sublabel: "Resolution and refresh rate"
+            // A dropdown (as AudioDevicePicker): the current mode until clicked.
+            ColumnLayout {
+                id: modePick
+                property bool open: false
+                readonly property bool hasCurrent: root.modeList.some(m => m.selected)
+                Layout.preferredWidth: 260
+                spacing: 2
                 Repeater {
-                    model: (root.sel?.modes ?? []).slice(0, 16)
-                    delegate: RippleButton {
-                        required property string modelData
-                        toggled: root.sel && modelData.startsWith(`${root.sel.width}x${root.sel.height}@`) && Math.abs(parseFloat(modelData.split("@")[1]) - root.sel.refresh) < 0.5
-                        buttonText: modelData.replace(/@([\d.]+)$/, (_, r) => ` @ ${Math.round(+r)}`)
-                        onClicked: root.setMode(modelData)
+                    model: root.modeList
+                    delegate: Rectangle {
+                        id: modeRow
+                        required property var modelData
+                        visible: modePick.open || !modePick.hasCurrent || modelData.selected
+                        Layout.fillWidth: true
+                        implicitHeight: 34
+                        radius: Appearance.rounding.small
+                        color: modelData.selected ? Appearance.colors.colSecondaryContainer
+                             : modeMA.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                        RowLayout {
+                            anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
+                            spacing: 8
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: modeRow.modelData.label
+                                elide: Text.ElideRight
+                                color: modeRow.modelData.selected ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer1
+                            }
+                            MaterialSymbol {
+                                visible: modeRow.modelData.selected
+                                text: root.modeList.length > 1 ? (modePick.open ? "expand_less" : "expand_more") : "check"
+                                iconSize: 18
+                                color: Appearance.m3colors.m3onSecondaryContainer
+                            }
+                        }
+                        MouseArea {
+                            id: modeMA
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (!modeRow.modelData.selected) root.setMode(modeRow.modelData.mode)
+                                modePick.open = modeRow.modelData.selected && !modePick.open
+                            }
+                        }
                     }
                 }
             }
@@ -202,11 +260,22 @@ ColumnLayout {
         ConfigRow {
             visible: root.sel !== null
             label: "Scale"
-            ChoiceRow {
-                compact: false
-                model: [1, 1.25, 1.5, 1.75, 2].map(v => ({ value: v, label: `${v}×` }))
-                current: root.sel?.scale ?? 1
-                onChose: value => root.set("scale", value)
+            sublabel: root.scaleCheck.note
+            ColumnLayout {
+                spacing: 4
+                ChoiceRow {
+                    compact: false
+                    model: root.scalePresets.map(v => ({ value: v, label: `${v}×` }))
+                    current: root.sel?.scale ?? 1
+                    onChose: value => { scaleInput.text = ""; root.set("scale", value) }
+                }
+                ConfigTextInput {
+                    id: scaleInput
+                    Layout.preferredWidth: 200
+                    placeholderText: root.sel && !root.scalePresets.includes(root.sel.scale) ? `Custom: ${+(+root.sel.scale).toFixed(4)}` : "Custom, e.g. 1.333"
+                    validator: t => { const c = DisplayModes.checkScale(t, 1, 1, ""); return c.ok ? "" : c.note }
+                    onTextChanged: if (root.scaleCheck.ok && root.sel && Math.abs(root.scaleCheck.scale - root.sel.scale) > 1e-9) root.set("scale", root.scaleCheck.scale)
+                }
             }
         }
         ConfigRow {

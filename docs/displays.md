@@ -12,6 +12,16 @@ also holds display profiles and the cursor. anod does the work
 
 - Drag a monitor in the arrangement to move it. It snaps to the edges of the
   others. Click one to change its settings below.
+- **Mode** is a dropdown: it shows the current resolution and refresh rate;
+  click it for the others. Rates show to two decimals (60 Hz, 59.94 Hz), so
+  modes that only differ there stay apart; ones that would read the same are
+  listed once.
+- **Scale**: the presets (1× to 2×), or type your own (for example 1.333)
+  between 0.25 and 4. It goes in 1/120 steps, Wayland's fractional-scale unit.
+  Hyprland also wants the scaled size whole: when your value doesn't divide
+  the resolution evenly, it uses the nearest one that does, and Settings says
+  which before you apply. After **Apply**, a note names any scale the
+  compositor changed.
 - **Apply** sends the change to the compositor straight away:
   `hl.monitor{…}` on Hyprland, `niri msg output …` on niri, `output …` on
   sway, `umbriel config set 'output."NAME".…'` on Umbriel (all values are
@@ -35,6 +45,14 @@ rewritten:
 | niri | `~/.config/niri/ano-managed.kdl` |
 | sway | `~/.config/sway/ano-managed.conf` (monitors only) |
 | Umbriel | none: its runtime overrides end when umbriel exits, so anod reapplies the profile saved for your monitors when it starts |
+
+Umbriel has no automatic scale: a monitor its config doesn't scale starts at
+1, which looks small on a laptop panel. When no profile covers your
+monitors, anod picks a scale for each such monitor from its size and
+resolution, as niri does (about 135 dpi below 20", 110 above, in quarter
+steps; a 14" 1920×1200 panel gets 1.25), and lines the monitors up left to
+right again. A `scale` in your Umbriel config, even 1, is left alone, and so
+is any arrangement you keep from Settings.
 
 Your config includes that file through one line at its end. You don't add it
 yourself: the bundled configs already have it, the installer appends it to your
