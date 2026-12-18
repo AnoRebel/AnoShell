@@ -1,7 +1,6 @@
 package display
 
 import (
-	"errors"
 	"strings"
 	"testing"
 )
@@ -38,11 +37,17 @@ func fakeUmbrielTwo(scaleSet bool) (Umbriel, *[]string) {
 		if args[0] == "outputs" {
 			return []byte(umbrielTwo), nil
 		}
-		if args[1] == "get" {
-			if scaleSet && strings.HasSuffix(args[3], ".scale") {
-				return []byte(`{"override":false,"value":"1.0"}`), nil
+		if len(args) > 1 && args[1] == "dump" {
+			// Like umbriel: unset keys are absent from the file/override layers
+			// (effective holds defaults, which must not count as set).
+			if scaleSet {
+				return []byte(`{"base":{"output":{"eDP-1":{"scale":1.0}}},"overrides":{},"runtime_overrides":{},"effective":{}}`), nil
 			}
-			return nil, errors.New("error: unknown config key")
+			return []byte(`{"base":{},"overrides":{},"runtime_overrides":{},"effective":{"output":{"eDP-1":{"scale":1.0}}}}`), nil
+		}
+		if args[1] == "get" {
+			// umbriel prints the default for an unset key: never an error.
+			return []byte(`{"override":false,"value":"1.0"}`), nil
 		}
 		calls = append(calls, strings.Join(args, " "))
 		return nil, nil

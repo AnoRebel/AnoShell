@@ -106,13 +106,36 @@ func (u Umbriel) vrr(name string) bool {
 // ponytail: re-packs only a single row (all at y=0, umbriel's own placement);
 // any other layout keeps its positions.
 func (u Umbriel) AutoScale(cur []Output) []Output {
+	// `config get` prints the built-in default for an unset key, so it can't
+	// tell "unset" from "set to 1": look in the dump's file and override layers.
+	b, err := u.run("config", "dump")
+	if err != nil {
+		return nil
+	}
+	var dump map[string]json.RawMessage
+	if json.Unmarshal(b, &dump) != nil {
+		return nil
+	}
+	setScale := func(name string) bool {
+		for _, layer := range []string{"base", "overrides", "runtime_overrides"} {
+			var l struct {
+				Output map[string]map[string]json.RawMessage `json:"output"`
+			}
+			if json.Unmarshal(dump[layer], &l) == nil {
+				if _, ok := l.Output[name]["scale"]; ok {
+					return true
+				}
+			}
+		}
+		return false
+	}
 	out := append([]Output{}, cur...)
 	changed := false
 	for i, o := range out {
 		if !o.Enabled || o.Scale != 1 {
 			continue
 		}
-		if _, err := u.run("config", "get", "--json", `output."`+o.Name+`".scale`); err == nil {
+		if setScale(o.Name) {
 			continue // the config or an override sets it, even to 1
 		}
 		if g := GuessScale(o.Width, o.Height, o.WidthMM, o.HeightMM); g != 1 {
