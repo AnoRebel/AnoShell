@@ -141,11 +141,23 @@ Singleton {
     readonly property bool answerDone: !!root.answer && root.answer.state !== "streaming" && !root.asking
     function ask(q) { return Ai.ask(q) }
 
+    // Super+Y while the scratchpad is off (it's opt-in): say so, with a
+    // "Turn on" action, instead of the key silently doing nothing.
+    Process {
+        id: offNotice
+        command: ["notify-send", "-a", "AnoShell", "-i", "accessories-text-editor", "-A", "on=Turn on",
+                  "Scratchpad is off", "Turn it on here or in Settings → Sidebars → Productivity."]
+        stdout: StdioCollector {
+            onStreamFinished: if (text.trim() === "on") { Config.setNestedValue("scratchpad.enable", true); Qt.callLater(() => root.open = true) }
+        }
+    }
+    function _wanted() { if (root.enabled) return true; if (!offNotice.running) offNotice.running = true; return false }
+
     IpcHandler {
         target: "scratchpad"
-        function toggle(): void { if (root.enabled) root.open = !root.open }
+        function toggle(): void { if (root._wanted()) root.open = !root.open }
         // `open`, not `show`: `qs ipc call <target> show` lists the target instead of calling it.
-        function open(): void { if (root.enabled) root.open = true }
+        function open(): void { if (root._wanted()) root.open = true }
         function close(): void { root.open = false }
         function prompt(line: string): string { return root.enabled ? root.submit(line, false).msg : "off" }
         function pins(): string { return root.enabled ? JSON.stringify(root.pins) : "off" }
