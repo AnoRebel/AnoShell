@@ -945,7 +945,7 @@ func main() {
 		// from the config live and into the managed files (the catalogue is
 		// registered below, on every compositor).
 		srv.Handle("keyboard.apply", func(json.RawMessage) (any, error) {
-			if dispBackend.Name() == "umbriel" { // no managed file or live layout apply there yet
+			if n := dispBackend.Name(); n == "umbriel" || n == "mango" { // no managed file or live layout apply there yet
 				return nil, ipc.Errorf(ipc.CodeFailed, "applying keyboard layouts isn't supported on this compositor yet; set them in its own config")
 			}
 			m, err := config.Effective()
@@ -971,7 +971,8 @@ func main() {
 			}
 			ps, _ := disp.ListProfiles()
 			// Umbriel has no managed file: the saved profile is reapplied instead.
-			included := dispBackend.Name() == "umbriel" || keybinds.Migrated(keybinds.DefaultPaths()) || managedIncluded(cfg, dispBackend.Name())
+			included := dispBackend.Name() == "umbriel" || managedIncluded(cfg, dispBackend.Name()) ||
+				dispBackend.Name() != "mango" && keybinds.Migrated(keybinds.DefaultPaths())
 			return map[string]any{"outputs": outs, "pending": disp.PendingChange(), "profiles": ps, "compositor": dispBackend.Name(),
 				"included": included}, nil
 		})
@@ -987,18 +988,20 @@ func main() {
 		})
 		// The terminal look changed (scripts/terminal/apply-terminal.sh ran): its window rules.
 		srv.Handle("terminal.refresh", func(json.RawMessage) (any, error) { return true, disp.Refresh() })
-		refresh := disp.RefreshEffects
-		effectsRefresh.Store(&refresh)
-		// The managed file from the settings now, so a crash or reboot can't
-		// leave a desktop theme's window styling behind, and live what a
-		// theme changed or left while anod was down.
-		go func() {
-			if err := disp.StartEffects(); err != nil {
-				log.Printf("display: effects at start: %v", err)
-			}
-		}()
-		disp.SeedScrolling()
-		scrollRefresh = disp.RefreshScrolling
+		if dispBackend.Name() != "mango" { // mango's effects and scrolling: its own file, above
+			refresh := disp.RefreshEffects
+			effectsRefresh.Store(&refresh)
+			// The managed file from the settings now, so a crash or reboot can't
+			// leave a desktop theme's window styling behind, and live what a
+			// theme changed or left while anod was down.
+			go func() {
+				if err := disp.StartEffects(); err != nil {
+					log.Printf("display: effects at start: %v", err)
+				}
+			}()
+			disp.SeedScrolling()
+			scrollRefresh = disp.RefreshScrolling
+		}
 		srv.Handle("display.confirm", func(json.RawMessage) (any, error) { return true, disp.Confirm() })
 		srv.Handle("display.revert", func(json.RawMessage) (any, error) { return true, disp.Revert() })
 		srv.Handle("display.saveProfile", func(p json.RawMessage) (any, error) {
@@ -1404,6 +1407,13 @@ func displayBackend() display.Backend {
 		return display.Niri{}
 	case os.Getenv("SWAYSOCK") != "":
 		return display.Sway{}
+	case os.Getenv("MANGO_INSTANCE_SIGNATURE") != "":
+		cfg := filepath.Dir(filepath.Dir(config.UserPath()))
+		return display.Mango{
+			File:   filepath.Join(cfg, "mango", "ano-managed-outputs.conf"),
+			Custom: filepath.Join(cfg, "anoshell", "compositors", "mango", "custom.conf"),
+			Reload: func() error { _, err := reloadCompositor("mango"); return err },
+		}
 	}
 	return nil
 }
@@ -1703,6 +1713,10 @@ func exitWithSession(ctx context.Context, stop func(), alive func() bool) {
 // managedIncluded: the compositor's main config loads anod's managed file
 // (the bundled configs do, and the installer adds the line to your own).
 func managedIncluded(cfg, comp string) bool {
+	if comp == "mango" { // its monitor rules have their own file
+		b, err := os.ReadFile(filepath.Join(cfg, "mango", "config.conf"))
+		return err == nil && mangoOutputsRE.Match(b)
+	}
 	main := map[string]string{"hyprland": "hypr/hyprland.lua", "niri": "niri/config.kdl", "sway": "sway/config", "mango": "mango/config.conf"}[comp]
 	if main == "" {
 		return false
@@ -1712,3 +1726,5 @@ func managedIncluded(cfg, comp string) bool {
 }
 
 var managedRE = regexp.MustCompile(`ano-managed\.(lua|kdl|con)`)
+
+var mangoOutputsRE = regexp.MustCompile(`(?m)^\s*source(_optional)?\s*=.*ano-managed-outputs\.conf`)

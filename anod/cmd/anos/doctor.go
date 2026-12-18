@@ -867,6 +867,13 @@ func sessionChecks(comp string, polkit bool) []check {
 		default:
 			add("warn", "session: managed settings", "%s doesn't load anod's ano-managed file: Settings → Displays, the cursor, keyboard layouts and window styling don't reach %s (the installer adds the line; docs/installation.md)", main, comp)
 		}
+		if comp == "mango" && err == nil && !strings.Contains(string(b), "ano-managed-outputs.conf") {
+			add("warn", "session: monitors", "%s doesn't load anod's ano-managed-outputs.conf: Settings → Displays can't change monitors (add source_optional=~/.config/mango/ano-managed-outputs.conf before your custom.conf, as the bundled config has it)", main)
+		}
+	}
+	// labwc has no output settings of its own (Settings → Displays says so).
+	if comp == "labwc" && !have("wlr-randr|kanshi") {
+		add("info", "session: monitors", "labwc can't change monitors itself: install wlr-randr (a line like `wlr-randr --output eDP-1 --scale 1.25` in compositors/labwc/custom-autostart) or kanshi (profiles that switch on plug-in); docs/displays.md")
 	}
 	if polkit {
 		if other := runningMatching([]string{"hyprpolkitagent", "polkit-gnome-authentication-agent", "polkit-kde-authentication-agent", "lxqt-policykit-agent", "polkit-mate-authentication-agent"}); len(other) > 0 {
