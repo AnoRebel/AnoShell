@@ -624,6 +624,8 @@ qs -c ano ipc call <target> <method>
 | `mediaControls` | `toggle`, `open`, `close` |
 | `controlPanel` | `toggle`, `open`, `close` |
 | `weatherPanel` | `toggle`, `open`, `close` |
+| `powerPanel` | `toggle`, `open`, `close`, `status` (battery, power profile and the session menu; the bar's battery click) |
+| `osd` | `test indicator value icon` (shows an OSD without touching a device), `status` (JSON) |
 | `calendar` | `toggle`, `open`, `close` |
 | `recordingOsd` | `toggle`, `open`, `close` |
 | `cheatsheet` | `toggle`, `open`, `close` |

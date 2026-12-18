@@ -27,6 +27,8 @@ Move the dock onto the pill's edge, or the pill onto the dock's, and the two
 | You do | It does |
 |---|---|
 | Left click | Media controls (`anoSpot.actions.leftClick`) |
+| Left click on the battery | Battery and power: charge, time left, power profile, a Session… button that opens the session menu (it grows into it, `anoSpot.growInto.power`; off: the power panel) |
+| Left click on the temperature | The weather panel |
 | Right click | Control panel (`anoSpot.actions.rightClick`) |
 | Middle click | Overview (`anoSpot.actions.middleClick`) |
 | Wheel over the media | Volume |
@@ -36,7 +38,11 @@ Move the dock onto the pill's edge, or the pill onto the dock's, and the two
 
 With **Grow into** on for a panel, a click grows the pill into that panel
 inline (the same panel, same state) instead of opening it separately; click
-again or press Escape to shrink it back.
+again or press Escape to shrink it back. Battery and power is on by default
+(`anoSpot.growInto.power`); with it off the battery opens the standalone power
+panel (`qs -c ano ipc call powerPanel toggle`, also the bar's battery click).
+A click anywhere else on the pill, and right and middle clicks on the battery
+or temperature, keep the configured actions.
 
 The [scratchpad](scratchpad.md) always grows out of the pill (Super+Y, or a
 click action set to `"scratchpad"`), on the focused screen.
@@ -163,6 +169,7 @@ Defaults as shipped. Settings → AnoSpot has all of them.
 | `anoSpot.growInto.mediaControls` | `false` | Grow into media controls |
 | `anoSpot.growInto.controlPanel` | `false` | Grow into the control panel |
 | `anoSpot.growInto.calendar` | `false` | Grow into the calendar |
+| `anoSpot.growInto.power` | `true` | A click on the battery grows into battery and power; off: the power panel |
 | `controlPanel.tray` | `true` | The control panel (grown or on its own) has a row with every tray item and its menu, while an app has one |
 | `controlPanel.capture` | `true` | The control panel has a Capture row: Shot (a region screenshot), Text (copy the text in a region) and Rec / Stop (a region recording) |
 | `anoSpot.transients.volume` | `true` | Volume capsule |

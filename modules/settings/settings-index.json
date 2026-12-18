@@ -2960,6 +2960,15 @@
  },
  {
   "page": 7,
+  "card": "",
+  "label": "Battery and power",
+  "sublabel": "Left click on the battery; off opens the power panel",
+  "keys": [
+   "anoSpot.growInto.power"
+  ]
+ },
+ {
+  "page": 7,
   "card": "Transient states",
   "label": "Transient states",
   "sublabel": "The pill briefly morphs to show these; the ones it shows, the separate on-screen display doesn't",

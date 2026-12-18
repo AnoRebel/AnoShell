@@ -45,6 +45,7 @@ Singleton {
         { id: "anoPet", name: "Desktop Pet", icon: "pets", desc: "A duck, a cat or a dog living on the desktop (pet.enable)", category: "Overlays", source: "modules/pet/PetLayer.qml", key: "pet.enable", listed: false },
         { id: "anoBubbleMonitor", name: "Bubble Monitor", icon: "bubble_chart", desc: "Full-screen system monitor: usage and the busiest processes as bubbles", category: "Overlays", source: "modules/systemMonitor/BubbleMonitor.qml" },
         { id: "anoNotificationHistory", name: "Notification History", icon: "history", desc: "Search and prune every notification received (notifications.history)", category: "Overlays", source: "modules/notificationHistory/NotificationHistoryPanel.qml" },
+        { id: "anoPowerPanel", name: "Power Panel", icon: "battery_full", desc: "Battery, time left, power profile and the session menu", category: "Overlays", source: "modules/power/PowerPanel.qml" },
         { id: "anoWeatherPanel", name: "Weather Panel", icon: "thermostat", desc: "Detailed weather information", category: "Overlays", source: "modules/weather/WeatherPanel.qml" },
         { id: "anoCalendar", name: "Calendar", icon: "calendar_month", desc: "Calendar panel with events and holidays", category: "Overlays", source: "modules/calendar/CalendarPanel.qml" },
         { id: "anoClock", name: "Clock", icon: "alarm", desc: "Alarms, world clocks, timer and stopwatch (alarms ring even with it off)", category: "Overlays", source: "modules/clock/ClockPanel.qml" },
@@ -86,7 +87,7 @@ Singleton {
     // that family (Settings shows it disabled with the reason).
     readonly property var _core: ["anoBar", "anoScreen", "anoOverview", "anoNotificationPopup", "anoOnScreenDisplay",
         "anoSessionScreen", "anoSettings", "anoSearch", "anoAltSwitcher", "anoLockScreen", "anoPolkit",
-        "anoSpot", "anoSpotStash", "anoBackground", "anoDisplayConfirm", "anoWelcome", "anoCustomize", "anoPieces", "anoScratchpad", "anoActions", "anoSharePicker", "anoPet", "anoInfiniteDesktop"]
+        "anoSpot", "anoSpotStash", "anoPowerPanel", "anoBackground", "anoDisplayConfirm", "anoWelcome", "anoCustomize", "anoPieces", "anoScratchpad", "anoActions", "anoSharePicker", "anoPet", "anoInfiniteDesktop"]
     readonly property var _sidebars: ["anoSidebarLeft", "anoSidebarRight", "anoNotificationHistory", "anoBubbleMonitor", "anoRevolver", "anoWorkspaceDisc", "anoClipboard", "anoScreenshot", "anoCheatsheet", "anoCalendar", "anoClock"]
     readonly property var _rich: ["anoDock", "anoHUD", "anoTaskView", "anoControlPanel", "anoNetworkOrbit", "anoMediaControls",
         "anoWeatherPanel", "anoWallpaperSelector", "anoScreenCorners", "anoMorphLayer", "anoReader", "anoStickyNote", "anoLivePins"]

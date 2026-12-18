@@ -265,6 +265,7 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
                 visible: Battery.available && (Config.options?.anoSpot?.showBattery ?? true)
                 spacing: 0
+                readonly property string pillTarget: "power"
                 MaterialSymbol {
                     Layout.alignment: Qt.AlignHCenter
                     text: Battery.isCharging ? "battery_charging_full" : "battery_full"

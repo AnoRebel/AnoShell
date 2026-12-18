@@ -132,3 +132,15 @@ function toggleOverride(tuckedNow, autoTucked) {
     const want = tuckedNow ? "shown" : "hidden"
     return (want === "hidden") === autoTucked ? "" : want
 }
+
+// What a click on the pill opens. button: "left", "right" or "middle"; item:
+// the clicked item's own target ("power" on the battery, "weatherPanel" on the
+// temperature; "" elsewhere); actions: anoSpot.actions. A left click on an
+// item opens that item's surface; every other click keeps the configured action.
+function clickTarget(button, item, actions) {
+    const a = actions || {}
+    if (button === "left") return item || (a.leftClick ?? "mediaControls")
+    if (button === "right") return a.rightClick ?? "controlPanel"
+    if (button === "middle") return a.middleClick ?? "anoview"
+    return ""
+}

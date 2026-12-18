@@ -90,6 +90,7 @@ Singleton {
     property bool regionSelectorOpen: false
     property bool searchOpen: false
     property bool weatherPanelOpen: false
+    property bool powerPanelOpen: false
     property bool notificationHistoryOpen: false
     property bool bubbleMonitorOpen: false
     // The revolver's Lock shot: { corner, at (ms) }, the corner it flew to; the lock intro sweeps in from there.

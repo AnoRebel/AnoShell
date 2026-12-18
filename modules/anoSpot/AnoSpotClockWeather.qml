@@ -18,6 +18,9 @@ RowLayout {
 
     StyledText {
         visible: text.length > 0
+        // A left click on the temperature opens the weather panel (AnoSpot._itemTargetAt).
+        readonly property string pillTarget: "weatherPanel"
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
         text: {
             const t = AnoSpotState.clockWeather.weatherTemp;
             return t ? `· ${t}` : "";
