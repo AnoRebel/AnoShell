@@ -231,16 +231,37 @@ ColumnLayout {
         Layout.fillWidth: true
         active: MprisController.players.length > 1
         visible: active
+        // More players than fit: the row scrolls (drag, or the wheel) instead of cutting them off.
         sourceComponent: RowLayout {
             Layout.fillWidth: true; spacing: 4
             StyledText { text: "Players:"; font.pixelSize: Appearance.font.pixelSize.smaller; opacity: 0.4 }
-            Repeater {
-                model: MprisController.players
-                GroupButton {
-                    required property var modelData
-                    label: modelData.identity ?? modelData.dbusName ?? "?"
-                    toggled: MprisController.activePlayer === modelData
-                    onClicked: MprisController.setActivePlayer(modelData)
+            Flickable {
+                id: playersFlick
+                Layout.fillWidth: true
+                implicitHeight: playersRow.implicitHeight
+                contentWidth: playersRow.implicitWidth
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                WheelHandler {
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: ev => {
+                        const d = ev.angleDelta.y !== 0 ? ev.angleDelta.y : ev.angleDelta.x
+                        playersFlick.contentX = Math.max(0, Math.min(playersFlick.contentWidth - playersFlick.width, playersFlick.contentX - d))
+                    }
+                }
+                Row {
+                    id: playersRow
+                    spacing: 4
+                    Repeater {
+                        model: MprisController.players
+                        GroupButton {
+                            required property var modelData
+                            label: modelData.identity ?? modelData.dbusName ?? "?"
+                            toggled: MprisController.activePlayer === modelData
+                            onClicked: MprisController.setActivePlayer(modelData)
+                        }
+                    }
                 }
             }
         }
