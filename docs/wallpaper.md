@@ -35,6 +35,12 @@ their own use the defaults, `appearance.colors.darkMode`, `schemeType` and
 **Reset to defaults** in the same card forgets the current wallpaper's picks.
 The picks are kept in `~/.local/state/anoshell/wallpaper-colors.json`.
 
+To give each monitor its own wallpaper, press **D** in the picker (shown only
+with more than one monitor): the hints then read "D this display only", and
+the wallpaper you set goes only to the monitor the picker is open on. Press D
+again for all displays, the default each time the picker opens. From a
+terminal: `anos wallpaper set <image> --output <name>`.
+
 With a different wallpaper on each monitor, **Colours from**
 (`appearance.colors.from`) says which one sets the colours:
 

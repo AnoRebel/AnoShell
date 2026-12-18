@@ -51,6 +51,14 @@ Item {
     readonly property var sorts: ["name", "hue", "date"]
     property string query: ""
     property bool settingsOpen: false
+    // The display the picker opened on. D picks between setting the wallpaper there
+    // only and on every display (the default; reset each time the picker closes).
+    property string screenName: ""
+    readonly property bool multiDisplay: Quickshell.screens.length > 1
+    readonly property bool thisDisplayOnly: GlobalStates.wallpaperSelectorTargetMonitor !== ""
+    function toggleDisplay() {
+        GlobalStates.wallpaperSelectorTargetMonitor = thisDisplayOnly ? "" : screenName
+    }
 
     // Every local wallpaper in the chosen order (set by resort(): the hue
     // sort waits for the palette rather than reshuffling as it arrives).
@@ -630,6 +638,7 @@ Item {
             } else if (k === Qt.Key_F && !root.online) root.toggleFavourite(root.currentEntry)
             else if (k === Qt.Key_S && !root.online) root.setSort(root.sorts[(root.sorts.indexOf(root.sort) + 1) % root.sorts.length])
             else if (k === Qt.Key_R) root.random()
+            else if (k === Qt.Key_D && root.multiDisplay) root.toggleDisplay()
             else if (k === Qt.Key_V && root.hasMotion) root.toggleLive()
             else if (k === Qt.Key_Tab || k === Qt.Key_Backtab)
                 root.setMode(root.modes[(root.modes.indexOf(root.mode) + (k === Qt.Key_Tab ? 1 : 2)) % 3])
@@ -801,7 +810,8 @@ Item {
                         : actions.mine ? "Downloading " + Math.round(Wallhaven.downloadProgress * 100) + "%"
                         : actions.busy ? "Another download running…"
                         : actions.failed ? "Download failed · retry"
-                        : actions.saved ? "Set wallpaper" : "Download & set"
+                        : actions.saved ? (root.thisDisplayOnly ? "Set on this display" : "Set wallpaper")
+                        : root.thisDisplayOnly ? "Download & set here" : "Download & set"
                     font.pixelSize: (Appearance?.font.pixelSize.small ?? 15) * root.u
                     font.weight: Font.DemiBold
                     color: actions.active ? tintColors.ink : tintColors.accentInk
@@ -897,7 +907,9 @@ Item {
             id: hints
             anchors.centerIn: parent
             text: "←→ or wheel browse  ·  Enter set  ·  F favourite  ·  S sort  ·  R random  ·  Space peek  ·  "
-                + (root.hasMotion ? "V live preview  ·  " : "") + "Tab source  ·  / search  ·  Esc close"
+                + (root.hasMotion ? "V live preview  ·  " : "")
+                + (root.multiDisplay ? (root.thisDisplayOnly ? "D this display only  ·  " : "D all displays  ·  ") : "")
+                + "Tab source  ·  / search  ·  Esc close"
             font.pixelSize: (Appearance?.font.pixelSize.smaller ?? 12) * root.u
             color: Qt.rgba(tintColors.ink.r, tintColors.ink.g, tintColors.ink.b, 0.78)
         }

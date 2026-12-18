@@ -74,6 +74,7 @@ Scope {
             asynchronous: true
             active: false
             sourceComponent: WallpaperDeck {
+                screenName: root.screenName
                 onClosed: Qt.callLater(root.finish) // not from inside the deck's own signal
             }
         }
