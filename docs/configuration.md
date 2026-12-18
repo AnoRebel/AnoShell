@@ -440,8 +440,14 @@ Bluetooth, and VPN (when a provider is set under `vpn.providers`).
 - **Press and hold** a card to run it: connect, pair, copy the IP, sign in to a
   portal, forget the network, or unpair the device. Press and hold a core to
   disconnect it.
-- **Password:** a secured Wi-Fi network that needs a password asks for it in
-  the core. Enter connects, and Escape cancels.
+- **Password:** a secured Wi-Fi network with no saved password asks for it in
+  the core before trying (as does one whose password is refused, saying "Wrong
+  password"). Enter connects, and Escape cancels.
+- **Joining:** the card being joined shimmers and reads "Connecting…" from
+  the press until NetworkManager says connected or failed, and "Waiting for
+  password…" while its prompt is open. A failure shows NetworkManager's reason
+  on the card ("Out of range", "Timed out", "No address from the network
+  (DHCP)"…).
 - **Power:** the power button turns the tab's radio on or off. On the VPN tab
   it connects or disconnects, or opens the sign-in link when the provider asks
   for one.
@@ -455,6 +461,19 @@ anos ipc call networkOrbit open wifi     # wifi | bt | vpn | eth
 anos ipc call networkOrbit toggle bt     # "" toggles whatever tab is open
 anos ipc call networkOrbit close
 ```
+
+The Wi-Fi list in the right sidebar (the Wi-Fi chevron with the `list`
+panel style) and in the bar's pinned network popout shows the same states: a
+spinner and "Connecting…" on the network being joined, the password field
+under a secured network with no saved password ("Waiting for password…",
+Enter or Connect joins, Esc or × cancels), and the reason a join failed
+(cleared after 10 s or on the next try). A prompt left unanswered closes after
+2 minutes, or when its list is hidden; clicking another network while one is
+connecting stops that connect and joins the new one. A typed password is passed
+to nmcli as its `password` argument, so for the seconds the connect runs it shows
+in the process list to other users on the machine. The bar's popout is a popup, which
+Wayland compositors may not give the keyboard: if its password field takes no
+typing, use the sidebar or Orbit.
 
 ### Wired & tethering
 

@@ -215,6 +215,13 @@
  },
  {
   "page": 2,
+  "card": "EasyEffects",
+  "label": "EasyEffects",
+  "sublabel": "Bypass, presets, audio sharing and microphone monitoring, through EasyEffects' own command line (never its files). Needs `easyeffects`",
+  "keys": []
+ },
+ {
+  "page": 2,
   "card": "Sound effects",
   "label": "Sound effects",
   "sublabel": "Short sounds for logging in, notifications, panels and alerts, played with pw-play. All off until you turn them on. Needs `pipewire` (pw-play).",

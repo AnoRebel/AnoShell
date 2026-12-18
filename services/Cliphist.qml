@@ -6,6 +6,7 @@ import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "root:services/clipTimes.js" as ClipTimes
 
 /**
  * Clipboard history service using cliphist. Supports fuzzy search,
@@ -262,8 +263,12 @@ Singleton {
             if (exitCode === 0) {
                 root.entries = readProc.buffer.filter(e => !root._hidden[root._id(e)])
                 root._prune()
+                root._listed = readProc.buffer.map(e => root._id(e)) // hidden (Undo-able) ones keep their time
+                root._stampTimes()
             } else if (readErr.text.indexOf("store something first") >= 0) {
                 root.entries = []
+                root._listed = []
+                root._stampTimes()
             } else {
                 console.error("[Cliphist] Failed to refresh with code", exitCode, readErr.text.trim())
                 root.error = readErr.text.trim() || `cliphist list failed (exit ${exitCode})`
@@ -290,6 +295,58 @@ Singleton {
         root._queued = q
         root._jobs = root._jobs.filter(j => !isGone(j.key))
         if (gone.length) Quickshell.execDetached(["rm", "-f", "--"].concat(gone))
+    }
+
+    // ── Copy times: every copy runs `cliphist store` then `cliphistService
+    // update`, so an id is stamped the first time a refresh lists it. Kept in
+    // $XDG_STATE_HOME/anoshell/clipboard-times.json (id → epoch ms, 0 = from
+    // before times were kept), pruned to the ids still listed. A copy made
+    // while the shell wasn't running is stamped when the shell next lists it.
+    readonly property string timesPath: FileUtils.trimFileProtocol(`${Directories.state}/anoshell/clipboard-times.json`)
+    property var times: ({})
+    property bool _timesLoaded: false
+    property bool _timesSeed: false     // no file yet: what's listed now gets no time
+    property var _listed: null          // ids of the last listing
+    function timeOf(item) {
+        if (root.isPin(item)) return root.times[item.from] || Number(item.key) || 0
+        return root.times[root._id(item)] ?? 0
+    }
+    // "Now" for the relative labels and the day filters: ticks once a minute,
+    // only while something showing the history is open.
+    property real now: Date.now()
+    Timer { interval: 60000; repeat: true; running: root.leaseCount > 0; onTriggered: root.now = Date.now() }
+    onLeaseCountChanged: if (root.leaseCount > 0) root.now = Date.now()
+    function _stampTimes() {
+        if (!root._timesLoaded || root._listed === null) return
+        const seed = root._timesSeed
+        root._timesSeed = false
+        const r = ClipTimes.stamp(root.times, root._listed, Date.now(), seed)
+        root.now = Date.now()
+        if (!r.changed && !seed) return
+        root.times = r.times
+        timesFile.setText(JSON.stringify(r.times))
+    }
+    Process { running: true; command: ["mkdir", "-p", "--", root.timesPath.replace(/\/[^/]*$/, "")] }
+    FileView {
+        id: timesFile
+        path: root.timesPath
+        atomicWrites: true
+        printErrors: false
+        onLoaded: {
+            if (root._timesLoaded) return // our own write read back
+            try {
+                const d = JSON.parse(text())
+                root.times = d && typeof d === "object" && !Array.isArray(d) ? d : {}
+            } catch (e) { console.warn(`[Cliphist] clipboard-times.json: ${e}; starting over`); root._timesSeed = true }
+            root._timesLoaded = true
+            root._stampTimes()
+        }
+        onLoadFailed: error => {
+            if (root._timesLoaded) return
+            root._timesSeed = true
+            root._timesLoaded = true
+            root._stampTimes()
+        }
     }
 
     // ── Pins: kept in anoshell/clipboard-pins.json (pinned images copied to

@@ -70,6 +70,27 @@ the same layout or keybinds), Undo says so and changes nothing. Removing an
 Atelier install, clearing the clipboard history and resetting all keybinds
 have no undo.
 
+## EasyEffects
+
+With **Settings → General → Audio → EasyEffects quick toggle** on, the right
+sidebar gets an EasyEffects toggle (bypass, output presets), and Settings →
+General gets an **EasyEffects** card:
+
+- **Bypass all effects**, the **Output preset** and **Input preset** (lists
+  from `easyeffects -p`, the current ones from `-s`; `-l <name>` loads one),
+  **Audio sharing** and **Microphone monitoring** (hidden on an EasyEffects
+  without those options).
+- **Open EasyEffects** (starts it when it isn't running) and **Reset…**, which
+  asks once, then runs `easyeffects -r` (every EasyEffects setting back to its
+  defaults).
+
+Everything goes through EasyEffects' own command line, only while its server
+socket exists, and is read when the sidebar or the card opens (never polled);
+the shell never edits its files. When it isn't running, the card says how to
+start it (`easyeffects --service-mode`). An input and an output preset with
+the same name: `-l` loads whichever EasyEffects picks. `qs -c ano ipc call
+easyEffects status` prints the state.
+
 ## Dropdown terminal
 
 **Super+Shift+T** drops a terminal in from an edge of the focused screen and
@@ -232,6 +253,21 @@ Alt+V opens the clipboard history (cliphist). Entries show what they are:
 - **Copied files** (from a file manager) as tiles: image files and a frame
   from each video (with a play badge), an icon for audio, PDFs and the rest.
 - **Colours** (`#rrggbb`) with a swatch.
+
+Each row says when it was copied: "2 min ago" within the hour, "14:02" today,
+"Mon 14:02" this week, "12 Dec" before that. The chips under the search
+(**All · Today · Yesterday · This week · Older**) narrow the list, together
+with the search; This week is the last 7 days, today included. Times are kept
+in `$XDG_STATE_HOME/anoshell/clipboard-times.json` (entry id → time) and
+dropped with their entries. Every copy already tells the shell
+(`cliphistService update` after `cliphist store`), which stamps an entry the
+first time it lists it; entries from before this file existed have no time
+and count as **Older**, and a copy made while the shell wasn't running gets
+the time the shell next lists it. A pin's time is its entry's copy time, or
+when it was pinned. The shelf (AnoSpot) shows the same times on its items.
+
+Drag the panel by the grip on its top edge; double-click the grip to centre
+it again. It stays where you put it until the shell restarts.
 
 Previews are made only for rows in view, two at a time, under
 `/tmp/quickshell-anoshell/media/cliphist` (cleared when the shell starts;

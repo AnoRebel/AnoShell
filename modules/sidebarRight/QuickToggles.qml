@@ -14,6 +14,8 @@ import "."
  */
 Rectangle {
     id: root
+    // Shown in an open sidebar (set by the sidebar panel host, PanelSlot).
+    property bool sidebarShown: true
     property bool nightLightExpanded: false
     property bool networkExpanded: false
     property bool bluetoothExpanded: false
@@ -225,6 +227,7 @@ Rectangle {
 
             WifiNetworkPicker {
                 id: netPicker
+                shown: root.networkExpanded && root.sidebarShown
                 anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 4 }
             }
         }

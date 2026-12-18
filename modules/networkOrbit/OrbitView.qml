@@ -328,8 +328,9 @@ Item {
     function findAp(ssid) { return Network.wifiNetworks.find(n => n.ssid === ssid) ?? null }
     function findBt(addr) { return (root.adapter?.devices.values ?? []).find(d => d.address === addr) ?? null }
 
+    // Wi-Fi: from the click until connected or failed, and while its password prompt is open.
     function isBusy(id) {
-        if (root.activeMode === "wifi") return Network.wifiConnecting && Network.wifiConnectTarget?.ssid === id
+        if (root.activeMode === "wifi") return Network.join.ssid === id && (Network.join.phase === "joining" || Network.join.phase === "password")
         if (root.activeMode === "bt") {
             const d = root.findBt(id)
             return !!d && (d.pairing || d.state === BluetoothDeviceState.Connecting)
@@ -348,8 +349,16 @@ Item {
     property int disconnectHoverCount: 0
     readonly property bool isDisconnectHovered: root.disconnectHoverCount > 0
 
-    // Wi-Fi: a failed connect to a secured network asks for its password in
-    // the core; to an open one it flashes the card.
+    // The line a Wi-Fi card shows beside its name while joining ("Connecting…",
+    // "Waiting for password…"); failures go through fail().
+    function joinLine(id) {
+        if (root.activeMode !== "wifi" || Network.join.ssid !== id || Network.join.phase === "failed") return ""
+        return Network.joinStatus(id)
+    }
+
+    // Wi-Fi: a secured network with no saved profile, or a refused password,
+    // asks for its password in the core; any other failure flashes the card
+    // with NetworkManager's reason (Network.join).
     property string pendingWifiSsid: ""
     property var _connectTarget: null
     Connections {
@@ -357,18 +366,28 @@ Item {
         function onAskingPasswordChanged() {
             const ap = root._connectTarget
             if (!ap || !ap.askingPassword) return
-            if (ap.isSecure) root.pendingWifiSsid = ap.ssid
-            else root.fail(ap.ssid, "Couldn't connect")
+            root.pendingWifiSsid = ap.ssid
             root._connectTarget = null
         }
         function onActiveChanged() { if (root._connectTarget?.active) root._connectTarget = null }
     }
+    Connections {
+        target: Network
+        function onJoinChanged() {
+            if (Network.join.phase === "failed" && root.activeMode === "wifi") root.fail(Network.join.ssid, Network.join.reason)
+        }
+    }
+    // The prompt closed without a password (Esc, another mode, the orbit closing).
+    onPendingWifiSsidChanged: if (root.pendingWifiSsid === "" && Network.join.phase === "password") Network.cancelJoin()
+    // Submit first (the join turns "joining"), then close the prompt: closing
+    // a prompt only cancels a join still waiting for its password.
     function submitPassword(password) {
         const ap = root.findAp(root.pendingWifiSsid)
+        if (ap && password !== "") {
+            root._connectTarget = ap
+            Network.connectToWifiNetworkWithPassword(ap, password)
+        }
         root.pendingWifiSsid = ""
-        if (!ap || password === "") return
-        root._connectTarget = ap
-        Network.connectToWifiNetworkWithPassword(ap, password)
     }
 
     // Bluetooth: pair first, then connect once pairing lands.
@@ -407,7 +426,7 @@ Item {
         root.failedId = ""
         if (root.activeMode === "wifi") {
             const ap = root.findAp(id)
-            if (!ap || Network.wifiConnecting) return
+            if (!ap) return // a connect in flight is replaced (Network._connect)
             root._connectTarget = ap
             Network.connectToWifiNetwork(ap)
         } else if (root.activeMode === "bt") {
