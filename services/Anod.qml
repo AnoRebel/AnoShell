@@ -38,7 +38,7 @@ Singleton {
     // anod's slow handlers (HandleSlow): image work, scans and archives.
     // Backups of a wallpaper folder can take minutes, so they wait for good.
     readonly property var _slowMethods: ({
-        "backup.create": 0, "backup.restore": 0,
+        "backup.create": 0, "backup.restore": 0, "updates.apply": 0, "updates.check": 180000,
         "wallpaper.set": 120000, "wallpaper.colors": 120000, "wallpaper.focus": 120000,
         "theme.generate": 60000, "theme.save": 60000, "theme.apply": 120000,
         "palette.get": 120000, "palette.scan": 120000, "scan": 120000, "scanned": 120000, "theme.print": 60000,

@@ -604,6 +604,8 @@
   "tray.invertPinnedItems": "bool",
   "tray.pinnedItems": "var",
   "tray.showItemId": "bool",
+  "updates.autoCheck": "bool",
+  "updates.channel": "string",
   "updates.command": "string",
   "updates.enable": "bool",
   "updates.intervalMin": "int",

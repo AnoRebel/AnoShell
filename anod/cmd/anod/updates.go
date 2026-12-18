@@ -28,7 +28,7 @@ import (
 //	updates.changelog                          → [Section] of the checkout's CHANGELOG.md
 //
 // The status is also broadcast as the "updates.status" event after each check
-// and apply. With updates.autoCheck (default on) anod checks once a day and
+// and apply, and apply's answer as "updates.applied". With updates.autoCheck (default on) anod checks once a day and
 // notifies once per new version.
 func registerUpdates(ctx context.Context, srv *ipc.Server) {
 	u := &updater{srv: srv, state: filepath.Join(xdgState(), "anoshell", "updates.json")}
@@ -161,6 +161,7 @@ func (u *updater) apply(channel string, allowSwitch bool) (any, error) {
 		}
 	}
 	u.srv.Broadcast("updates.status", u.status(channel, false))
+	u.srv.Broadcast("updates.applied", out) // Settings shows what's left, also after `anos update`
 	return out, nil
 }
 

@@ -61,6 +61,7 @@ Singleton {
         { name: "Keybinds",   icon: "keyboard",        configRoots: ["keyboard"] },
         { name: "Atelier",    icon: "design_services", configRoots: ["atelier"] },
         { name: "Actions",    icon: "bolt",            configRoots: ["actions"] },
+        { name: "Updates",    icon: "system_update",   configRoots: ["updates.channel", "updates.autoCheck"] },
     ]
 
     // Cached search index — recomputed when pages or config schema changes.

@@ -38,6 +38,8 @@ PiecesCard 1.0 PiecesCard.qml
 BackupCard 1.0 BackupCard.qml
 AtelierPage 1.0 AtelierPage.qml
 ActionsPage 1.0 ActionsPage.qml
+UpdatesPage 1.0 UpdatesPage.qml
+UpdateOfferCard 1.0 UpdateOfferCard.qml
 AutostartCard 1.0 AutostartCard.qml
 AiConfig 1.0 AiConfig.qml
 SettingsToast 1.0 SettingsToast.qml

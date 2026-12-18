@@ -195,6 +195,7 @@ ShellRoot {
                             case "Keybinds": return comp_keybinds
                             case "Atelier": return comp_atelier
                             case "Actions": return comp_actions
+                            case "Updates": return comp_updates
                             case "Home": return comp_about
                             case "Player": return comp_player
                             default: return comp_general
@@ -230,5 +231,6 @@ ShellRoot {
     Component { id: comp_atelier; AtelierPage {} }
     Component { id: comp_actions; ActionsPage {} }
     Component { id: comp_about; AboutPage {} }
+    Component { id: comp_updates; UpdatesPage {} }
     Component { id: comp_player; PlayerPage {} }
 }

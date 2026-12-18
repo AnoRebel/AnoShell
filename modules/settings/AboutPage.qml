@@ -41,6 +41,12 @@ ColumnLayout {
         configRoots: ["user"]
     }
 
+    // ═══ AnoShell update waiting (Settings → Updates has the rest) ═══
+    UpdateOfferCard {
+        compact: true
+        onOpenUpdates: root.pageRequested(SettingsRegistry.pages.findIndex(p => p.name === "Updates"))
+    }
+
     // ═══ Player card ═══
     // A glance at the game (no anod, no card); click for the Player page.
     Rectangle {

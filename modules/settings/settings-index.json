@@ -110,6 +110,13 @@
  },
  {
   "page": 0,
+  "card": "dev",
+  "label": "dev",
+  "sublabel": "",
+  "keys": []
+ },
+ {
+  "page": 0,
   "card": "Backup & restore",
   "label": "Backup & restore",
   "sublabel": "Your settings, themes, widgets and data in an archive; restore all of it or some",
@@ -5134,6 +5141,48 @@
   "card": "${root.current.name}",
   "label": "${root.current.name}",
   "sublabel": "Steps run top to bottom; one that fails stops the rest and tells you which",
+  "keys": []
+ },
+ {
+  "page": 15,
+  "card": "AnoShell updates",
+  "label": "AnoShell updates",
+  "sublabel": "Where updates come from and when to look for them",
+  "keys": [
+   "updates.channel",
+   "updates.autoCheck"
+  ]
+ },
+ {
+  "page": 15,
+  "card": "",
+  "label": "Update channel",
+  "sublabel": "Stable: the newest release. Dev: the dev branch, with changes before they're released. Switching only changes what is offered; nothing moves until you press Update",
+  "keys": [
+   "updates.channel"
+  ]
+ },
+ {
+  "page": 15,
+  "card": "",
+  "label": "Check once a day",
+  "sublabel": "anod looks at the channel daily (git fetch, no account needed) and notifies once per new version",
+  "keys": [
+   "updates.autoCheck"
+  ]
+ },
+ {
+  "page": 15,
+  "card": "Changelog",
+  "label": "Changelog",
+  "sublabel": "What changed in each version, newest first",
+  "keys": []
+ },
+ {
+  "page": 15,
+  "card": "dev",
+  "label": "dev",
+  "sublabel": "",
   "keys": []
  }
 ]
