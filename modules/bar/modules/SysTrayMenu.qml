@@ -30,7 +30,19 @@ PopupWindow {
     // A click elsewhere dismisses it (the grab hides the window). Before, it stayed
     // open until an entry was chosen.
     grabFocus: true
-    onVisibleChanged: if (!visible) root._closed()
+    onVisibleChanged: if (!visible && !root._remapping) root._closed()
+    // mango keeps a popup at the size it was first shown at: a taller submenu was
+    // cut off at the top (back row included). There it's shown again at the new
+    // size whenever the page changes it.
+    property bool _remapping: false
+    readonly property bool _remapOnResize: CompositorService.compositor === "mango"
+    onImplicitHeightChanged: _remapLater()
+    onImplicitWidthChanged: _remapLater()
+    function _remapLater() { if (root._remapOnResize && root.visible && !root._wantOpen) remapTimer.restart() }
+    Timer {
+        id: remapTimer; interval: 30
+        onTriggered: { if (!root.visible) return; root._remapping = true; root.visible = false; root.visible = true; root._remapping = false }
+    }
     // Esc: back out of a submenu, then close; only where the compositor gives the
     // popup the keyboard (a popup of the bar gets none on niri: checked).
     Item {
