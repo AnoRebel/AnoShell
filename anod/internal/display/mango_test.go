@@ -90,7 +90,7 @@ func TestMango(t *testing.T) {
 	}
 	want := "monitor_rule=name:^eDP-1$,width:1920,height:1200,refresh:60.001,x:0,y:0,scale:1.5,rr:1,vrr:1\n"
 	got, _ := os.ReadFile(m.File)
-	if string(got) != checked || !strings.Contains(checked, want) || !strings.Contains(checked, "# HDMI-A-1: set by your custom.conf\n") {
+	if string(got) != checked || !strings.Contains(checked, want) || !strings.Contains(checked, "# HDMI-A-1: its rule is in your custom.conf (Settings edits it there)\n") {
 		t.Fatalf("%q", got)
 	}
 	if line, _ := mangoRule(Output{Name: "DP-2"}); line != "monitor_rule=name:^DP-2$,disable:1" {
@@ -100,12 +100,14 @@ func TestMango(t *testing.T) {
 		t.Fatal("bad name accepted")
 	}
 
-	// custom.conf's monitor: refused, nothing written.
+	// custom.conf's monitor: its line there is rewritten, the rest kept.
 	h := outs[0]
 	h.Scale = 2
-	var rb rolledBack
-	if err := m.Apply([]Output{h}); !errors.As(err, &rb) || reloads != 1 {
+	if err := m.Apply([]Output{h}); err != nil || reloads != 2 {
 		t.Fatal(err, reloads)
+	}
+	if got, _ := os.ReadFile(custom); !strings.HasPrefix(string(got), "# mine\nmonitor_rule=name:^HDMI-A-1$,") || !strings.Contains(string(got), ",scale:2,") {
+		t.Fatalf("custom.conf not edited in place: %q", got)
 	}
 	// mango refuses the file: not written live.
 	m.Check = func(string) error { return errors.New("Unknown keyword") }

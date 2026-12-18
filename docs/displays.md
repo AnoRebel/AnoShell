@@ -88,10 +88,12 @@ The bundled config loads the file just before your
 config, add `source_optional=~/.config/mango/ano-managed-outputs.conf` before
 your own monitor rules (Settings and `anos doctor` say when it's missing).
 
-A monitor that your custom.conf has a `monitor_rule` for is yours: anod
-leaves it out of the file and Settings refuses to change it (mango takes the
-first matching rule when it starts but the last one on a reload, so neither
-order would let both win). mango doesn't report modes or refresh rates, so
+A monitor that your custom.conf has a `monitor_rule` for keeps its rule
+there: anod leaves it out of its own file, and Settings rewrites that line in
+place when you change the monitor (the rest of custom.conf stays as you wrote
+it). One rule per monitor matters because mango takes the first matching rule
+when it starts but the last one on a reload. Edit the line by hand and
+Settings shows the new values after mango reloads (Super+Ctrl+Shift+R). mango doesn't report modes or refresh rates, so
 anod reads them from the monitor's EDID in `/sys/class/drm`; sizes the EDID
 doesn't time (TV modes) are offered at 60 Hz, and mango picks the nearest
 rate it has at that size.
