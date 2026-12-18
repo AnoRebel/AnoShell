@@ -219,9 +219,11 @@ function _screen(side, u, v, W, H) {
  * next to blurred bodies. Junctions: where a slot's side meets the surface it
  * grows out of (the deepest same-edge slot under it, else the ring), and
  * where a slot's end is flush with the band or surface beside it (far corner).
- * ctx: { cutL, cutT, cutR, cutB, width, height }.
+ * ctx: { cutL, cutT, cutR, cutB, width, height }. flat (optional array) gets
+ * { i, end } for each slot end (0 start, 1 end) that fillets flush into the band
+ * or a surface: its own corners there must be square in the blur region.
  */
-function fillets(packed, ctx) {
+function fillets(packed, ctx, flat) {
     var W = ctx.width, H = ctx.height, out = [];
     var near = { top: ctx.cutT, bottom: H - ctx.cutB, left: ctx.cutL, right: W - ctx.cutR };
     var slots = [];
@@ -229,7 +231,7 @@ function fillets(packed, ctx) {
         var p = packed[i];
         if (p.active && p.junction) {
             var l = _local(p.junction.side, p.rect, W, H);
-            slots.push({ j: p.junction, u0: l.u0, u1: l.u1, v1: l.v1 });
+            slots.push({ i: i, j: p.junction, u0: l.u0, u1: l.u1, v1: l.v1 });
         }
     }
     function depth(s, u) {
@@ -259,12 +261,29 @@ function fillets(packed, ctx) {
     for (var m = 0; m < slots.length; m++) {
         var s = slots[m], side = s.j.side, horiz = isHorizontal(side);
         var c0 = horiz ? ctx.cutL : ctx.cutT, c1 = horiz ? ctx.cutR : ctx.cutB;
-        if (s.u0 <= c0 + 0.5 || (s.j.omitS && covered(s, s.u0 - 1, s.v1 - 1))) push(s, Math.max(s.u0, c0), s.v1, 1, s.j.fc);
+        if (s.u0 <= c0 + 0.5 || (s.j.omitS && covered(s, s.u0 - 1, s.v1 - 1))) { push(s, Math.max(s.u0, c0), s.v1, 1, s.j.fc); if (flat) flat.push({ i: s.i, end: 0 }); }
         else if (!s.j.omitS) { var d0 = depth(s, s.u0 - 0.5); if (d0 < s.v1 - 0.5) push(s, s.u0, d0, -1, s.j.kS); }
-        if (s.u1 >= c1 - 0.5 || (s.j.omitE && covered(s, s.u1 + 1, s.v1 - 1))) push(s, Math.min(s.u1, c1), s.v1, -1, s.j.fc);
+        if (s.u1 >= c1 - 0.5 || (s.j.omitE && covered(s, s.u1 + 1, s.v1 - 1))) { push(s, Math.min(s.u1, c1), s.v1, -1, s.j.fc); if (flat) flat.push({ i: s.i, end: 1 }); }
         else if (!s.j.omitE) { var d1 = depth(s, s.u1 + 0.5); if (d1 < s.v1 - 0.5) push(s, s.u1, d1, 1, s.j.kE); }
     }
     return out;
+}
+
+/// The slots for the blur region: an end that fillets flush into the band or a
+/// surface is square there (its rounded corner would leave an unblurred notch
+/// between the two). Corners are [TL, TR, BR, BL]; ends run along the edge.
+function blurSlots(packed, flat) {
+    return packed.map(function (p, i) {
+        var c = null;
+        for (var n = 0; n < flat.length; n++) {
+            if (flat[n].i !== i) continue;
+            c = c || p.corner.slice();
+            var along = isHorizontal(p.junction.side);
+            var idx = flat[n].end === 0 ? (along ? [0, 3] : [0, 1]) : (along ? [1, 2] : [2, 3]);
+            c[idx[0]] = 0; c[idx[1]] = 0;
+        }
+        return c ? Object.assign({}, p, { corner: c }) : p;
+    });
 }
 
 /// The inert slot for an unused shader chrome channel.

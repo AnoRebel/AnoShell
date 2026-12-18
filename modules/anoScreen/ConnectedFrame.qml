@@ -216,13 +216,12 @@ Item {
         if (!ringStill) pending = true
         root._prev = { packed: root._packed, ring: ring, progress: progress }
         root._blurPending = pending
-        root._b = ringStill
-            ? { cutL: ring[0], cutT: ring[1], cutR: ring[2], cutB: ring[3], cutRadius: ring[4], packed: still,
-                fillets: SurfaceGeometry.fillets(still, { cutL: ring[0], cutT: ring[1], cutR: ring[2], cutB: ring[3],
-                    width: root.width, height: root.height }) }
-            : { cutL: 0, cutT: 0, cutR: root.width, cutB: root.height, cutRadius: 0, packed: still,
-                fillets: SurfaceGeometry.fillets(still, { cutL: 0, cutT: 0, cutR: root.width, cutB: root.height,
-                    width: root.width, height: root.height }) }
+        const cut = ringStill ? { cutL: ring[0], cutT: ring[1], cutR: ring[2], cutB: ring[3], cutRadius: ring[4] }
+            : { cutL: 0, cutT: 0, cutR: root.width, cutB: root.height, cutRadius: 0 }
+        const flat = []
+        const fl = SurfaceGeometry.fillets(still, { cutL: cut.cutL, cutT: cut.cutT, cutR: cut.cutR, cutB: cut.cutB,
+            width: root.width, height: root.height }, flat)
+        root._b = Object.assign(cut, { packed: SurfaceGeometry.blurSlots(still, flat), fillets: fl })
     }
     Component.onCompleted: blurThrottle.start()
     function _blurChanged() { root._blurDirty = true; if (!blurThrottle.running) blurThrottle.start() }
