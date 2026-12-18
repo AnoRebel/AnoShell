@@ -73,7 +73,8 @@ echo "ok: pre-existing entries get no time, a new copy is stamped"
 stop_shell
 
 # 2. A seeded file: varied times, and an id no longer listed (pruned).
-for t in 'Meeting notes: ship the clipboard dates' '#7aa2f7' 'ssh deploy@build-01' 'Yesterday afternoon snippet' 'Three days ago: the release checklist'; do
+# Stored oldest first, so the list (newest id first) reads newest to oldest as the times do.
+for t in 'Three days ago: the release checklist' 'Yesterday afternoon snippet' 'ssh deploy@build-01' '#7aa2f7' 'Meeting notes: ship the clipboard dates'; do
     printf '%s\n' "$t" | clip store
 done
 NOW=$(date +%s%3N)
