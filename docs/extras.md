@@ -537,6 +537,18 @@ the keyboard; elsewhere the switcher sees the release itself.
   `qs -c ano ipc call focus toggle` (`on`, `off`, `status`), or the
   "Focus mode" step in [Actions](actions.md).
 
+## On-screen display
+
+The volume and brightness OSDs take the pointer: while it's on one, it stays
+up; it hides on the usual timeout (`osd.timeout`) once the pointer leaves. Its
+bar is a slider (drag it, or the wheel over it), and the volume (or
+microphone) icon toggles mute. A display connected or disconnected OSD opens
+Settings → Displays on a click. Only the OSD card takes clicks; the rest of
+its strip lets them through. Keys work as before.
+`qs -c ano ipc call osd test volume 0.4 ""` shows one without touching a device
+(the third argument is an icon; `desktop_windows` makes it a display OSD);
+`osd status` reads it as JSON.
+
 ## Lock keys and Do Not Disturb
 
 ![Notification popups](images/notifications.webp)

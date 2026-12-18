@@ -449,6 +449,16 @@ beside an off top bar each deciding alone. `ONLY=bars` runs the bar part, `SHOTS
 Settings cards and the bars. `node scripts/dev/test-anospot-logic.js` covers the decisions (modes,
 resting box, overlap, touch gesture per edge, event rules, toggle).
 
+## Interactive OSD and pill clicks
+
+`scripts/dev/test-osd-interactive.sh` (headless sway, its own D-Bus session and HOME, the rig pointer;
+no audio or backlight is touched: `osd test` shows an OSD without a device): an OSD with no pointer
+on it hides on its timeout; the pointer on it keeps it up past the timeout and it hides on the
+timeout after the pointer leaves; a click on its level bar sets the level; a display OSD's click
+opens Settings → Displays; `powerPanel toggle` opens and closes the power panel.
+`node scripts/dev/test-anospot-logic.js` covers which surface a pill click opens (the battery, the
+temperature, anywhere else; each button).
+
 ## Welcome wizard
 
 `scripts/dev/test-welcome.sh` (headless sway, its own D-Bus session and HOME, `TZ=UTC`; a stand-in
