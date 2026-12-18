@@ -71,10 +71,9 @@ era replaced by the shell, and one meaning per chord on every compositor.
 | Super+Alt+P | live pin: keep part of a window on screen (Hyprland) |
 | Super+Ctrl+C | Clock: alarms, world clocks, timer, stopwatch |
 | Super+Comma, Super+Slash | Settings, cheatsheet |
-| Super+Return, Super+E, Super+Z, Super+D | terminal, files, browser (your default apps), vicinae (your launcher when vicinae isn't installed) |
+| Super+Return, Super+E, Super+Z, Super+D | terminal, files, browser, launcher (your default apps; the launcher is AnoShell's or your own command, e.g. a rofi script or `vicinae toggle`) |
 | Super+F1 | performance mode ([extras](extras.md#performance-mode)) |
 | Ctrl+Alt+T / B / G / W / V / U, Super+F5, Super+Period | terminal; neovide, brave, libreoffice, code, pavucontrol, gimp, wofi-emoji when installed (`anos run PROGRAM` notifies when one isn't); Ctrl+Shift+Esc: btop (else top) in your terminal |
-| Super+R (Hyprland) | launcher: AnoShell's, or your own command ([Default applications](configuration.md#default-applications)) |
 | Super+Q, Super+Shift+Q | close |
 | Super+F / Super+Alt+F | maximize / fullscreen |
 | Super+G or Super+W | tabs (a Hyprland group, a tabbed niri column) |

@@ -496,7 +496,7 @@
       "chord": "Super+D",
       "action": "exec",
       "args": [
-        "command -v vicinae >/dev/null && exec vicinae toggle; exec anos run launcher"
+        "anos run launcher"
       ]
     },
     {

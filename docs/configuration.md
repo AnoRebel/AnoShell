@@ -515,8 +515,8 @@ Settings → Modules → **Default Applications** (`apps`): the terminal, browse
 and file manager the bundled keybinds and the shell open through `anos run
 terminal|browser|files` (`apps.terminal`, `apps.browser`, `apps.fileManager`;
 any command line, or a pick from the installed ones; a missing one falls back
-to the first installed of the usual ones), and the **Launcher** Super+R opens
-in the bundled Hyprland config (`anos run launcher`):
+to the first installed of the usual ones), and the **Launcher** Super+D opens
+on every compositor (`anos run launcher`; set it to `vicinae toggle` to use vicinae):
 
 - **AnoShell's** (`apps.launcher` `anoshell`, the default): its own launcher.
 - **Custom** (`custom`): `apps.launcherCommand`, for example

@@ -678,7 +678,7 @@ The shared binds (the same chords on every compositor) are anod's generated file
 | `Ctrl+Super+B` | Anti-flashbang shader |
 | `Ctrl+Super+P` | Cycle panel family |
 | `Ctrl+Super+R` | Restart QuickShell |
-| `Super+R` | Launcher: AnoShell's, or your own command (Settings → Modules → Default Applications → Launcher; `anos run launcher`) |
+| `Super+D` | Launcher: AnoShell's, or your own command (a rofi script, `vicinae toggle`, …) (Settings → Modules → Default Applications → Launcher; `anos run launcher`) |
 
 ### Pyprland (optional; these binds do nothing without it)
 | Key | Action |

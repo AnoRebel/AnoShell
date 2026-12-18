@@ -51,7 +51,7 @@ binds {
     Ctrl+Alt+T { spawn-sh "anos run terminal"; }
     Mod+E { spawn-sh "anos run files ~/Downloads"; }
     Mod+Z { spawn-sh "anos run browser"; }
-    Mod+D { spawn-sh "command -v vicinae >/dev/null && exec vicinae toggle; exec anos run launcher"; }
+    Mod+D { spawn-sh "anos run launcher"; }
     Ctrl+Alt+B { spawn-sh "anos run neovide"; }
     Ctrl+Alt+G { spawn-sh "anos run brave"; }
     Ctrl+Alt+W { spawn-sh "anos run libreoffice"; }

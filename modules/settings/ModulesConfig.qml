@@ -964,11 +964,11 @@ ColumnLayout {
         subtitle: "Used by keybinds (anos run …) and every shell action that opens one"
         configKeys: ["apps"]
 
-        // Super+R in the bundled Hyprland config (anos run launcher).
+        // Super+D on every compositor (anos run launcher).
         ConfigRow {
             label: "Launcher"
             configKey: "apps.launcher"
-            sublabel: "What Super+R opens (anos run launcher)"
+            sublabel: "What Super+D opens (anos run launcher)"
             ChoiceRow {
                 model: [{ value: "anoshell", label: "AnoShell's", icon: "search" }, { value: "custom", label: "Custom", icon: "terminal" }]
                 current: Config.options?.apps?.launcher ?? "anoshell"

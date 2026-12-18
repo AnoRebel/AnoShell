@@ -50,7 +50,7 @@
 "Ctrl+Alt+T" = { action = "spawn anos run terminal", repeat = false }
 "Mod+E" = { action = "spawn anos run files ~/Downloads", repeat = false }
 "Mod+Z" = { action = "spawn anos run browser", repeat = false }
-"Mod+D" = { action = "spawn command -v vicinae >/dev/null && exec vicinae toggle; exec anos run launcher", repeat = false }
+"Mod+D" = { action = "spawn anos run launcher", repeat = false }
 "Ctrl+Alt+B" = { action = "spawn anos run neovide", repeat = false }
 "Ctrl+Alt+G" = { action = "spawn anos run brave", repeat = false }
 "Ctrl+Alt+W" = { action = "spawn anos run libreoffice", repeat = false }

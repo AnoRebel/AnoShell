@@ -1656,7 +1656,7 @@ Singleton {
                 property string terminal: "kitty"
                 property string fileManager: "nemo"
                 property string browser: "zen-browser"
-                // Super+R (anos run launcher): "anoshell" (its launcher) | "custom" (launcherCommand).
+                // Super+D (anos run launcher): "anoshell" (its launcher) | "custom" (launcherCommand, e.g. a rofi script or `vicinae toggle`).
                 property string launcher: "anoshell"
                 property string launcherCommand: ""   // e.g. ~/.config/rofi/scripts/launcher.sh (~ and $HOME expand)
             }

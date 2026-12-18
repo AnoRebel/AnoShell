@@ -77,7 +77,7 @@ func resolveApp(key, configured string, catalog map[string][]appEntry, look func
 	return nil, fmt.Errorf("no %s installed", key)
 }
 
-// launcherArgv is the launcher Super+R opens (apps.launcher): AnoShell's own
+// launcherArgv is the launcher Super+D opens (apps.launcher): AnoShell's own
 // search, or apps.launcherCommand (~ and $VARS expanded, split on spaces, run
 // without a shell). An empty custom command falls back to AnoShell's.
 func launcherArgv(m map[string]any) []string {
