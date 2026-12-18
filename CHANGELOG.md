@@ -14,6 +14,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Update channel** setting (`updates.channel`): switching only changes what is offered. Moving from Dev back to Stable asks first when you have commits the release doesn't, and keeps them on an `ano-backup/<time>` branch.
 - **Changelog** on Settings → Updates: every version, newest first, collapsible, with a search box.
 - **`anos update [--check] [--channel stable|dev] [--allow-switch]`** does the same from a terminal.
+- **Pill and bar clicks open what you clicked:** the battery opens a power view (charge, time left, power profile, session menu), the temperature opens the weather, the time or date opens the calendar; the pill grows into them where that's turned on. The bar's battery and clock do the same.
+- **Interactive volume and brightness:** the pill's level display and the on-screen displays stay up while hovered, change the level on drag or scroll, and mute from the icon. Clicking the monitor-connected display opens Settings → Displays.
+- **The pill shows a new track's title**, like the other on-screen displays (it used to appear behind the pill).
+- **Clipboard dates:** each entry shows when it was copied, with Today / Yesterday / This week / Older filters; the clipboard manager can be dragged by its grip.
+- **Wi-Fi feedback:** every Wi-Fi list shows a spinner while joining, "Waiting for password…" while its prompt is open, and why a join failed. Picking another network while one is connecting switches to it.
+- **EasyEffects card** in Settings → Audio while EasyEffects runs: bypass, output and input presets, audio sharing, microphone monitoring, Open and Reset.
+
+### Fixed
+- Volume dropped to 0 when a monitor (and its audio output) was connected or disconnected.
+- The connected frame's sidebar corner where it meets the band.
+- Audio output and input lists are dropdowns, so long device lists don't fill the page.
+- The media controls' players row scrolls instead of cutting off players.
+- Image rows in the clipboard manager showed no delete button when the image was wide; the key hints no longer clip.
+- Settings pages with nested settings (General, Modules, Appearance) now show their Reset button when one is changed.
 
 ## [0.3.3] - 2026-12-18
 
