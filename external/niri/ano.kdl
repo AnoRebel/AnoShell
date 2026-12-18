@@ -458,23 +458,9 @@ window-rule {
 // through ext-background-effect (which niri follows exactly), and draws its
 // own shadows.
 
-// Rofi launcher
-layer-rule {
-    match namespace="rofi"
-    opacity 0.95
-    background-effect {
-        blur true
-        xray true
-    }
-    shadow {
-        on
-        softness 20
-        spread 5
-        offset x=0 y=5
-        color "#00000064"
-    }
-    geometry-corner-radius 12
-}
+// Rofi launcher: no niri blur. niri blurs a layer's whole surface (it has no
+// alpha threshold like Hyprland's ignore_alpha), and full-screen rofi themes
+// then covered the screen with a blurred overlay.
 
 // Notifications (swaync as fallback — Ano handles notifs natively)
 layer-rule {
