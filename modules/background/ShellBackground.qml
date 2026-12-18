@@ -94,6 +94,8 @@ Scope {
         model: root.shellEngine ? Quickshell.screens : []
         PanelWindow {
             id: win
+            // Settings softens only the wallpaper of the screen it opened on.
+            readonly property bool _softens: GlobalStates.settingsScreenName === "" || win.screen?.name === GlobalStates.settingsScreenName
             required property var modelData
             screen: modelData
             color: "black"
@@ -189,7 +191,7 @@ Scope {
             // Soften under Settings: the wallpaper blurred at quarter size and
             // scaled back up, plus a light dim. Exists only while soften > 0.
             Loader {
-                active: root.soften > 0 && !GameMode.stopBlur
+                active: root.soften > 0 && !GameMode.stopBlur && win._softens
                 sourceComponent: Item {
                     width: win.width / 4; height: win.height / 4
                     transformOrigin: Item.TopLeft
@@ -216,7 +218,7 @@ Scope {
             Rectangle {
                 anchors.fill: parent
                 color: "black"
-                opacity: 0.18 * root.soften
+                opacity: win._softens ? 0.18 * root.soften : 0
                 visible: opacity > 0
             }
         }

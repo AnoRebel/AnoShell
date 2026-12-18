@@ -52,7 +52,7 @@ Scope {
         LazyLoader {
             id: dimLoader
             required property var modelData
-            active: root.soften > 0
+            active: root.soften > 0 && (GlobalStates.settingsScreenName === "" || dimLoader.modelData.name === GlobalStates.settingsScreenName)
             PanelWindow {
                 screen: dimLoader.modelData
                 color: Qt.rgba(0, 0, 0, 0.25 * root.soften)

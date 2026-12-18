@@ -86,7 +86,9 @@ Singleton {
     readonly property bool settingsBook: (Config.options.settings?.style ?? "pages") === "book" || settingsBookOnce
     // Hidden with the palette up: reopening it would find the palette open but
     // the keyboard on the page keys (its field only takes focus when created).
-    onSettingsOpenChanged: if (!settingsOpen) { settingsRevealAdvanced = false; settingsCommandPaletteOpen = false }
+    // The screen Settings opened on (the focused one): only its wallpaper softens.
+    property string settingsScreenName: ""
+    onSettingsOpenChanged: if (settingsOpen) settingsScreenName = focusedScreenName; else if (!settingsOpen) { settingsRevealAdvanced = false; settingsCommandPaletteOpen = false }
     property bool regionSelectorOpen: false
     property bool searchOpen: false
     property bool weatherPanelOpen: false
