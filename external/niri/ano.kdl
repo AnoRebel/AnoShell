@@ -458,19 +458,10 @@ window-rule {
 // through ext-background-effect (which niri follows exactly), and draws its
 // own shadows.
 
-// Rofi launcher: blurred behind. rofi's layer surface is its window's size,
-// so niri's whole-surface blur fits the launcher box; niri rounds it to
-// geometry-corner-radius (rofi can't send a blur shape). 20 matches the
-// roundest bundled-style themes; a less rounded theme just has a sliver of
-// unblurred corner. A full-screen theme (fullscreen: true) would blur the
-// whole screen.
-layer-rule {
-    match namespace="^rofi$"
-    geometry-corner-radius 20
-    background-effect {
-        blur true
-    }
-}
+// Rofi launcher: no niri blur. rofi's layer surface covers the whole output
+// (the launcher box is drawn inside it), and niri blurs a layer's whole surface
+// with no alpha threshold like Hyprland's ignore_alpha, so blur here turned
+// into a full-screen blurred overlay. rofi can't send a blur shape.
 
 // Notifications (swaync as fallback — Ano handles notifs natively)
 layer-rule {
