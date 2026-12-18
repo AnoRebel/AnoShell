@@ -21,17 +21,12 @@ import "."
 Scope {
     id: anoView
 
-    // Window captures: on while open and for the closing fade, then released
-    // (their textures go with the window still alive).
-    property bool capturesOn: GlobalStates.overviewOpen
-    Connections {
-        target: GlobalStates
-        function onOverviewOpenChanged() {
-            if (GlobalStates.overviewOpen) { captureGrace.stop(); anoView.capturesOn = true }
-            else captureGrace.restart()
-        }
-    }
-    Timer { id: captureGrace; interval: 1000; onTriggered: anoView.capturesOn = false }
+    // Window captures go the moment it closes, so their textures are freed
+    // during the closing fade, before the window is hidden (hiding a layer
+    // window destroys it, and quickshell 0.3.2 on Qt 6.12.1 crashes destroying
+    // one that still holds screencopy textures). The tiles show app icons for
+    // that fade.
+    readonly property bool capturesOn: GlobalStates.overviewOpen
 
     Variants {
         model: Quickshell.screens
@@ -61,8 +56,14 @@ Scope {
 
                 anchors { top: true; bottom: true; left: true; right: true }
                 color: "transparent"
-                // Mapped until the dim has faded out (closing used to unmap at once).
-                visible: GlobalStates.overviewOpen || dim.opacity > 0.01
+                // Stays mapped (empty, click-through) while it's built: hiding a
+                // layer window destroys it, and quickshell 0.3.2 on Qt 6.12.1
+                // crashed destroying one that had held window captures. Torn down
+                // only by the WarmKeeper, long after the captures are gone.
+                visible: true
+                mask: Region { item: GlobalStates.overviewOpen ? dim : null }
+                // Drawn only while open or fading out (the window itself stays mapped).
+                readonly property bool _shown: GlobalStates.overviewOpen || dim.opacity > 0.01
 
                 WlrLayershell.layer: WlrLayer.Overlay
                 WlrLayershell.exclusiveZone: -1
@@ -134,7 +135,7 @@ Scope {
 
                 // Window tracking is leased while this overview window exists
                 // (built on open, released 90 s after closing).
-                Component.onCompleted: CompositorService.acquireWindows("overview")
+                Component.onCompleted: { CompositorService.acquireWindows("overview"); contentItem.visible = Qt.binding(() => root._shown) }
                 Component.onDestruction: CompositorService.releaseWindows("overview")
 
                 function activateWindow(win) {
