@@ -279,7 +279,12 @@ still undoes the changes to your files and leaves `/usr` alone.
 
 ## Updating
 
+**Settings → Updates** checks your channel (Stable or Dev) once a day, shows
+what changed, and updates with one button; `anos update` is the same from a
+terminal. See [Updates and the changelog](updates.md).
+
 ```sh
+anos update            # update from your channel, then say what's left (restart, log out…)
 anos setup update      # fast-forward the checkout, rebuild, migrate the config, reload
 ```
 

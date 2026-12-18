@@ -102,6 +102,9 @@ anos start -d
 # Check what's installed and what's missing
 anos doctor
 
+# Update later (or Settings → Updates)
+anos update
+
 # Settings on their own
 qs -n -p ~/.config/quickshell/ano/settings.qml
 ```
@@ -163,6 +166,7 @@ Service singletons sit under `services/` and are auto-loaded by `import "service
 | `Drives` | Removable drives: partitions, mount/unmount, eject, and whether data is still being written. |
 | `Downloads` | Downloads in progress in the download folder, from anod's watcher (bytes so far, rate). |
 | `Updates` | Pending package updates (checkupdates, plus paru/yay for the AUR). Opt-in. |
+| `ShellUpdates` | AnoShell's own updates from its channel, through anod (Settings → Updates, the Home card). |
 | `PolkitAuth` | The shell's polkit agent (the password prompt is `modules/polkit`). |
 | `Anod` | Client for the anod daemon's socket; without anod its features show as unavailable. |
 | `Location` | Where you are, for weather, night light's sun schedule and sun/moon widgets. |
@@ -295,7 +299,7 @@ You can edit the user file directly if you prefer JSON over the GUI. The shell w
 
 ### Settings pages
 
-The Settings UI has 15 pages, opening on Home, each owning a set of top-level config keys. With `settings.style` = `book` (Home → Quick settings, or Appearance) it opens as the **Style Book** instead: the same cards in eleven chapters you leaf through, dressed by your desktop theme (see [configuration](docs/configuration.md)). Search (`Ctrl+K`, or just start typing) takes plain words — "make the bar smaller", "square corners" — as well as config keys. The "Reset" header button on each page only clears keys it owns; the global "Reset every setting" card on the Home page wipes the entire user delta.
+The Settings UI has 16 pages, opening on Home, each owning a set of top-level config keys. With `settings.style` = `book` (Home → Quick settings, or Appearance) it opens as the **Style Book** instead: the same cards in eleven chapters you leaf through, dressed by your desktop theme (see [configuration](docs/configuration.md)). Search (`Ctrl+K`, or just start typing) takes plain words — "make the bar smaller", "square corners" — as well as config keys. The "Reset" header button on each page only clears keys it owns; the global "Reset every setting" card on the Home page wipes the entire user delta.
 
 | Page         | Owns                                                                                     | What you'll find there |
 |--------------|------------------------------------------------------------------------------------------|------------------------|
@@ -314,6 +318,7 @@ The Settings UI has 15 pages, opening on Home, each owning a set of top-level co
 | Keybinds     | `keyboard`                                                                               | Search, record, add, change or remove binds (Hyprland, niri, sway, mango, Umbriel); keyboard layouts |
 | Atelier      | `atelier`                                                                                | Themes, looks, pieces, plugins, launcher faces, lock screens, power menus, desktop themes, wallpapers and rices: browse, preview, install, use, undo |
 | Actions      | `actions`                                                                                | Macros: build, reorder, test and run step lists; the ring on Super+Ctrl+X (see docs/actions.md) |
+| Updates      | `updates.channel`, `updates.autoCheck`                                                   | AnoShell's own updates: channel (Stable/Dev), daily check, Check now, the update on offer with its changelog and Restart now / Log out to finish; every version's changelog, searchable (see docs/updates.md; also a card on Home) |
 
 Settings opens via `qs -c ano ipc call settings toggle`, the standalone window via `qs -n -p ~/.config/quickshell/ano/settings.qml` (or **AnoShell Settings** in your app launcher: `anod/install.sh` writes `anoshell-settings.desktop`; the window's app id is `anoshell-settings`, floating under the bundled Hyprland and niri rules), or `Super+,` (Hyprland default).
 
@@ -826,6 +831,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Music recognition (`musicRecognition.enable`) | `songrec` (uses Shazam's unofficial service), `pipewire` (`pw-record`), `libnotify` (`notify-send` ≥ 0.7.10 for the Copy/Search actions), `wl-clipboard` | "Not recognised: songrec gave no answer" |
 | Device event pills (`deviceEvents`) | BlueZ (Bluetooth), PipeWire (audio output), udev's `udevadm` (USB; systemd-udev or eudev) | that kind of event isn't shown |
 | Caps Lock / Num Lock OSD, lock screen Caps Lock warning | Hyprland: the bundled `Caps_Lock`/`Num_Lock` binds (non-consuming) and `hyprctl` (reads the main keyboard, so keyd and other virtual keyboards are fine); elsewhere: keyboard LEDs in `/sys/class/leds` (read only while locked; bind a key to `qs ipc call lockKeys refresh` for the OSD) | no lock-key OSD; no warning |
+| AnoShell updates (`updates.channel`, `updates.autoCheck`, Settings → Updates, `anos update`) | anod running (or `anos update` itself), `git` and the checkout's remote; `go` to rebuild anod (else the bundled binaries); `libnotify` (`notify-send`) for the new-version notice | "Couldn't check" (offline); no notification; a package install is updated by its package manager |
 | Package updates (`updates.enable`, bar module `updates`) | `pacman-contrib` (`checkupdates`); `paru` or `yay` for AUR counts; a terminal (Settings → Default apps) to run the update | no count / AUR not counted |
 | Shell errors (Settings → Home → Errors, `anos doctor`) | anod running (reads Quickshell's log in `$XDG_RUNTIME_DIR/quickshell/by-pid/`) | the card says it needs anod; `anos doctor` reads the log itself |
 | Freeing closed panels (sidebars, control panel; Settings after 30 s) | `/proc/meminfo` (released at once when the system runs low) | kept for 90 s after closing |

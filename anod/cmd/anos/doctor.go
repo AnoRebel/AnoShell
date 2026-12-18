@@ -75,6 +75,7 @@ var features = []feature{
 	{"device event pills: USB", "deviceEvents.usb", []string{"udevadm", "setpriv"}},
 	{"music recognition", "musicRecognition.enable", []string{"songrec", "pw-record", "notify-send", "wl-copy"}},
 	{"package updates (bar module updates)", "updates.enable", []string{"checkupdates"}},
+	{"AnoShell updates (Settings → Updates, anos update; new-version notice)", "updates.autoCheck", []string{"git", "notify-send"}},
 	{"EasyEffects quick toggle and presets", "audio.easyEffects.enable", []string{"easyeffects"}},
 	{"game mode (and performance mode during games)", "gameMode.enable", []string{"gamemoded", "dbus-monitor", "busctl"}},
 	{"night light", "nightLight.enable", []string{"wlsunset"}},

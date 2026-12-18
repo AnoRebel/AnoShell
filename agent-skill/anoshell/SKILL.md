@@ -116,6 +116,9 @@ won't update). Where a user's own addition goes, first match wins:
   installed, else notifies (the shared binds use it for optional apps).
 - `anos setup service enable|disable|status`: optional systemd user units
   (`anod.service`, `anoshell.service`); `anos start` does nothing while they run.
+- `anos update [--check] [--channel stable|dev]`: AnoShell's own update from its
+  channel (Settings → Updates); fast-forward only, says what's left (restart,
+  log out). Only run it when the user asks to update.
 - `anos setup update` / `anos setup uninstall [--purge]` / `anos welcome`
   (the first-start wizard again).
 - `anos backup create|list|restore`.
@@ -137,6 +140,7 @@ for editing `config.json` directly. Defaults and types are in the checkout's
 | Lock screen / power menu | `lock` and `session` blocks; packages in Atelier | Never lock the session or run a power action to test; previews only |
 | AI sidebar | `ai.defaultEngine` (`http`/`pi`/`acp`), `ai.defaultMode` (`chat`/`work`), Settings → Services → AI | API keys live only in `~/.local/share/anoshell/secrets/`; never write them into config |
 | Startup apps | `autostart.entries` | See above; the same on every compositor |
+| AnoShell updates | `updates.channel` (`stable`/`dev`), `updates.autoCheck` | Settings → Updates (also the searchable changelog, `CHANGELOG.md`); `updates.enable` is system packages, not AnoShell |
 | Welcome | `onboarding.seen` | `anos welcome` reruns it; Skip changes nothing |
 
 ## How to work

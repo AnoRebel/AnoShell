@@ -29,6 +29,7 @@ export default defineAppConfig({
     pages: [
       { slug: "overview", group: "guide", title: "Overview", description: "What AnoShell is: panel families, the connected frame and the pill." },
       { slug: "installation", group: "guide", title: "Installation", description: "Clone the shell, install anod and the anos CLI, pick a release channel." },
+      { slug: "updates", group: "guide", title: "Updates and the changelog", description: "Update from Settings or anos update: channels, the daily check, what an update needs afterwards, the searchable changelog." },
       { slug: "onboarding", group: "guide", title: "Welcome and presets", description: "The first-start wizard, layout presets and customizing from there." },
       { slug: "configuration", group: "guide", title: "Configuration", description: "Your config delta, the Settings pages, bar forms and groups." },
       { slug: "keybinds", group: "guide", title: "Keybinds", description: "One keybind set for every compositor, edited in Settings or the file." },
