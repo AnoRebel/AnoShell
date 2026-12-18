@@ -44,8 +44,26 @@ func LoadState() State {
 // Save writes the state.
 func (s State) Save() error {
 	b, _ := json.Marshal(s)
-	os.MkdirAll(filepath.Dir(StatePath()), 0o700)
-	return os.WriteFile(StatePath(), b, 0o600)
+	path := StatePath()
+	os.MkdirAll(filepath.Dir(path), 0o700)
+	// Temp file + rename: a reader never sees half-written JSON, a crash never empties it.
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if _, err := f.Write(b); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Chmod(0o600); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
 }
 
 // UpdateState applies f to the stored state and saves it.
