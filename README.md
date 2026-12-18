@@ -138,7 +138,7 @@ Service singletons sit under `services/` and are auto-loaded by `import "service
 | `KeyboardLayoutService` | Active XKB layout on both Hyprland and Niri; clicking cycles it where the backend can. |
 | `LockKeys` | Caps Lock / Num Lock state, read on demand (no polling) for the OSD and the lock screen warning. |
 | `TerminalLooks` | Runs `scripts/terminal/apply-terminal.sh` when `terminal.*` changes and asks anod for the terminal window rules ([terminal](docs/terminal.md)). |
-| `EasyEffects` | EasyEffects bypass and output presets through its command line. |
+| `EasyEffects` | EasyEffects bypass, output and input presets, audio sharing, microphone monitoring and reset through its command line. |
 | `Idle` | Wayland IdleInhibitor toggle (caffeine-style). |
 | `IdleInhibitor` | Per-app inhibit registry. |
 
@@ -837,7 +837,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | News piece (`news`) | `curl` to `news.google.com` (RSS, no key; local news sends the place you set); source icons: Google's favicon service (`www.google.com/s2/favicons`, sends only the source's site; off with the widget's "Source icons" setting) | the widget says it couldn't reach Google News; no icons |
 | Pieces: lyrics, world clock, palette, screen time | lyrics: as the Lyrics service (`lyrics.enable`; `curl` to lrclib.net / NetEase, `find` for local `.lrc`); world clock: `coreutils` (`date`), `sh` and `tzdata` (`/usr/share/zoneinfo`); palette: `wl-clipboard` (`wl-copy`); screen time: anod running and `screenTime.enable` | the piece says what's missing; the world clock marks an unknown zone; copying does nothing |
 | Clock | the system clock; keep it synchronised (`systemd-timesyncd`: `sudo timedatectl set-ntp true`, or chrony) — `anos doctor` warns when it isn't | the clock drifts |
-| EasyEffects quick toggle and presets (`audio.easyEffects.enable`) | `easyeffects` ≥ 7 running (its CLI: `-b`, `--bypass-toggle`, `-p`, `-l`); the shell never starts it | the pill stays hidden |
+| EasyEffects quick toggle, presets and the Settings card (`audio.easyEffects.enable`) | `easyeffects` ≥ 7 running (its CLI: `-b`, `-p`, `-s`, `-l`, `-r`, `--audio-sharing`, `--microphone-monitoring`; a version without the last two hides those switches); the shell starts it only from the card's Start button | the pill stays hidden; the card says how to start it |
 | Sound effects and battery sounds (`sounds.*`) | `pipewire` (`pw-play`); battery sounds: a sound theme (`sound-theme-freedesktop`) | silence |
 | Startup applications (`autostart.entries`) | anod running; a systemd user manager (`systemd-run`, `systemctl`), else `setsid` (util-linux) | nothing starts at login |
 | Performance mode for listed apps (`performance.apps`) | nothing (the compositor's window list) | — |

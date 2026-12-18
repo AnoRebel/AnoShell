@@ -70,6 +70,27 @@ the same layout or keybinds), Undo says so and changes nothing. Removing an
 Atelier install, clearing the clipboard history and resetting all keybinds
 have no undo.
 
+## EasyEffects
+
+With **Settings → General → Audio → EasyEffects quick toggle** on, the right
+sidebar gets an EasyEffects toggle (bypass, output presets), and Settings →
+General gets an **EasyEffects** card:
+
+- **Bypass all effects**, the **Output preset** and **Input preset** (lists
+  from `easyeffects -p`, the current ones from `-s`; `-l <name>` loads one),
+  **Audio sharing** and **Microphone monitoring** (hidden on an EasyEffects
+  without those options).
+- **Open EasyEffects** (starts it when it isn't running) and **Reset…**, which
+  asks once, then runs `easyeffects -r` (every EasyEffects setting back to its
+  defaults).
+
+Everything goes through EasyEffects' own command line, only while its server
+socket exists, and is read when the sidebar or the card opens (never polled);
+the shell never edits its files. When it isn't running, the card says how to
+start it (`easyeffects --service-mode`). An input and an output preset with
+the same name: `-l` loads whichever EasyEffects picks. `qs -c ano ipc call
+easyEffects status` prints the state.
+
 ## Dropdown terminal
 
 **Super+Shift+T** drops a terminal in from an edge of the focused screen and

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls
 import Quickshell
 import qs
 import qs.modules.common
@@ -13,7 +14,53 @@ import "."
  * visual indicators, and comprehensive audio/battery/time/notification config.
  */
 ColumnLayout {
+    id: page
     spacing: 16
+    property bool confirmEeReset: false
+
+    // A list to pick one name from (EasyEffects presets), in the shell's colours.
+    component NameBox: ComboBox {
+        id: box
+        property string current: ""
+        signal picked(string name)
+        Layout.preferredWidth: 260
+        currentIndex: model.indexOf(current)
+        displayText: current || "None loaded"
+        enabled: model.length > 0
+        onActivated: idx => { if (model[idx] !== current) box.picked(model[idx]) }
+        delegate: ItemDelegate {
+            required property var modelData
+            required property int index
+            width: box.width
+            contentItem: StyledText { text: modelData; elide: Text.ElideRight; font.pixelSize: Appearance.font.pixelSize.small }
+            highlighted: box.highlightedIndex === index
+            background: Rectangle {
+                color: parent.highlighted || parent.hovered ? Appearance.colors.colLayer2Hover : "transparent"
+                radius: Appearance.rounding.small
+            }
+        }
+        contentItem: StyledText {
+            leftPadding: 10
+            text: box.displayText
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: Appearance.font.pixelSize.small
+            opacity: box.current ? 1 : 0.6
+        }
+        background: Rectangle {
+            implicitHeight: 34
+            radius: Appearance.rounding.small
+            color: Appearance.colors.colLayer2
+            border.width: 1
+            border.color: Appearance.colors.colOutlineVariant
+        }
+        popup.background: Rectangle {
+            radius: Appearance.rounding.small
+            color: Appearance.colors.colLayer2
+            border.width: 1
+            border.color: Appearance.colors.colOutlineVariant
+        }
+    }
 
     // configRoots match this page's setNestedValue writes — `sounds.battery`
     // dotted because ModulesConfig owns `sounds.theme`.
@@ -110,6 +157,78 @@ ColumnLayout {
             value: Config.options?.audio?.protection?.maxAllowed ?? 100
             onValueChanged: Config.setNestedValue("audio.protection.maxAllowed", Math.round(value))
             valueText: `${Math.round(value)}%`
+        }
+    }
+
+    // ═══ EasyEffects ═══ (with the quick toggle on; all through its command line)
+    SettingsCard {
+        visible: EasyEffects.enabled
+        icon: "graphic_eq"
+        title: "EasyEffects"
+        subtitle: "Bypass, presets, audio sharing and microphone monitoring, through EasyEffects' own command line (never its files). Needs `easyeffects`"
+        configKeys: []
+        onVisibleChanged: if (visible) EasyEffects.refresh()
+        Component.onCompleted: EasyEffects.refresh()
+
+        StyledText {
+            visible: !EasyEffects.available
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            font.pixelSize: Appearance.font.pixelSize.small
+            opacity: 0.7
+            text: "EasyEffects isn't running. Open it below, or start it in the background with `easyeffects --service-mode` (from your compositor's autostart, or its own \"Start on login\" option), then these controls appear."
+        }
+        ConfigRow {
+            visible: EasyEffects.available
+            label: "Bypass all effects"
+            sublabel: "Sound passes through untouched; the presets stay as they are"
+            StyledSwitch { checked: EasyEffects.bypassed; onToggled: EasyEffects.setBypass(checked) }
+        }
+        ConfigRow {
+            visible: EasyEffects.available
+            label: "Output preset"
+            sublabel: `The effects on what you hear (${EasyEffects.presets.length} presets)`
+            NameBox { model: EasyEffects.presets; current: EasyEffects.currentPreset; onPicked: name => EasyEffects.loadPreset(name) }
+        }
+        ConfigRow {
+            visible: EasyEffects.available
+            label: "Input preset"
+            sublabel: EasyEffects.inputPresets.length ? "The effects on your microphone" : "No input presets: make one in EasyEffects"
+            NameBox { model: EasyEffects.inputPresets; current: EasyEffects.currentInputPreset; onPicked: name => EasyEffects.loadInputPreset(name) }
+        }
+        ConfigRow {
+            visible: EasyEffects.available && EasyEffects.audioSharing !== null
+            label: "Audio sharing"
+            sublabel: "Share the processed output with other apps (e.g. a call or a recording)"
+            StyledSwitch { checked: EasyEffects.audioSharing === true; onToggled: EasyEffects.setAudioSharing(checked) }
+        }
+        ConfigRow {
+            visible: EasyEffects.available && EasyEffects.micMonitoring !== null
+            label: "Microphone monitoring"
+            sublabel: "Hear your processed microphone in your output"
+            StyledSwitch { checked: EasyEffects.micMonitoring === true; onToggled: EasyEffects.setMicMonitoring(checked) }
+        }
+        RowLayout {
+            spacing: 8
+            RippleButton {
+                buttonText: EasyEffects.available ? "Open EasyEffects" : "Start EasyEffects"
+                onClicked: EasyEffects.openWindow()
+            }
+            RippleButton {
+                visible: EasyEffects.available && !page.confirmEeReset
+                buttonText: "Reset…"
+                onClicked: page.confirmEeReset = true
+            }
+            RippleButton {
+                visible: EasyEffects.available && page.confirmEeReset
+                buttonText: "Reset every EasyEffects setting"
+                onClicked: { page.confirmEeReset = false; EasyEffects.reset() }
+            }
+            RippleButton {
+                visible: EasyEffects.available && page.confirmEeReset
+                buttonText: "Cancel"
+                onClicked: page.confirmEeReset = false
+            }
         }
     }
 
