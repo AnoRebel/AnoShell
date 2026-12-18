@@ -183,6 +183,10 @@ folder, or from `directory` if you give rotation its own:
 Each screen gets a different image; colours and hooks follow the first one. Every
 image is shown once before any repeats, and that holds across restarts.
 
+At login each screen keeps the image it had (awww restores it), and the first
+change comes one interval later. Only on the very first start, before any
+wallpaper was ever set, does rotation deal one straight away.
+
 If you used `awww_randomize_multi.sh` (or a similar script) from your compositor
 config, it now fights anod's rotation. `anos doctor` warns while one runs, and
 `anos wallpaper migrate` replaces it: it shows the lines it will change, asks,

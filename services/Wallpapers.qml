@@ -85,13 +85,17 @@ Singleton {
         running: !Anod.available && Config.options.background.randomize.enable && root.rotationDirectory.length > 0
         repeat: true // not on start: anod may still be connecting
         onTriggered: {
-            if (root.randomWallpaperList.length === 0) {
-                getRandomWallpapersProc.running = true
-            } else {
-                const randomIndex = Math.floor(Math.random() * root.randomWallpaperList.length)
-                root.apply(root.randomWallpaperList[randomIndex])
-            }
+            if (root.randomWallpaperList.length === 0) getRandomWallpapersProc.running = true
+            else root._dealEach()
         }
+    }
+    // A different random image per screen, like anod's rotation (one image
+    // for every screen is the flip to a shared wallpaper users noticed).
+    function _dealEach() {
+        if (Anod.available) return // anod rotates now; a deal from before it connected would fight it
+        const list = root.randomWallpaperList
+        if (list.length === 0) return
+        for (const s of Quickshell.screens) root.apply(list[Math.floor(Math.random() * list.length)], s.name)
     }
 
     Process {
@@ -104,8 +108,7 @@ Singleton {
                 const output = randomWallpapersCollector.text.trim()
                 if (output.length > 0) {
                     root.randomWallpaperList = output.split("\n")
-                    const randomIndex = Math.floor(Math.random() * root.randomWallpaperList.length)
-                    root.apply(root.randomWallpaperList[randomIndex])
+                    root._dealEach()
                 } else {
                     console.log("[Wallpapers] No wallpapers found in:", getRandomWallpapersProc.expandedDir)
                 }
@@ -117,15 +120,14 @@ Singleton {
     // the list above.
     function shuffle() {
         if (Anod.available) { Anod.call("wallpaper.next", null, () => {}); return }
-        if (root.randomWallpaperList.length > 0)
-            root.apply(root.randomWallpaperList[Math.floor(Math.random() * root.randomWallpaperList.length)])
+        if (root.randomWallpaperList.length > 0) root._dealEach()
         else if (root.rotationDirectory.length > 0) getRandomWallpapersProc.running = true
     }
 
-    onRotationDirectoryChanged: {
-        root.randomWallpaperList = []
-        if (randomWallpaperTimer.running) getRandomWallpapersProc.running = true
-    }
+    // The next tick deals from the new folder. Not now: the config loading at
+    // login "changes" it too, before anod has connected, and dealing then put
+    // one image on every screen over the ones awww had restored.
+    onRotationDirectoryChanged: root.randomWallpaperList = []
 
     // instant: no awww transition (the picker's card grows into the wallpaper itself).
     function apply(path, monitorName = "", instant = false) {
