@@ -469,8 +469,9 @@ under a secured network with no saved password ("Waiting for password…",
 Enter or Connect joins, Esc or × cancels), and the reason a join failed
 (cleared after 10 s or on the next try). A prompt left unanswered closes after
 2 minutes, or when its list is hidden; clicking another network while one is
-connecting stops that connect and joins the new one. A typed password reaches
-nmcli on its standard input (`nmcli --ask`), never on its command line. The bar's popout is a popup, which
+connecting stops that connect and joins the new one. A typed password is passed
+to nmcli as its `password` argument, so for the seconds the connect runs it shows
+in the process list to other users on the machine. The bar's popout is a popup, which
 Wayland compositors may not give the keyboard: if its password field takes no
 typing, use the sidebar or Orbit.
 
