@@ -36,6 +36,15 @@ Singleton {
 
     readonly property bool available: !!root.status?.available && !root.status?.error
 
+    // The last update's open actions (restart, log out) come back with the
+    // status after the reload the update itself causes; anod drops them
+    // once done.
+    onStatusChanged: {
+        const p = root.status?.pending
+        if (!p) { if (root.result?.fromPending) root.result = null; return } // done meanwhile
+        if (!root.result) root.result = { result: p, fromPending: true }
+    }
+
     function _channelParams() { return { channel: root.channelSet ? root.channel : "" } }
 
     // The status as anod last saw it (no network).
@@ -70,6 +79,8 @@ Singleton {
         })
     }
     function restart() { Anod.call("updates.restart", {}) }
+    // Forget what the last update still needed (the card goes).
+    function dismiss() { root.result = null; Anod.call("updates.dismiss", {}) }
     function loadChangelog() {
         Anod.call("updates.changelog", {}, (r, e) => { if (r) root.changelog = r })
     }

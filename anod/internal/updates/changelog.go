@@ -96,3 +96,50 @@ func parts(v string) []int {
 	}
 	return out
 }
+
+// NewUnreleased is the remote's Unreleased section without the lines the
+// checkout's own Unreleased section already has (the dev channel); nil when
+// nothing in it is new. Headings stay only above a new line.
+func NewUnreleased(localMD, remoteMD string) *Section {
+	unreleased := func(md string) *Section {
+		for _, s := range Parse(md) {
+			if strings.EqualFold(s.Version, "unreleased") {
+				return &s
+			}
+		}
+		return nil
+	}
+	remote := unreleased(remoteMD)
+	if remote == nil {
+		return nil
+	}
+	have := map[string]bool{}
+	if local := unreleased(localMD); local != nil {
+		for _, l := range strings.Split(local.Body, "\n") {
+			have[strings.TrimSpace(l)] = true
+		}
+	}
+	var out []string
+	heading := ""
+	for _, l := range strings.Split(remote.Body, "\n") {
+		t := strings.TrimSpace(l)
+		switch {
+		case strings.HasPrefix(t, "#"):
+			heading = l
+		case t == "" || have[t]:
+		default:
+			if heading != "" {
+				if len(out) > 0 {
+					out = append(out, "")
+				}
+				out = append(out, heading)
+				heading = ""
+			}
+			out = append(out, l)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return &Section{Version: remote.Version, Body: strings.Join(out, "\n")}
+}

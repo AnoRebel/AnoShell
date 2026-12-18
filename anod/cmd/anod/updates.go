@@ -26,13 +26,17 @@ import (
 //	updates.apply     {channel?, allowSwitch?} → Result + {compositorReloaded, message}
 //	updates.restart                            → true (restarts anod and the shell, detached)
 //	updates.changelog                          → [Section] of the checkout's CHANGELOG.md
+//	updates.dismiss                            → true (forget what the last update still needed)
 //
 // The status is also broadcast as the "updates.status" event after each check
 // and apply, and apply's answer as "updates.applied". With updates.autoCheck (default on) anod checks once a day and
 // notifies once per new version.
-func registerUpdates(ctx context.Context, srv *ipc.Server) {
-	u := &updater{srv: srv, state: filepath.Join(xdgState(), "anoshell", "updates.json")}
-	u.load()
+func registerUpdates(ctx context.Context, srv *ipc.Server, started time.Time, session string) {
+	u := &updater{srv: srv}
+	updates.SessionID = func() string { return session }
+	// What the last update still needed: a restart is done once this anod
+	// started after it, everything once this is another session.
+	updates.UpdateState(func(s *updates.State) { s.Settle(started, session) })
 	srv.HandleSlow("updates.status", func(raw json.RawMessage) (any, error) {
 		return u.status(u.channel(raw), false), nil
 	})
@@ -54,30 +58,18 @@ func registerUpdates(ctx context.Context, srv *ipc.Server) {
 		}
 		return updates.Parse(string(b)), nil
 	})
+	srv.Handle("updates.dismiss", func(json.RawMessage) (any, error) {
+		updates.UpdateState(func(s *updates.State) { s.Pending = nil })
+		return true, nil
+	})
 	go u.daily(ctx)
 }
 
+// The persisted part (last fetch, notification, owed rebuild, pending
+// actions) is updates.State.
 type updater struct {
-	srv   *ipc.Server
-	state string
-	mu    sync.Mutex // one git operation at a time
-	// Persisted: when the last fetch ran and which target was notified.
-	Checked  int64  `json:"checked"`
-	Notified string `json:"notified"`
-}
-
-func (u *updater) load() {
-	if b, err := os.ReadFile(u.state); err == nil {
-		json.Unmarshal(b, u)
-	}
-}
-
-func (u *updater) save() {
-	b, _ := json.Marshal(u)
-	os.MkdirAll(filepath.Dir(u.state), 0o700)
-	if err := os.WriteFile(u.state, b, 0o600); err != nil {
-		log.Printf("updates: %v", err)
-	}
+	srv *ipc.Server
+	mu  sync.Mutex // one git operation at a time
 }
 
 // channel: the request's, else updates.channel when you set it, else the
@@ -110,12 +102,11 @@ func (u *updater) status(channel string, fetch bool) updates.Status {
 	var fetchErr error
 	if fetch {
 		if fetchErr = updates.Fetch(dir, channel); fetchErr == nil {
-			u.Checked = time.Now().Unix()
-			u.save()
+			updates.UpdateState(func(s *updates.State) { s.Checked = time.Now().Unix() })
 		}
 	}
 	st := updates.Inspect(dir, channel)
-	st.Checked = u.Checked
+	st.Checked = updates.LoadState().Checked
 	if fetchErr != nil {
 		st.Error = "couldn't check: " + firstLine(fetchErr.Error())
 	}
@@ -181,7 +172,7 @@ func (u *updater) daily(ctx context.Context) {
 	defer t.Stop()
 	for {
 		m, _ := config.Effective()
-		if config.Bool(m, "updates.autoCheck", true) && !config.Packaged() && time.Since(time.Unix(u.Checked, 0)) > 24*time.Hour {
+		if config.Bool(m, "updates.autoCheck", true) && !config.Packaged() && time.Since(time.Unix(updates.LoadState().Checked, 0)) > 24*time.Hour {
 			ch := u.channel(nil)
 			st := u.status(ch, true)
 			u.notifyOnce(st)
@@ -201,13 +192,8 @@ func (u *updater) notifyOnce(st updates.Status) {
 	}
 	sha, _ := updates.Git(config.ShellDir(), "rev-parse", st.Target)
 	key := st.Channel + ":" + sha
-	u.mu.Lock()
-	seen := u.Notified == key
-	if !seen {
-		u.Notified = key
-		u.save()
-	}
-	u.mu.Unlock()
+	seen := false
+	updates.UpdateState(func(s *updates.State) { seen = s.Notified == key; s.Notified = key })
 	if seen {
 		return
 	}

@@ -37,8 +37,8 @@ notification.
 When the channel has something new, anod sends one notification per new
 version, and Settings → **Home** shows a card: "AnoShell 0.3.4 is available"
 with the changelog between your version and the new one (the sections of the
-new `CHANGELOG.md` newer than yours; on Dev, when there is no new section, the
-commit subjects).
+new `CHANGELOG.md` newer than yours; on Dev, the `[Unreleased]` entries your
+checkout doesn't have yet, else the commit subjects).
 
 ## Updating
 
@@ -47,13 +47,15 @@ commit subjects).
 1. Your old in-checkout compositor edits are moved to
    `~/.config/anoshell/compositors` first, so they don't block the update.
 2. A checkout with uncommitted changes, or with local commits that diverge
-   from the channel, is left alone, with the reason. `anos setup update --force`
+   from the channel, is left alone, with the reason (the card says so before
+   you press anything). `anos setup update --force`
    in a terminal handles those (it stashes and backs up); there is no force
    from Settings.
 3. The checkout fast-forwards to the channel's target.
 4. When anything under `anod/` changed, anod and `anos` are rebuilt
    (`anod/install.sh`; the bundled binaries without Go) and your config is
-   migrated.
+   migrated. If that build fails, the checkout is already updated: the card
+   then offers **Rebuild**, which tries the build again.
 
 Then the card says what the update still needs, least disruptive first:
 
@@ -65,6 +67,9 @@ Then the card says what the update still needs, least disruptive first:
 | environment lines (Hyprland `hl.env`, niri `environment {}`, Umbriel `[environment]`, mango `env=`, labwc `environment`, `import-environment`) or `systemd/` units | **Log out to finish**: running programs keep the old environment. There is no button that logs you out |
 
 The same result shows in Settings when the update was run with `anos update`.
+A restart or log-out still to do stays on the card across the shell's reload
+(and across a restart, for the log-out) until it has happened or you press
+**Dismiss**.
 
 ## The changelog
 
@@ -111,7 +116,10 @@ AnoShell's.
 | `updates.apply {channel?, allowSwitch?}` | update; `{result: {from, to, version, actions, rebuilt, backup, upToDate}, compositorReloaded}` |
 | `updates.restart` | restart anod and the shell, detached |
 | `updates.changelog` | every section of the checkout's `CHANGELOG.md` |
+| `updates.dismiss` | forget what the last update still needed |
 
 Events: `updates.status` after each check and update, `updates.applied` after
-an update. anod remembers the last check and the last version it notified
-about in `$XDG_STATE_HOME/anoshell/updates.json`.
+an update. anod remembers the last check, the last version it notified about, a
+rebuild still owed and what the last update still needs in
+`$XDG_STATE_HOME/anoshell/updates.json`. The status carries `diverged`,
+`rebuild` and `pending` for those.

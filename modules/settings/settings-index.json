@@ -110,8 +110,8 @@
  },
  {
   "page": 0,
-  "card": "dev",
-  "label": "dev",
+  "card": "Up to date",
+  "label": "Up to date",
   "sublabel": "",
   "keys": []
  },
@@ -4458,7 +4458,9 @@
   "label": "Package updates",
   "sublabel": "Counts pending updates (checkupdates, plus paru/yay -Qua for the AUR) and shows them in the bar module \\\"updates\\\". The shell never updates by itself: clicking opens the update in your terminal. Needs `pacman-contrib`.",
   "keys": [
-   "updates"
+   "updates.enable",
+   "updates.intervalMin",
+   "updates.command"
   ]
  },
  {
@@ -5180,8 +5182,8 @@
  },
  {
   "page": 15,
-  "card": "dev",
-  "label": "dev",
+  "card": "Up to date",
+  "label": "Up to date",
   "sublabel": "",
   "keys": []
  }

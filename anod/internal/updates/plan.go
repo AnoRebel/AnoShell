@@ -53,6 +53,10 @@ func Plan(paths, envChanged []string) []Action {
 	if len(envChanged) > 0 {
 		add(Action{Kind: "logout", Why: "environment settings changed (" + strings.Join(envChanged, ", ") + "): log out and back in to finish"})
 	}
+	return sortActions(out)
+}
+
+func sortActions(out []Action) []Action {
 	sort.SliceStable(out, func(i, j int) bool {
 		if kindOrder[out[i].Kind] != kindOrder[out[j].Kind] {
 			return kindOrder[out[i].Kind] < kindOrder[out[j].Kind]

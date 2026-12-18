@@ -13,8 +13,9 @@ import "changelog.js" as Changelog
 SettingsCard {
     id: card
     icon: "system_update"
-    title: card.st?.switch ? `Switch to the ${card.st.channel === "dev" ? "Dev" : "Stable"} channel`
-        : card.res ? (card.res.upToDate ? "Up to date" : `Updated to AnoShell ${card.res.version}`)
+    title: card.res ? (card.res.upToDate ? "Up to date" : `Updated to AnoShell ${card.res.version}`)
+        : card.st?.rebuild && !card.st?.behind && !card.st?.switch ? "Finish the last update"
+        : card.st?.switch ? `Switch to the ${card.st.channel === "dev" ? "Dev" : "Stable"} channel`
         : `AnoShell ${card.st?.latest || "update"} is available`
     subtitle: card.res ? `${card.res.from} → ${card.res.to}`
         : card.st ? `Installed ${card.st.installed || "?"} · ${card.st.target}` + (card.st.behind ? ` · ${card.st.behind} new commit(s)` : "") : ""
@@ -36,6 +37,16 @@ SettingsCard {
         visible: !card.res && !!card.st?.dirty
         level: "warning"
         text: "The checkout has uncommitted changes, so it isn't updated from here. Commit or stash them, or run `anos setup update --force` in a terminal (it stashes them)."
+    }
+    NoticeBox {
+        visible: !card.res && !!card.st?.diverged
+        level: "warning"
+        text: `This checkout has ${card.st?.ahead ?? 0} commit(s) of its own and ${card.st?.target ?? "the channel"} has ${card.st?.behind ?? 0} new one(s), so it can't fast-forward. Rebase or merge by hand, or run \`anos setup update --force\` in a terminal (it keeps your commits on a backup branch).`
+    }
+    NoticeBox {
+        visible: !card.res && !!card.st?.rebuild
+        level: "warning"
+        text: "The last update's rebuild of anod didn't finish. Update tries it again."
     }
     NoticeBox {
         visible: !card.res && !!card.st?.needsConsent
@@ -137,9 +148,14 @@ SettingsCard {
         RippleButton {
             visible: !card.res
             toggled: true
-            enabled: Anod.available && !ShellUpdates.applying && !card.st?.dirty && (!card.st?.needsConsent || card.consent)
-            buttonText: ShellUpdates.applying ? "Updating…" : card.st?.switch ? "Switch" : "Update"
+            enabled: Anod.available && !ShellUpdates.applying && !card.st?.dirty && !card.st?.diverged && (!card.st?.needsConsent || card.consent)
+            buttonText: ShellUpdates.applying ? "Updating…" : card.st?.switch ? "Switch" : (card.st?.rebuild && !card.st?.behind) ? "Rebuild" : "Update"
             onClicked: ShellUpdates.apply(card.consent)
+        }
+        RippleButton {
+            visible: !!card.res
+            buttonText: "Dismiss"
+            onClicked: ShellUpdates.dismiss()
         }
         RippleButton {
             visible: card.compact

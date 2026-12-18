@@ -75,6 +75,10 @@ func updateCmd(args []string) int {
 	if *check {
 		return 0
 	}
+	if st.Diverged {
+		fmt.Fprintf(os.Stderr, "anos update: %d local commit(s) diverge from %s; rebase or merge by hand (or `anos setup update --force`)\n", st.Ahead, st.Target)
+		return 1
+	}
 	if st.NeedsConsent && !*allow {
 		if !isTerminal() || !confirm(fmt.Sprintf("Switching to %s leaves %d local commit(s) behind (kept on a backup branch). Switch? [y/N] ", st.Target, st.Ahead)) {
 			fmt.Fprintln(os.Stderr, "anos update: not switching (--allow-switch to agree)")
@@ -96,7 +100,11 @@ func updateCmd(args []string) int {
 		fmt.Println("already up to date")
 		return 0
 	}
-	fmt.Printf("updated %s → %s (AnoShell %s)\n", res.From, res.To, res.Version)
+	if res.From == res.To {
+		fmt.Printf("AnoShell %s: anod + anos rebuilt\n", res.Version)
+	} else {
+		fmt.Printf("updated %s → %s (AnoShell %s)\n", res.From, res.To, res.Version)
+	}
 	if res.Backup != "" {
 		fmt.Printf("your local commits are on the branch %s\n", res.Backup)
 	}
@@ -120,6 +128,10 @@ func updateCmd(args []string) int {
 }
 
 func printOffer(st updates.Status) {
+	if st.Rebuild && st.Behind == 0 && !st.Switch {
+		fmt.Println("The last update's rebuild of anod + anos didn't finish; updating tries it again")
+		return
+	}
 	if st.Switch {
 		fmt.Printf("Switch to the %s channel: %s (AnoShell %s → %s)\n", st.Channel, st.Target, st.Installed, st.Latest)
 	} else {

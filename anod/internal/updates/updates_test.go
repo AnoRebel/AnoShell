@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func kinds(as []Action) []string {
@@ -213,6 +214,9 @@ func TestApplyRefusesDiverged(t *testing.T) {
 	run(t, user, "checkout", "-q", "-b", "dev", "--track", "origin/dev")
 	commit(t, user, "mine", map[string]string{"mine.txt": "x"})
 	Fetch(user, "dev")
+	if st := Inspect(user, "dev"); !st.Diverged || !st.Available {
+		t.Fatalf("status should report the divergence before Update: %+v", st)
+	}
 	if _, err := Apply(user, "dev", false, nil); err == nil || !strings.Contains(err.Error(), "diverge") {
 		t.Fatalf("want a diverged refusal, got %v", err)
 	}
@@ -260,5 +264,88 @@ func TestChannelSwitch(t *testing.T) {
 	}
 	if got := run(t, user, "log", "-1", "--format=%s", res.Backup); got != "dev work" {
 		t.Errorf("backup branch holds %q", got)
+	}
+}
+
+// The release workflow force-moves its channel-* tags (and could move a v*
+// one): a check must still fetch.
+func TestFetchSurvivesMovedTags(t *testing.T) {
+	pub, user := setup(t)
+	run(t, pub, "tag", "channel-dev")
+	run(t, pub, "push", "-q", "origin", "channel-dev")
+	run(t, user, "fetch", "-q", "--tags", "origin")
+	commit(t, pub, "more", map[string]string{"shell.qml": "z"})
+	run(t, pub, "tag", "-f", "channel-dev")
+	run(t, pub, "tag", "-f", "v0.1.0")
+	run(t, pub, "push", "-q", "-f", "origin", "main", "main:dev", "channel-dev", "v0.1.0")
+	if err := Fetch(user, "dev"); err != nil {
+		t.Fatalf("fetch after a moved tag: %v", err)
+	}
+	if a, b := run(t, user, "rev-parse", "v0.1.0"), run(t, pub, "rev-parse", "v0.1.0"); a != b {
+		t.Errorf("v0.1.0 not moved along: %s vs %s", a, b)
+	}
+}
+
+// A build that fails after the fast-forward is owed: the status says so and
+// the next Update retries it instead of reading up to date.
+func TestFailedRebuildIsRetried(t *testing.T) {
+	pub, user := setup(t)
+	commit(t, pub, "daemon", map[string]string{"anod/x.go": "package x", "anod/internal/version/version.go": ver("0.2.0")})
+	run(t, pub, "tag", "v0.2.0")
+	run(t, pub, "push", "-q", "origin", "main", "--tags")
+	Fetch(user, "stable")
+	Build = func(string, func(string, ...any)) error { return errors.New("go: broken") }
+	if _, err := Apply(user, "stable", false, nil); err == nil {
+		t.Fatal("want the build error")
+	}
+	st := Inspect(user, "stable")
+	if !st.Rebuild || !st.Available || st.Behind != 0 {
+		t.Fatalf("status after a failed build: %+v", st)
+	}
+	built := false
+	Build = func(string, func(string, ...any)) error { built = true; return nil }
+	res, err := Apply(user, "stable", false, nil)
+	if err != nil || !built || !res.Rebuilt || res.UpToDate {
+		t.Fatalf("retry: %+v %v built=%v", res, err, built)
+	}
+	if st := Inspect(user, "stable"); st.Rebuild || st.Available {
+		t.Errorf("still owed after a good build: %+v", st)
+	}
+	// What it still needs survives (a shell reload reads it back) until done.
+	s := LoadState()
+	if s.Pending == nil || len(s.Pending.Actions) != 1 || s.Pending.Actions[0].Kind != "restart" {
+		t.Fatalf("pending %+v", s.Pending)
+	}
+	s.Settle(time.Unix(s.Pending.At-10, 0), "")
+	if s.Pending == nil {
+		t.Error("an anod started before the update doesn't settle the restart")
+	}
+	s.Settle(time.Unix(s.Pending.At+1, 0), "")
+	if s.Pending != nil {
+		t.Error("a restarted anod settles it")
+	}
+}
+
+func TestSettleLogout(t *testing.T) {
+	s := State{Pending: &Result{At: 100, Session: "a", Actions: []Action{{Kind: "restart"}, {Kind: "logout"}}}}
+	s.Settle(time.Unix(200, 0), "a")
+	if s.Pending == nil || len(s.Pending.Actions) != 1 || s.Pending.Actions[0].Kind != "logout" {
+		t.Fatalf("restart only: %+v", s.Pending)
+	}
+	s.Settle(time.Unix(200, 0), "b")
+	if s.Pending != nil {
+		t.Error("a new session settles everything")
+	}
+}
+
+func TestNewUnreleased(t *testing.T) {
+	local := "## [Unreleased]\n### New\n- A\n\n## [0.1.0] - 2026-01-01\n- x\n"
+	remote := "## [Unreleased]\n### New\n- A\n- B\n### Fixed\n- C\n\n## [0.1.0] - 2026-01-01\n- x\n"
+	s := NewUnreleased(local, remote)
+	if s == nil || s.Body != "### New\n- B\n\n### Fixed\n- C" {
+		t.Fatalf("got %+v", s)
+	}
+	if NewUnreleased(remote, remote) != nil {
+		t.Error("nothing new should be nil (the commit subjects are shown instead)")
 	}
 }

@@ -56,6 +56,9 @@ type Status struct {
 	Switch       bool      `json:"switch"`       // applying moves the checkout to another branch
 	NeedsConsent bool      `json:"needsConsent"` // that move leaves local commits (kept on a backup branch)
 	Dirty        bool      `json:"dirty"`
+	Diverged     bool      `json:"diverged"`  // same branch, local commits and new ones: no fast-forward
+	Rebuild      bool      `json:"rebuild"`   // the last update's anod rebuild hasn't succeeded: Update retries it
+	Pending      *Result   `json:"pending"`   // the last update, with what it still needs (restart, log out)
 	Changelog    []Section `json:"changelog"` // CHANGELOG.md sections between installed and latest
 	Commits      []string  `json:"commits"`   // commit subjects, when the changelog has no new section
 	Actions      []Action  `json:"actions"`   // what applying it needs afterwards
@@ -73,6 +76,8 @@ type Result struct {
 	Branch   string   `json:"branch"`
 	Backup   string   `json:"backup,omitempty"` // branch keeping local commits a channel switch left
 	UpToDate bool     `json:"upToDate"`
+	At       int64    `json:"at"`                // unix seconds it was applied
+	Session  string   `json:"session,omitempty"` // the session it was applied in
 }
 
 // ErrNeedsConsent: the channel switch would leave local commits behind.
@@ -80,6 +85,9 @@ var ErrNeedsConsent = errors.New("switching channels leaves local commits behind
 
 // Hooks the tests replace.
 var (
+	// SessionID names the login session (anod sets its own); a pending
+	// "log out" is done once it differs.
+	SessionID = func() string { return os.Getenv("XDG_SESSION_ID") }
 	// Build rebuilds anod + anos after anod/ changed (install.sh, as anos setup does).
 	Build = func(dir string, logf func(string, ...any)) error {
 		args := []string{"install.sh"}
@@ -131,10 +139,14 @@ func Remote(dir string) string {
 	return "origin"
 }
 
-// Fetch brings the channel's branch and the tags from the remote.
+// Fetch brings the channel's branch and the release tags from the remote.
+// Only v* tags, forced: the release workflow moves its rolling channel-*
+// tags on every push, and `fetch --tags` fails on a moved tag the checkout
+// already has.
 func Fetch(dir, channel string) error {
 	r, b := Remote(dir), Branch(channel)
-	_, err := Git(dir, "fetch", "--quiet", "--tags", r, "+refs/heads/"+b+":refs/remotes/"+r+"/"+b)
+	_, err := Git(dir, "fetch", "--quiet", "--no-tags", r,
+		"+refs/heads/"+b+":refs/remotes/"+r+"/"+b, "+refs/tags/v*:refs/tags/v*")
 	return err
 }
 
@@ -206,12 +218,25 @@ func Inspect(dir, channel string) Status {
 	if st.Switch {
 		st.NeedsConsent = !switchIsSafe(dir, channel, t)
 	}
-	st.Available = st.Behind > 0 || st.Switch
-	if !st.Available {
+	st.Diverged = !st.Switch && st.Ahead > 0 && st.Behind > 0
+	state := LoadState()
+	st.Rebuild = state.Rebuild != ""
+	st.Pending = state.Pending
+	st.Available = st.Behind > 0 || st.Switch || st.Rebuild
+	if st.Rebuild && st.Behind == 0 && !st.Switch {
+		st.Actions = []Action{{Kind: "restart", Why: "the last update's anod rebuild didn't finish: Update retries it"}}
+	}
+	if st.Behind == 0 && !st.Switch {
 		return st
 	}
 	if md, err := Git(dir, "show", t+":CHANGELOG.md"); err == nil {
-		st.Changelog = Between(md, st.Installed, st.Latest, channel == "dev")
+		st.Changelog = Between(md, st.Installed, st.Latest, false)
+		if channel == "dev" {
+			local, _ := Git(dir, "show", "HEAD:CHANGELOG.md")
+			if s := NewUnreleased(local, md); s != nil {
+				st.Changelog = append([]Section{*s}, st.Changelog...)
+			}
+		}
 	}
 	if len(st.Changelog) == 0 {
 		if s, err := Git(dir, "log", "--no-merges", "--format=%s", "-n", "50", "HEAD.."+t); err == nil && s != "" {
@@ -277,10 +302,19 @@ func Apply(dir, channel string, allowSwitch bool, logf func(string, ...any)) (Re
 		return Result{}, errors.New("the checkout has uncommitted changes; commit or stash them first (or `anos setup update --force` in a terminal)")
 	}
 	before, _ := Git(dir, "rev-parse", "HEAD")
-	res := Result{From: short(before), Branch: Branch(channel)}
-	if !st.Available && !st.Switch {
-		res.To, res.UpToDate, res.Version = res.From, true, st.Installed
-		return res, nil
+	res := Result{From: short(before), Branch: Branch(channel), At: time.Now().Unix(), Session: SessionID()}
+	if st.Behind == 0 && !st.Switch {
+		res.To, res.Version = res.From, st.Installed
+		if !st.Rebuild {
+			res.UpToDate = true
+			return res, nil
+		}
+		// Only the rebuild a failed update left: do it now.
+		res.Actions = []Action{{Kind: "restart", Why: "anod was rebuilt: restart AnoShell to run it"}}
+		return res, rebuild(dir, before, &res, logf)
+	}
+	if st.Diverged {
+		return Result{}, fmt.Errorf("local commits diverge from %s; rebase or merge by hand (or `anos setup update --force`)", st.Target)
 	}
 	if st.Switch {
 		if st.NeedsConsent && !allowSwitch {
@@ -310,16 +344,49 @@ func Apply(dir, channel string, allowSwitch bool, logf func(string, ...any)) (Re
 	after, _ := Git(dir, "rev-parse", "HEAD")
 	res.To, res.Version = short(after), VersionAt(dir, "HEAD")
 	res.Actions = planRange(dir, before, after)
+	needBuild := st.Rebuild
 	for _, a := range res.Actions {
-		if a.Kind == "restart" {
-			if err := Build(dir, logf); err != nil {
-				return res, err
-			}
-			res.Rebuilt = true
-			break
+		needBuild = needBuild || a.Kind == "restart"
+	}
+	if needBuild && !hasKind(res.Actions, "restart") { // a rebuild an earlier update left
+		res.Actions = sortActions(append(res.Actions, Plan([]string{"anod/"}, nil)...))
+	}
+	if !needBuild {
+		recordPending(res)
+		return res, nil
+	}
+	return res, rebuild(dir, after, &res, logf)
+}
+
+func hasKind(as []Action, kind string) bool {
+	for _, a := range as {
+		if a.Kind == kind {
+			return true
 		}
 	}
-	return res, nil
+	return false
+}
+
+// rebuild runs Build, remembering until it succeeds that it is owed, so a
+// failed build is retried by the next Update instead of reading up to date.
+func rebuild(dir, head string, res *Result, logf func(string, ...any)) error {
+	UpdateState(func(s *State) { s.Rebuild = head })
+	if err := Build(dir, logf); err != nil {
+		return fmt.Errorf("%w (Update tries the rebuild again)", err)
+	}
+	UpdateState(func(s *State) { s.Rebuild = "" })
+	res.Rebuilt = true
+	recordPending(*res)
+	return nil
+}
+
+// recordPending keeps what an update still needs from the user.
+func recordPending(res Result) {
+	UpdateState(func(s *State) {
+		if res.Actions = outstanding(res.Actions); len(res.Actions) > 0 {
+			s.Pending = &res
+		}
+	})
 }
 
 func short(sha string) string {

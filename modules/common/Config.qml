@@ -302,8 +302,8 @@ Singleton {
         void root.deltaRevision; // a binding calling this re-runs on every write
         const d = root._userDelta;
         if (!d || !roots) return false;
-        for (const r of roots)
-            if (d[r] !== undefined) return true;
+        for (const r of roots) // a dotted root ("updates.channel") is one key inside its parent
+            if (r.includes(".") ? root.originOf(r) === "user" : d[r] !== undefined) return true;
         return false;
     }
 

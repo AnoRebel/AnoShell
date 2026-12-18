@@ -56,7 +56,7 @@ Singleton {
         { name: "AnoSpot",    icon: "view_compact_alt",configRoots: ["anoSpot"] },
         { name: "Appearance", icon: "palette",         configRoots: ["appearance", "background", "animations", "settings.softenWallpaper", "terminal", "desktopTheme"] },
         { name: "Overview",   icon: "overview",        configRoots: ["overview", "scrolling"] },
-        { name: "Services",   icon: "cloud",           configRoots: ["ai", "gameMode", "performance", "updates", "musicRecognition", "powerProfiles", "network", "vpn", "kdeConnect", "nightLight", "location", "lyrics", "calendar", "resources", "light", "shell", "weather", "recording", "screenFilter", "drives"] },
+        { name: "Services",   icon: "cloud",           configRoots: ["ai", "gameMode", "performance", "updates.enable", "updates.intervalMin", "updates.command", "musicRecognition", "powerProfiles", "network", "vpn", "kdeConnect", "nightLight", "location", "lyrics", "calendar", "resources", "light", "shell", "weather", "recording", "screenFilter", "drives"] },
         { name: "Displays",   icon: "desktop_windows", configRoots: ["cursor", "icons"] },
         { name: "Keybinds",   icon: "keyboard",        configRoots: ["keyboard"] },
         { name: "Atelier",    icon: "design_services", configRoots: ["atelier"] },
