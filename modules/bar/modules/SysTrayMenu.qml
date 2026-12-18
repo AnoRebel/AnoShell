@@ -66,14 +66,22 @@ PopupWindow {
     // respond to clicks (the menu renders but items aren't actionable).
     mask: Region { item: popupBackground }
 
-    implicitHeight: {
+    // On mango the menu only grows while open (reopened bigger, never smaller:
+    // reopening on the way back closed it).
+    implicitHeight: root._remapOnResize ? Math.max(root._contentHeight, root._peakHeight) : root._contentHeight
+    property real _peakHeight: 0
+    on_ContentHeightChanged: if (root.visible) root._peakHeight = Math.max(root._peakHeight, root._contentHeight)
+    readonly property real _contentHeight: {
         let result = 0;
         for (let child of stackView.children) {
             result = Math.max(child.implicitHeight, result);
         }
         return result + popupBackground.padding * 2 + root.padding * 2;
     }
-    implicitWidth: {
+    implicitWidth: root._remapOnResize ? Math.max(root._contentWidth, root._peakWidth) : root._contentWidth
+    property real _peakWidth: 0
+    on_ContentWidthChanged: if (root.visible) root._peakWidth = Math.max(root._peakWidth, root._contentWidth)
+    readonly property real _contentWidth: {
         let result = 0;
         for (let child of stackView.children) {
             result = Math.max(child.implicitWidth, result);
@@ -104,6 +112,7 @@ PopupWindow {
         if (!was) root.menuClosed() // never shown: no visibleChanged to report it
     }
     function _closed() {
+        root._peakHeight = 0; root._peakWidth = 0
         while (stackView.depth > 1)
             stackView.pop();
         root.menuClosed();
