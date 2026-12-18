@@ -139,6 +139,7 @@ Item {
             readonly property string target: model.arg ?? ""   // SSID / MAC / IP / URL
             readonly property bool isFailed: view.failedId !== "" && view.failedId === target
             readonly property bool isBusy: target !== "" && view.isBusy(target)
+            readonly property string joinLine: target !== "" ? view.joinLine(target) : ""
             readonly property bool isHighlighted: model.highlight ?? false
             readonly property bool hot: (cardMa.containsMouse || isHighlighted) && !triggered
             readonly property color tint: isFailed ? Appearance.colors.colError : (isHighlighted ? view.activeColor : Appearance.m3colors.m3onSurface)
@@ -190,7 +191,7 @@ Item {
                     }
                 }
 
-                CardRow { anchors.fill: parent; icon: card.isFailed ? "error" : (card.model.icon ?? ""); label: card.isFailed ? `${card.view.failReason}: ${card.model.name ?? ""}` : (card.model.name ?? ""); tint: card.tint }
+                CardRow { anchors.fill: parent; icon: card.isFailed ? "error" : (card.model.icon ?? ""); label: card.isFailed ? `${card.view.failReason}: ${card.model.name ?? ""}` : card.joinLine ? `${card.model.name ?? ""} · ${card.joinLine}` : (card.model.name ?? ""); tint: card.tint }
 
                 // The hold fill, with the label redrawn on top in the accent's
                 // "on" colour.

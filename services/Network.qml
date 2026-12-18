@@ -8,6 +8,7 @@ import QtQuick
 import qs.modules.common
 import qs.services.network
 import "root:services/network/NetLinks.js" as NetLinks
+import "root:services/network/wifiJoin.js" as WifiJoin
 
 /**
  * Network service. Wi-Fi state (radio, status, connected network, signal,
@@ -46,6 +47,22 @@ Singleton {
     property bool wifiScanning: false
     property bool wifiConnecting: connectProc.running
     property WifiAccessPoint wifiConnectTarget
+    // Joining a network, shared by every list (wifiJoin.js): { ssid, phase:
+    // "idle" | "joining" | "password" | "failed", reason, tried }.
+    property var join: WifiJoin.idle()
+    function joinStatus(ssid: string): string { return WifiJoin.status(root.join, ssid) }
+    function cancelJoin(): void { root._join({ type: "cancel" }) }
+    function _join(ev): void {
+        const next = WifiJoin.reduce(root.join, ev)
+        if (next === root.join) return
+        root.join = next
+        // The per-network flag the orbit's prompt follows.
+        for (const ap of root.wifiNetworks) ap.askingPassword = next.phase === "password" && ap.ssid === next.ssid
+        const t = root.wifiNetworks.find(ap => ap.ssid === next.ssid)
+        if (t) t.connectionError = next.phase === "failed" ? next.reason : ""
+        if (next.phase === "failed") joinClear.restart()
+    }
+    Timer { id: joinClear; interval: 10000; onTriggered: root._join({ type: "clear" }) }
 
     // Hotspot — on while the Wi-Fi device runs in access-point mode.
     // Toggled via nmcli device wifi hotspot / nmcli connection down.
@@ -105,9 +122,15 @@ Singleton {
         rescanProcess.running = true
     }
 
+    // A secured network with no saved profile opens its password prompt
+    // first (askingPassword) instead of a connect that can only fail.
     function connectToWifiNetwork(accessPoint): void {
+        if (connectProc.running) return
         accessPoint.askingPassword = false
+        root._join({ type: "start", ssid: accessPoint.ssid, secure: accessPoint.isSecure, known: accessPoint.known })
+        if (root.join.phase !== "joining") return
         root.wifiConnectTarget = accessPoint
+        connectProc.secure = accessPoint.isSecure
         connectProc.exec(["nmcli", "dev", "wifi", "connect", accessPoint.ssid])
     }
 
@@ -115,8 +138,11 @@ Singleton {
     // argv elements, never part of a shell string). A wrong password leaves
     // the access point asking for one again (askingPassword).
     function connectToWifiNetworkWithPassword(accessPoint, password: string): void {
+        if (connectProc.running) return
         accessPoint.askingPassword = false
+        root._join({ type: "submit", ssid: accessPoint.ssid })
         root.wifiConnectTarget = accessPoint
+        connectProc.secure = accessPoint.isSecure
         connectProc.exec(["nmcli", "dev", "wifi", "connect", accessPoint.ssid, "password", password])
     }
 
@@ -242,15 +268,14 @@ Singleton {
 
     Process {
         id: connectProc
+        property bool secure: false
         environment: ({ LANG: "C", LC_ALL: "C" })
-        stderr: SplitParser {
-            onRead: line => {
-                if (line.includes("Secrets were required") && root.wifiConnectTarget) root.wifiConnectTarget.askingPassword = true
-            }
-        }
+        stderr: StdioCollector { id: connectErr }
+        // A wrong password asks again (askingPassword); any other failure
+        // keeps its reason in `join` (and the network's connectionError).
         onExited: (exitCode, exitStatus) => {
-            if (root.wifiConnectTarget) root.wifiConnectTarget.askingPassword = (exitCode !== 0)
             root.wifiConnectTarget = null
+            root._join({ type: "exited", code: exitCode, stderr: connectErr.text, secure: connectProc.secure })
         }
     }
 
@@ -291,7 +316,10 @@ Singleton {
     // on every scan and when the connected network changes.
     property var _apExtra: ({})
     readonly property string _activeSsid: active?.ssid ?? ""
-    on_ActiveSsidChanged: apInfoProc.running = true
+    on_ActiveSsidChanged: {
+        apInfoProc.running = true
+        if (root._activeSsid) root._join({ type: "connected", ssid: root._activeSsid })
+    }
 
     function _rebuildNetworks(): void {
         const nets = (wifiDevice?.networks.values ?? []).filter(n => n.name && (n.signalStrength > 0 || n.connected))

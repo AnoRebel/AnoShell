@@ -317,6 +317,17 @@ Item {
                             text: coreContainer.view.pendingWifiSsid
                             elide: Text.ElideRight
                         }
+                        // Why it's asking again ("Wrong password").
+                        StyledText {
+                            readonly property string reason: Network.join.ssid === coreContainer.view.pendingWifiSsid ? Network.join.reason : ""
+                            visible: reason !== ""
+                            Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: pwdLayer.width - 30
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            color: coreContainer.view.onActiveColor
+                            opacity: 0.85
+                            text: reason
+                            wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
+                        }
                         Rectangle {
                             Layout.alignment: Qt.AlignHCenter
                             Layout.preferredWidth: pwdLayer.width - 30; Layout.preferredHeight: 32

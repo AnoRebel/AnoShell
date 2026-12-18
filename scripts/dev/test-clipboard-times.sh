@@ -65,7 +65,7 @@ ipc cliphistService update >/dev/null
 OLD=$(id_of 'An old note from before')
 wait_times "has(\"$OLD\") and .\"$OLD\" == 0" || fail "an entry listed when the file was made should get 0"
 T0=$(date +%s%3N)
-printf 'Copied just now\n' | clip store
+printf '%s\n' 'Release notes draft, copied once the times were kept' | clip store
 ipc cliphistService update >/dev/null
 NEW=$(id_of 'Release notes draft, copied once the times were kept')
 wait_times ".\"$NEW\" >= $T0" || fail "a new copy wasn't stamped"
