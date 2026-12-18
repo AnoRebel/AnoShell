@@ -111,6 +111,7 @@ func main() {
 	starter := &autostart.Launcher{Logf: log.Printf}
 	registerAutostart(srv, starter)
 	registerBackup(srv)
+	registerUpdates(ctx, srv)
 	srv.Handle("version", func(json.RawMessage) (any, error) {
 		return map[string]any{"version": version.Version, "api": version.API}, nil
 	})

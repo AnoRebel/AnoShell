@@ -106,10 +106,20 @@ jobs:
           git tag -f "channel-$CHANNEL" "$GITHUB_SHA"
           git push -f origin "refs/tags/channel-$CHANNEL"
 
+      # The release notes are the version's CHANGELOG.md section.
+      - name: release notes from CHANGELOG.md
+        if: needs.build.outputs.channel == 'tag'
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '/^## /{p = index($0, "[" v "]") > 0; next} p' CHANGELOG.md > notes.md
+          cat notes.md
+
       - name: publish a versioned release
         if: needs.build.outputs.channel == 'tag'
         uses: softprops/action-gh-release@v3
         with:
+          body_path: notes.md
           files: |
             dist/anoshell-linux-*.tar.gz
             dist/SHA256SUMS

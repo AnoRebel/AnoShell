@@ -1,0 +1,127 @@
+# Changelog
+
+What changed in each AnoShell release, newest first. Settings → Updates shows
+this file (searchable, one entry per version) and, when an update is offered,
+the part between your version and the new one. Each release adds its section
+here; its GitHub release notes are taken from it.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### New
+- **Updates from Settings:** Settings → Updates checks your update channel (Stable: the newest release; Dev: the dev branch) once a day, or when you press Check now, and notifies once per new version. Home shows a card when one is waiting, with what changed since your version. Update installs it the same way `anos setup update` does (fast-forward only; a checkout with uncommitted changes or its own diverging commits is left alone, with the reason), rebuilds anod when it changed, then says what's left: the shell reloads by itself, Restart now when anod changed, your compositor's config is reloaded when its bundled config changed, and Log out to finish when environment settings or session units changed.
+- **Update channel** setting (`updates.channel`): switching only changes what is offered. Moving from Dev back to Stable asks first when you have commits the release doesn't, and keeps them on an `ano-backup/<time>` branch.
+- **Changelog** on Settings → Updates: every version, newest first, collapsible, with a search box.
+- **`anos update [--check] [--channel stable|dev] [--allow-switch]`** does the same from a terminal.
+
+## [0.3.3] - 2026-12-18
+
+### Fixed
+- Wallpaper changes hung and timed out ("anod didn't answer in time"): a colour hook that touched the terminal (pywal's `kitten @ set-colors`) was frozen by the kernel, because anod runs in the compositor's terminal session. anod now starts its programs in a session of their own.
+- The swaync colour hook waited for a swaync that isn't running (20 s per wallpaper); it now skips straight away.
+- Clicking a notification runs the app's default action, or else opens the sidebar that holds the notifications panel, on its tab (it always opened the left sidebar). The pill's Pomodoro shortcut likewise finds its panel.
+- Sidebar corners in the connected frame: one curve where a sidebar meets the band, in the drawing and in the blur behind it.
+- Opening panels blur as they slide in instead of being see-through until they settle.
+
+### New
+- Wallpaper picker, per display: with more than one monitor, **D** sets the wallpaper on the display the picker is open on only.
+
+### Note
+- Default `background.hooks` changed for swaync; a config that lists its own hooks keeps them.
+
+## [0.3.2] - 2026-12-18
+
+Fixes found while switching a real Hyprland session over to AnoShell.
+
+### Fixed
+- GTK apps crashed when started from Hyprland ("No GSettings schemas are installed"): the bundled config set `XDG_DATA_DIRS` with shell syntax Hyprland's Lua config doesn't expand. It's now built in Lua, each folder once.
+- A closing sidebar could keep a full-screen invisible window that took every click on that monitor. It now only takes input on its own panel and always finishes closing within 1.5 s.
+- Super+D always opens your launcher setting (`anos run launcher`); it used to prefer vicinae whenever it was installed.
+- Installer: the dry run no longer says it would add the include line to a config it links to the bundled one.
+
+### Known
+- On Hyprland 0.57.2, a launcher that takes exclusive keyboard focus (seen with vicinae) can leave Hyprland refusing to focus any window until you log out.
+
+## [0.3.1] - 2026-12-17
+
+### Changed
+- Your own compositor additions live in `~/.config/anoshell/compositors/<compositor>/` (Hyprland `env/execs/general/rules/colors/keybinds.lua`, niri `custom.kdl`, sway and mango `custom.conf`, Umbriel `custom.toml`, labwc `custom-autostart` and `custom.env`), loaded last so your lines win. They are created once from commented examples and never overwritten; edits in the old places are copied over once. Nothing you edit lives in the checkout any more, so updates are never blocked.
+- On Hyprland each override file loads on its own; one broken file no longer stops the others.
+- Optional apps in the bundled configs (vicinae, pypr, nm-applet, kdeconnectd, hyprpicker, …) are only started or bound when installed.
+- bauh-tray and the user-run iio-sensor-proxy are no longer started.
+
+### New
+- Startup apps for every compositor: Settings → Services → Autostart.
+- Super+Shift+O (`anos run config`) opens your override files in `$EDITOR`, then runs the compositor's own checker; `anos doctor` runs it too.
+- Super+F1 toggles performance mode on all six compositors.
+
+### Fixed
+- Stopping an AI chat withdraws its waiting approval cards at once.
+- An undefined shadow colour in the Hyprland overview.
+
+## [0.3.0] - 2026-12-16
+
+A big release: lock screens, power menus, desktop themes, launcher styles, a rebuilt AI sidebar, and the groundwork for using AnoShell daily on any of the six supported compositors.
+
+### New
+- 17 lock screens and 18 power menus, picked in Atelier; only the chosen one loads, and the built-in one takes over if a package fails.
+- A light game layer: level, XP and trophies from real use; a Player page in Settings and a card on Home.
+- Desktop themes (HUD, Mainframe, Neon Noir, Broadsheet) that restyle windows, bar, desktop, clock, colours, fonts, corners, lock screen and power menu together, as a layer over your settings.
+- Launcher styles on one shared core: list, wheel (17 faces), trie and card catalogue.
+- AI sidebar: any provider, models read from the provider, pi and ACP agents, tabs, a conversation list; work mode asks before commands and edits, with an optional bubblewrap + Landlock sandbox.
+- Choose which edge each sidebar opens from; move, resize and hide panels between sidebars.
+- Resizable bar groups and modules; smart auto-hide for the pill and bars.
+- Workspace disc, screenshot editor, the Style Book settings view, new widgets, a 12-step welcome wizard.
+- Optional systemd user services (`anos setup service enable|disable|status`).
+
+### Changed
+- All six bundled compositor configs pass their own checkers and load the same shared bind set.
+- Installer and uninstaller: restore the newest backup, recover an interrupted install, never touch the live session in a test run.
+
+## [0.2.1] - 2026-12-08
+
+### Changed
+- AnoShell no longer switches the desktop's icon theme and cursor on first start; nothing changes until you pick one in Settings → Displays.
+
+### Fixed
+- Calendar piece, to-do piece and the "add a piece" list were wider than their cards.
+- Settings search finds a card by its own title first.
+- Font pickers no longer flag an installed font as missing when it's set by another of its names.
+- `anos keybinds migrate` with an unknown flag (`--help` too) ran the migration; it now prints usage.
+
+## [0.2.0] - 2026-12-08
+
+### Changed
+- **Breaking:** the CLI is renamed from `ano` to `anos`. Config folders and `qs -c ano` keep their names; the installer removes the old `ano` binary.
+- One set of keybinds, edited in Settings → Keybinds, drives Hyprland, niri, sway, mango and Umbriel; labwc's bundled `rc.xml` carries them in a generated block. sway's "reload config" moves to Super+Ctrl+Shift+R.
+- Settings: About is now Home, with quick settings; search understands plain words.
+- niri no longer starts xwayland-satellite itself (niri ≥ 25.08 does).
+
+### New
+- Closed panels are freed 90 s after closing, or at once when memory runs low.
+- Rounded corners and fonts per place.
+- `anos doctor` warns when the shell's memory has crept up, and checks that a Secret Service answers.
+
+### Fixed
+- Super+Tab (the overview) works again on every compositor.
+- Apps opened from the shell land on your current workspace.
+
+## [0.1.1] - 2026-11-20
+
+### New
+- One-line install and uninstall (`curl -fsSL https://anoshell.anorebel.net/i | bash`), with a small terminal wizard that installs missing dependencies from your distro's repositories after you confirm.
+
+### Changed
+- Super+R in the bundled Hyprland config opens AnoShell's launcher or your own command (Settings → Modules → Default Applications → Launcher).
+- The corner revolver is a quarter disc centred on the screen corner in connected mode.
+
+## [0.1.0] - 2026-11-20
+
+The first versioned release: a Quickshell desktop shell for Wayland with its Go daemon `anod` and the `ano` command, for Hyprland, niri, sway, mango, labwc and Umbriel.
+
+### New
+- Bars, the AnoSpot pill, sidebars, dock, launcher, overview and four panel families, optionally fused into one connected frame.
+- Liquid, Ink, Neo-tech and Clay looks; static or wallpaper-derived themes; the Atelier for themes, looks, pieces, plugins, lock screens, wallpapers and rices.
+- Pieces (desktop widgets), the Scratchpad, launcher plugins, a lock screen on every compositor, terminal looks, scrolling workspaces, an infinite desktop and a reader.
+- System stats, GPU and events from `anod`: the shell idles at about 0.2 % of a core.
