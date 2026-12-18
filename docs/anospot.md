@@ -75,7 +75,7 @@ set a pill click to `"shelf"`.
 
 The pill briefly morphs into a volume, brightness or microphone level capsule,
 the keyboard layout, a notification, charging or recording, a finished
-download or a screenshot, then returns to its face. Each can be turned off;
+download, a screenshot or a new track's title, then returns to its face. Each can be turned off;
 whatever the pill shows, the separate on-screen display doesn't.
 
 "Recording saved", a finished download and "Screenshot taken" stay as long as
