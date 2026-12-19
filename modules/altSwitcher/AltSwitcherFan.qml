@@ -57,7 +57,7 @@ PanelWindow {
             if (event.key === Qt.Key_Escape) { s.hide(); event.accepted = true }
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { s.activateSelected(); event.accepted = true }
             else if (event.key === Qt.Key_Tab) { (event.modifiers & Qt.ShiftModifier) ? s.cyclePrev() : s.cycleNext(); event.accepted = true }
-            else if ([Qt.Key_Right, Qt.Key_Down].includes(event.key)) { s.cycleNext(); event.accepted = true }
+            else if ([Qt.Key_Right, Qt.Key_Down].includes(event.key)) { s.cycleNext(true); event.accepted = true }
             else if ([Qt.Key_Left, Qt.Key_Up].includes(event.key)) { s.cyclePrev(); event.accepted = true }
         }
         // Opened with Alt+Tab: letting go of Alt picks the selected window.

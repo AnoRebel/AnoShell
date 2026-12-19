@@ -100,24 +100,31 @@ Scope {
         wsMode = false
     }
 
+    // Closes first, then switches once the switcher has let go of the
+    // keyboard: Hyprland refuses to focus a window while a layer holds it.
     function activateSelected() {
         if (wsMode) {
             const ws = workspaceList[wsIndex]
-            if (ws) CompositorService.focusWorkspace(ws.number, ws.output)
-            hide(); return
+            hide()
+            if (ws) _later(() => CompositorService.focusWorkspace(ws.number, ws.output))
+            return
         }
         const windows = filteredWindows
-        if (selectedIndex < 0 || selectedIndex >= windows.length) { hide(); return }
-        const win = windows[selectedIndex]
-        if (win.toplevel) CompositorService.focusWindow(win.toplevel)
+        const win = selectedIndex >= 0 && selectedIndex < windows.length ? windows[selectedIndex] : null
         hide()
+        if (win?.toplevel) _later(() => CompositorService.focusWindow(win.toplevel))
     }
+    property var _pending: null
+    function _later(fn) { _pending = fn; focusLater.restart() }
+    Timer { id: focusLater; interval: 80; onTriggered: { const f = root._pending; root._pending = null; if (f) f() } }
 
-    function cycleNext() {
+    // Tab wraps round the windows; only the arrow keys (flipToWs) go on past
+    // the last window to the workspace cards.
+    function cycleNext(flipToWs) {
         if (wsMode) { wsIndex = Math.min(wsIndex + 1, workspaceList.length - 1); return }
         const total = filteredWindows.length
         if (total <= 0) return
-        if (style === "fan" && selectedIndex === total - 1 && workspaceList.length > 0) {
+        if (flipToWs && style === "fan" && selectedIndex === total - 1 && workspaceList.length > 0) {
             wsIndex = Math.max(0, workspaceList.findIndex(w => w.focused))
             wsMode = true
             return
