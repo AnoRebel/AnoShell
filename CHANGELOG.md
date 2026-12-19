@@ -9,6 +9,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-19
+
+### Changed
+
+- **Calendars:** holidays are tinted and every calendar (clock popup, sidebar, calendar panel) marks
+  days with holidays or events; clicking a day lists its holidays and events under the month.
+- **Settings:** a choice with more than seven options shows as a dropdown, so long lists (such as the
+  lock screens) no longer run off their card.
+
+### Fixed
+
+- **Quickshell crashing when a preview closes:** the Workspace Disc's window popup, Task View, Alt+Tab
+  (list and fan), the screen-share picker, Live Pins and their picker, and the session and lock
+  screens' desktop snapshot now drop their live previews before their window goes. Arch's quickshell
+  0.3.2, built for Qt 6.12.0, crashes on Qt 6.12.1 when a window still holding them is destroyed.
+
 ## [0.4.2] - 2026-12-19
 
 ### Added
