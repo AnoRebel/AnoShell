@@ -9,6 +9,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-19
+
+### Added
+- **Super+Backspace** goes back to the previous workspace, on all six compositors.
+
+### Fixed
+- **AnoView (Super+Tab) crashed the shell** on closing: its window is no longer destroyed while holding window previews (a crash in Arch's quickshell 0.3.2 on Qt 6.12.1). Clicking a window in it now switches to that window.
+- **Sidebars showed only blur:** after a fullscreen window, the screen frame came back above the sidebars and covered their contents.
+- **Alt+Tab on Hyprland:** picking a preview now switches to that window; a quick tap switches straight to the previous window instead of leaving the switcher on screen; Tab wraps round the windows (the arrow keys still flip to workspace cards). The bundled hyprland.lua gains a key-event hook for this, so reload Hyprland after updating.
+
 ## [0.4.1] - 2026-12-18
 
 ### Fixed
