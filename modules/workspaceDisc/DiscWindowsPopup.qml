@@ -20,6 +20,10 @@ PopupWindow {
     property int workspace: 1
     property string output: ""
     property string corner: "bottomRight"
+    // False while the loader lets it linger after the hover ends: the previews are dropped and the
+    // popup stays mapped but empty, so its window is only destroyed once no live capture is left
+    // (destroying a window that holds capture textures crashes Arch's quickshell 0.3.2 on Qt 6.12.1).
+    property bool shown: true
 
     readonly property bool capture: CompositorService.supports.windowCapture ?? false
     readonly property var windows: CompositorService.windows.filter(w => w.workspace === popup.workspace
@@ -39,14 +43,16 @@ PopupWindow {
     anchor.adjustment: PopupAdjustment.All
     anchor.margins.top: 6
     anchor.margins.bottom: 6
-    visible: popup.windows.length > 0
+    visible: true
     color: "transparent"
+    mask: Region { item: body.visible ? body : null }
     implicitWidth: Math.max(1, body.implicitWidth)
     implicitHeight: Math.max(1, body.implicitHeight)
 
     Rectangle {
         id: body
         anchors.fill: parent
+        visible: popup.shown && popup.windows.length > 0
         implicitWidth: (popup.capture ? strip.implicitWidth : list.implicitWidth) + 20
         implicitHeight: (popup.capture ? strip.implicitHeight : list.implicitHeight) + 20
         radius: Appearance.rounding.normal
@@ -57,7 +63,7 @@ PopupWindow {
         WindowStrip {
             id: strip
             visible: popup.capture
-            active: popup.capture && popup.visible
+            active: popup.capture && body.visible
             x: 10; y: 10
             thumbW: 200; thumbH: 120
             maxWidth: 640

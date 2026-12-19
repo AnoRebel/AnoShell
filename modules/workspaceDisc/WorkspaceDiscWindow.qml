@@ -357,10 +357,17 @@ PanelWindow {
     Loader {
         id: popupLoader
         readonly property Item anchorItem: win.hoveredIndex >= 0 ? chambers.itemAt(win.hoveredIndex) : null
-        active: !!popupLoader.anchorItem && popupLoader.anchorItem.hasWindows && win.expanded && !win.dragging && !win.resizing && !spin.running
+        readonly property bool wanted: !!popupLoader.anchorItem && popupLoader.anchorItem.hasWindows && win.expanded && !win.dragging && !win.resizing && !spin.running
+        property int _ws: 0
+        onAnchorItemChanged: if (anchorItem) _ws = anchorItem.number
+        // Kept a second after the hover ends, empty, so its previews are gone before its window is.
+        active: wanted || popupLinger.running
+        onWantedChanged: if (!wanted && item) popupLinger.restart(); else if (wanted) popupLinger.stop()
+        Timer { id: popupLinger; interval: 1000 }
         sourceComponent: DiscWindowsPopup {
             anchor.item: discBox
-            workspace: popupLoader.anchorItem?.number ?? 0
+            shown: popupLoader.wanted
+            workspace: popupLoader._ws
             output: win.screenName
             corner: win.corner
             HoverHandler { onHoveredChanged: win.popupHovered = hovered }
