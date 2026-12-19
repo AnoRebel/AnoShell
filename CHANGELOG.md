@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
 ### Added
 
 - **Wallpaper picker:** two more views next to the deck: **fan** (blades of whole wallpapers
@@ -17,6 +19,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`background.picker.view`). Hovering lifts a blade or card, a chosen one flies as the whole
   picture from where it stood into the wallpaper, and the fan's hub can be dragged anywhere
   (double-click puts it back; `background.picker.fanHubX`/`fanHubY`).
+- **AI:** menus with more than 8 entries (a provider's models) have a search box; Settings → AI →
+  pi program chooses `pi`, `pi-bolt` or the path of another build.
+
+### Fixed
+
+- **AI:** with no chat open, the model menu lists the default engine's models (it always listed
+  the HTTP providers', so pi showed none).
+- **AnoView:** Super+Tab uses the layout chosen in Settings.
+- **Connected frame:** a sidebar's corners against the frame band no longer leave an unblurred
+  crescent when the frame's corner radius is changed.
 
 ## [0.4.3] - 2026-12-19
 
