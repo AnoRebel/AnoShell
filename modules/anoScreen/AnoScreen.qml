@@ -230,7 +230,13 @@ Scope {
             // and hit the QS 0.3.0 refWindow segfault).
             property bool ready: false
             onReadyChanged: if (ready) GlobalStates.frameGeneration++
-            onVisibleChanged: if (visible) Qt.callLater(() => { if (win) win.ready = true })
+            // Every map counts: re-mapped after a fullscreen window (unmapped while
+            // it showed), the frame lands above sidebars mapped earlier, so they
+            // must re-map above it again (they watch frameGeneration).
+            onVisibleChanged: if (visible) {
+                if (ready) GlobalStates.frameGeneration++
+                else Qt.callLater(() => { if (win) win.ready = true })
+            }
             Component.onCompleted: if (visible) Qt.callLater(() => { if (win) win.ready = true })
 
 
