@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.modules.common
+import qs.modules.common.widgets
 import qs.services
 
 // The picker's "carousel" view: the wallpapers stand round a ring seen in
@@ -24,8 +25,18 @@ Item {
     // The front card's height (its picture keeps the screen's shape).
     readonly property real cardH: gauge.implicitHeight
 
+    // The chosen card flies as this view's card (cardW × cardH), from where it
+    // stands on the ring, or from the front.
     function frontPlace() {
-        return { x: centreX - deck.cardW / 2, y: centreY - deck.cardH / 2, rotation: 0, scale: 1 }
+        return { x: centreX - cardW / 2, y: centreY - cardH / 2, rotation: 0, scale: 1 }
+    }
+    function placeOf(e) {
+        const k = deck.keyOf(e)
+        for (let i = 0; i < ring.count; i++) {
+            const s = ring.itemAt(i)
+            if (s && s.live && deck.keyOf(s.entry) === k) return deck.placeOfCard(s.face)
+        }
+        return null
     }
     readonly property real actionsX: width / 2
     readonly property real actionsY: centreY + cardH / 2 + 22 * u + (1 - deck.deal) * 60 * u + deck.peek * 40 * u
@@ -37,6 +48,7 @@ Item {
     PictureCard { id: gauge; visible: false; width: view.cardW; u: view.u; pictureAspect: view.deck.width / Math.max(1, view.deck.height); title: "Wallpaper"; meta: "JPG" }
 
     Repeater {
+        id: ring
         model: view.deck.view === "carousel" ? view.deck.slots : 0
 
         DeckSlot {
@@ -45,12 +57,16 @@ Item {
             readonly property real phi: d * view.step
             readonly property real depth: view.ringR * (1 - Math.cos(phi))
             readonly property real persp: view.focal / (view.focal + depth)
+            readonly property Item face: card
+            // Hovered, it rises a little and grows (as the deck's cards lift).
+            property real hover: card.hovered && !AnimationConfig.reducedMotion ? 1 : 0
+            Behavior on hover { MotionSpring { token: "snappy" } }
 
             width: view.cardW
             height: view.cardH
             x: view.centreX + view.ringR * Math.sin(phi) * persp - width / 2
-            y: view.centreY - height / 2 + (1 - dealt) * (height + 160 * view.u)
-            scale: persp
+            y: view.centreY - height / 2 + (1 - dealt) * (height + 160 * view.u) - 22 * view.u * hover
+            scale: persp * (1 + 0.05 * hover)
             z: 100 - ad
             // Gone before a card turns its back.
             opacity: Math.max(0, Math.min(1, (view.deck.side + 0.6 - ad) * 1.4))
@@ -63,6 +79,7 @@ Item {
             }
 
             PictureCard {
+                id: card
                 anchors.fill: parent
                 u: view.u
                 entry: slot.entry

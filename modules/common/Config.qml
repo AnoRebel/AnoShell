@@ -1308,6 +1308,9 @@ Singleton {
                 property JsonObject picker: JsonObject {
                     property bool livePreview: true // videos and animated images play in the preview
                     property string view: "deck" // deck | fan | carousel (L in the picker)
+                    // Where the fan's hub was dragged to (fractions of the screen, 0..1; -1 = the default place, left and low)
+                    property real fanHubX: -1
+                    property real fanHubY: -1
                 }
                 // Wallhaven search filters. The API key is NOT here: it lives in
                 // $XDG_DATA_HOME/anoshell/secrets/wallhaven (0600), set via anod.

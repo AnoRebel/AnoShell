@@ -14,7 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Wallpaper picker:** two more views next to the deck: **fan** (blades of whole wallpapers
   opening from a hub) and **carousel** (a ring of wallpapers in perspective). L or the head's view
   button cycles them; Settings → Appearance → Wallpaper Picker → Picker view chooses one
-  (`background.picker.view`).
+  (`background.picker.view`). Hovering lifts a blade or card, a chosen one flies as the whole
+  picture from where it stood into the wallpaper, and the fan's hub can be dragged anywhere
+  (double-click puts it back; `background.picker.fanHubX`/`fanHubY`).
 
 ## [0.4.3] - 2026-12-19
 

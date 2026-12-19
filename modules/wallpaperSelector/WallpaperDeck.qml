@@ -142,7 +142,8 @@ Item {
     property bool chosenLive: false    // it was playing in the preview when chosen
     property real hush: 0              // the deck steps back
     property real spot: 0              // the screen dims behind the card
-    readonly property real midScale: Math.max(1.4, Math.min(2.4, 0.5 * height / Math.max(1, cardH)))
+    // How large the chosen card is in the middle (half the screen's height).
+    readonly property real midScale: Math.max(view === "deck" ? 1.4 : 1, Math.min(2.4, 0.5 * height / Math.max(1, flight.height)))
 
     // ── Helpers ──────────────────────────────────────────────────────────
     function keyOf(e) { return !e ? "" : e.item ? "wh:" + e.name : e.path }
@@ -283,6 +284,18 @@ Item {
         return null
     }
 
+    // Where a card in a fan or carousel is on screen, as the chosen card's
+    // place (it's the same size: PictureCard).
+    function placeOfCard(c) {
+        const a = c.mapToItem(root, c.width / 2, 0)
+        const b = c.mapToItem(root, c.width / 2, c.height)
+        const m = c.mapToItem(root, c.width / 2, c.height / 2)
+        const dx = b.x - a.x, dy = b.y - a.y
+        return { x: m.x - c.width / 2, y: m.y - c.height / 2,
+            rotation: (Math.atan2(dy, dx) * 180 / Math.PI - 90 + 540) % 360 - 180,
+            scale: Math.hypot(dx, dy) / Math.max(1, c.height) }
+    }
+
     function frontPlace() {
         if (viewItem) return viewItem.frontPlace()
         return { x: pivotX - cardW / 2, y: pivotY - handR - lift - cardH / 2 + peek * (cardH * 1.25 + 120 * u), rotation: 0, scale: frontScale }
@@ -300,7 +313,7 @@ Item {
         backdropTimer.stop()
         hiresTimer.stop()
         motionTimer.stop()
-        const from = slotOf(e) ?? frontPlace()
+        const from = (viewItem ? viewItem.placeOf(e) : slotOf(e)) ?? frontPlace()
         flight.x = from.x
         flight.y = from.y
         flight.rotation = from.rotation
@@ -335,6 +348,7 @@ Item {
         const to = frontPlace()
         backAnim.toX = to.x
         backAnim.toY = to.y
+        backAnim.toRotation = to.rotation
         backAnim.toScale = to.scale
         backAnim.restart()
     }
@@ -466,8 +480,8 @@ Item {
         NumberAnimation { target: root; property: "deal"; to: 0; duration: AnimationConfig.scaledDuration(560); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedAccel }
         NumberAnimation { target: root; property: "hush"; to: 1; duration: AnimationConfig.scaledDuration(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
         NumberAnimation { target: root; property: "spot"; to: 1; duration: AnimationConfig.scaledDuration(1000); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
-        NumberAnimation { target: flight; property: "x"; to: root.width / 2 - root.cardW / 2; duration: AnimationConfig.scaledDuration(1250); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
-        NumberAnimation { target: flight; property: "y"; to: root.height / 2 - root.cardH / 2; duration: AnimationConfig.scaledDuration(1250); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
+        NumberAnimation { target: flight; property: "x"; to: root.width / 2 - flight.width / 2; duration: AnimationConfig.scaledDuration(1250); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
+        NumberAnimation { target: flight; property: "y"; to: root.height / 2 - flight.height / 2; duration: AnimationConfig.scaledDuration(1250); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
         NumberAnimation { target: flight; property: "rotation"; to: 0; duration: AnimationConfig.scaledDuration(900); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
         NumberAnimation { target: flight; property: "scale"; to: root.midScale; duration: AnimationConfig.scaledDuration(1250); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
         NumberAnimation { target: flight; property: "glow"; to: 1; duration: AnimationConfig.scaledDuration(1250); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedAccel }
@@ -477,7 +491,7 @@ Item {
     // 3. the picture grows into the wallpaper, and the deck goes.
     SequentialAnimation {
         id: bloomAnim
-        ScriptAction { script: { root.chosenSet = true; chosenCard.popTag() } }
+        ScriptAction { script: { root.chosenSet = true; flight.face.popTag() } }
         ParallelAnimation {
             NumberAnimation { target: flight; property: "ring"; from: 0; to: 1; duration: AnimationConfig.scaledDuration(800); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
             NumberAnimation { target: flight; property: "shine"; from: -0.35; to: 1.35; duration: AnimationConfig.scaledDuration(820); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
@@ -499,13 +513,14 @@ Item {
         id: backAnim
         property real toX: 0
         property real toY: 0
+        property real toRotation: 0
         property real toScale: 1
         NumberAnimation { target: root; property: "deal"; to: 1; duration: AnimationConfig.scaledDuration(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
         NumberAnimation { target: root; property: "hush"; to: 0; duration: AnimationConfig.scaledDuration(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
         NumberAnimation { target: root; property: "spot"; to: 0; duration: AnimationConfig.scaledDuration(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
         NumberAnimation { target: flight; property: "x"; to: backAnim.toX; duration: AnimationConfig.scaledDuration(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
         NumberAnimation { target: flight; property: "y"; to: backAnim.toY; duration: AnimationConfig.scaledDuration(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
-        NumberAnimation { target: flight; property: "rotation"; to: 0; duration: AnimationConfig.scaledDuration(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
+        NumberAnimation { target: flight; property: "rotation"; to: backAnim.toRotation; duration: AnimationConfig.scaledDuration(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
         NumberAnimation { target: flight; property: "scale"; to: backAnim.toScale; duration: AnimationConfig.scaledDuration(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
         NumberAnimation { target: flight; property: "glow"; to: 0; duration: AnimationConfig.scaledDuration(300) }
         onFinished: {
@@ -685,7 +700,7 @@ Item {
             readonly property point tangent: root.viewItem ? root.viewItem.tangent : Qt.point(1, 0)
             target: null
             yAxis.enabled: root.view === "fan"
-            enabled: !root.choosing
+            enabled: !root.choosing && !fanView.hubHeld // dragging the fan's hub moves the fan
             onActiveChanged: {
                 if (active) {
                     root.posInstant = true
@@ -1116,18 +1131,22 @@ Item {
         property real bloom: 0
         property real shine: -1
 
+        // The deck's paint chip, or the fan's / carousel's whole picture.
+        readonly property bool picture: root.view !== "deck"
+        readonly property Item face: picture ? chosenPicture : chosenCard
+
         z: 20
-        width: root.cardW
-        height: root.cardH
+        width: picture ? (root.view === "fan" ? fanView.bladeW : carouselView.cardW) : root.cardW
+        height: picture ? (root.view === "fan" ? fanView.bladeH : carouselView.cardH) : root.cardH
         visible: root.choosing
         opacity: root.shown
 
         RectangularShadow {
-            anchors.fill: chosenCard
-            radius: chosenCard.radius
+            anchors.fill: flight.face
+            radius: flight.face.radius
             blur: (34 + 22 * flight.pulse) * root.u
             spread: 5 * root.u * flight.pulse
-            color: Qt.rgba(chosenCard.colAccent.r, chosenCard.colAccent.g, chosenCard.colAccent.b, 0.6)
+            color: Qt.rgba(flight.face.colAccent.r, flight.face.colAccent.g, flight.face.colAccent.b, 0.6)
             visible: opacity > 0.01
             opacity: flight.glow
         }
@@ -1136,22 +1155,23 @@ Item {
             anchors.centerIn: parent
             width: parent.width + grow * 2
             height: parent.height + grow * 2
-            radius: chosenCard.radius + grow
+            radius: flight.face.radius + grow
             antialiasing: true
             color: "transparent"
             border.width: Math.max(1, 2.4 * root.u * (1 - 0.6 * flight.ring))
-            border.color: chosenCard.colAccent
+            border.color: flight.face.colAccent
             visible: opacity > 0.01
             opacity: flight.ring > 0 && flight.ring < 1 ? Math.pow(1 - flight.ring, 1.3) : 0
         }
         DeckCard {
             id: chosenCard
+            visible: !flight.picture
             anchors.fill: parent
             scale: 1 + 0.035 * flight.pulse
             opacity: 1 - flight.fade
             u: root.u
             entry: root.chosen
-            picture: root.pictureOf(root.chosen)
+            picture: flight.picture ? "" : root.pictureOf(root.chosen)
             front: 1
             dress: root.dressOf(root.chosen)
             chips: root.chipsOf(root.chosen)
@@ -1165,12 +1185,35 @@ Item {
             artAspect: root.chosenArtAspect
             shine: flight.shine
         }
+        PictureCard {
+            id: chosenPicture
+            visible: flight.picture
+            anchors.fill: parent
+            enabled: false // the pointer is the flight's blocker's
+            scale: 1 + 0.035 * flight.pulse
+            opacity: 1 - flight.fade
+            u: root.u
+            entry: flight.picture ? root.chosen : null
+            picture: flight.picture ? root.pictureOf(root.chosen) : ""
+            pictureAspect: root.width / Math.max(1, root.height)
+            front: 1
+            dress: root.dressOf(root.chosen)
+            current: root.chosenSet
+            favourite: root.isFavourite(root.chosen)
+            saved: !!root.chosen?.item && root.isSaved(root.chosen)
+            download: !!root.chosen?.item && Wallhaven.downloadingId === root.chosen.name ? Wallhaven.downloadProgress : -1
+            title: root.titleOf(root.chosen)
+            meta: root.metaOf(root.chosen)
+            art: flight.picture ? root.chosenArt : null
+            artAspect: root.chosenArtAspect
+            shine: flight.shine
+        }
         // The picture, from its place on the card (upright by then) to the
         // whole screen: the wallpaper.
         Loader {
             active: flight.bloom > 0 && !!root.chosenArt
             sourceComponent: CardPicture {
-                readonly property rect from: chosenCard.pictureRect
+                readonly property rect from: flight.face.pictureRect
                 readonly property real k: Math.max(0.01, flight.scale)
                 readonly property real toX: flight.width / 2 - (flight.x + flight.width / 2) / k // the screen, in the card's units
                 readonly property real toY: flight.height / 2 - (flight.y + flight.height / 2) / k
@@ -1179,7 +1222,7 @@ Item {
                 y: from.y + (toY - from.y) * e
                 width: from.width + (root.width / k - from.width) * e
                 height: from.height + (root.height / k - from.height) * e
-                radius: chosenCard.thumbRadius * (1 - e)
+                radius: flight.face.thumbRadius * (1 - e)
                 pixelScale: k
                 source: root.chosenArt
                 sourceAspect: root.chosenArtAspect

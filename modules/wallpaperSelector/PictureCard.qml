@@ -29,10 +29,14 @@ Item {
     property var art: null                // the live preview's texture, over the picture
     property real artAspect: 16 / 10
     property real artOpacity: 1
+    property real shine: -1               // a band of light across `art` (as on DeckCard)
 
     readonly property alias hovered: mouse.containsMouse
     signal clicked
     signal doubleClicked
+    // Where the picture sits on the card (the chosen card grows it into the wallpaper).
+    readonly property rect pictureRect: Qt.rect(thumbBase.x, thumbBase.y, thumbBase.width, thumbBase.height)
+    function popTag() { pop.restart() }
 
     readonly property real pad: 7 * u
     readonly property real radius: (Appearance?.rounding.normal ?? 17) * u
@@ -98,7 +102,7 @@ Item {
             active: !!card.art
             visible: card.artOpacity > 0
             opacity: card.artOpacity
-            sourceComponent: CardPicture { source: card.art; sourceAspect: card.artAspect }
+            sourceComponent: CardPicture { source: card.art; sourceAspect: card.artAspect; shine: card.shine }
         }
         // Rounds the picture's corners (as on DeckCard: cheaper than a mask).
         Rectangle {
@@ -113,7 +117,9 @@ Item {
         }
 
         Rectangle {
+            id: currentTag
             visible: card.current
+            transformOrigin: Item.Left
             x: thumbBase.x + 7 * card.u
             y: thumbBase.y + thumbBase.height - height - 7 * card.u
             width: currentRow.implicitWidth + 12 * card.u
@@ -132,6 +138,11 @@ Item {
                     font.weight: Font.Bold
                     color: card.colAccentInk
                 }
+            }
+            SequentialAnimation {
+                id: pop
+                NumberAnimation { target: currentTag; property: "scale"; from: 0.4; to: 1.12; duration: AnimationConfig.scaledDuration(200); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
+                NumberAnimation { target: currentTag; property: "scale"; to: 1; duration: AnimationConfig.scaledDuration(160); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
             }
         }
         Rectangle {

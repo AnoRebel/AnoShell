@@ -143,6 +143,12 @@ skipped: the colours don't follow the wallpaper.
   view button in the picker's head) cycles the view, and Settings →
   Appearance → Wallpaper Picker → Picker view picks it
   (`background.picker.view`: `deck`, `fan` or `carousel`).
+  Hovering a card lifts it (in the fan the blade slides out along itself; in
+  the carousel the card rises), and choosing one flies that whole picture
+  from its place into the wallpaper. Drag the fan's hub to move the fan
+  anywhere on screen (it keeps opening towards the middle; the place is kept
+  in `background.picker.fanHubX`/`fanHubY`, fractions of the screen, -1 for
+  the default); double-click the hub to put it back.
 - From a terminal:
 
 ```sh
