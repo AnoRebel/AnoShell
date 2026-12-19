@@ -28,6 +28,7 @@
     <!-- AnoShell's shared binds: generated from the defaults (anod/internal/keybinds); edit there -->
     <keybind key="W-a"><action name="Execute" command="sh -c 'qs -c ano ipc call search toggle'" /></keybind>
     <keybind key="W-Tab"><action name="Execute" command="sh -c 'qs -c ano ipc call anoview toggle'" /></keybind>
+    <keybind key="W-BackSpace"><action name="Execute" command="sh -c 'qs -c ano ipc call compositor previousWorkspace'" /></keybind>
     <keybind key="W-grave"><action name="Execute" command="sh -c 'qs -c ano ipc call taskView toggle'" /></keybind>
     <keybind key="W-b"><action name="Execute" command="sh -c 'qs -c ano ipc call sidebarLeft toggle'" /></keybind>
     <keybind key="W-n"><action name="Execute" command="sh -c 'qs -c ano ipc call sidebarRight toggle'" /></keybind>

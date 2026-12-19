@@ -64,7 +64,7 @@ era replaced by the shell, and one meaning per chord on every compositor.
 
 | Keys | Does |
 |---|---|
-| Super (tap), Super+A | search; Super+Tab overview; Super+Grave task view |
+| Super (tap), Super+A | search; Super+Tab overview; Super+Grave task view; Super+Backspace back to the previous workspace |
 | Super+B / N / I / O / X | AI sidebar / controls sidebar / control panel / media / session |
 | Super+Y | Scratchpad & Pins (when on) |
 | Super+Ctrl+X | actions ring (your macros, Settings → Actions) |

@@ -21,6 +21,7 @@ hl.bind("Super_L", hl.dsp.global("quickshell:workspaceNumber"), { non_consuming 
 hl.bind("Super_R", hl.dsp.global("quickshell:workspaceNumber"), { non_consuming = true })
 hl.bind("SUPER + A", hl.dsp.exec_cmd("qs -c ano ipc call search toggle"))
 hl.bind("SUPER + Tab", hl.dsp.exec_cmd("qs -c ano ipc call anoview toggle"))
+hl.bind("SUPER + BackSpace", hl.dsp.exec_cmd("qs -c ano ipc call compositor previousWorkspace"))
 hl.bind("SUPER + Grave", hl.dsp.exec_cmd("qs -c ano ipc call taskView toggle"))
 hl.bind("SUPER + B", hl.dsp.exec_cmd("qs -c ano ipc call sidebarLeft toggle"))
 hl.bind("SUPER + N", hl.dsp.exec_cmd("qs -c ano ipc call sidebarRight toggle"))

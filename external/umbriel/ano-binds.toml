@@ -3,6 +3,7 @@
 [keybinds]
 "Mod+A" = { action = "spawn qs -c ano ipc call search toggle", repeat = false }
 "Mod+Tab" = { action = "spawn qs -c ano ipc call anoview toggle", repeat = false }
+"Mod+BackSpace" = { action = "spawn qs -c ano ipc call compositor previousWorkspace", repeat = false }
 "Mod+Grave" = { action = "spawn qs -c ano ipc call taskView toggle", repeat = false }
 "Mod+B" = { action = "spawn qs -c ano ipc call sidebarLeft toggle", repeat = false }
 "Mod+N" = { action = "spawn qs -c ano ipc call sidebarRight toggle", repeat = false }

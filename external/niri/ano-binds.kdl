@@ -3,6 +3,7 @@
 binds {
     Mod+A { spawn-sh "qs -c ano ipc call search toggle"; }
     Mod+Tab { spawn-sh "qs -c ano ipc call anoview toggle"; }
+    Mod+BackSpace { spawn-sh "qs -c ano ipc call compositor previousWorkspace"; }
     Mod+Grave { spawn-sh "qs -c ano ipc call taskView toggle"; }
     Mod+B { spawn-sh "qs -c ano ipc call sidebarLeft toggle"; }
     Mod+N { spawn-sh "qs -c ano ipc call sidebarRight toggle"; }

@@ -36,6 +36,19 @@ Singleton {
 
     // State (forwarded) ─────────────────────────────────────────────────────
     readonly property int activeWorkspaceIndex: backend?.activeWorkspaceNumber ?? 0
+    // The workspace focused before this one (Super+Backspace goes back to it).
+    property var _prevWorkspace: null
+    property var _curWorkspace: null
+    onActiveWorkspaceIndexChanged: {
+        const now = activeWorkspaceIndex > 0 ? { number: activeWorkspaceIndex, output: root.focusedMonitorName } : null
+        if (!now) return
+        if (_curWorkspace && (_curWorkspace.number !== now.number || _curWorkspace.output !== now.output)) _prevWorkspace = _curWorkspace
+        _curWorkspace = now
+    }
+    function focusPreviousWorkspace() {
+        const p = root._prevWorkspace
+        return p ? root.focusWorkspace(p.number, p.output) : false
+    }
     readonly property string activeWorkspaceName: backend?.activeWorkspaceName ?? ""
     readonly property string focusedMonitorName: backend?.focusedOutput ?? ""
     readonly property var workspaces: backend?.workspaces ?? []
@@ -253,6 +266,7 @@ Singleton {
         }
         // Actions through the same contract the UI uses (tests, the `anos` CLI).
         function focusWorkspace(number: int): bool { return root.backend?.focusWorkspace(number, root.focusedMonitorName) ?? false }
+        function previousWorkspace(): bool { return root.focusPreviousWorkspace() }
         function focusWindow(id: string): bool {
             const w = root.windows.find(x => String(x.id) === id)
             return w ? root.focusWindow(w) : false

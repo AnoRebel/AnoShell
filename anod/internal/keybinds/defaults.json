@@ -89,6 +89,14 @@
       ]
     },
     {
+      "chord": "Super+BackSpace",
+      "action": "shell",
+      "args": [
+        "compositor",
+        "previousWorkspace"
+      ]
+    },
+    {
       "chord": "Super+Grave",
       "action": "shell",
       "args": [
