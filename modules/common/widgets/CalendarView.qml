@@ -18,7 +18,7 @@ Item {
     property date displayDate: new Date()
     property date selectedDate: new Date()
     property int firstDayOfWeek: 1 // Monday
-    property bool showEventDots: false
+    property bool showEventDots: true
 
     signal dateClicked(date clickedDate)
 
@@ -142,6 +142,8 @@ Item {
                         const now = new Date()
                         return dayNum === now.getDate() && dayGrid.month === now.getMonth() && dayGrid.year === now.getFullYear()
                     }
+                    readonly property var dayEvents: isPad ? [] : root.eventsForDate(thisDate)
+                    readonly property bool isHoliday: dayEvents.some(e => e.isHoliday)
                     property bool isSelected: dayNum === root.selectedDate.getDate() && dayGrid.month === root.selectedDate.getMonth() && dayGrid.year === root.selectedDate.getFullYear()
 
                     Rectangle {
@@ -151,14 +153,16 @@ Item {
                         radius: 14
                         color: isSelected ? Appearance?.colors.colPrimary ?? "#65558F"
                             : isToday ? Appearance?.colors.colSecondaryContainer ?? "#E8DEF8"
+                            : isHoliday ? ColorUtils.transparentize(Holidays.holidayColor, 0.22)
                             : "transparent"
 
                         StyledText {
                             anchors.centerIn: parent
                             text: parent.parent.dayNum
                             color: isSelected ? Appearance?.m3colors.m3onPrimary ?? "white"
+                                : isHoliday && !isToday ? Holidays.holidayColor
                                 : Appearance?.m3colors.m3onBackground ?? "black"
-                            font.weight: isToday ? Font.Bold : Font.Normal
+                            font.weight: isToday || isHoliday ? Font.Bold : Font.Normal
                             font.pixelSize: Appearance?.font.pixelSize.smaller ?? 13
                         }
 
@@ -172,7 +176,7 @@ Item {
                             visible: root.showEventDots
                             Repeater {
                                 model: root.showEventDots
-                                    ? root.colorsForDate(parent.parent.parent.thisDate).slice(0, 3)
+                                    ? [...new Set(parent.parent.parent.dayEvents.map(e => e.sourceColor).filter(c => c))].slice(0, 3)
                                     : []
                                 Rectangle {
                                     required property string modelData
@@ -193,6 +197,59 @@ Item {
                                 root.selectedDate = parent.parent.thisDate
                                 root.dateClicked(parent.parent.thisDate)
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // The picked day's holidays and events, so clicking a marked day shows what's on it.
+        ColumnLayout {
+            id: dayDetails
+            readonly property var items: root.showEventDots ? root.eventsForDate(root.selectedDate) : []
+            visible: items.length > 0
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            spacing: 4
+            StyledText {
+                text: Qt.locale().toString(root.selectedDate, "dddd d MMMM")
+                font.weight: Font.DemiBold
+                font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
+                color: Appearance?.colors.colSubtext ?? "#CAC4D0"
+            }
+            Repeater {
+                model: dayDetails.items
+                RowLayout {
+                    id: ev
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Rectangle {
+                        Layout.alignment: Qt.AlignTop
+                        Layout.topMargin: 5
+                        width: 8; height: 8; radius: 4
+                        color: ev.modelData.sourceColor || (Appearance?.colors.colPrimary ?? "#65558F")
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: ev.modelData.title || "Untitled"
+                            wrapMode: Text.Wrap
+                            color: Appearance?.colors.colOnLayer1 ?? "#E6E1E5"
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            readonly property var start: ev.modelData.startDate ? new Date(ev.modelData.startDate) : null
+                            text: (ev.modelData.isHoliday ? "Public holiday" : ev.modelData.allDay || !start || isNaN(start) ? "All day"
+                                    : Qt.locale().toString(start, Qt.locale().timeFormat(Locale.ShortFormat)))
+                                + (ev.modelData.description ? " · " + ev.modelData.description : "")
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 3
+                            elide: Text.ElideRight
+                            font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
+                            color: Appearance?.colors.colSubtext ?? "#CAC4D0"
                         }
                     }
                 }

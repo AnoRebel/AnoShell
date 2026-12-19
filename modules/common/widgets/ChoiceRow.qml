@@ -24,13 +24,75 @@ Flow {
     property var current: null // a value, or a list of the selected values
     property bool compact: false
     property real itemSpacing: 6
+    // Past this many options a single choice shows as a dropdown (the current option until clicked),
+    // so a long list can't run off the card.
+    property int dropdownAbove: 7
+    readonly property bool asDropdown: !Array.isArray(root.current) && (root.model?.length ?? 0) > root.dropdownAbove
+    property bool _open: false
 
     signal chose(var value)
 
     spacing: root.itemSpacing
 
+    ColumnLayout {
+        id: drop
+        visible: root.asDropdown
+        width: 260
+        spacing: 2
+        Repeater {
+            model: root.asDropdown ? root.model : []
+            delegate: Rectangle {
+                id: opt
+                required property var modelData
+                readonly property bool selected: root.current === modelData.value
+                readonly property bool hasCurrent: root.model.some(m => m.value === root.current)
+                visible: root._open || !hasCurrent || selected
+                Layout.fillWidth: true
+                implicitHeight: 34
+                radius: Appearance?.rounding.small ?? 8
+                opacity: modelData.enabled === undefined || modelData.enabled ? 1 : 0.4
+                color: opt.selected ? (Appearance?.colors.colSecondaryContainer ?? "#E8DEF8")
+                     : optMA.containsMouse ? (Appearance?.colors.colLayer1Hover ?? "#3C3947") : "transparent"
+                RowLayout {
+                    anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
+                    spacing: 8
+                    MaterialSymbol {
+                        visible: text.length > 0
+                        text: opt.modelData.icon ?? ""
+                        iconSize: 18
+                        fill: opt.selected ? 1 : 0
+                        color: opt.selected ? (Appearance?.m3colors.m3onSecondaryContainer ?? "#1D192B") : (Appearance?.colors.colOnLayer1 ?? "#E6E1E5")
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: opt.modelData.label ?? String(opt.modelData.value)
+                        elide: Text.ElideRight
+                        color: opt.selected ? (Appearance?.m3colors.m3onSecondaryContainer ?? "#1D192B") : (Appearance?.colors.colOnLayer1 ?? "#E6E1E5")
+                    }
+                    MaterialSymbol {
+                        visible: opt.selected
+                        text: root._open ? "expand_less" : "expand_more"
+                        iconSize: 18
+                        color: Appearance?.m3colors.m3onSecondaryContainer ?? "#1D192B"
+                    }
+                }
+                MouseArea {
+                    id: optMA
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (opt.modelData.enabled === false) return
+                        if (!opt.selected) { root.chose(opt.modelData.value); root._open = false }
+                        else root._open = !root._open
+                    }
+                }
+            }
+        }
+    }
+
     Repeater {
-        model: root.model
+        model: root.asDropdown ? [] : root.model
 
         delegate: Rectangle {
             id: cell
