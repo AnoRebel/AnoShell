@@ -111,6 +111,9 @@ ShellRoot {
         }
     }
 
+    // A keybind for a feature that is off: a notice with "Turn on" instead of nothing.
+    OffFeatureNotices {}
+
     // Family-switch transition. Hosted here, outside the families, so it
     // survives the very family swap it is animating (inside a family it was
     // destroyed mid-transition and the switch never finished).

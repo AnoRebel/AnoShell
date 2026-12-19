@@ -7,7 +7,7 @@ has Browse (popular, latest, search, filters) and Library tabs, a detail page,
 and a reader or player.
 
 They are off by default. Turn them on in Settings → Modules → Reader, or set
-`reader.enable: true`.
+`reader.enable: true`. While they're off, their keybinds show a notice with a **Turn on** button.
 
 ![The manga panel (Hot) and the anime panel (Popular), browsing](images/reader.webp)
 

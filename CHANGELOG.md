@@ -9,6 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A keybind for a feature that's switched off (the readers, HUD, dock, focus time, display
+  manager) shows a notice with **Turn on** (turns it on, then does what the keybind asked) and
+  **Settings**, instead of doing nothing.
+
 ## [0.5.0] - 2026-12-20
 
 ### Added
