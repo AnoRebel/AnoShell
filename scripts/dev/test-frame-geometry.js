@@ -30,15 +30,16 @@ a(sb.corner[1]===12&&sb.k[1]===12,'omitted far corner stays round, k fillets it'
 // A flush end is square (shader and blur region), or its rounding leaves an unblurred notch
 // between the band and the body; an end in open air keeps its corners.
 { const fl=[]; G.fillets([bar,sb],fc,fl); const b=G.squareFlush([bar,sb],fl)[1];
-  a(b.corner.join()==='12,0,0,12'&&sb.corner[1]===12,'flush sidebar ends square on the inner corners only, packSlot untouched');
+  a(b.corner.join()==='12,0,0,12'&&sb.corner[1]===12,'without ctx: flush ends square on the inner corners only, packSlot untouched');
+  a(G.squareFlush([bar,sb],fl,fc)[1].corner.join()==='0,0,0,0','on the band: the outer corners square too (no crescent against the screen corner)');
   const sr=G.packSlot({side:'right',x:815,y:5,w:460,h:790,omitStartConnector:true,omitEndConnector:true},fc);
-  const fr=[]; G.fillets([sr],fc,fr); a(G.squareFlush([sr],fr)[0].corner.join()==='0,12,12,0','right sidebar: inner corners square, outer ones keep the screen corner'); }
+  const fr=[]; G.fillets([sr],fc,fr); a(G.squareFlush([sr],fr,fc)[0].corner.join()==='0,0,0,0','right sidebar on the band: all four square'); }
 // Beside a pill (nothing above most of its top), the sidebar's top end gets no
 // fillet in open air; with the pill over its corner, it does.
 const pill=G.packSlot({side:'top',x:600,y:0,w:300,h:36},fc);
 const sb2=G.packSlot({side:'left',x:5,y:36,w:460,h:759,omitStartConnector:true,omitEndConnector:true},fc);
 a(!G.fillets([pill,sb2],fc).some(q=>Math.abs(q.x-465)<1&&q.y===36),'no fillet into open desktop');
-{ const fl=[]; G.fillets([pill,sb2],fc,fl); a(G.squareFlush([pill,sb2],fl)[1].corner[1]===12,'blur: end in open air stays round'); }
+{ const fl=[]; G.fillets([pill,sb2],fc,fl); a(G.squareFlush([pill,sb2],fl,fc)[1].corner[1]===12,'blur: end in open air stays round'); }
 const pill2=G.packSlot({side:'top',x:400,y:0,w:300,h:36},fc);
 a(G.fillets([pill2,sb2],fc).some(q=>Math.abs(q.x-465)<1&&q.y===36),'fillet into the pill above');
 // A young OSD (shallower than its swollen fillet) uses one k per side, so the

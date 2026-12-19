@@ -93,9 +93,9 @@ Item {
             out.push(s ? SurfaceGeometry.packSlot(s, ctx) : SurfaceGeometry.emptySlot())
         }
         const flat = []
-        SurfaceGeometry.fillets(out, { cutL: ctx.cutL, cutT: ctx.cutT, cutR: ctx.cutR, cutB: ctx.cutB,
-            width: root.width, height: root.height }, flat)
-        return SurfaceGeometry.squareFlush(out, flat)
+        const cut = { cutL: ctx.cutL, cutT: ctx.cutT, cutR: ctx.cutR, cutB: ctx.cutB, width: root.width, height: root.height }
+        SurfaceGeometry.fillets(out, cut, flat)
+        return SurfaceGeometry.squareFlush(out, flat, cut)
     }
 
     readonly property var _slots: root._packed.map((p, i) => {

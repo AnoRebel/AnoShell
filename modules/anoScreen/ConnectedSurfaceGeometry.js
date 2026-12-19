@@ -272,17 +272,29 @@ function fillets(packed, ctx, flat) {
 /// An end that fillets flush into the band or a surface is square on its inner corner, for the
 /// shader and the blur region alike: a rounded corner inside the fillet drew a
 /// second, shallower curve, and left an unblurred notch between the two.
+/// Its outer corner is square too when the body lies on the band (ctx given): the band and the
+/// rounded screen corner are painted there anyway, and a rounded body corner that doesn't match
+/// the screen corner's radius left a crescent between them (unblurred, the windows' borders showing).
 /// flat comes from fillets(). Corners are [TL, TR, BR, BL]; ends run along the edge.
-function squareFlush(packed, flat) {
+/// ctx (optional): { cutL, cutT, cutR, cutB, width, height }.
+function squareFlush(packed, flat, ctx) {
     return packed.map(function (p, i) {
         var c = null;
+        var side = p.junction ? p.junction.side : "top";
+        var onBand = false;
+        if (ctx) {
+            var r = p.rect, W = ctx.width, H = ctx.height;
+            var v0 = { top: r[1], bottom: H - (r[1] + r[3]), left: r[0], right: W - (r[0] + r[2]) }[side];
+            var band = { top: ctx.cutT, bottom: H - ctx.cutB, left: ctx.cutL, right: W - ctx.cutR }[side];
+            onBand = v0 <= band + 0.5;
+        }
         for (var n = 0; n < flat.length; n++) {
             if (flat[n].i !== i) continue;
             c = c || p.corner.slice();
-            // Only the inner corner (facing into the screen) meets the fillet; the outer
-            // one sits in the rounded screen corner and keeps its radius.
-            var inner = { top: [3, 2], bottom: [0, 1], left: [1, 2], right: [0, 3] }[p.junction.side];
+            var inner = { top: [3, 2], bottom: [0, 1], left: [1, 2], right: [0, 3] }[side];
+            var outer = { top: [0, 1], bottom: [3, 2], left: [0, 3], right: [1, 2] }[side];
             c[inner[flat[n].end]] = 0;
+            if (onBand) c[outer[flat[n].end]] = 0;
         }
         return c ? Object.assign({}, p, { corner: c }) : p;
     });
