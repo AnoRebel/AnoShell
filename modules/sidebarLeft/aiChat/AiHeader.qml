@@ -40,7 +40,7 @@ Rectangle {
         for (const m of Ai.models)
             items.push({ label: m, icon: m === cur ? "check_circle" : "neurology", checked: m === cur,
                 run: m === cur || Ai.currentChat?.busy ? null : () => Ai.currentChat ? Ai.setModel(m) : Ai.newChat({ model: m }) })
-        items.push({ label: "Refresh the list", icon: "refresh", run: () => { Ai.loadModels(true); Qt.callLater(root.openModels) } })
+        items.push({ label: "Refresh the list", icon: "refresh", keep: true, run: () => { Ai.loadModels(true); Qt.callLater(root.openModels) } })
         root.view.openMenu(items, modelBtn)
     }
     // The new-chat menu: HTTP, pi, then each ACP agent (chat and work).

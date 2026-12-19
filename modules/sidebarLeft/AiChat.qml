@@ -47,8 +47,19 @@ Item {
     property bool menuOpen: false
     readonly property string _current: Ai.current
     on_CurrentChanged: root.menuOpen = false
+    // A long menu (a provider's models) gets a search box; `keep: true` items always show.
+    property string menuQuery: ""
+    readonly property bool menuSearchable: root.menuItems.length > 8
+    readonly property var menuShown: {
+        const words = root.menuQuery.toLowerCase().split(/\s+/).filter(w => w)
+        if (!words.length) return root.menuItems
+        return root.menuItems.filter(i => i.keep || words.every(w => String(i.label).toLowerCase().includes(w)))
+    }
     function openMenu(items, anchorItem) {
+        root.menuQuery = ""
+        menuSearch.text = ""
         root.menuItems = items
+        if (items.length > 8) Qt.callLater(() => menuSearch.forceActiveFocus())
         const p = anchorItem.mapToItem(root, 0, anchorItem.height)
         menu.x = Math.max(6, Math.min(root.width - menu.width - 6, p.x + anchorItem.width - menu.width))
         menu.y = Math.max(6, Math.min(p.y + 4, root.height - menu.height - 6))
@@ -364,13 +375,32 @@ Item {
         visible: root.menuOpen
         z: 10
         width: Math.min(280, root.width - 12)
-        height: Math.min(menuCol.implicitHeight + 8, root.height * 0.6)
+        height: Math.min(menuCol.implicitHeight + (root.menuSearchable ? menuSearch.height + 6 : 0) + 8, root.height * 0.6)
         radius: Appearance?.rounding.normal ?? 12
         color: Appearance?.colors.colLayer2 ?? "#2B2930"
         border.width: 1
         border.color: Appearance?.colors.colOutlineVariant ?? "#49454F"
+        StyledTextInput {
+            id: menuSearch
+            visible: root.menuSearchable
+            boxed: true
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 4 }
+            onTextChanged: root.menuQuery = text
+            Keys.onEscapePressed: root.menuOpen = false
+            Keys.onReturnPressed: {
+                const first = root.menuShown.find(i => i.run && !i.keep)
+                if (first) { root.menuOpen = false; Qt.callLater(first.run) }
+            }
+            StyledText {
+                visible: !menuSearch.text
+                anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                text: `Search ${root.menuItems.length} items`
+                color: Appearance?.colors.colSubtext ?? "#999"
+                font.pixelSize: menuSearch.font.pixelSize
+            }
+        }
         Flickable {
-            anchors { fill: parent; margins: 4 }
+            anchors { fill: parent; margins: 4; topMargin: root.menuSearchable ? menuSearch.height + 10 : 4 }
             clip: true
             contentHeight: menuCol.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
@@ -378,7 +408,7 @@ Item {
                 id: menuCol
                 width: parent.width
                 Repeater {
-                    model: root.menuItems
+                    model: root.menuShown
                     RippleButton {
                         required property var modelData
                         width: menuCol.width
