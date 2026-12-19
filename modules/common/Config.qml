@@ -1307,6 +1307,7 @@ Singleton {
                 // The card-deck picker (modules/wallpaperSelector).
                 property JsonObject picker: JsonObject {
                     property bool livePreview: true // videos and animated images play in the preview
+                    property string view: "deck" // deck | fan | carousel (L in the picker)
                 }
                 // Wallhaven search filters. The API key is NOT here: it lives in
                 // $XDG_DATA_HOME/anoshell/secrets/wallhaven (0600), set via anod.

@@ -20,7 +20,7 @@ Item {
 
         MaterialSymbol {
             anchors.verticalCenter: parent.verticalCenter
-            text: "style"
+            text: head.deck.viewIcons[head.deck.view]
             fill: 1
             iconSize: 28 * head.deck.u
             color: head.deck.tint.accent
@@ -126,6 +126,13 @@ Item {
             }
         }
 
+        DeckButton {
+            deck: head.deck
+            anchors.verticalCenter: parent.verticalCenter
+            icon: head.deck.viewIcons[head.deck.nextView]
+            toolTip: "View: " + head.deck.view + ", next " + head.deck.nextView + " (L)"
+            onClicked: head.deck.cycleView()
+        }
         DeckButton { deck: head.deck; anchors.verticalCenter: parent.verticalCenter; icon: "settings"; toolTip: "Folder and Wallhaven key"; checked: head.deck.settingsOpen; onClicked: head.deck.setSettingsOpen(!head.deck.settingsOpen) }
         DeckButton {
             deck: head.deck

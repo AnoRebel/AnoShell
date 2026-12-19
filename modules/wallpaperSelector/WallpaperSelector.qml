@@ -19,7 +19,7 @@ import qs.services
  * and destroyed once its close animation ends, so its pictures and players
  * don't stay in memory.
  *
- * IPC: qs -c ano ipc call wallpaperSelector open|close|toggle
+ * IPC: qs -c ano ipc call wallpaperSelector open|close|toggle|setView <deck|fan|carousel>
  */
 Scope {
     id: root
@@ -29,6 +29,8 @@ Scope {
         function toggle(): void { GlobalStates.wallpaperSelectorOpen = !GlobalStates.wallpaperSelectorOpen }
         function open(): void { GlobalStates.wallpaperSelectorOpen = true }
         function close(): void { GlobalStates.wallpaperSelectorOpen = false }
+        // deck | fan | carousel (background.picker.view)
+        function setView(view: string): void { Config.setNestedValue("background.picker.view", view) }
     }
 
     // Window and deck live from opening until the deck's close animation ends.

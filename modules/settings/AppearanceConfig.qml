@@ -1573,7 +1573,7 @@ ColumnLayout {
         id: pickerCard
         icon: "style"
         title: "Wallpaper Picker"
-        subtitle: "The card deck: its folder, live preview and the Wallhaven key"
+        subtitle: "Its view (deck, fan, carousel), folder, live preview and the Wallhaven key"
         configKeys: ["background.wallpaperDir", "background.picker", "background.wallhaven", "background.favourites"]
 
         property string keyStatus: ""
@@ -1596,6 +1596,17 @@ ColumnLayout {
             sublabel: "Videos and animated images play in the picker's preview (V in the picker)"
             checked: Config.options?.background?.picker?.livePreview ?? true
             onCheckedChanged: Config.setNestedValue("background.picker.livePreview", checked)
+        }
+
+        ConfigRow {
+            label: "Picker view"
+            configKey: "background.picker.view"
+            sublabel: "How the picker lays out the wallpapers (L in the picker cycles them)"
+            ChoiceRow {
+                model: [{ value: "deck", label: "Deck", icon: "style" }, { value: "fan", label: "Fan", icon: "pie_chart" }, { value: "carousel", label: "Carousel", icon: "view_carousel" }]
+                current: Config.options?.background?.picker?.view ?? "deck"
+                onChose: value => Config.setNestedValue("background.picker.view", value)
+            }
         }
 
         ConfigRow {

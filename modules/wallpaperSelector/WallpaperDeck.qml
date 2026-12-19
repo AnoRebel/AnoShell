@@ -29,7 +29,8 @@ import "deck.js" as Deck
 // Wallhaven result waits in the middle while it downloads (Esc sends it back).
 //
 // Keys: ←→ browse, Home/End, PgUp/PgDn, R random, Enter set, F favourite,
-// S sort, Space peek (hold, or tap to keep), V live preview, Tab source,
+// S sort, Space peek (hold, or tap to keep), V live preview, L view
+// (deck, fan or carousel: background.picker.view), Tab source,
 // / search, , settings, Esc close. Mouse: wheel or drag anywhere to browse,
 // click a card to bring it to the front, click the front card (or
 // double-click any) to set it, click the picture itself to peek.
@@ -81,6 +82,21 @@ Item {
     property string frontKey: ""       // the card in front, kept across re-sorts and filtering
     property bool modeChanging: false
 
+    // ── The view ─────────────────────────────────────────────────────────
+    // "deck" (the hand of paint chips below), "fan" (FanView) or "carousel"
+    // (CarouselView): only how the cards are laid out and turned differs.
+    readonly property var views: ["deck", "fan", "carousel"]
+    readonly property var viewIcons: ({ deck: "style", fan: "pie_chart", carousel: "view_carousel" })
+    readonly property string view: {
+        const v = Config.options?.background?.picker?.view ?? "deck"
+        return views.indexOf(v) >= 0 ? v : "deck"
+    }
+    readonly property Item viewItem: view === "fan" ? fanView : view === "carousel" ? carouselView : null
+    readonly property string nextView: views[(views.indexOf(view) + 1) % views.length]
+    function cycleView() { Config.setNestedValue("background.picker.view", nextView) }
+    readonly property Item previewItem: preview
+    readonly property Item liveArt: liveTexture
+
     // ── The hand ─────────────────────────────────────────────────────────
     // Design pixels scale with the screen (1920×1200 is 1).
     readonly property real u: Math.max(0.6, Math.min(width / 1920, height / 1200))
@@ -90,7 +106,7 @@ Item {
         enabled: !root.posInstant
         MotionSpring { token: "settle"; epsilon: AnimationConfig.transitions ? 0.002 : 1000 }
     }
-    readonly property int side: 7      // cards each side of the front one
+    readonly property int side: view === "fan" ? 6 : view === "carousel" ? 3 : 7 // cards each side of the front one
     readonly property int slots: 2 * side + 3 // two spare: a slot changes card only out of sight
     readonly property real cardW: 212 * u
     readonly property real cardH: gauge.implicitHeight
@@ -268,6 +284,7 @@ Item {
     }
 
     function frontPlace() {
+        if (viewItem) return viewItem.frontPlace()
         return { x: pivotX - cardW / 2, y: pivotY - handR - lift - cardH / 2 + peek * (cardH * 1.25 + 120 * u), rotation: 0, scale: frontScale }
     }
 
@@ -639,6 +656,7 @@ Item {
             else if (k === Qt.Key_S && !root.online) root.setSort(root.sorts[(root.sorts.indexOf(root.sort) + 1) % root.sorts.length])
             else if (k === Qt.Key_R) root.random()
             else if (k === Qt.Key_D && root.multiDisplay) root.toggleDisplay()
+            else if (k === Qt.Key_L) root.cycleView()
             else if (k === Qt.Key_V && root.hasMotion) root.toggleLive()
             else if (k === Qt.Key_Tab || k === Qt.Key_Backtab)
                 root.setMode(root.modes[(root.modes.indexOf(root.mode) + (k === Qt.Key_Tab ? 1 : 2)) % 3])
@@ -660,11 +678,13 @@ Item {
         id: hold
         anchors.fill: parent
 
-        // Drag anywhere to turn the root.
+        // Drag anywhere to turn the deck (across the fan's blades, for the fan).
         DragHandler {
             property real from: 0
+            readonly property real pitch: root.viewItem ? root.viewItem.pitch : root.stepN * root.handR // pixels per card
+            readonly property point tangent: root.viewItem ? root.viewItem.tangent : Qt.point(1, 0)
             target: null
-            yAxis.enabled: false
+            yAxis.enabled: root.view === "fan"
             enabled: !root.choosing
             onActiveChanged: {
                 if (active) {
@@ -672,38 +692,25 @@ Item {
                     from = root.pos
                 } else {
                     root.posInstant = false
-                    const v = centroid.velocity.x / (root.stepN * root.handR) // a flick carries on a little
+                    const v = (centroid.velocity.x * tangent.x + centroid.velocity.y * tangent.y) / pitch // a flick carries on a little
                     root.go(Math.round(root.pos - v * 0.2))
                 }
             }
             onActiveTranslationChanged: {
                 if (!active || root.count === 0) return
-                root.pos = Math.max(-0.45, Math.min(root.count - 0.55, from - activeTranslation.x / (root.stepN * root.handR)))
+                const t = activeTranslation.x * tangent.x + activeTranslation.y * tangent.y
+                root.pos = Math.max(-0.45, Math.min(root.count - 0.55, from - t / pitch))
                 root.currentIndex = Math.max(0, Math.min(root.count - 1, Math.round(root.pos)))
             }
         }
 
         Repeater {
             id: hand
-            model: root.slots
+            model: root.view === "deck" ? root.slots : 0
 
-            Item {
+            DeckSlot {
                 id: slot
-                required property int index
-                // The card this slot holds: the one nearest the deck's position
-                // of those it can hold (every `slots`-th).
-                readonly property int idx: index + root.slots * Math.round((root.pos - index) / root.slots)
-                readonly property real d: idx - root.pos
-                readonly property real ad: Math.abs(d)
-                readonly property bool live: idx >= 0 && idx < root.count && ad < root.side + 1
-                readonly property var entry: live ? root.displayed[idx] : null
-                readonly property bool lifted: root.choosing && !!entry && root.keyOf(entry) === root.keyOf(root.chosen)
-                readonly property bool playing: !!entry && preview.playing !== "" && preview.playing === root.motionOf(entry)
-                readonly property real near: Math.max(0, 1 - ad)
-                readonly property real dealt: {
-                    const t = Math.max(0, Math.min(1, root.deal * (1 + 0.09 * root.side) - 0.09 * ad))
-                    return 1 - Math.pow(1 - t, 3)
-                }
+                deck: root
                 readonly property real theta: (d < 0 ? -1 : 1) * (Math.min(ad, 1) * root.step1 + Math.max(0, ad - 1) * root.stepN)
                 property real hoverLift: card.hovered && near < 0.5 ? 20 * root.u : 0
                 Behavior on hoverLift { MotionSpring { token: "snappy" } }
@@ -744,6 +751,9 @@ Item {
                 }
             }
         }
+
+        FanView { id: fanView; anchors.fill: parent; deck: root }
+        CarouselView { id: carouselView; anchors.fill: parent; deck: root }
     }
 
     // ── Above the card in front: what Enter does ─────────────────────────
@@ -757,8 +767,8 @@ Item {
         readonly property bool failed: !!entry?.item && root.lastDownload === entry.name && Wallhaven.downloadError !== "" && Wallhaven.downloadingId === ""
         readonly property bool fav: root.isFavourite(entry)
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: root.frontTop - height - 20 * root.u + (1 - root.deal) * 60 * root.u + root.peek * 40 * root.u
+        x: (root.viewItem ? root.viewItem.actionsX : root.width / 2) - width / 2
+        y: root.viewItem ? root.viewItem.actionsY : root.frontTop - height - 20 * root.u + (1 - root.deal) * 60 * root.u + root.peek * 40 * root.u
         spacing: 8 * root.u
         visible: root.count > 0 && !!entry && opacity > 0.05 // faded out is gone too
         opacity: Math.max(0, root.deal * 1.6 - 0.6) * (1 - root.peek)
@@ -909,7 +919,7 @@ Item {
             text: "←→ or wheel browse  ·  Enter set  ·  F favourite  ·  S sort  ·  R random  ·  Space peek  ·  "
                 + (root.hasMotion ? "V live preview  ·  " : "")
                 + (root.multiDisplay ? (root.thisDisplayOnly ? "D this display only  ·  " : "D all displays  ·  ") : "")
-                + "Tab source  ·  / search  ·  Esc close"
+                + "L view  ·  Tab source  ·  / search  ·  Esc close"
             font.pixelSize: (Appearance?.font.pixelSize.smaller ?? 12) * root.u
             color: Qt.rgba(tintColors.ink.r, tintColors.ink.g, tintColors.ink.b, 0.78)
         }

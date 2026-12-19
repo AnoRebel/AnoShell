@@ -9,6 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Wallpaper picker:** two more views next to the deck: **fan** (blades of whole wallpapers
+  opening from a hub) and **carousel** (a ring of wallpapers in perspective). L or the head's view
+  button cycles them; Settings → Appearance → Wallpaper Picker → Picker view chooses one
+  (`background.picker.view`).
+
 ## [0.4.3] - 2026-12-19
 
 ### Changed

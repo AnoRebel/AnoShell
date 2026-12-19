@@ -11,3 +11,7 @@ DeckSettings 1.0 DeckSettings.qml
 SpectrumRibbon 1.0 SpectrumRibbon.qml
 WallhavenFilters 1.0 WallhavenFilters.qml
 CardPicture 1.0 CardPicture.qml
+PictureCard 1.0 PictureCard.qml
+DeckSlot 1.0 DeckSlot.qml
+FanView 1.0 FanView.qml
+CarouselView 1.0 CarouselView.qml

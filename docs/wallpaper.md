@@ -136,6 +136,13 @@ skipped: the colours don't follow the wallpaper.
 ## Changing it
 
 - The wallpaper picker (Super+W by default), or the bar's wallpaper action.
+  It has three views: **deck** (a hand of paint-chip cards along the foot),
+  **fan** (whole wallpapers as blades opening from a hub towards the middle
+  of the screen) and **carousel** (whole wallpapers round a ring in
+  perspective). Wheel, drag or the arrow keys turn each of them; **L** (or the
+  view button in the picker's head) cycles the view, and Settings →
+  Appearance → Wallpaper Picker → Picker view picks it
+  (`background.picker.view`: `deck`, `fan` or `carousel`).
 - From a terminal:
 
 ```sh
