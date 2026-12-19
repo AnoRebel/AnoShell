@@ -159,6 +159,11 @@ QtObject {
         return lua.length > 0 ? root._eval(lua.join("; ")) : false
     }
 
+    // A bare Toplevel (e.g. from the Alt+Tab list): its Hyprland address.
+    function focusToplevel(t) {
+        const a = t?.HyprlandToplevel?.address
+        return a ? focusWindowById(`0x${a}`.replace(/^0x0x/, "0x")) : false
+    }
     function focusWindowById(id) { return id ? root._lua(`hl.dsp.focus({ window = "address:${id}" })`) : false }
     function closeWindowById(id) { return id ? root._lua(`hl.dsp.window.close({ window = "address:${id}" })`) : false }
     function moveWindowToWorkspaceById(id, number) {

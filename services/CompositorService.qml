@@ -279,6 +279,7 @@ Singleton {
     function focusWindow(win) {
         if (win?.id !== undefined && root.backend?.focusWindowById(win.id)) return true
         const tl = win?.toplevel ?? (win?.activate ? win : null)
+        if (tl && root.backend?.focusToplevel?.(tl)) return true
         if (tl) { tl.activate(); return true }
         return false
     }
