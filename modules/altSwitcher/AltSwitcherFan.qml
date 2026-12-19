@@ -34,7 +34,11 @@ PanelWindow {
     // Mapped from the moment it opens until the close animation ends.
     property real shown: open ? 1 : 0
     Behavior on shown { id: shownMotion; MotionSpring { token: shownMotion.targetValue > 0.5 ? "liquid" : "settle" } }
-    visible: open || shown > 0.01
+    // ...and a second longer, empty and click-through, so its previews go first (CaptureLinger).
+    CaptureLinger { id: linger; want: root.open }
+    visible: open || shown > 0.01 || linger.alive
+    mask: open ? null : fanNoInput
+    Region { id: fanNoInput }
     // On the monitor you're using (it opened on the first one).
     screen: Quickshell.screens.find(sc => sc.name === CompositorService.focusedMonitorName) ?? Quickshell.screens[0]
     color: "transparent"

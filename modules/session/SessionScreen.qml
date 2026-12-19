@@ -251,7 +251,9 @@ Scope {
 
             // Mapped until the card's exit animation ends (closing used to unmap at once).
 
-            visible: GlobalStates.sessionOpen || sessionCard.opacity > 0.01 || root.intro > 0.001
+            // ...and a second past that if it froze the desktop, so the grab goes first (CaptureLinger).
+            CaptureLinger { id: grabLinger; want: root._live && root.usePackage && GlobalStates.sessionOpen }
+            visible: GlobalStates.sessionOpen || sessionCard.opacity > 0.01 || root.intro > 0.001 || grabLinger.alive
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:session"
@@ -272,18 +274,20 @@ Scope {
             onVisibleChanged: if (!visible) root._live = false
             property var worldShot: null
             onPackageHereChanged: worldShot = null
-            ScreencopyView {
-                id: worldGrab
+            Loader {
+                id: worldGrabLoader
                 anchors.fill: parent
-                visible: sessionWindow.packageHere
-                captureSource: sessionWindow.packageHere ? sessionWindow.modelData : null
-                live: false
-                onHasContentChanged: if (hasContent && sessionWindow.packageHere) grabSoon.restart()
+                active: sessionWindow.packageHere && GlobalStates.sessionOpen
+                sourceComponent: ScreencopyView {
+                    captureSource: sessionWindow.modelData
+                    live: false
+                    onHasContentChanged: if (hasContent && sessionWindow.packageHere) grabSoon.restart()
+                }
             }
             Timer {
                 id: grabSoon
                 interval: 32
-                onTriggered: worldGrab.grabToImage(r => { if (sessionWindow.packageHere) sessionWindow.worldShot = r }, worldGrab.sourceSize)
+                onTriggered: { const g = worldGrabLoader.item; if (g) g.grabToImage(r => { if (sessionWindow.packageHere) sessionWindow.worldShot = r }, g.sourceSize) }
             }
 
             // Dim backdrop

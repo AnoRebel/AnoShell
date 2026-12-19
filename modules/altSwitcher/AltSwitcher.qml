@@ -185,9 +185,14 @@ Scope {
         AltSwitcherFan { switcher: root }
     }
 
+    // The list stays mapped (empty, click-through) a second after closing, so its previews go first.
+    CaptureLinger { id: listLinger; want: root.panelVisible && root.style === "list" }
     PanelWindow {
         id: switcherWindow
-        visible: root.panelVisible && root.style === "list"
+        visible: listLinger.alive
+        mask: listLinger.want ? null : listNoInput
+        Region { id: listNoInput }
+        Component.onCompleted: contentItem.visible = Qt.binding(() => listLinger.drawn)
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "quickshell:altSwitcher"
@@ -324,7 +329,7 @@ Scope {
                                         // Live thumbnail
                                         Loader {
                                             anchors.fill: parent
-                                            active: !!modelData.toplevel && (CompositorService.supports.windowCapture ?? false)
+                                            active: root.panelVisible && !!modelData.toplevel && (CompositorService.supports.windowCapture ?? false)
                                             sourceComponent: ScreencopyView {
                                                 anchors.fill: parent
                                                 captureSource: modelData.toplevel

@@ -28,18 +28,23 @@ Scope {
         function close(): void { GlobalStates.taskViewOpen = false }
     }
 
+    CaptureLinger { id: linger; want: GlobalStates.taskViewOpen }
+
     Variants {
         model: Quickshell.screens
 
         LazyLoader {
             id: tvLoader
             required property var modelData
-            active: GlobalStates.taskViewOpen
+            active: linger.alive
 
             component: PanelWindow {
                 id: tvRoot
                 screen: tvLoader.modelData
-                visible: GlobalStates.taskViewOpen
+                // Mapped, empty and click-through for a second after closing (CaptureLinger).
+                visible: true
+                mask: GlobalStates.taskViewOpen ? null : tvNoInput
+                Region { id: tvNoInput }
                 color: "transparent"
                 anchors { top: true; bottom: true; left: true; right: true }
                 WlrLayershell.layer: WlrLayer.Overlay
@@ -48,7 +53,7 @@ Scope {
                 WlrLayershell.namespace: "quickshell:taskview"
 
                 // Window tracking is leased while this window exists (created on open).
-                Component.onCompleted: CompositorService.acquireWindows("taskView")
+                Component.onCompleted: { CompositorService.acquireWindows("taskView"); contentItem.visible = Qt.binding(() => linger.drawn) }
                 Component.onDestruction: CompositorService.releaseWindows("taskView")
 
                 property var lastPositions: ({})
@@ -119,7 +124,7 @@ Scope {
 
                                 Loader {
                                     anchors.fill: parent
-                                    active: !!modelData.win?.toplevel
+                                    active: !!modelData.win?.toplevel && GlobalStates.taskViewOpen
                                     sourceComponent: ScreencopyView {
                                         id: tvThumb
                                         anchors.fill: parent

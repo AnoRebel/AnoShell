@@ -31,9 +31,18 @@ Scope {
     property bool picking: false
 
     function add(pin) { root.pins = root.pins.concat([pin]); root.shown = true }
+    // A closing pin drops its capture at once and its window a second later (CaptureLinger's reason).
+    property var closing: []
     function remove(pin, note) {
-        root.pins = root.pins.filter(p => p !== pin)
+        if (!root.pins.includes(pin) || root.closing.includes(pin)) return
+        root.closing = root.closing.concat([pin])
+        closeLater.restart()
         if (note) Notifications.post("Live pin closed", note, false)
+    }
+    Timer {
+        id: closeLater
+        interval: 1000
+        onTriggered: { const gone = root.closing; root.pins = root.pins.filter(p => !gone.includes(p)); root.closing = [] }
     }
 
     // A pin whose window is gone closes (its capture has nothing left to show).
@@ -49,7 +58,7 @@ Scope {
     IpcHandler {
         target: "livePins"
         function pick(): void { root.picking = true }
-        function clear(): void { root.picking = false; root.pins = [] }
+        function clear(): void { root.picking = false; for (const p of root.pins) root.remove(p, "") }
         function toggle(): void { root.shown = !root.shown }
         function list(): string {
             return JSON.stringify(root.pins.map(p => ({ title: p.title, appId: p.toplevel?.appId ?? "",
@@ -63,13 +72,17 @@ Scope {
         delegate: LivePin {
             fps: root.fps
             shownAll: root.shown
+            closing: root.closing.includes(modelData)
             onCloseRequested: root.remove(modelData, "")
         }
     }
 
+    CaptureLinger { id: pickLinger; want: root.picking }
     LazyLoader {
-        active: root.picking
+        active: pickLinger.alive
         LivePinPicker {
+            open: root.picking
+            drawn: pickLinger.drawn
             screen: Quickshell.screens.find(s => s.name === CompositorService.focusedMonitorName) ?? Quickshell.screens[0]
             onCancelled: root.picking = false
             onPicked: pin => {

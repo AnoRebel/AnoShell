@@ -19,13 +19,20 @@ PanelWindow {
     signal cancelled()
 
     property var win: null // the chosen CompositorService window
+    // False for the second it lingers after picking or cancelling: empty, click-through, no captures,
+    // so they go before the window does (CaptureLinger in LivePins).
+    property bool open: true
+    property bool drawn: true // a few frames past open (CaptureLinger.drawn)
+    mask: root.open ? null : pickNoInput
+    Region { id: pickNoInput }
+    Component.onCompleted: contentItem.visible = Qt.binding(() => root.drawn)
 
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
-    color: Appearance.colors.colScrim
+    color: root.drawn ? Appearance.colors.colScrim : "transparent"
     WlrLayershell.namespace: "quickshell:livePinPicker"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     Shortcut { sequence: "Escape"; autoRepeat: false; onActivated: { if (root.win) root.win = null; else root.cancelled() } }
 
@@ -64,7 +71,7 @@ PanelWindow {
             WindowStrip {
                 id: strip
                 anchors.centerIn: parent
-                active: !root.win
+                active: !root.win && root.open
                 focusOnTap: false
                 maxWidth: root.width * 0.8
                 windows: CompositorService.windows.filter(w => !!w.toplevel)
@@ -77,18 +84,21 @@ PanelWindow {
             id: stage
             visible: !!root.win
             Layout.alignment: Qt.AlignHCenter
-            readonly property real srcW: view.sourceSize.width || root.win?.width || 1
-            readonly property real srcH: view.sourceSize.height || root.win?.height || 1
+            readonly property real srcW: viewLoader.item?.sourceSize.width || root.win?.width || 1
+            readonly property real srcH: viewLoader.item?.sourceSize.height || root.win?.height || 1
             readonly property real fit: Math.min(1, root.width * 0.85 / srcW, root.height * 0.75 / srcH)
             implicitWidth: Math.round(srcW * fit)
             implicitHeight: Math.round(srcH * fit)
 
-            ScreencopyView {
-                id: view
+            Loader {
+                id: viewLoader
                 anchors.fill: parent
-                captureSource: root.win?.toplevel ?? null
-                live: !!root.win
-                paintCursor: false
+                active: !!root.win && root.open
+                sourceComponent: ScreencopyView {
+                    captureSource: root.win?.toplevel ?? null
+                    live: true
+                    paintCursor: false
+                }
             }
             Rectangle {
                 anchors.fill: parent

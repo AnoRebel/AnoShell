@@ -18,6 +18,7 @@ PanelWindow {
     required property var modelData
     property int fps: 10
     property bool shownAll: true
+    property bool closing: false // dropping its capture before LivePins removes it
     signal closeRequested()
 
     // Place and size are the pin's own (not written back: pins don't persist).
@@ -30,12 +31,33 @@ PanelWindow {
     readonly property bool onDesktop: layerName === "bottom"
     // Paused when hidden, on a locked screen, or behind a fullscreen window
     // (desktop pins: behind any window covering the screen).
-    readonly property bool capturing: shownAll && !GlobalStates.screenLocked
+    readonly property bool capturing: hasView && !GlobalStates.screenLocked
         && !(onDesktop ? CompositorService.isCovered(screen?.name ?? "") : CompositorService.hasFullscreenOnScreen(screen?.name ?? ""))
 
     screen: modelData.screen
-    // re-mapped above a desktop theme layer when one maps (DesktopThemes.restack)
-    visible: shownAll && !(onDesktop && DesktopThemes.restack)
+    // The capture exists only while shown; the window outlives it by a second when hidden, closed
+    // or re-mapped (CaptureLinger), so the capture is gone before the window is.
+    readonly property bool hasView: shownAll && !closing && !_remapCapOff
+    CaptureLinger { id: linger; want: pin.hasView }
+    // Re-mapped above a desktop theme layer when one maps (DesktopThemes.restack): capture off,
+    // a second later a quick unmap/map, then the capture back on.
+    property bool _remapCapOff: false
+    property bool _unmapped: false
+    Connections {
+        target: DesktopThemes
+        function onRestackChanged() { if (DesktopThemes.restack && pin.onDesktop && pin.hasView) { pin._remapCapOff = true; remapLater.restart() } }
+    }
+    Timer {
+        id: remapLater
+        interval: 1000
+        onTriggered: { pin._unmapped = true; Qt.callLater(() => { pin._unmapped = false; pin._remapCapOff = false }) }
+    }
+    visible: linger.alive && !_unmapped
+    // Lingering after hide/close: empty and click-through.
+    readonly property bool _drawn: linger.drawn || pin._remapCapOff
+    mask: pin._drawn ? null : pinNoInput
+    Region { id: pinNoInput }
+    Component.onCompleted: contentItem.visible = Qt.binding(() => pin._drawn)
     anchors { top: true; left: true }
     margins { left: Math.round(px); top: Math.round(py) }
     implicitWidth: Math.round(pw)
@@ -57,7 +79,7 @@ PanelWindow {
         running: pin.capturing
         repeat: true
         triggeredOnStart: true // live: false captures nothing until asked
-        onTriggered: view.captureFrame()
+        onTriggered: viewLoader.item?.captureFrame()
     }
 
     Item {
@@ -73,15 +95,18 @@ PanelWindow {
         Rectangle { anchors.fill: parent; color: Appearance.colors.colLayer1 }
 
         // The whole window, scaled so the crop fills the pin, shifted to it.
-        ScreencopyView {
-            id: view
+        Loader {
+            id: viewLoader
+            active: pin.hasView
             width: pin.pw / pin.modelData.fw
             height: pin.ph / pin.modelData.fh
             x: -pin.modelData.fx * width
             y: -pin.modelData.fy * height
-            captureSource: pin.modelData.toplevel ?? null
-            live: false // frames come from the Timer (livePins.fps)
-            paintCursor: false
+            sourceComponent: ScreencopyView {
+                captureSource: pin.modelData.toplevel ?? null
+                live: false // frames come from the Timer (livePins.fps)
+                paintCursor: false
+            }
         }
     }
 

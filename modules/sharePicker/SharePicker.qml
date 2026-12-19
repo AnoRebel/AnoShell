@@ -106,27 +106,35 @@ Scope {
         slurp.running = true
     }
 
+    // Mapped, empty and click-through while slurp runs and a second after closing, so the previews
+    // go before the window does (CaptureLinger).
+    readonly property bool _open: root.request !== null && !root.slurping
+    CaptureLinger { id: linger; want: root.request !== null }
+
     LazyLoader {
-        active: root.request !== null
+        active: linger.alive
 
         PanelWindow {
             id: win
             screen: Quickshell.screens.find(s => s.name === root.screenName) ?? Quickshell.screens[0]
-            visible: !root.slurping
+            visible: true
+            mask: root._open ? null : winNoInput
+            Region { id: winNoInput }
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             WlrLayershell.namespace: "quickshell:sharePicker"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: root._open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             property bool _shown: false
             // Focus the grid once the window is up (and again after slurp):
             // set earlier, inside the loader, it never reached the window, so
             // no key worked until a click.
             function _focusGrid() { Qt.callLater(() => { if (root.tab === "region") card.forceActiveFocus(); else grid.forceActiveFocus() }) }
-            onVisibleChanged: if (visible) _focusGrid()
-            Component.onCompleted: { Qt.callLater(() => win._shown = true); _focusGrid() }
+            readonly property bool open: root._open
+            onOpenChanged: if (open) _focusGrid()
+            Component.onCompleted: { contentItem.visible = Qt.binding(() => linger.drawn && !root.slurping); Qt.callLater(() => win._shown = true); _focusGrid() }
 
             readonly property var items: root.tab === "screens" ? root.screens : root.tab === "windows" ? root.windows : []
             readonly property string choice: root.tab === "region" ? root.region : (items[grid.currentIndex]?.choice ?? "")
@@ -239,7 +247,7 @@ Scope {
 
                                 Loader {
                                     anchors { fill: parent; margins: 3 }
-                                    active: win.visible && !!tile.modelData.source
+                                    active: root._open && !!tile.modelData.source
                                     sourceComponent: ScreencopyView {
                                         id: view
                                         captureSource: tile.modelData.source

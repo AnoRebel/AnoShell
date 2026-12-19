@@ -361,12 +361,12 @@ PanelWindow {
         property int _ws: 0
         onAnchorItemChanged: if (anchorItem) _ws = anchorItem.number
         // Kept a second after the hover ends, empty, so its previews are gone before its window is.
-        active: wanted || popupLinger.running
-        onWantedChanged: if (!wanted && item) popupLinger.restart(); else if (wanted) popupLinger.stop()
-        Timer { id: popupLinger; interval: 1000 }
+        active: popupLinger.alive
+        CaptureLinger { id: popupLinger; want: popupLoader.wanted }
         sourceComponent: DiscWindowsPopup {
             anchor.item: discBox
             shown: popupLoader.wanted
+            drawn: popupLinger.drawn
             workspace: popupLoader._ws
             output: win.screenName
             corner: win.corner

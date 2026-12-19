@@ -453,8 +453,10 @@ Scope {
     }
     // One frozen frame per screen: a transparent overlay that draws the screen over itself (so nothing
     // changes on screen), read back once it has a frame. Gone as soon as the lock takes over.
+    // The overlays stay (empty) a second after the frame is read, so the grab goes first (CaptureLinger).
+    CaptureLinger { id: shotLinger; want: root.capturing }
     Variants {
-        model: root.capturing ? Quickshell.screens : []
+        model: shotLinger.alive ? Quickshell.screens : []
         PanelWindow {
             id: shotWin
             required property var modelData
@@ -465,18 +467,24 @@ Scope {
             mask: Region {}
             WlrLayershell.namespace: "quickshell:lockShot"
             WlrLayershell.layer: WlrLayer.Overlay
-            ScreencopyView {
-                id: shot
+            Loader {
+                id: shotLoader
                 anchors.fill: parent
-                captureSource: shotWin.modelData
-                live: false
-                onHasContentChanged: if (hasContent) grabSoon.restart()
+                active: root.capturing
+                sourceComponent: ScreencopyView {
+                    captureSource: shotWin.modelData
+                    live: false
+                    onHasContentChanged: if (hasContent) grabSoon.restart()
+                }
             }
             Timer {
                 id: grabSoon
                 interval: 32
-                onTriggered: if (!shot.grabToImage(r => root._shot(shotWin.modelData.name, r), shot.sourceSize))
-                    root._shot(shotWin.modelData.name, { url: "" })
+                onTriggered: {
+                    const shot = shotLoader.item
+                    if (!shot || !shot.grabToImage(r => root._shot(shotWin.modelData.name, r), shot.sourceSize))
+                        root._shot(shotWin.modelData.name, { url: "" })
+                }
             }
         }
     }
