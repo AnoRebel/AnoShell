@@ -68,10 +68,11 @@ end)
 -- Alt+Tab switcher: tell the shell when Alt goes down and up. (A release bind
 -- on Alt_L never fires after Alt+Tab, since Alt was part of a combo.)
 -- XKB keycodes 64 = Alt_L, 108 = Alt_R; state 1 pressed, 0 released.
+-- Two plain global shortcuts (altDown / altUp); pcall keeps a bad event from
+-- raising an error notification on every key.
 hl.on("input.keyboard.key", function(code, _, state)
-	if (code == 64 or code == 108) and state ~= 2 then
-		hl.dispatch(hl.dsp.global("quickshell:altSwitcherRelease", state == 1))
-	end
+	if (code ~= 64 and code ~= 108) or (state ~= 0 and state ~= 1) then return end
+	pcall(hl.dispatch, hl.dsp.global(state == 1 and "quickshell:altDown" or "quickshell:altUp"))
 end)
 
 -- ╶ Environment variables ─────────────────────────────────────────────────────

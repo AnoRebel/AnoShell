@@ -173,7 +173,9 @@ Scope {
     Loader {
         active: CompositorService.compositor === "hyprland"
         sourceComponent: Item {
-            GlobalShortcut { name: "altSwitcherRelease"; description: "Alt released: switch to the selected window"; onPressed: root.altPressed(); onReleased: root.altReleased() }
+            // Sent by the bundled hyprland.lua key-event hook (Alt down / up).
+            GlobalShortcut { name: "altDown"; description: "Alt pressed (Alt+Tab switcher)"; onPressed: root.altPressed() }
+            GlobalShortcut { name: "altUp"; description: "Alt released: switch to the selected window"; onPressed: root.altReleased() }
         }
     }
 
