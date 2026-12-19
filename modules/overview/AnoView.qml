@@ -91,18 +91,20 @@ Scope {
                         root.animateWindows = false
                         root.lastPositions = {}
                     } else {
-                        // Opening
-                        if (root.layoutAlgorithm === 'random') {
-                            var layouts = LayoutsManager.layoutNames.filter(l => l !== root.lastLayoutAlgorithm)
-                            root.lastLayoutAlgorithm = layouts[Math.floor(Math.random() * layouts.length)]
-                        } else {
-                            root.lastLayoutAlgorithm = root.layoutAlgorithm
-                        }
-                        exposeArea.currentIndex = -1
-                        searchBox.reset()
                         GlobalStates.overviewOpen = true
                     }
                 }
+                // The layout for this opening (Settings → AnoView layout; "random" picks a new one each
+                // time). Picked on every open, however it was opened (Super+Tab goes through IPC).
+                function pickLayout() {
+                    if (root.layoutAlgorithm === 'random') {
+                        var layouts = LayoutsManager.layoutNames.filter(l => l !== root.lastLayoutAlgorithm && l !== 'random')
+                        root.lastLayoutAlgorithm = layouts[Math.floor(Math.random() * layouts.length)]
+                    } else {
+                        root.lastLayoutAlgorithm = root.layoutAlgorithm
+                    }
+                }
+                onLayoutAlgorithmChanged: if (GlobalStates.overviewOpen) root.pickLayout()
 
                 function refreshThumbs() {
                     if (!GlobalStates.overviewOpen) return
@@ -122,6 +124,7 @@ Scope {
                     target: GlobalStates
                     function onOverviewOpenChanged() {
                         if (!GlobalStates.overviewOpen) { root.settled = false; return }
+                        root.pickLayout()
                         // A kept view opens like a new one: no selection, empty search.
                         exposeArea.currentIndex = -1
                         searchBox.reset()
@@ -135,7 +138,7 @@ Scope {
 
                 // Window tracking is leased while this overview window exists
                 // (built on open, released 90 s after closing).
-                Component.onCompleted: { CompositorService.acquireWindows("overview"); contentItem.visible = Qt.binding(() => root._shown) }
+                Component.onCompleted: { root.pickLayout(); CompositorService.acquireWindows("overview"); contentItem.visible = Qt.binding(() => root._shown) }
                 Component.onDestruction: CompositorService.releaseWindows("overview")
 
                 function activateWindow(win) {
