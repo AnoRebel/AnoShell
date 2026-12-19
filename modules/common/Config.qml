@@ -2121,6 +2121,7 @@ Singleton {
                     "~/.docker/config.json", "~/.local/share/keyrings", "~/.password-store",
                     "~/.mozilla", "~/.zen", "~/.config/chromium", "~/.config/google-chrome",
                     "~/.config/BraveSoftware", "~/.config/vivaldi", ".env", ".env.*"]
+                property string piProgram: "pi"        // the pi build AI chats run: pi, pi-bolt, or a path
                 property bool piChatExtensions: false   // pi chat mode loads your pi extensions, skills, context files (and their models)
                 property bool showStats: false
                 property var tabs: []                   // open chat ids, in tab order

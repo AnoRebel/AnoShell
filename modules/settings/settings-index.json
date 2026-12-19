@@ -5007,8 +5007,18 @@
   "label": "pi",
   "sublabel": "The pi coding agent for AI chats: found or not, its version, logging in, the AnoShell skill, and which of your pi extensions work chats load",
   "keys": [
+   "ai.piProgram",
    "ai.piChatExtensions",
    "ai.piExtensions"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "pi program",
+  "sublabel": "Which pi AnoShell runs: pi, pi-bolt, or the full path of another build. Used from the next chat (and model list) on.",
+  "keys": [
+   "ai.piProgram"
   ]
  },
  {

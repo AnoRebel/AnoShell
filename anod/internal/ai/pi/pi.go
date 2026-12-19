@@ -41,8 +41,11 @@ import (
 const modelsTTL = 24 * time.Hour
 
 type Engine struct {
-	Emit       func(ai.Event)
-	Bin        string // pi executable; "" = "pi" on PATH, then ~/.local/bin/pi
+	Emit func(ai.Event)
+	Bin  string // pi executable; "" = Program (or "pi") on PATH, then in ~/.local/bin
+	// Program: ai.piProgram, read at each start: "pi" (default), another pi build such as
+	// "pi-bolt", or a full path. nil = "pi".
+	Program    func() string
 	SessionDir string // AnoShell's pi sessions ($XDG_STATE_HOME/anoshell/ai/pi-sessions)
 	Home       string // a chat without a folder runs here
 	// Sensitive (ai.sensitivePaths plus AnoShell's own secrets) and
@@ -71,6 +74,7 @@ type Engine struct {
 	models    []string
 	modelsAt  time.Time
 	modelsX   bool              // the extensions setting the list was made with
+	modelsBin string            // the pi program the list was made with
 	carry     map[string]string // forked chat → its kept user message, sent with its first prompt
 	approvals *approve.Approvals
 }
@@ -125,26 +129,54 @@ func plainArgs(ext bool) []string {
 	return []string{"--no-extensions", "--no-skills", "--no-context-files"}
 }
 
-var errNoPi = errors.New(`pi isn't installed: AnoShell looks for "pi" on PATH and in ~/.local/bin. Install pi, log in with "pi auth", then send again`)
+func errNoPi(name string) error {
+	return fmt.Errorf(`%s isn't installed: AnoShell looks for %q on PATH and in ~/.local/bin (Settings → Services → AI: pi program). Install it, log in with "pi auth", then send again`, name, name)
+}
+
+// program is the pi build to run: ai.piProgram, or "pi".
+func (e *Engine) program() string {
+	if e.Program != nil {
+		if p := strings.TrimSpace(e.Program()); p != "" {
+			return p
+		}
+	}
+	return "pi"
+}
 
 // bin finds the pi executable.
 func (e *Engine) bin() (string, error) {
 	if e.Bin != "" {
 		if _, err := os.Stat(e.Bin); err != nil {
-			return "", errNoPi
+			return "", errNoPi(e.Bin)
 		}
 		return e.Bin, nil
 	}
-	if p, err := exec.LookPath("pi"); err == nil {
+	name := e.program()
+	isExec := func(p string) bool { fi, err := os.Stat(p); return err == nil && !fi.IsDir() && fi.Mode()&0o111 != 0 }
+	if strings.Contains(name, "/") {
+		if p := expandHome(name); isExec(p) {
+			return p, nil
+		}
+		return "", errNoPi(name)
+	}
+	if p, err := exec.LookPath(name); err == nil {
 		return p, nil
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		p := filepath.Join(home, ".local", "bin", "pi")
-		if fi, err := os.Stat(p); err == nil && !fi.IsDir() && fi.Mode()&0o111 != 0 {
+		if p := filepath.Join(home, ".local", "bin", name); isExec(p) {
 			return p, nil
 		}
 	}
-	return "", errNoPi
+	return "", errNoPi(name)
+}
+
+func expandHome(p string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, strings.TrimPrefix(p, "~"))
+		}
+	}
+	return p
 }
 
 func (e *Engine) Start(ctx context.Context, c *ai.Chat) error {
@@ -1027,9 +1059,10 @@ func readSession(path string) (sessionInfo, []ai.Message, error) {
 // reused for 24 h unless refresh.
 func (e *Engine) Models(ctx context.Context, provider string, refresh bool) ([]string, error) {
 	ext := e.extensions() // extension-provided models only when chats load extensions
+	prog := e.program()
 	e.mu.Lock()
 	list := e.models
-	fresh := list != nil && e.modelsX == ext && e.now().Sub(e.modelsAt) < modelsTTL
+	fresh := list != nil && e.modelsX == ext && e.modelsBin == prog && e.now().Sub(e.modelsAt) < modelsTTL
 	e.mu.Unlock()
 	if refresh || !fresh {
 		bin, err := e.bin()
@@ -1053,7 +1086,7 @@ func (e *Engine) Models(ctx context.Context, provider string, refresh bool) ([]s
 		}
 		list = parseModels(out.String())
 		e.mu.Lock()
-		e.models, e.modelsAt, e.modelsX = list, e.now(), ext
+		e.models, e.modelsAt, e.modelsX, e.modelsBin = list, e.now(), ext, prog
 		e.mu.Unlock()
 	}
 	if provider == "" {

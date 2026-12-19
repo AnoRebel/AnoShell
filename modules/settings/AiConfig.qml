@@ -311,7 +311,7 @@ ColumnLayout {
         icon: "terminal"
         title: "pi"
         subtitle: "The pi coding agent for AI chats: found or not, its version, logging in, the AnoShell skill, and which of your pi extensions work chats load"
-        configKeys: ["ai.piChatExtensions", "ai.piExtensions"]
+        configKeys: ["ai.piProgram", "ai.piChatExtensions", "ai.piExtensions"]
 
         readonly property var pi: page.status?.pi ?? null
         readonly property var turnedOn: Array.from(page.ai.piExtensions ?? [])
@@ -359,6 +359,26 @@ ColumnLayout {
             }
         }
 
+        ConfigRow {
+            label: "pi program"
+            configKey: "ai.piProgram"
+            sublabel: "Which pi AnoShell runs: pi, pi-bolt, or the full path of another build. Used from the next chat (and model list) on."
+            ColumnLayout {
+                spacing: 4
+                readonly property string prog: page.ai.piProgram ?? "pi"
+                ChoiceRow {
+                    model: [{ value: "pi", label: "pi", icon: "terminal" }, { value: "pi-bolt", label: "pi-bolt", icon: "bolt" }]
+                    current: parent.prog === "pi" || parent.prog === "pi-bolt" ? parent.prog : ""
+                    onChose: value => { piPath.text = ""; Config.setNestedValue("ai.piProgram", value) }
+                }
+                ConfigTextInput {
+                    id: piPath
+                    Layout.preferredWidth: 260
+                    placeholderText: parent.prog !== "pi" && parent.prog !== "pi-bolt" ? parent.prog : "Another build: its full path"
+                    onEditingFinished: if (text.trim()) Config.setNestedValue("ai.piProgram", text.trim())
+                }
+            }
+        }
         ConfigSwitch {
             label: "Use my pi extensions and skills in chat"
             configKey: "ai.piChatExtensions"

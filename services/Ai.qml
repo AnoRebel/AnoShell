@@ -42,7 +42,11 @@ Singleton {
     property bool sessionsOpen: false
     property var models: []             // ai.models for modelsEngine: "<provider>/<model>"
     property string modelsEngine: ""    // the engine `models` lists (http, or pi for a pi chat)
-    readonly property string pickerEngine: ["pi", "acp"].indexOf(root.currentChat?.meta?.engine) >= 0 ? root.currentChat.meta.engine : "http"
+    // The open chat's engine; with no chat open, the default engine a new chat gets (Settings → AI).
+    readonly property string pickerEngine: {
+        const e = root.currentChat ? root.currentChat.meta?.engine : (Config.options?.ai?.defaultEngine ?? "http")
+        return ["pi", "acp"].indexOf(e) >= 0 ? e : "http"
+    }
     property var agents: []             // ai.models for acp: the agents' ids (ai.harnesses + presets on PATH)
     property bool modelsLoading: false
     property string modelsError: ""

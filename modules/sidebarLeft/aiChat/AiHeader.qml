@@ -31,6 +31,7 @@ Rectangle {
     function openModels() {
         const items = []
         const cur = root.meta?.model ?? ""
+        if (Ai.modelsEngine !== Ai.pickerEngine && !Ai.modelsLoading) Ai.loadModels(false)
         if (Ai.modelsLoading) items.push({ label: "Listing models…", icon: "hourglass_top" })
         else if (Ai.modelsError) items.push({ label: Ai.modelsError, icon: "error" })
         else if (!Ai.models.length) items.push({ label: Ai.modelsEngine === "pi" ? "No models: log pi in (pi auth in a terminal)"
