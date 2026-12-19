@@ -91,7 +91,9 @@ Scope {
         show()
         viaAlt = panelVisible
         // Alt already let go (quick tap): switch straight to the previous window.
-        if (viaAlt && Date.now() - _altReleasedAt < 700) activateSelected()
+        // Hyprland reports Alt down/up (_altTracked); elsewhere, a recent release.
+        const released = _altTracked ? !_altDown : Date.now() - _altReleasedAt < 700
+        if (viaAlt && released) activateSelected()
     }
 
     function hide() {
@@ -160,14 +162,18 @@ Scope {
     // the Alt+Tab session selected. A quick tap can release Alt before the
     // opening IPC (a spawned process) arrives; that release is remembered.
     property real _altReleasedAt: 0
+    property bool _altDown: false
+    property bool _altTracked: false   // seen an Alt press: the compositor reports both edges
+    function altPressed() { _altTracked = true; _altDown = true }
     function altReleased() {
+        _altDown = false
         _altReleasedAt = Date.now()
         if (viaAlt && panelVisible) activateSelected()
     }
     Loader {
         active: CompositorService.compositor === "hyprland"
         sourceComponent: Item {
-            GlobalShortcut { name: "altSwitcherRelease"; description: "Alt released: switch to the selected window"; onPressed: root.altReleased(); onReleased: root.altReleased() }
+            GlobalShortcut { name: "altSwitcherRelease"; description: "Alt released: switch to the selected window"; onPressed: root.altPressed(); onReleased: root.altReleased() }
         }
     }
 

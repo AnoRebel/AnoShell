@@ -340,17 +340,6 @@
       ]
     },
     {
-      "chord": "Alt+Alt_L",
-      "action": "hyprland",
-      "args": [
-        "hl.dsp.global(\"quickshell:altSwitcherRelease\")"
-      ],
-      "hyprland": {
-        "non_consuming": true,
-        "release": true
-      }
-    },
-    {
       "chord": "Super+L",
       "action": "shell",
       "args": [

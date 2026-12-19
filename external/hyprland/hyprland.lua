@@ -65,6 +65,15 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("hyprctl dispatch submap global")
 end)
 
+-- Alt+Tab switcher: tell the shell when Alt goes down and up. (A release bind
+-- on Alt_L never fires after Alt+Tab, since Alt was part of a combo.)
+-- XKB keycodes 64 = Alt_L, 108 = Alt_R; state 1 pressed, 0 released.
+hl.on("input.keyboard.key", function(code, _, state)
+	if (code == 64 or code == 108) and state ~= 2 then
+		hl.dispatch(hl.dsp.global("quickshell:altSwitcherRelease", state == 1))
+	end
+end)
+
 -- ╶ Environment variables ─────────────────────────────────────────────────────
 -- See https://wiki.hypr.land/Configuring/Advanced-and-Cool/Environment-variables/
 
