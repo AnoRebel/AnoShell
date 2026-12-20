@@ -44,6 +44,15 @@ jobs:
           go-version-file: anod/go.mod
           cache-dependency-path: anod/go.sum
 
+      # anod's config schema is generated from the shell's Config.qml; a key added
+      # there without regenerating it shows up as "unknown keys" in `anos doctor`.
+      - name: config schema matches Config.qml
+        working-directory: .
+        run: |
+          python3 -I scripts/dev/export-schema.py
+          git diff --exit-code anod/internal/config/schema.json \
+            || { echo "::error::run python3 -I scripts/dev/export-schema.py and commit schema.json"; exit 1; }
+
       - name: pick the channel and version
         id: channel
         env:
