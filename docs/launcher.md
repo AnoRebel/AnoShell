@@ -30,6 +30,8 @@ losing what you typed.
 ![The list: "ca" finds Calculator, Calendar and Camera, then emoji](images/launcher-list.webp)
 
 A card of rows in the middle of the screen. **↑ ↓** move, **Enter** launches, **Esc** closes.
+Drag the card by the grip on its top edge to move it; double-click the grip to centre it. It stays
+where you put it until the shell restarts.
 
 ## Wheel
 

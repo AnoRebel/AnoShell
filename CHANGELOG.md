@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Launcher (List): a grip on the card's top edge moves it around the screen; double-click it to
+  centre the card. The spot is kept until the shell restarts, like the clipboard manager's.
+
 ### Changed
 
 - A notification popup and the screenshot preview stay up while the pointer is on them; the

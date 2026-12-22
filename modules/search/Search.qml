@@ -245,7 +245,7 @@ Scope {
 
             ColumnLayout {
                 id: searchContent
-                anchors { fill: parent; margins: 16 }
+                anchors { fill: parent; margins: 16; topMargin: 20 } // the drag grip sits above the style tabs
                 spacing: 12
 
                 StyleSwitch {
@@ -407,6 +407,9 @@ Scope {
                 }
             }
         }
+
+        // Drag the card by its top edge; double-click centres it (kept for the session).
+        PanelDragHandle { panelCard: searchCard; key: "search" }
 
         AppActionsMenu { id: appMenu }
     }
