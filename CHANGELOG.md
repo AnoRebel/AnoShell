@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-23
+
 ### Added
 
 - Launcher (List): a grip on the card's top edge moves it around the screen; double-click it to
