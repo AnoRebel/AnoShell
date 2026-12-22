@@ -102,6 +102,7 @@ Item {
                         }
 
                         MouseArea {
+                            cursorShape: Qt.PointingHandCursor
                             id: tabTap; anchors.fill: parent; hoverEnabled: true
                             onClicked: root.tabIndex = index
                         }

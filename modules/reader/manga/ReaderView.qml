@@ -69,6 +69,7 @@ Item {
                     color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.7)
                 }
                 MouseArea {
+                    cursorShape: Qt.PointingHandCursor
                     id: readerBackArea
                     anchors.fill: parent
                     hoverEnabled: true

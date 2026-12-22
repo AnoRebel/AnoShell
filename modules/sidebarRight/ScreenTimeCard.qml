@@ -102,6 +102,7 @@ Rectangle {
                         StyledText { text: root.fmt(modelData.secs); font.pixelSize: Appearance.font.pixelSize.smallest; color: Appearance.colors.colSubtext }
                     }
                 }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.openApp = root.openApp === modelData.name ? "" : modelData.name }
             }
         }

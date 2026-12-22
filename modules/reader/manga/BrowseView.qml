@@ -124,7 +124,7 @@ Item {
                             font.pixelSize: 9
                             font.bold: true
                         }
-                        MouseArea { anchors.fill: parent; onClicked: searchField.text = "" }
+                        MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; onClicked: searchField.text = "" }
                     }
                 }
 
@@ -157,6 +157,7 @@ Item {
                         Behavior on color { ColorAnimation { duration: AnimationConfig.scaledDuration(180) } }
                     }
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         anchors.fill: parent
                         onClicked: {
                             searchBar.visible = !searchBar.visible
@@ -235,6 +236,7 @@ Item {
                     }
 
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         anchors.fill: parent
                         onClicked: {
                             browseView.currentTagId = tagId

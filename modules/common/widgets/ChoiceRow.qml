@@ -80,7 +80,7 @@ Flow {
                     id: optMA
                     anchors.fill: parent
                     hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                    cursorShape: opt.modelData.enabled === false ? Qt.ArrowCursor : Qt.PointingHandCursor
                     onClicked: {
                         if (opt.modelData.enabled === false) return
                         if (!opt.selected) { root.chose(opt.modelData.value); root._open = false }

@@ -305,7 +305,7 @@ Scope {
         border.width: critical ? 1 : 0
         border.color: Appearance.colors.colError
 
-        HoverHandler { id: hover }
+        HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: entryItem.expanded = !entryItem.expanded }
 
         RowLayout {

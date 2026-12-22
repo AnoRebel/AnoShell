@@ -60,7 +60,7 @@ Button {
 
     MouseArea {
         anchors.fill: parent
-        cursorShape: root.pointingHandCursor ? Qt.PointingHandCursor : Qt.ArrowCursor
+        cursorShape: root.pointingHandCursor && root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onPressed: (event) => {
             if (event.button === Qt.RightButton) { if (root.altAction) root.altAction(event); return }

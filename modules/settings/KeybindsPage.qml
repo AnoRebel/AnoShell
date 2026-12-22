@@ -244,7 +244,7 @@ ColumnLayout {
                             text: capture.activeFocus ? "Press the keys…" : (root.editing?.chord || "Click, then press the keys")
                             color: capture.activeFocus ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer3
                         }
-                        MouseArea { anchors.fill: parent; onClicked: capture.forceActiveFocus() }
+                        MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; onClicked: capture.forceActiveFocus() }
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) { capture.focus = false; event.accepted = true; return }
                             const c = root.chordFrom(event)

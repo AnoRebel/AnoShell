@@ -198,6 +198,7 @@ Scope {
                 color: cell.src === "pin" ? (Appearance?.colors?.colPrimary ?? "#a6e3a1") : "#ffffff"
             }
             // Exclusive on press: the cell's own click (copy) doesn't fire too.
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: cell.togglePin() }
         }
     }

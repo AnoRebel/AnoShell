@@ -338,6 +338,7 @@ Scope {
                             color: Appearance.colors.colSubtext
                             font.pixelSize: Appearance.font.pixelSize.small
                             wrapMode: Text.Wrap
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: root.restore = !root.restore }
                         }
                         RippleButton { buttonText: "Cancel"; onClicked: root.finish("") }

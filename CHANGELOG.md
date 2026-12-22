@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A notification popup and the screenshot preview stay up while the pointer is on them; the
   countdown starts over when the pointer leaves.
+- The pointer now shows what is clickable (hand), draggable or swipeable (open and closed hand) and
+  disabled or busy (arrow, busy), across the reader, notifications, bar modules and shared widgets.
 
 ## [0.5.1] - 2026-12-20
 

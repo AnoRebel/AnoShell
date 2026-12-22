@@ -118,7 +118,7 @@ Item {
                             anchors.centerIn: parent; text: "✕"
                             color: Appearance.m3colors.m3onSurfaceVariant; font.pixelSize: 9; font.bold: true
                         }
-                        MouseArea { anchors.fill: parent; onClicked: searchField.text = "" }
+                        MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; onClicked: searchField.text = "" }
                     }
                 }
 
@@ -193,6 +193,7 @@ Item {
                     }
 
                     MouseArea {
+                        cursorShape: ReaderNovel.isSwitchingProvider ? Qt.BusyCursor : Qt.PointingHandCursor
                         id: providerDropArea
                         anchors.fill: parent
                         hoverEnabled: true
@@ -272,6 +273,7 @@ Item {
                                     }
 
                                     MouseArea {
+                                        cursorShape: Qt.PointingHandCursor
                                         id: optionArea
                                         anchors.fill: parent
                                         hoverEnabled: true
@@ -301,6 +303,7 @@ Item {
                         Behavior on color { ColorAnimation { duration: AnimationConfig.scaledDuration(180) } }
                     }
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         anchors.fill: parent
                         onClicked: {
                             searchBar.visible = !searchBar.visible
@@ -359,6 +362,7 @@ Item {
                     }
 
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         anchors.fill: parent
                         onClicked: browseView._switchFilter(fid)
                     }

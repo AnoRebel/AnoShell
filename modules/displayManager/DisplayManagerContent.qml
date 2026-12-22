@@ -402,6 +402,7 @@ Item {
                                         id: ghostDrag; x: model.uiX; y: model.uiY
                                         width: monitorCard.width; height: monitorCard.height; z: isActive ? 10 : 1
                                         MouseArea {
+                                            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                                             anchors.fill: parent; drag.target: ghostDrag; drag.axis: Drag.XAndYAxis
                                             onPressed: { activeEditIndex = index; ghostDrag.x = model.uiX; ghostDrag.y = model.uiY; }
                                             onPositionChanged: {

@@ -23,7 +23,7 @@ Item {
         StyledText { text: `${Math.round(ResourceUsage.cpuUsage * 100)}%`; font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12; color: Appearance?.colors.colOnLayer1 ?? "#E6E1E5" }
     }
 
-    MouseArea { id: resMA; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton; onClicked: GlobalStates.hudVisible = !GlobalStates.hudVisible }
+    MouseArea { cursorShape: Qt.PointingHandCursor; id: resMA; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton; onClicked: GlobalStates.hudVisible = !GlobalStates.hudVisible }
 
     BarModulePopout {
         shown: root.hovered

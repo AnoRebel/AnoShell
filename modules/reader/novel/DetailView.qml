@@ -142,6 +142,7 @@ Item {
                     }
                     Text { anchors.centerIn: parent; text: "←"; font.pixelSize: 18; color: Appearance.m3colors.m3onSurfaceVariant }
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         id: backArea; anchors.fill: parent; hoverEnabled: true
                         onClicked: { ReaderNovel.clearDetail(); detailView.backRequested() }
                     }
@@ -186,6 +187,7 @@ Item {
                     }
 
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         anchors.fill: parent; hoverEnabled: true
                         onClicked: {
                             if (detailView._inLibrary)
@@ -471,6 +473,7 @@ Item {
                                 text: "✕"; font.pixelSize: 11; color: Appearance.m3colors.m3onSurfaceVariant
                             }
                             MouseArea {
+                                cursorShape: Qt.PointingHandCursor
                                 id: clearArea; anchors.fill: parent; hoverEnabled: true
                                 onClicked: {
                                     detailView._chapterFilter = ""
@@ -500,6 +503,7 @@ Item {
                         color: Appearance.m3colors.m3onPrimaryContainer
                     }
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         id: sortArea; anchors.fill: parent; hoverEnabled: true
                         onClicked: detailView._sortAscending = !detailView._sortAscending
 
@@ -565,6 +569,7 @@ Item {
                             color: retryArea.containsMouse ? Appearance.m3colors.m3onPrimary : Appearance.m3colors.m3onPrimaryContainer
                         }
                         MouseArea {
+                            cursorShape: Qt.PointingHandCursor
                             id: retryArea; anchors.fill: parent; hoverEnabled: true
                             onClicked: ReaderNovel.retryDetail()
                         }

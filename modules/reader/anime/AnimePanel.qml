@@ -203,6 +203,7 @@ Item {
                         }
 
                         MouseArea {
+                            cursorShape: Qt.PointingHandCursor
                             id: tabArea
                             anchors.fill: parent
                             hoverEnabled: true

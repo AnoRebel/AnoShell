@@ -315,6 +315,7 @@ Scope {
                         // Click: the app's own default action (usually focuses what the
                         // notification is about), else the notifications panel, wherever it is.
                         MouseArea {
+                            cursorShape: popupDelegate.swiping ? Qt.ClosedHandCursor : Qt.PointingHandCursor
                             id: cardHover
                             anchors.fill: parent
                             hoverEnabled: true

@@ -30,6 +30,7 @@ Item {
     }
 
     MouseArea {
+        cursorShape: Qt.PointingHandCursor
         id: weatherMA; anchors.fill: parent; hoverEnabled: true
         acceptedButtons: Qt.LeftButton
         onClicked: GlobalStates.weatherPanelOpen = !GlobalStates.weatherPanelOpen

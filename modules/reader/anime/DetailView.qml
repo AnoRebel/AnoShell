@@ -64,6 +64,7 @@ Item {
                         text: "←"; font.pixelSize: 18; color: Appearance.m3colors.m3onSurfaceVariant
                     }
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         id: backArea; anchors.fill: parent; hoverEnabled: true
                         onClicked: detailView.backRequested()
                     }
@@ -112,6 +113,7 @@ Item {
                         }
                     }
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         anchors.fill: parent; hoverEnabled: true
                         onClicked: {
                             if (detailView._inLibrary)

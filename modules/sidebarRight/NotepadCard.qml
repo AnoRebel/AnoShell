@@ -46,12 +46,12 @@ Rectangle {
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 color: active ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer2
                             }
-                            MouseArea { anchors.fill: parent; onClicked: Notepad.current = index }
+                            MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; onClicked: Notepad.current = index }
                             MaterialSymbol {
                                 visible: active && Notepad.tabs.length > 1
                                 anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                                 text: "close"; iconSize: 14
-                                MouseArea { anchors.fill: parent; anchors.margins: -4; onClicked: Notepad.closeTab(index) }
+                                MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; anchors.margins: -4; onClicked: Notepad.closeTab(index) }
                             }
                         }
                     }

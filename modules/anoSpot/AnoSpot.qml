@@ -610,6 +610,7 @@ Scope {
                 // One click handler for the whole pill. A handler (not a
                 // MouseArea): it doesn't take the press, so the faces' swipe
                 // drag still works, and nothing else also dispatches the click.
+                HoverHandler { enabled: !handleArea.containsMouse && !spotWindow.grown; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                     enabled: !handleArea.containsMouse && !spotWindow.grown

@@ -394,6 +394,7 @@ Rectangle {
                         rotation: peersBox.open ? 0 : -90
                         Behavior on rotation { Anim {} }
                     }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: peersBox.open = !peersBox.open }
                 }
                 ListView {

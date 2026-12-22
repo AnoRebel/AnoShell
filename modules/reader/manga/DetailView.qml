@@ -94,6 +94,7 @@ Item {
                         text: "←"; font.pixelSize: 18; color: Appearance.m3colors.m3onSurfaceVariant
                     }
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         id: backArea; anchors.fill: parent; hoverEnabled: true
                         onClicked: { ReaderManga.clearChapterList(); detailView.backRequested() }
                     }
@@ -144,6 +145,7 @@ Item {
                     }
 
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         anchors.fill: parent; hoverEnabled: true
                         onClicked: {
                             if (detailView._inLibrary)
@@ -375,6 +377,7 @@ Item {
                                 color: Appearance.m3colors.m3onSurfaceVariant
                             }
                             MouseArea {
+                                cursorShape: Qt.PointingHandCursor
                                 id: clearArea; anchors.fill: parent; hoverEnabled: true
                                 onClicked: {
                                     detailView._chapterFilter = ""
@@ -404,6 +407,7 @@ Item {
                         color: Appearance.m3colors.m3onPrimaryContainer
                     }
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         id: sortArea; anchors.fill: parent; hoverEnabled: true
                         onClicked: detailView._sortAscending = !detailView._sortAscending
 

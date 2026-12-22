@@ -22,6 +22,7 @@ Rectangle {
     signal exited
 
     MouseArea {
+        cursorShape: Qt.PointingHandCursor
         id: mouse
         anchors.fill: parent
         enabled: root.interactive

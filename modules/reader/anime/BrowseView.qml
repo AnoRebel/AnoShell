@@ -125,7 +125,7 @@ Item {
                             color: Appearance.m3colors.m3onSurfaceVariant
                             font.pixelSize: 9; font.bold: true
                         }
-                        MouseArea { anchors.fill: parent; onClicked: searchField.text = "" }
+                        MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; onClicked: searchField.text = "" }
                     }
                 }
 
@@ -157,6 +157,7 @@ Item {
                         Behavior on color { ColorAnimation { duration: AnimationConfig.scaledDuration(180) } }
                     }
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         anchors.fill: parent
                         onClicked: {
                             searchBar.visible = !searchBar.visible
@@ -206,6 +207,7 @@ Item {
                                     Behavior on color { ColorAnimation { duration: AnimationConfig.scaledDuration(160) } }
                                 }
                                 MouseArea {
+                                    cursorShape: Qt.PointingHandCursor
                                     anchors.fill: parent
                                     onClicked: ReaderAnime.setMode(modelData)
                                 }
@@ -273,6 +275,7 @@ Item {
                     }
 
                     MouseArea {
+                        cursorShape: Qt.PointingHandCursor
                         anchors.fill: parent
                         onClicked: {
                             searchField.text = ""

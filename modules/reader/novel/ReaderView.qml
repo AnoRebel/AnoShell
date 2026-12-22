@@ -55,6 +55,7 @@ Item {
                 }
                 Text { anchors.centerIn: parent; text: "←"; font.pixelSize: 18; color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.7) }
                 MouseArea {
+                    cursorShape: Qt.PointingHandCursor
                     id: backHover; anchors.fill: parent; hoverEnabled: true
                     onClicked: { ReaderNovel.clearChapter(); readerView.backRequested() }
                 }
@@ -85,6 +86,7 @@ Item {
                 }
                 Text { anchors.centerIn: parent; text: "A−"; font.pixelSize: 10; color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.55) }
                 MouseArea {
+                    cursorShape: Qt.PointingHandCursor
                     id: fsMinusHover; anchors.fill: parent; hoverEnabled: true
                     onClicked: readerView.fontSize = Math.max(13, readerView.fontSize - 1)
                 }
@@ -99,6 +101,7 @@ Item {
                 }
                 Text { anchors.centerIn: parent; text: "A+"; font.pixelSize: 11; color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.55) }
                 MouseArea {
+                    cursorShape: Qt.PointingHandCursor
                     id: fsPlusHover; anchors.fill: parent; hoverEnabled: true
                     onClicked: readerView.fontSize = Math.min(26, readerView.fontSize + 1)
                 }
@@ -117,6 +120,7 @@ Item {
                     font.pixelSize: 13; color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.55)
                 }
                 MouseArea {
+                    cursorShape: Qt.PointingHandCursor
                     id: fullscreenHover; anchors.fill: parent; hoverEnabled: true
                     onClicked: readerView.toggleFullscreen()
                 }
@@ -291,6 +295,7 @@ Item {
                 }
 
                 MouseArea {
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     id: prevNavArea; anchors.fill: parent; hoverEnabled: true
                     enabled: readerView._hasPrev
                     onClicked: { ReaderNovel.fetchPrevChapter(); textScroll.contentY = 0 }
@@ -331,6 +336,7 @@ Item {
                 }
 
                 MouseArea {
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     id: nextNavArea; anchors.fill: parent; hoverEnabled: true
                     enabled: readerView._hasNext
                     onClicked: { ReaderNovel.fetchNextChapter(); textScroll.contentY = 0 }

@@ -321,7 +321,7 @@ PanelWindow {
                 // Only after the pointer really moves, and not while the cards
                 // glide: otherwise a resting pointer keeps re-selecting whatever
                 // card slides under it (and overrides Alt+Tab's pick on open).
-                HoverHandler { onHoveredChanged: if (hovered && root.pointerMoved && !fan.moving) { if (root.showingWs) root.switcher.wsIndex = card.index; else root.switcher.selectedIndex = card.index } }
+                HoverHandler { cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered && root.pointerMoved && !fan.moving) { if (root.showingWs) root.switcher.wsIndex = card.index; else root.switcher.selectedIndex = card.index } }
                 TapHandler { onTapped: { if (root.showingWs) root.switcher.wsIndex = card.index; else root.switcher.selectedIndex = card.index; root.switcher.activateSelected() } }
             }
         }

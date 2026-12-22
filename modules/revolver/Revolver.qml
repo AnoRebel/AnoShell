@@ -230,6 +230,7 @@ Scope {
                             color: chamber.isOn ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer2
                         }
                         MouseArea {
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                             id: ma
                             anchors.fill: parent
                             enabled: !!chamber.act && perScreen.open
