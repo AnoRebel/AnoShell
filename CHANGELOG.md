@@ -21,6 +21,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Launcher (List): moving the selection with the arrow keys scrolls the list to keep it in view.
 - Screenshot preview: the Copy button takes clicks across its whole face as soon as the preview
   arrives (only its edge worked until the first click).
+- Clipboard manager: the pin, copy, paste and delete buttons work again, and so does clicking an
+  entry in the Scratchpad's clipboard tab. The drag-out grip laid over each row was taking every
+  click under it; it now sits on the row's own click area, and dragging entries out still works.
 
 ## [0.5.1] - 2026-12-20
 

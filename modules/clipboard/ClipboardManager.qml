@@ -436,7 +436,7 @@ Scope {
                             }
                         }
 
-                        ClipDrag { entry: row.modelData }
+                        ClipDrag { entry: row.modelData; host: entryMA }
 
                         MouseArea {
                             id: entryMA

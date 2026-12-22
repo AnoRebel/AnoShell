@@ -384,11 +384,12 @@ ColumnLayout {
         color: rowHover.hovered ? Appearance.colors.colLayer1Hover : "transparent"
         HoverHandler { id: rowHover }
         MouseArea {
+            id: rowMA
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             onClicked: mouse => itemRow.activated(mouse.modifiers)
         }
-        ClipDrag { entry: itemRow.dragEntry; enabled: itemRow.dragEntry !== undefined }
+        ClipDrag { entry: itemRow.dragEntry; host: rowMA; enabled: itemRow.dragEntry !== undefined }
         RowLayout {
             anchors { fill: parent; leftMargin: 8; rightMargin: 4 }
             spacing: 10
