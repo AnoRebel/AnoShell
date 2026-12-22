@@ -45,12 +45,24 @@ Scope {
         appMenu.open(x, y)
     }
 
+    // Keyboard moves the selection; scroll the list so the selected row stays
+    // in view. (Hover selects too, but the row is already under the pointer.)
+    function keepVisible(item): void {
+        if (!item || !appList) return
+        if (root.selectedIndex === 0) { appList.contentY = 0; return } // show "Recent" too
+        const y = item.mapToItem(appList.contentItem, 0, 0).y
+        if (y < appList.contentY) appList.contentY = y
+        else if (y + item.height > appList.contentY + appList.height)
+            appList.contentY = y + item.height - appList.height
+    }
+
     // A provider row (leading or trailing); `offset` is its place in the flat list.
     component ProviderRow: Rectangle {
         required property var modelData
         required property int index
         property int offset: 0
         readonly property bool isSelected: root.selectedIndex === index + offset
+        onIsSelectedChanged: if (isSelected && !provMA.containsMouse) root.keepVisible(this)
         Layout.fillWidth: true
         implicitHeight: 44
         radius: Appearance?.rounding.small ?? 8
@@ -287,6 +299,7 @@ Scope {
 
                 // App list
                 StyledFlickable {
+                    id: appList
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: Math.min(appColumn.implicitHeight, 400)
@@ -322,6 +335,7 @@ Scope {
                                 radius: Appearance?.rounding.small ?? 8
 
                                 property bool isSelected: root.selectedIndex === index + root.providerCount
+                                onIsSelectedChanged: if (isSelected && !appItemMA.containsMouse) root.keepVisible(this)
                                 color: isSelected
                                     ? Qt.rgba((Appearance?.colors.colPrimary ?? "#65558F").r, (Appearance?.colors.colPrimary ?? "#65558F").g, (Appearance?.colors.colPrimary ?? "#65558F").b, 0.15)
                                     : appItemMA.containsMouse ? Appearance?.colors.colLayer1Hover ?? "#E5DFED" : "transparent"

@@ -16,6 +16,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The pointer now shows what is clickable (hand), draggable or swipeable (open and closed hand) and
   disabled or busy (arrow, busy), across the reader, notifications, bar modules and shared widgets.
 
+### Fixed
+
+- Launcher (List): moving the selection with the arrow keys scrolls the list to keep it in view.
+- Screenshot preview: the Copy button takes clicks across its whole face as soon as the preview
+  arrives (only its edge worked until the first click).
+
 ## [0.5.1] - 2026-12-20
 
 ### Added

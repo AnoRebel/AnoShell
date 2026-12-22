@@ -141,7 +141,11 @@ Scope {
         margins { readonly property int m: win.connected ? 0 : 16; top: m; bottom: m; left: m; right: m }
         implicitWidth: 360
         implicitHeight: 300
-        mask: Region { item: Screenshot.countdown > 1 ? countdownPill : card }
+        // From the card's own geometry, not `item:` — that is measured with the
+        // slide-in offset and not again until the card resizes, which left the
+        // card's leading 40 px (most of Copy) unclickable after it arrived.
+        readonly property Item _hit: Screenshot.countdown > 1 ? countdownPill : card
+        mask: Region { x: win._hit.x; y: win._hit.y; width: win._hit.width; height: win._hit.height }
 
         ConnectedSurfaceLease {
             key: "screenshot:" + (win.screen?.name ?? "")
