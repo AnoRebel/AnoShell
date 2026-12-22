@@ -11,8 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- A notification popup stays up while the pointer is on it; its countdown starts over when the
-  pointer leaves.
+- A notification popup and the screenshot preview stay up while the pointer is on them; the
+  countdown starts over when the pointer leaves.
 
 ## [0.5.1] - 2026-12-20
 

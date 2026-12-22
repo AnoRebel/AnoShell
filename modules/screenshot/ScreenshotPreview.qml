@@ -103,7 +103,7 @@ Scope {
     // A new shot while this one's card is up: this one still gets its timeout
     // action (onTimeout "save" would otherwise lose it).
     function settlePrevious() {
-        if (!dismiss.running || !root.file || root.text) return
+        if (!(dismiss.running || (root.shown && hover.hovered)) || !root.file || root.text) return
         const act = root.cfg.onTimeout ?? "keep"
         if (act === "save") root.save()
         else if (act === "delete") Quickshell.execDetached(["rm", "-f", "--", root.file])
@@ -198,7 +198,14 @@ Scope {
                 Behavior on x { id: slideMotion; MotionSpring { token: Math.abs(slideMotion.targetValue) < 0.5 ? "liquid" : "settle" } }
             }
             Behavior on opacity { id: opacityMotion; enabled: !Screenshot.preparing; NumberAnimation { duration: AnimationConfig.scaledDuration(opacityMotion.targetValue > 0.5 ? 220 : 160); easing.type: Easing.BezierSpline; easing.bezierCurve: opacityMotion.targetValue > 0.5 ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel } }
-            HoverHandler { id: hover }
+            // The countdown waits while the pointer is on the card and starts over when it leaves
+            // (as notification popups do), so it never closes right after the pointer leaves.
+            HoverHandler {
+                id: hover
+                onHoveredChanged: if (root.shown && (root.cfg.previewSeconds ?? 6) > 0) {
+                    if (hovered) dismiss.stop(); else dismiss.restart()
+                }
+            }
 
             ColumnLayout {
                 id: col
