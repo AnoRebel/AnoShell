@@ -302,6 +302,16 @@ Scope {
                             }
                         }
 
+                        // Stays up while the pointer is on it (buttons and the reply field
+                        // included); the countdown starts over when the pointer leaves.
+                        HoverHandler {
+                            onHoveredChanged: {
+                                const n = popupDelegate.modelData
+                                if (hovered) n?.timer?.stop()
+                                else if (popupWindow.replyingId !== n?.notificationId) n?.timer?.restart()
+                            }
+                        }
+
                         // Click: the app's own default action (usually focuses what the
                         // notification is about), else the notifications panel, wherever it is.
                         MouseArea {

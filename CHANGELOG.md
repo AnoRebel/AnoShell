@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- A notification popup stays up while the pointer is on it; its countdown starts over when the
+  pointer leaves.
+
 ## [0.5.1] - 2026-12-20
 
 ### Added
