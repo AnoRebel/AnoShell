@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.modules.common
 import qs.services
+import "vpnOptions.js" as Options
 
 /**
  * VPN connection status + control for the active configured provider.
@@ -12,7 +13,9 @@ import qs.services
  * Supported providers: tailscale, netbird, warp (Cloudflare), wireguard,
  * plus a "custom" provider that lets users specify connectCmd /
  * disconnectCmd / interface in config. The active provider is the first
- * entry in Config.options.vpn.providers with enabled=true.
+ * entry in Config.options.vpn.providers with enabled=true. NetBird and
+ * Tailscale entries also take `args` (options added to `up`) and `admin`
+ * (connect as administrator, through pkexec).
  *
  * Exposes:
  *   connected, connecting    state booleans
@@ -49,7 +52,8 @@ Singleton {
         })
 
     // Desktop notification on connect/disconnect (vpn.notifyOnChange). Changes
-    // before the first status check completes are the initial state, not news.
+    // before the first status check completes are the initial state, not news,
+    // and so is picking another provider or none: nothing disconnected.
     property bool _statusKnown: false
     onConnectedChanged: {
         if (!root._statusKnown) return
@@ -78,7 +82,7 @@ Singleton {
         if (isCustomProvider) {
             const custom = providerInput;
             return {
-                connectCmd: custom.connectCmd || defaults.connectCmd,
+                connectCmd: custom.connectCmd || (root.takesOptions ? root._upCommand("") : defaults.connectCmd),
                 disconnectCmd: custom.disconnectCmd || defaults.disconnectCmd,
                 interface: custom.interface || defaults.interface,
                 displayName: custom.displayName || defaults.displayName
@@ -87,6 +91,47 @@ Singleton {
 
         return defaults;
     }
+
+    // ── Options for `up` (NetBird, Tailscale) ───────────────────────────
+    readonly property bool takesOptions: ["netbird", "tailscale"].includes(root.providerName) && !(root.isCustomProvider && root.providerInput.connectCmd)
+    readonly property var upArgs: Array.from(root.isCustomProvider ? (root.providerInput.args ?? []) : []).filter(a => typeof a === "string")
+    readonly property bool upAdmin: root.isCustomProvider && root.providerInput.admin === true
+    readonly property string upText: Options.join(root.upArgs)
+    // NetBird's setup key is a secret: anod keeps it in a file only you can
+    // read, and NetBird reads it from there. The shell only checks it's there.
+    readonly property string setupKeyFile: `${Directories.secretsDir}/netbird-setup-key`
+    property bool hasSetupKey: false
+    Process {
+        id: keyCheck
+        running: root.providerName === "netbird"
+        command: ["test", "-s", root.setupKeyFile]
+        onExited: code => root.hasSetupKey = code === 0
+    }
+    function setSetupKey(value, cb) {
+        Anod.call("secret.set", { name: "netbird-setup-key", value: value.trim() }, (r, e) => {
+            keyCheck.running = true
+            if (cb) cb(e ? (e.code === "unavailable" ? "anod isn't running: start it to save the key" : e.message) : "")
+        })
+    }
+    function _upCommand(server) {
+        return Options.upCommand(root.providerName, root.upArgs, { admin: root.upAdmin, user: Quickshell.env("USER") ?? "",
+            keyFile: root.providerName === "netbird" && root.hasSetupKey ? root.setupKeyFile : "", server: server })
+    }
+    function parseOptions(text) { return Options.parse(text, root.providerName) }
+    // Changes fields (args, admin) of the provider in use.
+    function setProviderFields(fields) {
+        Config.setNestedValue("vpn.providers", Array.from(root.providers).map(p =>
+            typeof p === "object" && p.enabled === true && p.name === root.providerName ? Object.assign({}, p, fields) : p))
+    }
+    // Down and up again, so changed options take effect.
+    function reconnect() {
+        if (!root.connected || root.connecting || root.netbirdNetworksBusy) return
+        root._afterDown = () => connectProc.exec(root.currentConfig.connectCmd)
+        disconnectProc.exec(root.currentConfig.disconnectCmd)
+    }
+    property var _afterDown: null
+    // Why the last connect failed ("" when it didn't).
+    property string connectError: ""
 
     function getBuiltinDefaults(name, iface) {
         const builtins = {
@@ -146,7 +191,8 @@ Singleton {
     }
 
     function checkStatus(): void {
-        if (root.enabled) {
+        if (root.enabled && !statusProc.running) {
+            statusProc.asked = root.providerName;
             statusProc.running = true;
         }
     }
@@ -284,6 +330,7 @@ Singleton {
     }
 
     function updateStatus(newStatus: var): void {
+        if (!root.enabled) return; // an answer that came after it was switched off
         const oldState = status.state;
         if (newStatus.state === "needs-auth" && !newStatus.authUrl && status.authUrl) {
             newStatus.authUrl = status.authUrl;
@@ -297,7 +344,13 @@ Singleton {
         }
     }
 
-    onProviderNameChanged: {
+    onProviderNameChanged: root._restart()
+    onEnabledChanged: root._restart()
+    function _restart() {
+        root._statusKnown = false;
+        root._health = null;
+        root._candidate = null;
+        root.connectError = "";
         status = { connected: false, state: "disconnected", reason: "", authUrl: "" };
         root.connected = false;
         root.netbirdNetworks = [];
@@ -327,17 +380,21 @@ Singleton {
 
     Process {
         id: statusProc
+        property string asked: ""
+        // Asked about the provider before a switch: ask again.
+        onExited: if (asked !== root.providerName) Qt.callLater(root.checkStatus)
         command: root.getStatusCommand()
         environment: ({ LANG: "C.UTF-8", LC_ALL: "C.UTF-8" })
         stdout: StdioCollector {
             onStreamFinished: {
+                if (statusProc.asked !== root.providerName) return;
                 const newStatus = root.parseStatusOutput(text);
                 root.updateStatus(newStatus);
             }
         }
         stderr: StdioCollector {
             onStreamFinished: {
-                if (text.trim().length > 0) {
+                if (statusProc.asked === root.providerName && text.trim().length > 0) {
                     if (text.includes("doesn't appear to be running") ||
                         text.includes("failed to connect to local tailscaled") ||
                         text.includes("daemon is not running") ||
@@ -363,8 +420,18 @@ Singleton {
 
     Process {
         id: connectProc
+        onStarted: root.connectError = ""
         onExited: exitCode => {
-            if (exitCode !== 0) return;
+            if (exitCode !== 0) {
+                // 126/127 from pkexec: the password prompt was closed or refused.
+                const why = connectProc.command[0] === "pkexec" && exitCode >= 126 ? "not authorised as administrator"
+                    : connectErr.text.trim().split("\n").pop().slice(0, 200) || `exit code ${exitCode}`;
+                root.connectError = why;
+                if (Config.options?.vpn?.notifyOnChange ?? true)
+                    Quickshell.execDetached(["notify-send", "-a", "Ano Shell", "-i", "network-vpn-disconnected", `${root.currentConfig?.displayName ?? root.providerName} didn't connect`, why]);
+                statusCheckTimer.start();
+                return;
+            }
             if (root.providerName === "tailscale") {
                 Qt.callLater(() => {
                     if (root.status.state !== "needs-auth") statusCheckTimer.start();
@@ -380,6 +447,7 @@ Singleton {
             }
         }
         stderr: StdioCollector {
+            id: connectErr
             onStreamFinished: {
                 const error = text.trim();
                 if (error.includes("Access denied") || error.includes("checkprefs access denied")) {
@@ -412,7 +480,11 @@ Singleton {
 
     Process {
         id: disconnectProc
-        onExited: statusCheckTimer.start()
+        onExited: exitCode => {
+            const after = root._afterDown;
+            root._afterDown = null;
+            if (after && exitCode === 0) after(); else statusCheckTimer.start();
+        }
         stderr: StdioCollector {
             onStreamFinished: {
                 const error = text.trim();
@@ -487,7 +559,7 @@ Singleton {
     function validServer(u) { return /^https?:\/\/[^\s\/]+[^\s]*$/.test(u ?? "") }
     function setNetBirdServer(url) {
         if (root.providerName !== "netbird" || root.netbirdNetworksBusy || root.connecting || !root.validServer(url) || url === root.netbirdServer) return false
-        root._afterChain = ok => { if (ok) connectProc.exec(["netbird", "up", "--no-browser", "--management-url", url]) }
+        root._afterChain = ok => { if (ok) connectProc.exec(root._upCommand(url)) }
         root._runNetBird(root.connected ? [["netbird", "down"]] : [])
         return true
     }

@@ -16,6 +16,8 @@ import qs.layouts
  * Shows only windows on the CURRENT workspace, using the configured
  * task view layout. Triggered by different keybind/IPC than overview.
  * Below them, the workspaces in use as small previews, for switching.
+ * Keys: arrows (or hjkl) and Tab choose, Down from the last row reaches the
+ * workspaces, Enter opens, 1-9 go to a workspace, Delete closes a window, Esc.
  */
 Scope {
     id: root
@@ -27,6 +29,16 @@ Scope {
         function toggle(): void { GlobalStates.taskViewOpen = !GlobalStates.taskViewOpen }
         function open(): void { GlobalStates.taskViewOpen = true }
         function close(): void { GlobalStates.taskViewOpen = false }
+    }
+
+    // After the view gives the keyboard back: Hyprland refuses to focus a
+    // window while a layer holds it exclusively.
+    function focusSoon(win) { focusLater.win = win; focusLater.restart() }
+    Timer {
+        id: focusLater
+        property var win: null
+        interval: 80
+        onTriggered: { CompositorService.focusWindow(win); win = null }
     }
 
     CaptureLinger { id: linger; want: GlobalStates.taskViewOpen }
@@ -50,7 +62,10 @@ Scope {
                 anchors { top: true; bottom: true; left: true; right: true }
                 WlrLayershell.layer: WlrLayer.Overlay
                 WlrLayershell.exclusiveZone: -1
-                WlrLayershell.keyboardFocus: GlobalStates.taskViewOpen ? 1 : 0
+                // The keyboard goes to the screen you're on, not to every screen's view.
+                readonly property bool hasKeys: GlobalStates.taskViewOpen
+                    && (!CompositorService.focusedMonitorName || CompositorService.focusedMonitorName === (tvRoot.screen?.name ?? ""))
+                WlrLayershell.keyboardFocus: hasKeys ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
                 WlrLayershell.namespace: "quickshell:taskview"
 
                 // Window tracking is leased while this window exists (created on open).
@@ -79,7 +94,7 @@ Scope {
 
                 function activateWindow(win) {
                     GlobalStates.taskViewOpen = false
-                    CompositorService.focusWindow(win)
+                    root.focusSoon(win)
                 }
 
                 // Dim backdrop
@@ -90,7 +105,78 @@ Scope {
                 }
 
                 MouseArea { anchors.fill: parent; z: -1; onClicked: GlobalStates.taskViewOpen = false }
-                Keys.onPressed: event => { if (event.key === Qt.Key_Escape) GlobalStates.taskViewOpen = false }
+
+                // ── Keyboard ────────────────────────────────────────────
+                property string selKey: ""  // the chosen window ("" = the focused one)
+                property int selWs: -1      // or the chosen workspace card
+                readonly property var cards: taskLayoutModel.values
+                readonly property var selCard: {
+                    if (tvRoot.selWs >= 0) return null
+                    const by = k => k ? tvRoot.cards.find(c => c.win?.key === k) : null
+                    return by(tvRoot.selKey) ?? by(tvRoot.getActiveAddress()) ?? tvRoot.cards[0] ?? null
+                }
+                Connections {
+                    target: GlobalStates
+                    function onTaskViewOpenChanged() { tvRoot.selKey = ""; tvRoot.selWs = -1 }
+                }
+                function goTo(ws) {
+                    tvRoot.selKey = ""; tvRoot.selWs = -1
+                    CompositorService.focusWorkspace(ws, tvRoot.screen?.name)
+                }
+                function step(d) {
+                    const n = tvRoot.cards.length
+                    if (!n) return
+                    const i = tvRoot.cards.indexOf(tvRoot.selCard)
+                    tvRoot.selWs = -1
+                    tvRoot.selKey = tvRoot.cards[i < 0 ? 0 : (i + d + n) % n].win?.key ?? ""
+                }
+                // The nearest window that way; Down past the last goes to the workspaces.
+                function move(dx, dy) {
+                    const strip = workspaceStrip.shown.map(w => w.number)
+                    if (tvRoot.selWs >= 0) {
+                        if (dy < 0 && tvRoot.cards.length) tvRoot.selWs = -1
+                        else if (dx) tvRoot.selWs = strip[Math.max(0, Math.min(strip.length - 1, strip.indexOf(tvRoot.selWs) + dx))] ?? -1
+                        return
+                    }
+                    const c = tvRoot.selCard
+                    let best = null, bestD = Infinity
+                    if (c) for (const o of tvRoot.cards) {
+                        const ox = o.x + o.width / 2 - c.x - c.width / 2, oy = o.y + o.height / 2 - c.y - c.height / 2
+                        const along = ox * dx + oy * dy, across = Math.abs(ox * dy) + Math.abs(oy * dx)
+                        if (o === c || along < 8 || across > along * 3) continue
+                        if (along + across * 2 < bestD) { best = o; bestD = along + across * 2 }
+                    }
+                    if (best) tvRoot.selKey = best.win?.key ?? ""
+                    else if (dy > 0 && strip.length) tvRoot.selWs = strip.includes(tvRoot.getCurrentWorkspaceId()) ? tvRoot.getCurrentWorkspaceId() : strip[0]
+                }
+                Item {
+                    id: keys
+                    focus: true
+                    // Hidden between uses (CaptureLinger), which drops the focus.
+                    readonly property bool wanted: tvRoot.hasKeys && linger.drawn
+                    onWantedChanged: if (wanted) Qt.callLater(keys.forceActiveFocus)
+                    Component.onCompleted: if (wanted) Qt.callLater(keys.forceActiveFocus)
+                    Keys.onPressed: event => {
+                        event.accepted = true
+                        switch (event.key) {
+                        case Qt.Key_Escape: GlobalStates.taskViewOpen = false; break
+                        case Qt.Key_Left: case Qt.Key_H: tvRoot.move(-1, 0); break
+                        case Qt.Key_Right: case Qt.Key_L: tvRoot.move(1, 0); break
+                        case Qt.Key_Up: case Qt.Key_K: tvRoot.move(0, -1); break
+                        case Qt.Key_Down: case Qt.Key_J: tvRoot.move(0, 1); break
+                        case Qt.Key_Tab: tvRoot.step(1); break
+                        case Qt.Key_Backtab: tvRoot.step(-1); break
+                        case Qt.Key_Delete: if (tvRoot.selCard?.win) CompositorService.closeWindow(tvRoot.selCard.win); break
+                        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
+                            if (tvRoot.selWs >= 0) tvRoot.goTo(tvRoot.selWs)
+                            else if (tvRoot.selCard?.win) tvRoot.activateWindow(tvRoot.selCard.win)
+                            break
+                        default:
+                            if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) tvRoot.goTo(event.key - Qt.Key_0)
+                            else event.accepted = false
+                        }
+                    }
+                }
 
                 Item {
                     anchors { fill: parent; margins: 48 }
@@ -115,6 +201,7 @@ Scope {
                         Repeater {
                             model: taskLayoutModel
                             delegate: Item {
+                                readonly property bool chosen: tvRoot.hasKeys ? !!tvRoot.selCard && tvRoot.selCard.win?.key === modelData.win?.key : tvItemMA.containsMouse
                                 x: modelData.x; y: modelData.y
                                 width: modelData.width; height: modelData.height
 
@@ -144,8 +231,8 @@ Scope {
 
                                 Rectangle {
                                     anchors.fill: parent; radius: 12; color: "transparent"
-                                    border.width: tvItemMA.containsMouse ? 3 : 1
-                                    border.color: tvItemMA.containsMouse ? Appearance?.colors.colPrimary ?? "#65558F" : "#44444444"
+                                    border.width: parent.chosen ? 3 : 1
+                                    border.color: parent.chosen ? Appearance?.colors.colPrimary ?? "#65558F" : "#44444444"
                                 }
 
                                 // Title badge
@@ -161,6 +248,8 @@ Scope {
                                     id: tvItemMA; anchors.fill: parent; hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                                    // Moving the pointer moves the choice, so only one is lit.
+                                    onPositionChanged: { tvRoot.selWs = -1; tvRoot.selKey = modelData.win?.key ?? "" }
                                     onClicked: event => {
                                         if (event.button === Qt.MiddleButton) {
                                             CompositorService.closeWindow(modelData.win)
@@ -196,6 +285,7 @@ Scope {
                                 id: wsCard
                                 required property int modelData
                                 readonly property bool here: tvRoot.getCurrentWorkspaceId() === modelData
+                                readonly property bool chosen: tvRoot.hasKeys && tvRoot.selWs === modelData
                                 readonly property var wins: CompositorService.windows.filter(w => w.workspace === modelData
                                     && (!CompositorService.supports.perOutputWorkspaces || !w.output || w.output === tvRoot.screen?.name))
                                 // Without the windows' places or pictures: their icons.
@@ -236,12 +326,12 @@ Scope {
                                     }
                                     Rectangle {
                                         anchors.fill: parent; radius: parent.radius; color: "transparent"
-                                        border.width: wsCard.here || wsMA.containsMouse ? 2 : 1
-                                        border.color: wsCard.here || wsMA.containsMouse ? Appearance?.colors.colPrimary ?? "#65558F" : "#44ffffff"
+                                        border.width: wsCard.chosen ? 4 : wsCard.here || wsMA.containsMouse ? 2 : 1
+                                        border.color: wsCard.chosen || wsCard.here || wsMA.containsMouse ? Appearance?.colors.colPrimary ?? "#65558F" : "#44ffffff"
                                     }
                                     MouseArea {
                                         id: wsMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onClicked: CompositorService.focusWorkspace(wsCard.modelData, tvRoot.screen?.name)
+                                        onClicked: tvRoot.goTo(wsCard.modelData)
                                     }
                                 }
                                 StyledText {

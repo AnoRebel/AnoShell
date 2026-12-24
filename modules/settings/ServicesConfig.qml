@@ -926,7 +926,7 @@ ColumnLayout {
         ConfigSwitch {
             label: "Notify on state change"
             configKey: "vpn.notifyOnChange"
-            sublabel: "Reserved — surfaces can subscribe to statusChanged for their own toasts"
+            sublabel: "A notification when the VPN connects, disconnects or can't connect"
             enabled: vpnEnable.checked
             checked: Config.options?.vpn?.notifyOnChange ?? true
             onCheckedChanged: Config.setNestedValue("vpn.notifyOnChange", checked)
@@ -979,6 +979,79 @@ ColumnLayout {
                     enabled: VPN.validServer(nbUrl.text.trim()) && !VPN.connecting && !VPN.netbirdNetworksBusy
                     buttonText: "Use"
                     onClicked: if (VPN.setNetBirdServer(nbUrl.text.trim())) offered = false
+                }
+            }
+        }
+
+        // What `up` is run with. A whole command can be pasted: its setup key,
+        // server and sudo go to their own rows.
+        ConfigRow {
+            id: upRow
+            property string note: ""
+            property bool stale: false // saved, but connected with the old ones
+            readonly property bool offered: upField.text.trim() !== VPN.upText
+            visible: VPN.enabled && VPN.takesOptions
+            label: "Connect options"
+            searchable: true
+            sublabel: upRow.note !== "" ? upRow.note
+                : `Added to \`${VPN.providerName} up\`. You can paste your whole command`
+            function save() {
+                const o = VPN.parseOptions(upField.text)
+                if (o.error) { upRow.note = o.error; return }
+                VPN.setProviderFields(Object.assign({ args: o.args }, o.admin ? { admin: true } : {}))
+                upField.text = VPN.upText
+                upRow.stale = VPN.connected
+                const extra = []
+                if (o.admin) extra.push("connects as administrator")
+                if (o.server && o.server !== VPN.netbirdServer) { nbUrl.text = o.server; nbApply.offered = true; extra.push("press Use to change the server") }
+                upRow.note = ["Saved"].concat(extra, VPN.connected ? ["applies when you reconnect"] : []).join(" · ")
+                if (o.setupKey) VPN.setSetupKey(o.setupKey, err => upRow.note = err ? `Options saved, but not the setup key: ${err}` : upRow.note + " · setup key saved apart")
+            }
+            RowLayout {
+                spacing: 6
+                ConfigTextInput {
+                    id: upField
+                    Layout.preferredWidth: 260; Layout.minimumWidth: 260
+                    placeholderText: VPN.providerName === "netbird" ? "--allow-server-ssh …" : "--ssh …"
+                    Binding on text { when: !upField.inputFocused && !upSave.visible; value: VPN.upText; restoreMode: Binding.RestoreNone }
+                }
+                RippleButton { id: upSave; visible: upRow.offered; buttonText: "Save"; onClicked: upRow.save() }
+                RippleButton {
+                    visible: !upRow.offered && VPN.connected && upRow.stale
+                    enabled: !VPN.connecting
+                    buttonText: "Reconnect"
+                    onClicked: { VPN.reconnect(); upRow.note = ""; upRow.stale = false }
+                }
+            }
+        }
+
+        ConfigSwitch {
+            visible: VPN.enabled && VPN.takesOptions
+            label: "Connect as administrator"
+            searchable: true
+            sublabel: VPN.connectError ? `Last connect failed: ${VPN.connectError}` : "Asks for your password. NetBird needs it for some options, like its SSH server"
+            Binding on checked { value: VPN.upAdmin; restoreMode: Binding.RestoreNone }
+            onCheckedChanged: if (checked !== VPN.upAdmin) VPN.setProviderFields({ admin: checked })
+        }
+
+        ConfigRow {
+            id: keyRow
+            property string note: ""
+            visible: VPN.enabled && VPN.providerName === "netbird"
+            label: "NetBird setup key"
+            searchable: true
+            sublabel: keyRow.note !== "" ? keyRow.note
+                : VPN.hasSetupKey ? "Saved in a file only you can read, never in config.json. Save an empty field to remove it"
+                : "Optional: joins this computer to your network without a browser login. Never kept in config.json"
+            ConfigTextInput {
+                id: keyField
+                Layout.preferredWidth: 260
+                echoMode: TextInput.Password
+                placeholderText: VPN.hasSetupKey ? "•••••• (saved)" : "Paste key"
+                iconAction: "save"
+                onIconClicked: {
+                    const value = text.trim()
+                    VPN.setSetupKey(value, err => { keyRow.note = err || (value ? "Key saved" : "Key removed"); if (!err) keyField.text = "" })
                 }
             }
         }
