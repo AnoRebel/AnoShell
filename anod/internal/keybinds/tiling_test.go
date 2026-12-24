@@ -36,7 +36,7 @@ func TestBundledTilingBinds(t *testing.T) {
 		{"../../../external/hyprland/ano-binds.lua", HyprlandLua(binds, d.Helpers)},
 		{"../../../external/niri/ano-binds.kdl", NiriKDL(binds)},
 		{"../../../external/sway/ano-binds.conf", SwayConf(binds)},
-		{"../../../external/mango/ano-binds.conf", MangoConf(binds)},
+		{"../../../external/mango/ano-binds.conf", MangoConf(binds) + MangoGestures(nil)},
 		{"../../../external/umbriel/ano-binds.toml", UmbrielTOML(binds)},
 	} {
 		if os.Getenv("ANO_UPDATE_BINDS") == "1" {

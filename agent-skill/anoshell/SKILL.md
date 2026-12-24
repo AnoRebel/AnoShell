@@ -34,7 +34,9 @@ the interface are the same on all of them; what differs is below. Full details:
 anod writes **managed files** (`ano-managed*`) next to each compositor's config:
 displays, cursor, keyboard layout, desktop-theme window styling, and the shared
 keybinds (`ano-managed-binds.*`). Never edit them by hand (anod rewrites them);
-change the setting instead, then `anos keybinds apply` for binds. They only take
+change the setting instead, then `anos keybinds apply` for binds. Touchpad gestures
+are set in Settings → Gestures (`~/.config/anoshell/gestures.json`, `docs/gestures.md`;
+not on niri or labwc). They only take
 effect once the user's config loads them, at its end.
 
 - **Hyprland:** the config is Lua (`~/.config/hypr/hyprland.lua`), loading

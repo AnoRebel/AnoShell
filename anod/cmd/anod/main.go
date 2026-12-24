@@ -617,7 +617,9 @@ func main() {
 		o, _ := keybinds.LoadOverrides(p.Overrides)
 		if wrote, err := keybinds.EnsureBinds(p, keybinds.Effective(d, o), keybinds.AllHelpers(d, o)); err != nil {
 			log.Printf("keybinds: %v", err)
-		} else if wrote {
+		} else if wrote2, err := keybinds.EnsureGestures(p, keybinds.AllHelpers(d, o)); err != nil {
+			log.Printf("gestures: %v", err)
+		} else if wrote || wrote2 {
 			_ = keybinds.Reload()
 		}
 	}()
@@ -764,6 +766,8 @@ func main() {
 		}
 		return kbApply(keybinds.Reset(o, req.Chord))
 	})
+
+	registerGestures(srv)
 
 	// Atelier (Settings → Atelier): content store, catalogs, rices.
 	hb := atelier.New()

@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.common
+import qs.services
 import "."
 import "search.js" as Search
 
@@ -45,7 +46,9 @@ Singleton {
     // window: name + icon for the rail, plus the configRoots each page owns
     // (top-level keys + dotted-path overrides) so the palette can resolve a
     // typed key to its page.
-    readonly property var pages: [
+    // Gestures only where the compositor lets us bind them (niri's are fixed, labwc has none).
+    readonly property var pages: ["hyprland", "sway", "mango", "umbriel"].includes(CompositorService.compositor) ? root.allPages : root.allPages.filter(p => p.name !== "Gestures")
+    readonly property var allPages: [
         { name: "Home",       icon: "home",            configRoots: ["user"] },
         { name: "Player",     icon: "sports_esports",  configRoots: [] },
         { name: "General",    icon: "tune",            configRoots: ["audio", "battery", "time", "notifications", "interactions", "sounds.battery", "session", "polkit"] },
@@ -59,6 +62,7 @@ Singleton {
         { name: "Services",   icon: "cloud",           configRoots: ["ai", "gameMode", "performance", "updates.enable", "updates.intervalMin", "updates.command", "musicRecognition", "powerProfiles", "network", "vpn", "kdeConnect", "nightLight", "location", "lyrics", "calendar", "resources", "light", "shell", "weather", "recording", "screenFilter", "drives"] },
         { name: "Displays",   icon: "desktop_windows", configRoots: ["cursor", "icons"] },
         { name: "Keybinds",   icon: "keyboard",        configRoots: ["keyboard"] },
+        { name: "Gestures",   icon: "swipe",           configRoots: [] },
         { name: "Atelier",    icon: "design_services", configRoots: ["atelier"] },
         { name: "Actions",    icon: "bolt",            configRoots: ["actions"] },
         { name: "Updates",    icon: "system_update",   configRoots: ["updates.channel", "updates.autoCheck"] },
@@ -127,28 +131,27 @@ Singleton {
         const byKey = {};
         for (const entry of out) byKey[entry.key] = entry;
         for (const item of index) {
+            // The index counts every page; one not shown here (Gestures on niri) has no entries.
+            const page = root.allPages[item.page], at = root.pages.indexOf(page);
+            if (at < 0) continue;
             const words = [item.card, item.label, item.sublabel].join(" ").toLowerCase();
             // A row that saves nothing, marked searchable: opens its card.
             if (item.in) {
-                const page = root.pages[item.page];
-                if (page) out.push({ key: "card:" + item.in + "#" + item.label, label: item.label, inCard: item.in, pageIndex: item.page,
+                out.push({ key: "card:" + item.in + "#" + item.label, label: item.label, inCard: item.in, pageIndex: at,
                                      pageName: page.name, pageIcon: page.icon, haystack: words + " " + item.in.toLowerCase() + " " + page.name.toLowerCase() });
                 continue;
             }
             // Every card is found by its title ("Bar layout" lands on the card,
             // not on one of its keys); one that writes no setting stops here.
             if (item.card && item.label === item.card) {
-                const page = root.pages[item.page];
-                if (page) out.push({ key: "card:" + item.card, label: item.card, card: true, pageIndex: item.page,
+                out.push({ key: "card:" + item.card, label: item.card, card: true, pageIndex: at,
                                      pageName: page.name, pageIcon: page.icon, haystack: words + " " + page.name.toLowerCase() });
                 if (!(item.keys || []).length) continue;
             }
             for (const key of (item.keys || [])) {
                 let entry = byKey[key];
                 if (!entry) {
-                    const page = root.pages[item.page];
-                    if (!page) continue;
-                    entry = { key: key, pageIndex: item.page, pageName: page.name, pageIcon: page.icon,
+                    entry = { key: key, pageIndex: at, pageName: page.name, pageIcon: page.icon,
                               haystack: root._buildHaystack(key, page.name) };
                     byKey[key] = entry;
                     out.push(entry);

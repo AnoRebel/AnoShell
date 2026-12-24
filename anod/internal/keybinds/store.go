@@ -68,6 +68,11 @@ type Paths struct {
 	SwayMain     string // ~/.config/sway/config
 	MangoMain    string // ~/.config/mango/config.conf
 	UmbrielMain  string // ~/.config/umbriel/config.toml
+
+	Gestures        string // ~/.config/anoshell/gestures.json
+	HyprGestures    string // ~/.config/hypr/ano-managed-gestures.lua
+	SwayGestures    string // ~/.config/sway/ano-managed-gestures.conf
+	UmbrielGestures string // ~/.config/umbriel/ano-managed-gestures.toml
 }
 
 func DefaultPaths() Paths {
@@ -84,6 +89,11 @@ func DefaultPaths() Paths {
 		SwayMain:     filepath.Join(c, "sway", "config"),
 		MangoMain:    filepath.Join(c, "mango", "config.conf"),
 		UmbrielMain:  filepath.Join(c, "umbriel", "config.toml"),
+
+		Gestures:        filepath.Join(c, "anoshell", "gestures.json"),
+		HyprGestures:    filepath.Join(c, "hypr", "ano-managed-gestures.lua"),
+		SwayGestures:    filepath.Join(c, "sway", "ano-managed-gestures.conf"),
+		UmbrielGestures: filepath.Join(c, "umbriel", "ano-managed-gestures.toml"),
 	}
 }
 
@@ -156,6 +166,16 @@ func Effective(d Defaults, o Overrides) []Bind {
 	return append(out, user...)
 }
 
+// mangoFile is mango's binds and gestures (see mangoBundled). A gestures.json
+// that can't be read leaves AnoShell's own gestures.
+func mangoFile(p Paths, binds []Bind) string {
+	gs, err := LoadGestures(p.Gestures)
+	if err != nil {
+		log.Printf("gestures: %v", err)
+	}
+	return MangoConf(binds) + MangoGestures(gs)
+}
+
 // Generate writes both managed bind files (only when their text changed)
 // and reports which changed.
 func Generate(p Paths, binds []Bind, helpers string) (hyprChanged, niriChanged bool, err error) {
@@ -184,7 +204,7 @@ func Generate(p Paths, binds []Bind, helpers string) (hyprChanged, niriChanged b
 	}
 	// sway, mango and Umbriel (which reloads by itself): written where that compositor has a config folder
 	// (never creating one for a compositor you don't use).
-	for _, f := range []struct{ path, text string }{{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, MangoConf(binds)}, {p.UmbrielBinds, UmbrielTOML(binds)}} {
+	for _, f := range []struct{ path, text string }{{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, mangoFile(p, binds)}, {p.UmbrielBinds, UmbrielTOML(binds)}} {
 		if f.path == "" {
 			continue
 		}
@@ -426,7 +446,7 @@ func hasLine(src, line string) bool {
 func EnsureBinds(p Paths, binds []Bind, helpers string) (bool, error) {
 	wrote := false
 	for _, f := range []struct{ path, text string }{{p.HyprBinds, HyprlandLua(binds, helpers)}, {p.NiriBinds, NiriKDL(binds)},
-		{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, MangoConf(binds)}, {p.UmbrielBinds, UmbrielTOML(binds)}} {
+		{p.SwayBinds, SwayConf(binds)}, {p.MangoBinds, mangoFile(p, binds)}, {p.UmbrielBinds, UmbrielTOML(binds)}} {
 		if f.path == "" {
 			continue
 		}

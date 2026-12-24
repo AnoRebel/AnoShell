@@ -11,6 +11,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Settings → Gestures: touchpad swipes and pinches, set to workspaces, windows,
+  AnoShell's panels or your own commands, on Hyprland, sway and mango (Umbriel
+  takes a fixed few; hidden on niri and labwc). It also lists the gestures your
+  compositor config already sets, and acts out the one you are choosing.
+- NetBird: connect options (paste your whole `netbird up` command), connecting
+  as administrator, and a setup key kept with the other secrets.
+- The task view (Super+`) works with the keyboard: arrows or `hjkl`, Tab, Enter,
+  `1`–`9`, Delete to close a window, Esc.
 - The task view (Super+`) shows the workspaces in use as small previews below
   the windows (their icons where the compositor can't capture windows), instead
   of numbers only.
@@ -31,6 +39,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Settings opens and changes pages faster, in both windows: pages stay ready while
+  it is open, and one is prepared when you point at its name.
+- Changing the VPN provider no longer announces the other one as disconnected.
 - A crash after hovering the workspace buttons with window previews on (the
   dock's previews had the same fault), and previews that said "No windows".
 - The auto-hidden pill comes out when the pointer reaches the screen's edge with

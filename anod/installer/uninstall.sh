@@ -209,7 +209,7 @@ xd="$C/hypr/xdph.conf"
 # labwc reads your custom.env through this link (install.sh).
 [[ -L "$C/labwc/environment.d/anoshell-custom.env" && "$(readlink "$C/labwc/environment.d/anoshell-custom.env")" == "$C/anoshell/compositors/"* ]] && rmf "$C/labwc/environment.d/anoshell-custom.env"
 [[ -d "$C/labwc/environment.d" ]] && (( ! dry )) && rmdir "$C/labwc/environment.d" 2>/dev/null || true
-for m in "$C/hypr/ano-managed.lua" "$C/hypr/ano-managed-binds.lua" "$C/niri/ano-managed.kdl" "$C/niri/ano-managed-binds.kdl" "$C/mango/ano-managed.conf" "$C/mango/ano-managed-binds.conf" "$C/sway/ano-managed-binds.conf" "$C/umbriel/ano-managed-binds.toml"; do rmf "$m"; done
+for m in "$C/hypr/ano-managed.lua" "$C/hypr/ano-managed-binds.lua" "$C/niri/ano-managed.kdl" "$C/niri/ano-managed-binds.kdl" "$C/mango/ano-managed.conf" "$C/mango/ano-managed-binds.conf" "$C/sway/ano-managed-binds.conf" "$C/umbriel/ano-managed-binds.toml" "$C/hypr/ano-managed-gestures.lua" "$C/sway/ano-managed-gestures.conf" "$C/umbriel/ano-managed-gestures.toml"; do rmf "$m"; done
 if [[ -f "$C/sway/ano-managed.conf" ]]; then
     if grep -rqs --exclude=ano-managed.conf 'ano-managed.conf' "$C/sway"; then warn "${C/#$HOME/\~}/sway/ano-managed.conf kept: your sway config includes it (remove the include, then the file)"
     else rmf "$C/sway/ano-managed.conf"; fi

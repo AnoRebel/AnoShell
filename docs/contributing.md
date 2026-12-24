@@ -17,6 +17,7 @@ Tests (no shell needed):
 node scripts/dev/test-frame-geometry.js   # connected frame slot packing
 node scripts/dev/test-bar-layout.js       # bar forms and groups
 node scripts/dev/test-wallpaper-deck.js
+node scripts/dev/test-vpn-options.js      # pasted `netbird up` commands
 node scripts/dev/test-generic-model.js    # compositor backends' parsing
 node scripts/dev/test-sway-model.js
 node scripts/dev/test-mango-model.js

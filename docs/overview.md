@@ -85,7 +85,8 @@ chrome: no bar and no dock.
 - [Configuration](configuration.md): your config file, Settings, bar forms and groups.
 - [The `anos` CLI](cli.md): status, doctor, setup and backups.
 - [Reader](reader.md): the novel, manga and anime panels.
-- [Keybinds](keybinds.md): one keybind set for Hyprland and niri.
+- [Keybinds](keybinds.md): one keybind set for every compositor.
+- [Gestures](gestures.md): touchpad swipes and pinches.
 - [Displays and cursor](displays.md): arrangement, modes, profiles, cursor.
 - [Welcome and presets](onboarding.md): the first-start wizard and whole-shell presets.
 - [Launcher](launcher.md): the list, wheel, app tree and card catalogue styles, and the wheel's faces.

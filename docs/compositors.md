@@ -87,6 +87,7 @@ control). What stays different is each compositor's own:
 | | Hyprland | niri | sway | mango | labwc | Umbriel |
 |---|---|---|---|---|---|---|
 | Shared keybinds | `ano-managed-binds.lua` | `ano-managed-binds.kdl` | `ano-managed-binds.conf` | `ano-managed-binds.conf` | defaults in `rc.xml` (your edits don't reach it) | `ano-managed-binds.toml` |
+| Touchpad gestures ([Settings → Gestures](gestures.md)) | all actions | its own, fixed | commands and actions | commands and actions | none | its own four actions |
 | Binds left out | — | — | maximize, column actions | tabs, column pull in/out | directional focus/move, floating, centring, tabs, columns (stacking) | fit-to-screen |
 | Extra binds of its own | Caps/Num Lock OSD, Super tap search, region search, pyprland | — | reload on Super+Ctrl+Shift+R, Super tap search, mode_toggle, sticky, splits, scratchpad | reload on Super+Ctrl+Shift+R, global, minimize, layouts, tagmon, scratchpad | Super tap search, snap to edges, always on top | Super tap search, pinned, wheel workspaces, scratchpads |
 | Workspaces | numbered, shared | dynamic, per output | numbered, shared | tags 1–9 per output | 9 desktops | dynamic, per output |

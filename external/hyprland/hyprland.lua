@@ -366,6 +366,19 @@ hl.animation({
 
 -- ╶ Gestures (touchpad) ───────────────────────────────────────────────────────
 
+-- Which gestures are set, here and in your files: Settings → Gestures (loaded at
+-- the end) frees the ones it replaces, and freeing one that isn't there is an error.
+ANO_GESTURES = {}
+do
+	local set = hl.gesture
+	hl.gesture = function(g)
+		if type(g) == "table" and not g.mods then
+			ANO_GESTURES[tostring(g.fingers) .. " " .. tostring(g.direction)] = g.action ~= "unset" or nil
+		end
+		return set(g)
+	end
+end
+
 hl.gesture({ fingers = 3, direction = "swipe", action = "move" })
 hl.gesture({ fingers = 3, direction = "pinch", action = "float" })
 hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
@@ -374,14 +387,14 @@ hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
 hl.gesture({
 	fingers = 4,
 	direction = "up",
-	action = function()
+	action = function() -- Overview
 		hl.dispatch(hl.dsp.global("quickshell:overviewWorkspacesToggle"))
 	end,
 })
 hl.gesture({
 	fingers = 4,
 	direction = "down",
-	action = function()
+	action = function() -- Close the overview
 		hl.dispatch(hl.dsp.global("quickshell:overviewWorkspacesClose"))
 	end,
 })
@@ -723,6 +736,12 @@ for _, name in ipairs({ "env", "execs", "general", "rules", "colors", "keybinds"
 		table.insert(ano_user_errors, open_err) -- unreadable
 	end
 end
+
+-- ╶ Touchpad gestures set in Settings → Gestures ─────────────────────────────
+-- Written by anod; after your files, so one set there takes the place of the
+-- same gesture here or in them.
+pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/ano-managed-gestures.lua")
+
 if #ano_user_errors > 0 then
 	error(table.concat(ano_user_errors, "\n"), 0)
 end

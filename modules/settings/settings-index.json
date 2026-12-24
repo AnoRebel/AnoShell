@@ -4853,6 +4853,30 @@
  {
   "page": 10,
   "card": "",
+  "label": "Connect options",
+  "sublabel": "",
+  "keys": [],
+  "in": "VPN"
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "Connect as administrator",
+  "sublabel": "Asks for your password. NetBird needs it for some options, like its SSH server",
+  "keys": [],
+  "in": "VPN"
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "NetBird setup key",
+  "sublabel": "",
+  "keys": [],
+  "in": "VPN"
+ },
+ {
+  "page": 10,
+  "card": "",
   "label": "Enable VPN service",
   "sublabel": "When off, no provider CLI is queried regardless of `providers` content",
   "keys": [
@@ -4863,7 +4887,7 @@
   "page": 10,
   "card": "",
   "label": "Notify on state change",
-  "sublabel": "Reserved — surfaces can subscribe to statusChanged for their own toasts",
+  "sublabel": "A notification when the VPN connects, disconnects or can't connect",
   "keys": [
    "vpn.notifyOnChange"
   ]
@@ -5155,6 +5179,20 @@
  },
  {
   "page": 13,
+  "card": "Your gestures",
+  "label": "Your gestures",
+  "sublabel": "Set here, used on every compositor that can do them",
+  "keys": []
+ },
+ {
+  "page": 13,
+  "card": "Already set in your compositor",
+  "label": "Already set in your compositor",
+  "sublabel": "From its config or its own defaults. Change one to set it here instead",
+  "keys": []
+ },
+ {
+  "page": 14,
   "card": "Wallhaven",
   "label": "Wallhaven",
   "sublabel": "Search wallhaven.cc and install a wallpaper into your wallpaper folder (atelier/). Safe-for-work only unless your Wallhaven key is set.",
@@ -5163,14 +5201,14 @@
   ]
  },
  {
-  "page": 13,
+  "page": 14,
   "card": "Your setup",
   "label": "Your setup",
   "sublabel": "Undo the last rice, or save what you have now as one",
   "keys": []
  },
  {
-  "page": 13,
+  "page": 14,
   "card": "Catalogs",
   "label": "Catalogs",
   "sublabel": "Online lists of themes, pieces and more. Anyone can publish one: add only those you trust",
@@ -5179,7 +5217,7 @@
   ]
  },
  {
-  "page": 14,
+  "page": 15,
   "card": "Your actions",
   "label": "Your actions",
   "sublabel": "In ring order",
@@ -5189,14 +5227,14 @@
   ]
  },
  {
-  "page": 14,
+  "page": 15,
   "card": "${root.current.name}",
   "label": "${root.current.name}",
   "sublabel": "Steps run top to bottom; one that fails stops the rest and tells you which",
   "keys": []
  },
  {
-  "page": 15,
+  "page": 16,
   "card": "AnoShell updates",
   "label": "AnoShell updates",
   "sublabel": "Where updates come from and when to look for them",
@@ -5206,7 +5244,7 @@
   ]
  },
  {
-  "page": 15,
+  "page": 16,
   "card": "",
   "label": "Update channel",
   "sublabel": "Stable: the newest release. Dev: the dev branch, with changes before they're released. Until you pick one, it follows your checkout's branch. Switching only changes what is offered; nothing moves until you press Update",
@@ -5215,7 +5253,7 @@
   ]
  },
  {
-  "page": 15,
+  "page": 16,
   "card": "",
   "label": "Check once a day",
   "sublabel": "anod looks at the channel daily (git fetch, no account needed) and notifies once per new version",
@@ -5224,14 +5262,14 @@
   ]
  },
  {
-  "page": 15,
+  "page": 16,
   "card": "Changelog",
   "label": "Changelog",
   "sublabel": "What changed in each version, newest first",
   "keys": []
  },
  {
-  "page": 15,
+  "page": 16,
   "card": "Up to date",
   "label": "Up to date",
   "sublabel": "",

@@ -29,7 +29,7 @@ res() { # res NAME RC OUTPUT-FILE [WARN-REGEX]
 if have Hyprland && [[ -e "$C/hypr/hyprland.lua" ]]; then
     Hyprland --verify-config -c "$C/hypr/hyprland.lua" > "$T/h" 2>&1; res "Hyprland: hypr/hyprland.lua" $? "$T/h" 'error|warn'
     # The generated binds and managed file as a migrated config loads them: at the end.
-    for f in ano-managed-binds.lua ano-managed.lua; do
+    for f in ano-managed-binds.lua ano-managed.lua ano-managed-gestures.lua; do
         [[ -f "$C/hypr/$f" ]] || continue
         Hyprland --verify-config -c "$C/hypr/$f" > "$T/h" 2>&1; res "Hyprland: hypr/$f" $? "$T/h" 'error|warn'
     done

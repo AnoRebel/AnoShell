@@ -12,7 +12,7 @@ var pageFiles = {
     Home: "AboutPage.qml", Player: "PlayerPage.qml", General: "GeneralConfig.qml", Modules: "ModulesConfig.qml",
     Bar: "BarConfig.qml", Dock: "DockConfig.qml", Sidebars: "SidebarsConfig.qml", AnoSpot: "AnoSpotConfig.qml",
     Appearance: "AppearanceConfig.qml", Overview: "OverviewConfig.qml", Services: "ServicesConfig.qml",
-    Displays: "DisplaysPage.qml", Keybinds: "KeybindsPage.qml", Atelier: "AtelierPage.qml", Actions: "ActionsPage.qml",
+    Displays: "DisplaysPage.qml", Keybinds: "KeybindsPage.qml", Gestures: "GesturesPage.qml", Atelier: "AtelierPage.qml", Actions: "ActionsPage.qml",
     Updates: "UpdatesPage.qml"
 };
 
@@ -62,7 +62,7 @@ var _main = [
 
 var _whole = {};
 _main.forEach(function (s) { if (s.keys === "*") _whole[s.page] = true; });
-var _appendix = ["Home", "General", "Modules", "Dock", "AnoSpot", "Appearance", "Overview", "Services", "Displays", "Keybinds", "Atelier", "Actions", "Updates"]
+var _appendix = ["Home", "General", "Modules", "Dock", "AnoSpot", "Appearance", "Overview", "Services", "Displays", "Keybinds", "Gestures", "Atelier", "Actions", "Updates"]
     .filter(function (p) { return !_whole[p]; })
     .map(function (p) { return { id: "page:" + p, chapter: 11, section: p, page: p, keys: "*", plate: "figure", intro: "" }; });
 

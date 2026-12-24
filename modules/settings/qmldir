@@ -15,6 +15,8 @@ KeyboardLayoutsCard 1.0 KeyboardLayoutsCard.qml
 CustomizeSheet 1.0 CustomizeSheet.qml
 DisplaysPage 1.0 DisplaysPage.qml
 GeneralConfig 1.0 GeneralConfig.qml
+GestureDemo 1.0 GestureDemo.qml
+GesturesPage 1.0 GesturesPage.qml
 KeybindsPage 1.0 KeybindsPage.qml
 ModulesConfig 1.0 ModulesConfig.qml
 OverviewConfig 1.0 OverviewConfig.qml

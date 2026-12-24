@@ -25,7 +25,7 @@
 # AnoShell's shared binds (Settings → Keybinds; anod writes the file), then yours
 # (paths are relative to ~/.config/umbriel, where this file is linked).
 # This file is applied last, so its own [keybinds] keep only Umbriel's extras.
-files = ["ano-managed-binds.toml", "../anoshell/compositors/umbriel/custom.toml"]
+files = ["ano-managed-binds.toml", "../anoshell/compositors/umbriel/custom.toml", "ano-managed-gestures.toml"]
 
 # ─── General & startup ───────────────────────────────────────────────────────
 

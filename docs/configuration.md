@@ -102,6 +102,7 @@ bundled Hyprland and niri configs float it.
 | Services | `ai`, `autostart`, `gameMode`, `performance`, `powerProfiles`, `network`, `vpn`, `nightLight`, `lyrics`, `calendar`, `resources`, `light`, `shell`, `weather` |
 | Displays | `cursor`, `icons` |
 | Keybinds | `keyboard` |
+| Gestures | none (kept in `gestures.json`; see [Gestures](gestures.md)); not shown on niri and labwc |
 | Atelier | `atelier` |
 | Actions | `actions` |
 
@@ -527,6 +528,16 @@ change.
   pressing **Use** reconnects with `netbird up --management-url`. NetBird has no
   admin URL option any more. When NetBird needs you to log in, its login page
   opens in your default browser.
+- **Connect options:** in the same place, options for `netbird up`, e.g.
+  `--allow-server-ssh --enable-ssh-root`. You can paste a whole
+  `sudo netbird up …` command: the server and the setup key move to their own
+  fields and `sudo` turns on **Connect as administrator**. They are used the next
+  time the shell connects; **Reconnect** does it now. Tailscale takes options too.
+- **Connect as administrator:** some options need it. Connecting then goes
+  through `pkexec`, so the password prompt appears.
+- **Setup key:** only for joining without the login page. It is kept with
+  AnoShell's other secrets (`~/.local/share/anoshell/secrets/`), never in
+  `config.json`, and is passed to NetBird as a file.
 - The bar's network icon carries a small shield while the VPN is up, filled
   while traffic goes out an exit node; its popup names the exit node.
 
@@ -561,7 +572,10 @@ card catalogue; **Ctrl+Tab** in the launcher switches too. With the wheel, **Whe
 The overview (Super+Tab, `qs -c ano ipc call anoview toggle`) lays windows out
 in the layout picked on Settings → Overview (`overview.layout`); the task view
 (Super+Grave) has its own (`taskView.layout`), and shows the workspaces in use as
-small previews below the windows; click one to go there.
+small previews below the windows; click one to go there. Keys: arrows or `hjkl`
+move the choice (down reaches the workspaces), Tab and Shift+Tab step through the
+windows, Enter opens it, `1`–`9` go to a workspace, Delete closes the chosen window
+and Esc leaves.
 
 `overview.liveThumbnails` (Settings → Overview): `off` (default, one still
 frame per window), `hovered` (only the hovered or selected window streams) or

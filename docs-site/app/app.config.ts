@@ -33,6 +33,7 @@ export default defineAppConfig({
       { slug: "onboarding", group: "guide", title: "Welcome and presets", description: "The first-start wizard, layout presets and customizing from there." },
       { slug: "configuration", group: "guide", title: "Configuration", description: "Your config delta, the Settings pages, bar forms and groups." },
       { slug: "keybinds", group: "guide", title: "Keybinds", description: "One keybind set for every compositor, edited in Settings or the file." },
+      { slug: "gestures", group: "guide", title: "Gestures", description: "Touchpad swipes and pinches: workspaces, windows, panels or your own commands." },
       { slug: "displays", group: "guide", title: "Displays and cursor", description: "Arrange monitors, modes, scale, rotation, VRR, display profiles and the cursor." },
       { slug: "anospot", group: "guide", title: "The pill", description: "AnoSpot: pill bar style, faces, grow-into, transients, every setting." },
       { slug: "wallpaper", group: "guide", title: "Wallpapers", description: "The wallpaper pipeline, rotation, hooks and migrating from awww scripts." },
