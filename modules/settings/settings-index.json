@@ -4853,7 +4853,15 @@
  {
   "page": 10,
   "card": "",
-  "label": "Connect options",
+  "label": "WireGuard tunnel",
+  "sublabel": "Letters, digits and _ = + . - only, up to 15",
+  "keys": [],
+  "in": "VPN"
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "Other options",
   "sublabel": "",
   "keys": [],
   "in": "VPN"

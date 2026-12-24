@@ -73,7 +73,7 @@ Singleton {
     }
     readonly property bool isCustomProvider: typeof providerInput === "object"
     readonly property string providerName: isCustomProvider ? (providerInput.name || "custom") : String(providerInput)
-    readonly property string interfaceName: isCustomProvider ? (providerInput.interface || "") : ""
+    readonly property string interfaceName: (isCustomProvider ? (providerInput.interface || "") : "") || (providerName === "wireguard" ? "wg0" : "")
     readonly property var currentConfig: {
         const name = providerName;
         const iface = interfaceName;
@@ -96,7 +96,21 @@ Singleton {
     readonly property bool takesOptions: ["netbird", "tailscale"].includes(root.providerName) && !(root.isCustomProvider && root.providerInput.connectCmd)
     readonly property var upArgs: Array.from(root.isCustomProvider ? (root.providerInput.args ?? []) : []).filter(a => typeof a === "string")
     readonly property bool upAdmin: root.isCustomProvider && root.providerInput.admin === true
-    readonly property string upText: Options.join(root.upArgs)
+    // As Settings shows them: boxes and fields for the known ones, a text field for the rest.
+    readonly property var knownOptions: root.takesOptions ? (Options.KNOWN[root.providerName] ?? []) : []
+    readonly property var upOptions: Options.split(root.upArgs, root.providerName)
+    readonly property string upText: Options.join(root.upOptions.extra)
+    function setOption(flag, value) {
+        root.setProviderFields({ args: Options.build(root.providerName, Object.assign({}, root.upOptions.set, { [flag]: value }), root.upOptions.extra) })
+    }
+    // Typed options: a whole pasted command replaces everything, options alone
+    // replace the other typed ones and set the boxes they name.
+    function setTyped(args, whole) {
+        const o = Options.split(args, root.providerName)
+        root.setProviderFields({ args: Options.build(root.providerName, Object.assign({}, whole ? {} : root.upOptions.set, o.set), o.extra) })
+    }
+    // A WireGuard tunnel: the name of its file in /etc/wireguard.
+    function validTunnel(name) { return /^[A-Za-z0-9_][A-Za-z0-9_=+.-]{0,14}$/.test(name) }
     // NetBird's setup key is a secret: anod keeps it in a file only you can
     // read, and NetBird reads it from there. The shell only checks it's there.
     readonly property string setupKeyFile: `${Directories.secretsDir}/netbird-setup-key`

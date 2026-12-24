@@ -22,6 +22,7 @@ ModulesConfig 1.0 ModulesConfig.qml
 OverviewConfig 1.0 OverviewConfig.qml
 PresetsCard 1.0 PresetsCard.qml
 ServicesConfig 1.0 ServicesConfig.qml
+VpnOptions 1.0 VpnOptions.qml
 SettingsCard 1.0 SettingsCard.qml
 SettingsPages 1.0 SettingsPages.qml
 SettingsCommandPalette 1.0 SettingsCommandPalette.qml

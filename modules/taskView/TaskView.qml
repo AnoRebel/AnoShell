@@ -16,13 +16,17 @@ import qs.layouts
  * Shows only windows on the CURRENT workspace, using the configured
  * task view layout. Triggered by different keybind/IPC than overview.
  * Below them, the workspaces in use as small previews, for switching.
- * Keys: arrows (or hjkl) and Tab choose, Down from the last row reaches the
- * workspaces, Enter opens, 1-9 go to a workspace, Delete closes a window, Esc.
+ * Keys: Tab goes through your recent windows, on every workspace shown (one that
+ * is elsewhere lights up in its workspace's preview); arrows (or hjkl) choose,
+ * Down from the last row reaches the workspaces, Enter opens, 1-9 go to a workspace, Delete closes a window, Esc.
  */
 Scope {
     id: root
 
     readonly property string layoutAlgorithm: Config.options?.taskView?.layout ?? "hero"
+
+    // Follows the focus from the start, not from the first time a switcher asks.
+    Component.onCompleted: WindowMru.ordered
 
     IpcHandler {
         target: "taskView"
@@ -110,8 +114,12 @@ Scope {
                 property string selKey: ""  // the chosen window ("" = the focused one)
                 property int selWs: -1      // or the chosen workspace card
                 readonly property var cards: taskLayoutModel.values
+                // The chosen window when it is on another workspace.
+                readonly property var selElse: tvRoot.selKey && !tvRoot.cards.some(c => c.win?.key === tvRoot.selKey)
+                    ? CompositorService.windows.find(w => w.key === tvRoot.selKey) ?? null : null
                 readonly property var selCard: {
                     if (tvRoot.selWs >= 0) return null
+                    if (tvRoot.selElse) return null
                     const by = k => k ? tvRoot.cards.find(c => c.win?.key === k) : null
                     return by(tvRoot.selKey) ?? by(tvRoot.getActiveAddress()) ?? tvRoot.cards[0] ?? null
                 }
@@ -123,16 +131,25 @@ Scope {
                     tvRoot.selKey = ""; tvRoot.selWs = -1
                     CompositorService.focusWorkspace(ws, tvRoot.screen?.name)
                 }
+                // Most recent first, the one you're in at the front: a single Tab is the one before it.
+                function recent() {
+                    const here = workspaceStrip.shown.map(w => w.number)
+                    const wins = CompositorService.windows.filter(w => here.includes(w.workspace) || tvRoot.cards.some(c => c.win?.key === w.key))
+                    const place = w => { const i = WindowMru.ordered.indexOf(w.toplevel); return i < 0 ? 1e6 : i }
+                    return wins.map((w, i) => [place(w), i, w]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2])
+                }
                 function step(d) {
-                    const n = tvRoot.cards.length
+                    const list = tvRoot.recent(), n = list.length
                     if (!n) return
-                    const i = tvRoot.cards.indexOf(tvRoot.selCard)
+                    const now = tvRoot.selElse?.key ?? tvRoot.selCard?.win?.key ?? ""
+                    const i = list.findIndex(w => w.key === now)
                     tvRoot.selWs = -1
-                    tvRoot.selKey = tvRoot.cards[i < 0 ? 0 : (i + d + n) % n].win?.key ?? ""
+                    tvRoot.selKey = list[i < 0 ? 0 : (i + d + n) % n].key
                 }
                 // The nearest window that way; Down past the last goes to the workspaces.
                 function move(dx, dy) {
                     const strip = workspaceStrip.shown.map(w => w.number)
+                    if (tvRoot.selElse) { tvRoot.selWs = tvRoot.selElse.workspace; tvRoot.selKey = "" }
                     if (tvRoot.selWs >= 0) {
                         if (dy < 0 && tvRoot.cards.length) tvRoot.selWs = -1
                         else if (dx) tvRoot.selWs = strip[Math.max(0, Math.min(strip.length - 1, strip.indexOf(tvRoot.selWs) + dx))] ?? -1
@@ -166,9 +183,14 @@ Scope {
                         case Qt.Key_Down: case Qt.Key_J: tvRoot.move(0, 1); break
                         case Qt.Key_Tab: tvRoot.step(1); break
                         case Qt.Key_Backtab: tvRoot.step(-1); break
-                        case Qt.Key_Delete: if (tvRoot.selCard?.win) CompositorService.closeWindow(tvRoot.selCard.win); break
+                        case Qt.Key_Delete: {
+                            const w = tvRoot.selElse ?? tvRoot.selCard?.win
+                            if (w) CompositorService.closeWindow(w)
+                            break
+                        }
                         case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
                             if (tvRoot.selWs >= 0) tvRoot.goTo(tvRoot.selWs)
+                            else if (tvRoot.selElse) tvRoot.activateWindow(tvRoot.selElse)
                             else if (tvRoot.selCard?.win) tvRoot.activateWindow(tvRoot.selCard.win)
                             break
                         default:
@@ -285,7 +307,7 @@ Scope {
                                 id: wsCard
                                 required property int modelData
                                 readonly property bool here: tvRoot.getCurrentWorkspaceId() === modelData
-                                readonly property bool chosen: tvRoot.hasKeys && tvRoot.selWs === modelData
+                                readonly property bool chosen: tvRoot.hasKeys && (tvRoot.selWs === modelData || tvRoot.selElse?.workspace === modelData)
                                 readonly property var wins: CompositorService.windows.filter(w => w.workspace === modelData
                                     && (!CompositorService.supports.perOutputWorkspaces || !w.output || w.output === tvRoot.screen?.name))
                                 // Without the windows' places or pictures: their icons.
@@ -312,6 +334,11 @@ Scope {
                                                     active: !!mini.modelData.toplevel && GlobalStates.taskViewOpen
                                                     sourceComponent: ScreencopyView { captureSource: mini.modelData.toplevel; live: false; paintCursor: false }
                                                 }
+                                                Rectangle {
+                                                    anchors.fill: parent; radius: 4; color: "transparent"
+                                                    visible: tvRoot.hasKeys && tvRoot.selElse?.key === mini.modelData.key
+                                                    border { width: 3; color: Appearance?.colors.colPrimary ?? "#65558F" }
+                                                }
                                             }
                                         }
                                         Row {
@@ -336,7 +363,10 @@ Scope {
                                 }
                                 StyledText {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: `${wsCard.modelData}`
+                                    readonly property var picked: tvRoot.hasKeys && tvRoot.selElse?.workspace === wsCard.modelData ? tvRoot.selElse : null
+                                    width: Math.min(implicitWidth, workspaceStrip.cardW)
+                                    elide: Text.ElideRight
+                                    text: picked ? `${wsCard.modelData} · ${picked.title || picked.appId}` : `${wsCard.modelData}`
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     font.weight: wsCard.here ? Font.DemiBold : Font.Normal
                                     color: "white"; opacity: wsCard.here ? 1 : 0.7

@@ -15,9 +15,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   AnoShell's panels or your own commands, on Hyprland, sway and mango (Umbriel
   takes a fixed few; hidden on niri and labwc). It also lists the gestures your
   compositor config already sets, and acts out the one you are choosing.
-- NetBird: connect options (paste your whole `netbird up` command), connecting
-  as administrator, and a setup key kept with the other secrets.
-- The task view (Super+`) works with the keyboard: arrows or `hjkl`, Tab, Enter,
+- NetBird and Tailscale: the common connect options as boxes and fields, a field
+  for any others (paste your whole `netbird up` command to fill them in), and
+  connecting as administrator. NetBird's setup key is kept with the other
+  secrets. WireGuard can be picked in Settings, with its tunnel's name.
+- The task view (Super+`) works with the keyboard: arrows or `hjkl`, Tab for
+  recent windows (also on other workspaces), Enter,
   `1`–`9`, Delete to close a window, Esc.
 - The task view (Super+`) shows the workspaces in use as small previews below
   the windows (their icons where the compositor can't capture windows), instead

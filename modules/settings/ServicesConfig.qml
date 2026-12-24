@@ -941,7 +941,7 @@ ColumnLayout {
             ChoiceRow {
                 enabled: vpnEnable.checked
                 model: {
-                    const known = ["netbird", "tailscale", "warp"], label = { netbird: "NetBird", tailscale: "Tailscale", warp: "WARP" }
+                    const known = ["netbird", "tailscale", "wireguard", "warp"], label = { netbird: "NetBird", tailscale: "Tailscale", wireguard: "WireGuard", warp: "WARP" }
                     const yours = VPN.providers.filter(p => typeof p === "object" && p.name && !known.includes(p.name)).map(p => p.name)
                     return [{ value: "", label: "None", icon: "vpn_key_off" }].concat(known.concat(yours).map(n => ({ value: n, label: label[n] ?? n, icon: "vpn_key" })))
                 }
@@ -983,22 +983,53 @@ ColumnLayout {
             }
         }
 
-        // What `up` is run with. A whole command can be pasted: its setup key,
+        VpnOptions {
+            visible: VPN.enabled && VPN.takesOptions
+            Layout.fillWidth: true
+            onChanged: { upRow.stale = VPN.connected; upRow.note = VPN.connected ? "Saved · applies when you reconnect" : "" }
+        }
+
+        ConfigRow {
+            visible: VPN.enabled && VPN.providerName === "wireguard"
+            label: "WireGuard tunnel"
+            searchable: true
+            sublabel: !VPN.validTunnel(wgName.text.trim()) ? "Letters, digits and _ = + . - only, up to 15"
+                : `Uses /etc/wireguard/${wgName.text.trim()}.conf. wg-quick takes no options: they are set in that file`
+            ConfigTextInput {
+                id: wgName
+                Layout.preferredWidth: 260; Layout.minimumWidth: 260; Layout.maximumWidth: 260
+                placeholderText: "wg0"
+                Binding on text { when: !wgName.inputFocused; value: VPN.interfaceName; restoreMode: Binding.RestoreNone }
+                onEditingFinished: if (VPN.validTunnel(text.trim()) && text.trim() !== VPN.interfaceName) VPN.setProviderFields({ interface: text.trim() })
+            }
+        }
+
+        // What `up` is run with besides those. A whole command can be pasted: its setup key,
         // server and sudo go to their own rows.
         ConfigRow {
             id: upRow
             property string note: ""
             property bool stale: false // saved, but connected with the old ones
-            readonly property bool offered: upField.text.trim() !== VPN.upText
+            property bool offered: false // typed, not saved yet
+            Connections {
+                target: upField
+                function onTextChanged() { if (upField.inputFocused) upRow.offered = upField.text.trim() !== VPN.upText }
+            }
+            Connections {
+                target: VPN
+                function onProviderNameChanged() { upRow.offered = false; upRow.note = ""; upRow.stale = false }
+            }
             visible: VPN.enabled && VPN.takesOptions
-            label: "Connect options"
+            label: "Other options"
             searchable: true
             sublabel: upRow.note !== "" ? upRow.note
-                : `Added to \`${VPN.providerName} up\`. You can paste your whole command`
+                : `Anything else for \`${VPN.providerName} up\`. Paste your whole command to fill in everything here`
             function save() {
                 const o = VPN.parseOptions(upField.text)
                 if (o.error) { upRow.note = o.error; return }
-                VPN.setProviderFields(Object.assign({ args: o.args }, o.admin ? { admin: true } : {}))
+                VPN.setTyped(o.args, o.whole)
+                if (o.admin) VPN.setProviderFields({ admin: true })
+                upRow.offered = false
                 upField.text = VPN.upText
                 upRow.stale = VPN.connected
                 const extra = []
@@ -1012,10 +1043,10 @@ ColumnLayout {
                 ConfigTextInput {
                     id: upField
                     Layout.preferredWidth: 260; Layout.minimumWidth: 260
-                    placeholderText: VPN.providerName === "netbird" ? "--allow-server-ssh …" : "--ssh …"
-                    Binding on text { when: !upField.inputFocused && !upSave.visible; value: VPN.upText; restoreMode: Binding.RestoreNone }
+                    placeholderText: "--option value …"
+                    Binding on text { when: !upField.inputFocused && !upRow.offered; value: VPN.upText; restoreMode: Binding.RestoreNone }
                 }
-                RippleButton { id: upSave; visible: upRow.offered; buttonText: "Save"; onClicked: upRow.save() }
+                RippleButton { visible: upRow.offered; buttonText: "Save"; onClicked: upRow.save() }
                 RippleButton {
                     visible: !upRow.offered && VPN.connected && upRow.stale
                     enabled: !VPN.connecting
@@ -1070,7 +1101,7 @@ ColumnLayout {
                 spacing: 6
                 StyledText {
                     Layout.fillWidth: true
-                    text: "WireGuard and custom providers are added to vpn.providers in config.json, then picked above. WireGuard needs { name: \"wireguard\", interface }; custom ones use { name, enabled, connectCmd, disconnectCmd, interface, displayName }."
+                    text: "Custom providers are added to vpn.providers in config.json, then picked above: { name, enabled, connectCmd, disconnectCmd, interface, displayName }."
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     wrapMode: Text.Wrap
                     opacity: 0.75
