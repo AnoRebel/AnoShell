@@ -986,7 +986,7 @@ ColumnLayout {
         VpnOptions {
             visible: VPN.enabled && VPN.takesOptions
             Layout.fillWidth: true
-            onChanged: { upRow.stale = VPN.connected; upRow.note = VPN.connected ? "Saved · applies when you reconnect" : "" }
+            onChanged: { upRow.note = ""; if (!VPN.activeKnown) upRow.stale = VPN.connected }
         }
 
         ConfigRow {
@@ -1023,7 +1023,9 @@ ColumnLayout {
             label: "Other options"
             searchable: true
             sublabel: upRow.note !== "" ? upRow.note
+                : VPN.connected && VPN.pendingOptions.length ? `${VPN.pendingOptions.length} change${VPN.pendingOptions.length === 1 ? "" : "s"} saved · applied when you reconnect`
                 : `Anything else for \`${VPN.providerName} up\`. Paste your whole command to fill in everything here`
+                    + (VPN.activeOthers.length ? `. Also on now: ${VPN.activeOthers.join(" ")}` : "")
             function save() {
                 const o = VPN.parseOptions(upField.text)
                 if (o.error) { upRow.note = o.error; return }
@@ -1031,11 +1033,11 @@ ColumnLayout {
                 if (o.admin) VPN.setProviderFields({ admin: true })
                 upRow.offered = false
                 upField.text = VPN.upText
-                upRow.stale = VPN.connected
+                upRow.stale = VPN.connected && o.args.length > 0 && (VPN.upOptions.extra.length > 0 || !VPN.activeKnown)
                 const extra = []
                 if (o.admin) extra.push("connects as administrator")
                 if (o.server && o.server !== VPN.netbirdServer) { nbUrl.text = o.server; nbApply.offered = true; extra.push("press Use to change the server") }
-                upRow.note = ["Saved"].concat(extra, VPN.connected ? ["applies when you reconnect"] : []).join(" · ")
+                upRow.note = ["Saved"].concat(extra, upRow.stale || (VPN.connected && VPN.pendingOptions.length) ? ["applies when you reconnect"] : []).join(" · ")
                 if (o.setupKey) VPN.setSetupKey(o.setupKey, err => upRow.note = err ? `Options saved, but not the setup key: ${err}` : upRow.note + " · setup key saved apart")
             }
             RowLayout {
@@ -1048,7 +1050,7 @@ ColumnLayout {
                 }
                 RippleButton { visible: upRow.offered; buttonText: "Save"; onClicked: upRow.save() }
                 RippleButton {
-                    visible: !upRow.offered && VPN.connected && upRow.stale
+                    visible: !upRow.offered && VPN.connected && (upRow.stale || VPN.pendingOptions.length > 0)
                     enabled: !VPN.connecting
                     buttonText: "Reconnect"
                     onClicked: { VPN.reconnect(); upRow.note = ""; upRow.stale = false }

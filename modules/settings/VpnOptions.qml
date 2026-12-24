@@ -6,8 +6,9 @@ import qs.services
 
 /**
  * The common options of `netbird up` / `tailscale up` as boxes and short
- * fields (services/vpnOptions.js KNOWN). Each change is saved at once and used
- * the next time the VPN connects; `changed()` says so.
+ * fields (services/vpnOptions.js KNOWN), showing what the VPN uses now. Each
+ * change is saved at once and used the next time the VPN connects; until then it
+ * is marked, and `changed()` says so.
  */
 ColumnLayout {
     id: root
@@ -16,10 +17,22 @@ ColumnLayout {
 
     readonly property var groups: VPN.knownOptions
 
+    // Read again while this is on screen: a terminal may change them too.
+    Timer {
+        running: root.visible && (root.Window.window?.visible ?? false)
+        interval: 10000; repeat: true; triggeredOnStart: true
+        onTriggered: VPN.readActive()
+    }
+    function note(item) {
+        const now = VPN.activeOptions[item.flag]
+        return VPN.pendingOptions.includes(item.flag) ? `Not in use yet: ${typeof now === "boolean" ? (now ? "on" : "off") : now} now`
+            : item.silent && VPN.activeKnown && VPN.upOptions.set[item.flag] === undefined ? "NetBird doesn't say whether this is on" : ""
+    }
+
     component Check: RippleButton {
         id: box
         required property var modelData
-        readonly property bool on: VPN.upOptions.set[modelData.flag] ?? modelData.def ?? false
+        readonly property bool on: VPN.optionValue(modelData) === true
         Layout.fillWidth: true
         Layout.preferredWidth: 1 // equal columns
         implicitHeight: boxText.implicitHeight + 12
@@ -46,7 +59,7 @@ ColumnLayout {
                 }
                 StyledText {
                     Layout.fillWidth: true
-                    text: box.modelData.hint ? `${box.modelData.flag}\n${box.modelData.hint}` : box.modelData.flag
+                    text: [box.modelData.flag, box.modelData.hint, root.note(box.modelData)].filter(x => x).join("\n")
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: Appearance.colors.colSubtext
                     wrapMode: Text.Wrap
@@ -83,15 +96,15 @@ ColumnLayout {
                 delegate: ConfigRow {
                     id: askRow
                     required property var modelData
-                    readonly property string saved: String(VPN.upOptions.set[modelData.flag] ?? "")
+                    readonly property string shown: String(VPN.optionValue(modelData))
                     label: modelData.label
-                    sublabel: modelData.flag
+                    sublabel: [modelData.flag, root.note(modelData)].filter(x => x).join(" · ")
                     ConfigTextInput {
                         id: field
                         Layout.preferredWidth: 260; Layout.minimumWidth: 260; Layout.maximumWidth: 260
                         placeholderText: askRow.modelData.ask
-                        Binding on text { when: !field.inputFocused; value: askRow.saved; restoreMode: Binding.RestoreNone }
-                        onEditingFinished: if (text.trim() !== askRow.saved) { VPN.setOption(askRow.modelData.flag, text.trim()); root.changed() }
+                        Binding on text { when: !field.inputFocused; value: askRow.shown; restoreMode: Binding.RestoreNone }
+                        onEditingFinished: if (text.trim() !== askRow.shown) { VPN.setOption(askRow.modelData.flag, text.trim()); root.changed() }
                     }
                 }
             }

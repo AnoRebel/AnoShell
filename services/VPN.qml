@@ -56,6 +56,7 @@ Singleton {
     // and so is picking another provider or none: nothing disconnected.
     property bool _statusKnown: false
     onConnectedChanged: {
+        Qt.callLater(root.readActive)
         if (!root._statusKnown) return
         if (!(Config.options?.vpn?.notifyOnChange ?? true)) return
         const name = root.currentConfig?.displayName ?? root.providerName
@@ -106,14 +107,43 @@ Singleton {
     readonly property var knownOptions: root.takesOptions ? (Options.KNOWN[root.providerName] ?? []) : []
     readonly property var upOptions: Options.split(root.upArgs, root.providerName)
     readonly property string upText: Options.join(root.upOptions.extra)
-    function setOption(flag, value) {
-        root.setProviderFields({ args: Options.build(root.providerName, Object.assign({}, root.upOptions.set, { [flag]: value }), root.upOptions.extra) })
+    // What the VPN uses now, read from the program itself (so a change made in a
+    // terminal shows too); null until it has answered.
+    property var _active: null
+    readonly property var activeOptions: {
+        const set = Object.assign({}, root._active?.set ?? {})
+        // Not in NetBird's config dump: the name the network knows this computer by.
+        const name = root.providerName === "netbird" ? String(root.status.netbird?.fqdn ?? "").split(".")[0] : ""
+        if (root._active && name) set["--hostname"] = name
+        return set
     }
+    readonly property bool activeKnown: root._active !== null
+    readonly property var activeOthers: root._active?.others ?? []
+    readonly property var pendingOptions: Options.pending(root.providerName, root.upOptions.set, root.activeOptions)
+    // A box or field: what you saved, else what is in use, else the default.
+    function optionValue(item) { return root.upOptions.set[item.flag] ?? root.activeOptions[item.flag] ?? item.def ?? (item.ask ? "" : false) }
+    function readActive() { if (root.takesOptions && !activeProc.running) activeProc.running = true }
+    Process {
+        id: activeProc
+        property string of: ""
+        command: root.providerName === "tailscale" ? ["tailscale", "debug", "prefs"] : ["netbird", "debug", "config"]
+        onStarted: of = root.providerName
+        stdout: StdioCollector { id: activeOut }
+        onExited: code => {
+            if (activeProc.of !== root.providerName) { root._active = null; Qt.callLater(root.readActive); return }
+            const a = code === 0 ? Options.active(activeProc.of, activeOut.text) : null
+            if (JSON.stringify(a) !== JSON.stringify(root._active)) root._active = a
+        }
+    }
+    function _saveOptions(set, extra) {
+        root.setProviderFields({ args: Options.build(root.providerName, Options.prune(root.providerName, set, root.activeOptions), extra) })
+    }
+    function setOption(flag, value) { root._saveOptions(Object.assign({}, root.upOptions.set, { [flag]: value }), root.upOptions.extra) }
     // Typed options: a whole pasted command replaces everything, options alone
     // replace the other typed ones and set the boxes they name.
     function setTyped(args, whole) {
         const o = Options.split(args, root.providerName)
-        root.setProviderFields({ args: Options.build(root.providerName, Object.assign({}, whole ? {} : root.upOptions.set, o.set), o.extra) })
+        root._saveOptions(Object.assign({}, whole ? {} : root.upOptions.set, o.set), o.extra)
     }
     // A WireGuard tunnel: the name of its file in /etc/wireguard.
     function validTunnel(name) { return /^[A-Za-z0-9_][A-Za-z0-9_=+.-]{0,14}$/.test(name) }
@@ -134,7 +164,7 @@ Singleton {
         })
     }
     function _upCommand(server) {
-        return Options.upCommand(root.providerName, root.upArgs, { admin: root.upAdmin, user: Quickshell.env("USER") ?? "",
+        return Options.upCommand(root.providerName, Options.complete(root.providerName, root.upArgs, root.activeOptions), { admin: root.upAdmin, user: Quickshell.env("USER") ?? "",
             keyFile: root.providerName === "netbird" && root.hasSetupKey ? root.setupKeyFile : "", server: server })
     }
     function parseOptions(text) { return Options.parse(text, root.providerName) }
@@ -146,7 +176,7 @@ Singleton {
     }
     // Down and up again, so changed options take effect.
     function reconnect() {
-        if (!root.connected || root.connecting || root.netbirdNetworksBusy) return
+        if (!root.connected || root.connecting || root.netbirdNetworksBusy || disconnectProc.running || connectProc.running) return
         root._afterDown = () => connectProc.exec(root.currentConfig.connectCmd)
         disconnectProc.exec(root.currentConfig.disconnectCmd)
     }
@@ -365,7 +395,7 @@ Singleton {
         }
     }
 
-    onProviderNameChanged: root._restart()
+    onProviderNameChanged: { root._active = null; Qt.callLater(root.readActive); root._restart() }
     onEnabledChanged: root._restart()
     function _restart() {
         root._statusKnown = false;

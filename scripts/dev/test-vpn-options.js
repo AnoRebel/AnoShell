@@ -1,6 +1,6 @@
 // Check for the VPN options parser. Run: node scripts/dev/test-vpn-options.js
 const fs=require('fs'); const src=fs.readFileSync(require('path').join(__dirname,'../../services/vpnOptions.js'),'utf8').replace('.pragma library','');
-const V=new Function(src+';return {split,build,words,parse,join,upCommand,pickAuto};')();
+const V=new Function(src+';return {split,build,words,parse,join,upCommand,active,pending,prune,complete,pickAuto};')();
 const eq=(g,w,m)=>{if(JSON.stringify(g)!==JSON.stringify(w))throw new Error(`${m}: ${JSON.stringify(g)} != ${JSON.stringify(w)}`)};
 const p=V.parse('sudo netbird up --setup-key AAAA-BBBB --management-url https://nb.example.com --allow-server-ssh \\\n --enable-ssh-root --hostname "my pc"','netbird');
 eq(p,{args:['--allow-server-ssh','--enable-ssh-root','--hostname','my pc'],admin:true,server:'https://nb.example.com',setupKey:'AAAA-BBBB',whole:true,error:''},'pasted command');
@@ -25,4 +25,13 @@ eq(V.pickAuto('netbird',[],['tailscale'],two),'tailscale','the other came up');
 eq(V.pickAuto('',[],[],['netbird']),'netbird','the only one');
 eq(V.pickAuto('',[],[],two),'','no guess');
 eq(V.pickAuto('netbird',[],[],['tailscale','warp']),'','uninstalled');
+const nb=V.active('netbird',JSON.stringify({managementUrl:'https://x',preSharedKey:'SECRET',mtu:1280,wireguardPort:51820,serverSSHAllowed:true,enableSSHRoot:false,rosenpassEnabled:true,sshJWTCacheTTL:0}));
+eq(nb,{set:{'--allow-server-ssh':true,'--enable-ssh-root':false,'--mtu':'1280','--wireguard-port':'51820'},others:['--enable-rosenpass']},'netbird active');
+eq(V.active('netbird','Error: x'),null,'unreadable');eq(V.active('tailscale','{}'),null,'not prefs');
+eq(V.pending('netbird',{'--allow-server-ssh':true,'--enable-ssh-root':true,'--mtu':'1300','--disable-firewall':true,'--hostname':'my pc'},{...nb.set,'--hostname':'my-pc'}),['--enable-ssh-root','--mtu'],'pending');
+eq(V.prune('netbird',{'--allow-server-ssh':true,'--enable-ssh-root':true,'--mtu':'1280'},nb.set),{'--enable-ssh-root':true},'prune');
+const ts=V.active('tailscale',JSON.stringify({ControlURL:'https://controlplane.tailscale.com',CorpDNS:true,RouteAll:true,NoSNAT:false,RunSSH:false,AdvertiseRoutes:['0.0.0.0/0','::/0','10.0.0.0/8'],Hostname:'',NoStatefulFiltering:true}));
+eq([ts.set['--accept-routes'],ts.set['--advertise-exit-node'],ts.set['--advertise-routes'],ts.set['--login-server'],ts.set['--stateful-filtering'],ts.set['--snat-subnet-routes']],[true,true,'10.0.0.0/8','',false,true],'tailscale active');
+eq(V.complete('tailscale',['--ssh','--advertise-tags=tag:a'],ts.set),['--accept-routes','--ssh','--advertise-exit-node','--advertise-routes=10.0.0.0/8','--advertise-tags=tag:a'],'all non-defaults');
+eq(V.complete('tailscale',[],ts.set),[],'plain up');eq(V.complete('netbird',['--mtu=1300'],nb.set),['--mtu=1300'],'netbird as saved');
 console.log('vpn options ok');

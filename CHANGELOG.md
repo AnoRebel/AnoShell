@@ -22,7 +22,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   AnoShell's panels or your own commands, on Hyprland, sway and mango (Umbriel
   takes a fixed few; hidden on niri and labwc). It also lists the gestures your
   compositor config already sets, and acts out the one you are choosing.
-- NetBird and Tailscale: the common connect options as boxes and fields, a field
+- NetBird and Tailscale: the common connect options as boxes and fields, filled in
+  with what the VPN uses now, a field
   for any others (paste your whole `netbird up` command to fill them in), and
   connecting as administrator. NetBird's setup key is kept with the other
   secrets. WireGuard can be picked in Settings, with its tunnel's name.

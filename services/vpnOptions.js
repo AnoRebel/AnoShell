@@ -27,7 +27,7 @@ var KNOWN = {
         { title: "Protection", items: [
             { flag: "--block-inbound", label: "Block incoming connections" },
             { flag: "--block-lan-access", label: "Keep others off your local network" },
-            { flag: "--disable-firewall", label: "Leave the firewall alone" },
+            { flag: "--disable-firewall", label: "Leave the firewall alone", silent: true },
             { flag: "--allow-remote-jobs", label: "Let the server run jobs here", hint: "Such as collecting debug files" }] },
         { title: "", items: [
             { flag: "--hostname", short: "-n", label: "Name of this computer", ask: "my-laptop" },
@@ -77,6 +77,72 @@ function build(program, set, extra) {
     return _items(program).filter(function (x) { return set[x.flag] !== undefined && set[x.flag] !== ""; }).map(function (x) {
         return set[x.flag] === true ? x.flag : x.flag + "=" + set[x.flag];
     }).concat(extra || []);
+}
+
+// What the program uses now, from `netbird debug config` / `tailscale debug prefs`
+// (JSON): { set: { flag: value } for the known ones it reports, others: [flags on
+// that have no box] }. null when it can't be read. Keys and secrets are left out.
+var NETBIRD_CONFIG = {
+    "--allow-server-ssh": "serverSSHAllowed", "--enable-ssh-root": "enableSSHRoot", "--enable-ssh-sftp": "enableSSHSFTP",
+    "--enable-ssh-local-port-forwarding": "enableSSHLocalPortForwarding", "--enable-ssh-remote-port-forwarding": "enableSSHRemotePortForwarding",
+    "--disable-ssh-auth": "disableSSHAuth", "--disable-dns": "disableDns", "--disable-client-routes": "disableClientRoutes",
+    "--disable-server-routes": "disableServerRoutes", "--disable-ipv6": "disableIpv6", "--force-relay": "forceRelay",
+    "--network-monitor": "networkMonitor", "--disable-auto-connect": "disableAutoConnect", "--block-inbound": "blockInbound",
+    "--block-lan-access": "blockLanAccess", "--allow-remote-jobs": "remoteJobsAllowed", "--mtu": "mtu", "--wireguard-port": "wireguardPort"
+};
+var NETBIRD_OTHER = { "--enable-rosenpass": "rosenpassEnabled", "--allow-server-vnc": "serverVNCAllowed", "--disable-vnc-approval": "disableVNCApproval",
+    "--enable-pq-mlkem": "pqMlkemEnabled", "--pq-mlkem-strict": "pqMlkemStrict" };
+function active(program, text) {
+    var c, out = { set: {}, others: [] }, f;
+    try { c = JSON.parse(text); } catch (e) { return null; }
+    if (!c || typeof c !== "object") return null;
+    if (program === "netbird") {
+        for (f in NETBIRD_CONFIG) {
+            var v = c[NETBIRD_CONFIG[f]];
+            if (typeof v === "boolean") out.set[f] = v;
+            else if (typeof v === "number" && v > 0) out.set[f] = String(v);
+        }
+        for (f in NETBIRD_OTHER) if (c[NETBIRD_OTHER[f]] === true) out.others.push(f);
+        return out;
+    }
+    if (program !== "tailscale" || typeof c.CorpDNS !== "boolean") return null;
+    var routes = c.AdvertiseRoutes || [], all = function (r) { return r === "0.0.0.0/0" || r === "::/0"; };
+    out.set = {
+        "--accept-dns": c.CorpDNS, "--accept-routes": !!c.RouteAll, "--exit-node-allow-lan-access": !!c.ExitNodeAllowLANAccess,
+        "--shields-up": !!c.ShieldsUp, "--ssh": !!c.RunSSH, "--advertise-exit-node": routes.some(all),
+        "--advertise-connector": !!(c.AppConnector && c.AppConnector.Advertise), "--snat-subnet-routes": !c.NoSNAT,
+        "--stateful-filtering": c.NoStatefulFiltering === false, "--report-posture": !!c.PostureChecking,
+        "--exit-node": c.AutoExitNode ? "auto:" + c.AutoExitNode : c.ExitNodeIP || "",
+        "--advertise-routes": routes.filter(function (r) { return !all(r); }).join(","),
+        "--hostname": c.Hostname || "", "--operator": c.OperatorUser || "",
+        "--login-server": /^https:\/\/(controlplane|login)\.tailscale\.com\/?$/.test(c.ControlURL || "") ? "" : c.ControlURL || ""
+    };
+    return out;
+}
+// Saved options that aren't in use yet. A computer's name can come back altered
+// ("my pc" as "my-pc"), so it isn't compared.
+function pending(program, set, now) {
+    return _items(program).map(function (x) { return x.flag; }).filter(function (f) {
+        return f !== "--hostname" && set[f] !== undefined && now[f] !== undefined && String(set[f]) !== String(now[f]);
+    });
+}
+// NetBird keeps what isn't mentioned, so what it already uses needn't be saved.
+function prune(program, set, now) {
+    var out = {};
+    for (var f in set) if (program !== "netbird" || now[f] === undefined || String(set[f]) !== String(now[f])) out[f] = set[f];
+    return out;
+}
+// `tailscale up` with any option refuses to run unless every other one that is
+// not at its default is given too.
+function complete(program, args, now) {
+    if (program !== "tailscale" || !(args || []).length) return args || [];
+    var s = split(args, program), set = {};
+    _items(program).forEach(function (x) {
+        var d = x.ask ? "" : !!x.def;
+        if (s.set[x.flag] !== undefined) set[x.flag] = s.set[x.flag];
+        else if (now[x.flag] !== undefined && now[x.flag] !== d) set[x.flag] = now[x.flag];
+    });
+    return build(program, set, s.extra);
 }
 
 function words(text) {

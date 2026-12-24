@@ -545,7 +545,9 @@ change.
   admin URL option any more. When NetBird needs you to log in, its login page
   opens in your default browser.
 - **Options:** the common options of `netbird up` are boxes and short fields in
-  the same place; anything else goes in **Other options**. Pasting a whole
+  the same place, showing what NetBird uses now (`netbird debug config`), also
+  when you set it in a terminal. A change you haven't applied is marked "Not in
+  use yet". Anything else goes in **Other options**. Pasting a whole
   `sudo netbird up …` command there fills in all of them: the server and the
   setup key go to their own fields and `sudo` turns on **Connect as
   administrator**. They are used the next time the shell connects;
