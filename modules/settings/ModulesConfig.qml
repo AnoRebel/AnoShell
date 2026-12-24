@@ -736,6 +736,16 @@ ColumnLayout {
             onCheckedChanged: Config.setNestedValue("screenshot.freezeRegion", checked)
         }
         ConfigRow {
+            label: "Search pictures with"
+            configKey: "screenshot.searchEngine"
+            sublabel: "Super+Shift+G reads the text in a picture for you to check; Enter searches for it here"
+            ChoiceRow {
+                model: [{ value: "ddg", label: "DuckDuckGo", icon: "search" }, { value: "g", label: "Google", icon: "search" }, { value: "b", label: "Brave", icon: "search" }]
+                current: Config.options?.screenshot?.searchEngine ?? "ddg"
+                onChose: value => Config.setNestedValue("screenshot.searchEngine", value)
+            }
+        }
+        ConfigRow {
             label: "Text recognition languages"
             configKey: "screenshot.ocrLanguages"
             sublabel: "Super+Shift+X copies the text in a region. tesseract codes, comma separated (eng, deu, fra, chi_sim…); each needs its tesseract-data package"

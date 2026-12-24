@@ -82,6 +82,7 @@ era replaced by the shell, and one meaning per chord on every compositor.
 | Super+1…0 | workspace; with Shift: move there; with Alt: send there |
 | Super+L, Ctrl+Alt+K | lock |
 | Print / Shift+Print / Ctrl+Print / Super+Shift+S | screenshot: screen / region / window / region (a card offers copy, save, edit, delete) |
+| Super+Shift+G | search a picture: read the text in part of the screen, a file, a pasted or dropped image or a link, correct it, then search the web or ask the AI |
 | Super+Shift+X, Super+Shift+R | region text (OCR) to the clipboard with a card (Add to note, Pin), record a region |
 
 On Hyprland the Super tap is a release bind (`release = true`, Hyprland

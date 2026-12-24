@@ -47,11 +47,22 @@ Singleton {
     // The region is picked (region, and ocr which reads it afterwards).
     readonly property bool _region: _mode === "region" || _mode === "ocr"
 
+    // A capture for another part of the shell (services/ScreenSearch.qml): done(path)
+    // instead of the card. Also takes "all", every screen in one picture.
+    property var _done: null
+    function captureFor(mode, done) {
+        if (root.busy || root.preparing || root.countdown > 0) return
+        root._done = done
+        root._mode = mode
+        root._cancelled = false
+        root._prepare()
+    }
     function capture(mode: string, delaySec: int): void {
         // niri's own screenshot UI says nothing when it's cancelled (Esc), so we'd
         // wait out the 2 min: asking again means that one was dropped.
         if (waitFile.running) { waitFile.stop(); root._finish(1) }
         if (root.busy || root.preparing || root.countdown > 0 || !["region", "window", "screen", "ocr"].includes(mode)) return
+        root._done = null
         root._mode = mode
         root._cancelled = false
         if (delaySec > 0) { root.countdown = Math.min(60, delaySec); delayTick.start() }
@@ -78,7 +89,7 @@ Singleton {
         const stamp = Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH.mm.ss.zzz")
         root._out = `${root.dir}/Screenshot_${stamp}.png`
         root.busy = true
-        if (CompositorService.isNiri) {
+        if (CompositorService.isNiri && root._mode !== "all") {
             // The folder first (shot), then the action over niri's socket
             // (no `niri msg` process; onExited sends it).
             shot.exec({ command: ["bash", "-c", root._mk + 'true'], environment: ({ DIR: root.dir }) })
@@ -105,7 +116,7 @@ Singleton {
                 environment: ({ DIR: root.dir }) }); return }
             regionPick.running = true
         } else {
-            const output = CompositorService.focusedMonitorName
+            const output = root._mode === "all" ? "" : CompositorService.focusedMonitorName
             shot.exec({ command: ["bash", "-c", root._mk + 'if [ -n "$MON" ]; then grim -o "$MON" "$OUT"; else grim "$OUT"; fi'],
                 environment: ({ DIR: root.dir, OUT: root._out, MON: output }) })
         }
@@ -173,7 +184,7 @@ Singleton {
         onExited: code => {
             // niri writes the file when its UI is confirmed (the region) or a
             // moment later: wait for it rather than assume.
-            if (CompositorService.isNiri && code === 0) {
+            if (CompositorService.isNiri && root._mode !== "all" && code === 0) {
                 const p = root._out
                 const act = root._region ? { Screenshot: { show_pointer: true, path: p } }
                     : root._mode === "window" ? { ScreenshotWindow: { id: null, write_to_disk: true, show_pointer: true, path: p } }
@@ -225,6 +236,9 @@ Singleton {
         root._unfreeze()
         if (code === 0 && root._mode === "ocr") { root._ocr(); return } // still busy until it's read
         root.busy = false
+        const done = root._done
+        root._done = null
+        if (done) { if (code === 0) done(root._out); return }
         if (code === 0) { root.lastFile = root._out; root.captured(root._out, root._mode) }
         else root.failed(root._mode, root._region ? "cancelled" : "capture failed")
     }
@@ -239,7 +253,8 @@ Singleton {
         // A missing binary never makes Process exit: check in the shell first.
         ocrProc.exec({ command: ["bash", "-c", 'trap \'rm -f -- "$F"\' EXIT; trap \'kill "$p" 2>/dev/null; exit 143\' TERM; '
             + 'command -v tesseract >/dev/null || exit 127; tesseract "$F" - -l "$L" & p=$!; wait "$p"'],
-            environment: ({ F: root._out, L: root.ocrLanguages }) })
+            // One thread: on a busy machine its threads wait on each other for seconds.
+            environment: ({ F: root._out, L: root.ocrLanguages, OMP_THREAD_LIMIT: "1" }) })
     }
     Process {
         id: ocrProc

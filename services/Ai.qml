@@ -340,6 +340,9 @@ Singleton {
     // sidebar holding the AI panel). Once per card; closed (gdbus) once the card
     // is answered or withdrawn.
     signal showChat(string id)
+    // Text for the message field, not sent: the AI panel opens with it.
+    property string draft: ""
+    function draftText(t) { root.draft = String(t ?? ""); root.showChat("") }
     // Enter / Ctrl+Enter on a card count only from this time on (ms): a card
     // that just appeared (or just came into view) can't be allowed by a key
     // pressed for something else. Esc always works.

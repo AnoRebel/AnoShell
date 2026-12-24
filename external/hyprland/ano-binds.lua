@@ -61,6 +61,7 @@ hl.bind("SHIFT + Print", hl.dsp.exec_cmd("qs -c ano ipc call screenshot region |
 hl.bind("CTRL + Print", hl.dsp.exec_cmd("qs -c ano ipc call screenshot window || grim - | wl-copy"), { locked = true })
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("qs -c ano ipc call screenshot region || grim -g \"$(slurp)\" - | wl-copy"))
 hl.bind("SUPER + SHIFT + X", hl.dsp.exec_cmd("qs -c ano ipc call screenshot ocr || grim -g \"$(slurp)\" - | tesseract - - 2>/dev/null | wl-copy"))
+hl.bind("SUPER + SHIFT + G", hl.dsp.exec_cmd("qs -c ano ipc call screenSearch toggle"))
 hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd("qs -c ano ipc call recorder toggle"), { locked = true })
 hl.bind("SUPER + ALT + SHIFT + R", hl.dsp.exec_cmd("qs -c ano ipc call recorder toggleScreen audio"), { locked = true })
 hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd("if command -v hyprpicker >/dev/null; then hyprpicker -a && notify-send -a AnoShell \"Colour picked\" \"$(wl-paste)\"; else anos run hyprpicker; fi"))

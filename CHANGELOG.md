@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Search a picture** (Super+Shift+G): take a region, window, screen or all
+  screens, open a file, or paste or drop an image or link; correct the text read
+  from it, then copy it, search the web,
+  open the link or ask the AI, for each piece of text or all of it.
 - Settings → Gestures: touchpad swipes and pinches, set to workspaces, windows,
   AnoShell's panels or your own commands, on Hyprland, sway and mango (Umbriel
   takes a fixed few; hidden on niri and labwc). It also lists the gestures your
@@ -44,7 +48,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Hyprland: the 4-finger up and down swipes open and close the overview (they called
   a shortcut that didn't exist), Super+' no longer raises an error on a scrolling
-  workspace, and Super+Shift+G is gone: nothing was behind it.
+  workspace.
 - Settings opens and changes pages faster, in both windows: pages stay ready while
   it is open, and one is prepared when you point at its name.
 - With no VPN picked the shell now uses the one that is connected (or the only one

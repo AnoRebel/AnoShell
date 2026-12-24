@@ -645,6 +645,7 @@ qs -c ano ipc call <target> <method>
 | `revolver` | `toggle` (the corner revolver, on the focused screen) |
 | `workspaceDisc` | `arrange` (resize mode on/off), `layout` (where everything is, JSON) |
 | `screenshot` | `region`, `window`, `screen`, `ocr`, `delayed mode seconds`, `cancel`, `last`, `edit path` (or `edit last`: the newest shot, in the editor `screenshot.editor` names), `editorState` (the open editor, JSON, for tests) |
+| `screenSearch` | `toggle`, `open`, `close`, `from source` (`region`, `window`, `screen`, `all`, `file`, `paste`), `take what` (a link, a `file://` address or text), `state` (picture search) |
 | `pet` | `act behaviour`, `editor`, `state` (the desktop pet) |
 | `focusTime` | `toggle`, `open`, `close` |
 | `displayManager` | `toggle`, `open`, `close` |
@@ -701,6 +702,7 @@ The shared binds (the same chords on every compositor) are anod's generated file
 |-----|--------|
 | `Super+Shift+S` | Region screenshot |
 | `Super+Shift+X` | OCR (text recognition) |
+| `Super+Shift+G` | Search a picture: from the screen, a file, the clipboard, a drop or a link |
 | `Super+Shift+R` | Screen recording |
 | `Super+Shift+C` | Color picker |
 | `Print` | Full screenshot to clipboard |
@@ -867,7 +869,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Launcher styles and faces (`search.style`, `search.face`) | nothing new (the wheel, app tree and catalogue are drawn by the shell; the faces' fonts come from the bundled lock screens); the Neon, Ensō and Luopan faces' lettering: the system's Noto Sans CJK JP, Noto Serif CJK JP and Noto Serif CJK SC (`noto-fonts-cjk`), `anos doctor` reports them (info) | another font stands in for those characters; a face that doesn't load gives way to the plain one |
 | Launcher plugins (`search.userPlugins`; bundled `clipboard`, `websearch`, `files`, `kaomoji`, `unicode`, `keybinds`, `windows`) | nothing for the loader; `clipboard` needs `cliphist`; `files` needs `fd`; `kaomoji`, `unicode` and `keybinds` copy with `wl-copy` (`wl-clipboard`); `keybinds` needs anod | that plugin shows nothing (keybinds says anod isn't running) |
 | Scratchpad & Pins (`scratchpad.enable`, off by default) | `wl-clipboard` (copy), `libnotify` (`notify-send`: failed background commands), a terminal (Settings → Default apps) for terminal pins; `??` needs an AI provider (the AI sidebar) | no copy / no failure notice / terminal pins don't open / `??` says no provider |
-| Text recognition (Super+Shift+X, `screenshot ocr`) | `tesseract` and the data for each of `screenshot.ocrLanguages` (`tesseract-data-eng` by default); on Hyprland and other wlroots: `grim` + `slurp`; `wl-clipboard` | a notification names what's missing |
+| Text recognition and picture search (Super+Shift+X, Super+Shift+G, `screenshot ocr`, `screenSearch toggle`) | `tesseract` and the data for each of `screenshot.ocrLanguages` (`tesseract-data-eng` by default); picture search also `zenity` (opening a file), `wl-clipboard` (pasted images), `curl` (links to images) and `file`; on Hyprland and other wlroots: `grim` + `slurp`; `wl-clipboard` | a notification names what's missing |
 | Screenshot editor (the card's Edit, `screenshot edit <path|last>`; `screenshot.editor`) | built-in: `wl-clipboard` (`wl-copy`) for Copy; Delete: `gio` (glib2) or `trash-cli` (`trash-put`); optional: `satty` or `swappy` when `screenshot.editor` names them | Copy does nothing; Delete asks before deleting for good; a missing satty or swappy opens the built-in editor |
 | Clock panel alarms and world clocks (middle-click the bar clock, `qs ipc call clock toggle`) | `libnotify` (`notify-send` ≥ 0.7.10: the Snooze/Dismiss actions), `pipewire` (`pw-play`) and a sound theme with `alarm-clock-elapsed` (`sound-theme-freedesktop`) for `clock.alarmSound`; world clocks: `coreutils` (`date`, `test`) and `tzdata` (`/usr/share/zoneinfo`) | no alarm notification / a silent alarm / "Unknown time zone" |
 | Frame jelly (`appearance.connectedCorners.jelly`) | nothing (a spring in the frame shader) | — |

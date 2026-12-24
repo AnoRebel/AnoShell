@@ -52,6 +52,7 @@ var features = []feature{
 	{"Broadsheet desktop theme: the wallpaper printed in halftone (anod renders it)", "desktopTheme.id=broadsheet", []string{"ffmpeg"}},
 	{"screenshots (Hyprland and other wlroots; niri uses its own)", "", []string{"grim", "slurp"}},
 	{"text recognition (Super+Shift+X; language data: tesseract-data-*)", "", []string{"tesseract"}},
+	{"picture search (Super+Shift+G; files: zenity, pasted images: wl-paste, image links: curl)", "", []string{"tesseract", "zenity", "wl-paste", "curl", "file"}},
 	{"screenshot editor (Copy; Delete to the trash: gio or trash-cli)", "", []string{"wl-copy", "gio|trash-put"}},
 	{"screenshot editor satty (optional; else the built-in one)", "screenshot.editor=satty", []string{"satty"}},
 	{"screenshot editor swappy (optional; else the built-in one)", "screenshot.editor=swappy", []string{"swappy"}},

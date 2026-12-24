@@ -42,6 +42,7 @@
 "Ctrl+Print" = { action = "spawn qs -c ano ipc call screenshot window || grim - | wl-copy", repeat = false, allow_when_locked = true }
 "Mod+Shift+S" = { action = "spawn qs -c ano ipc call screenshot region || grim -g \"$(slurp)\" - | wl-copy", repeat = false }
 "Mod+Shift+X" = { action = "spawn qs -c ano ipc call screenshot ocr || grim -g \"$(slurp)\" - | tesseract - - 2>/dev/null | wl-copy", repeat = false }
+"Mod+Shift+G" = { action = "spawn qs -c ano ipc call screenSearch toggle", repeat = false }
 "Mod+Shift+R" = { action = "spawn qs -c ano ipc call recorder toggle", repeat = false, allow_when_locked = true }
 "Mod+Alt+Shift+R" = { action = "spawn qs -c ano ipc call recorder toggleScreen audio", repeat = false, allow_when_locked = true }
 "Mod+Shift+C" = { action = "spawn if command -v hyprpicker >/dev/null; then hyprpicker -a && notify-send -a AnoShell \"Colour picked\" \"$(wl-paste)\"; else anos run hyprpicker; fi", repeat = false }

@@ -43,6 +43,7 @@ binds {
     Ctrl+Print allow-when-locked=true { spawn-sh "qs -c ano ipc call screenshot window || grim - | wl-copy"; }
     Mod+Shift+S { spawn-sh "qs -c ano ipc call screenshot region || grim -g \"$(slurp)\" - | wl-copy"; }
     Mod+Shift+X { spawn-sh "qs -c ano ipc call screenshot ocr || grim -g \"$(slurp)\" - | tesseract - - 2>/dev/null | wl-copy"; }
+    Mod+Shift+G { spawn-sh "qs -c ano ipc call screenSearch toggle"; }
     Mod+Shift+R allow-when-locked=true { spawn-sh "qs -c ano ipc call recorder toggle"; }
     Mod+Alt+Shift+R allow-when-locked=true { spawn-sh "qs -c ano ipc call recorder toggleScreen audio"; }
     Mod+Shift+C { spawn-sh "if command -v hyprpicker >/dev/null; then hyprpicker -a && notify-send -a AnoShell \"Colour picked\" \"$(wl-paste)\"; else anos run hyprpicker; fi"; }

@@ -59,6 +59,7 @@ Singleton {
         // Utilities & integrations
         { id: "anoClipboard", name: "Clipboard Manager", icon: "content_paste", desc: "Clipboard history browser", category: "Utilities", source: "modules/clipboard/ClipboardManager.qml" },
         { id: "anoScreenshot", name: "Screenshots", icon: "screenshot_region", desc: "Region, window and screen captures with a preview card (copy, save, edit, delete)", category: "Utilities", source: "modules/screenshot/ScreenshotPreview.qml" },
+        { id: "anoScreenSearch", name: "Picture search", icon: "image_search", desc: "Read the text in a picture (screen, file, pasted or dropped image, link) and search for it", category: "Utilities", source: "modules/screenshot/SearchCard.qml" },
         { id: "anoWallpaperSelector", name: "Wallpaper Selector", icon: "image", desc: "Browse and apply wallpapers", category: "Utilities", source: "modules/wallpaperSelector/WallpaperSelector.qml" },
         { id: "anoScreenCorners", name: "Hot Corners", icon: "fullscreen", desc: "Screen corner triggers", category: "Utilities", source: "modules/screenCorners/ScreenCorners.qml", key: "screenCorners.enable" },
         { id: "anoFocusTime", name: "Focus Time", icon: "timer", desc: "App usage tracker with daily/weekly stats", category: "Utilities", source: "modules/focusTime/FocusTimePanel.qml", key: "focusTime.enable" },
@@ -88,7 +89,7 @@ Singleton {
     readonly property var _core: ["anoBar", "anoScreen", "anoOverview", "anoNotificationPopup", "anoOnScreenDisplay",
         "anoSessionScreen", "anoSettings", "anoSearch", "anoAltSwitcher", "anoLockScreen", "anoPolkit",
         "anoSpot", "anoSpotStash", "anoPowerPanel", "anoBackground", "anoDisplayConfirm", "anoWelcome", "anoCustomize", "anoPieces", "anoScratchpad", "anoActions", "anoSharePicker", "anoPet", "anoInfiniteDesktop"]
-    readonly property var _sidebars: ["anoSidebarLeft", "anoSidebarRight", "anoNotificationHistory", "anoBubbleMonitor", "anoRevolver", "anoWorkspaceDisc", "anoClipboard", "anoScreenshot", "anoCheatsheet", "anoCalendar", "anoClock"]
+    readonly property var _sidebars: ["anoSidebarLeft", "anoSidebarRight", "anoNotificationHistory", "anoBubbleMonitor", "anoRevolver", "anoWorkspaceDisc", "anoClipboard", "anoScreenshot", "anoScreenSearch", "anoCheatsheet", "anoCalendar", "anoClock"]
     readonly property var _rich: ["anoDock", "anoHUD", "anoTaskView", "anoControlPanel", "anoNetworkOrbit", "anoMediaControls",
         "anoWeatherPanel", "anoWallpaperSelector", "anoScreenCorners", "anoMorphLayer", "anoReader", "anoStickyNote", "anoLivePins"]
     readonly property var familyModules: ({

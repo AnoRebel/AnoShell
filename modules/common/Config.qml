@@ -1129,6 +1129,7 @@ Singleton {
                 property string saveDir: ""            // "" = ~/Pictures/Screenshots
                 property bool freezeRegion: false      // the screen stands still while you pick a region
                 property var ocrLanguages: ["eng"]     // tesseract languages for text recognition (Super+Shift+X)
+                property string searchEngine: "ddg"    // picture search (Super+Shift+G): a key of plugins/websearch (ddg | g | b | …)
                 property string editor: "builtin"      // the Edit button and `screenshot edit`: builtin | satty | swappy
             }
             // Live pins (modules/livePins): parts of windows kept on screen, live.

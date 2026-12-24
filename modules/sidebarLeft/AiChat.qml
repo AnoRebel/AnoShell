@@ -36,7 +36,16 @@ Item {
     Component.onDestruction: Ai.register(root, false)
     onFocusChanged: focus => { if (focus) input.forceActiveFocus() }
     // Opening the sidebar on this panel puts the cursor in the message field.
-    onShownNowChanged: { if (shownNow) { Qt.callLater(() => input.forceActiveFocus()); root.armCard() } }
+    onShownNowChanged: { if (shownNow) { Qt.callLater(() => input.forceActiveFocus()); root.armCard(); root.takeDraft() } }
+    // Text handed over by another part of the shell (Ai.draftText).
+    function takeDraft() {
+        if (!root.shownNow || Ai.draft === "") return
+        const t = Ai.draft
+        Ai.draft = ""
+        input.text = input.text.trim() ? `${input.text}\n${t}` : t
+        input.cursorPosition = input.length
+    }
+    Connections { target: Ai; function onDraftChanged() { root.takeDraft() } }
     // A card's Enter waits 700 ms after it becomes the front card or comes into view.
     readonly property string frontCard: root.approvals.length ? root.approvals[0].id : ""
     onFrontCardChanged: root.armCard()

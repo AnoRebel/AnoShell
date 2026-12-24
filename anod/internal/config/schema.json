@@ -526,6 +526,7 @@
   "screenshot.previewEdge": "string",
   "screenshot.previewSeconds": "int",
   "screenshot.saveDir": "string",
+  "screenshot.searchEngine": "string",
   "scrolling.apps": "var",
   "scrolling.columnWidth": "real",
   "scrolling.workspaces": "var",

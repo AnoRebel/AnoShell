@@ -1123,6 +1123,15 @@
  {
   "page": 3,
   "card": "",
+  "label": "Search pictures with",
+  "sublabel": "Super+Shift+G reads the text in a picture for you to check; Enter searches for it here",
+  "keys": [
+   "screenshot.searchEngine"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
   "label": "Text recognition languages",
   "sublabel": "Super+Shift+X copies the text in a region. tesseract codes, comma separated (eng, deu, fra, chi_sim…); each needs its tesseract-data package",
   "keys": [

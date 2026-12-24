@@ -416,6 +416,14 @@
       ]
     },
     {
+      "chord": "Super+Shift+G",
+      "action": "shell",
+      "args": [
+        "screenSearch",
+        "toggle"
+      ]
+    },
+    {
       "chord": "Super+Shift+R",
       "action": "shell",
       "args": [
