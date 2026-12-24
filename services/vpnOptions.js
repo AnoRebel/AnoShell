@@ -124,3 +124,14 @@ function upCommand(program, args, opts) {
     if (opts.server) cmd.push("--management-url", opts.server);
     return opts.admin ? ["pkexec", "env", "SUDO_USER=" + opts.user].concat(cmd) : cmd;
 }
+
+// The VPN shown when none is picked. One that has just come up wins over one
+// that is down; one you disconnect stays (so it can be connected again) even
+// while another is up. `was`/`up`: names up before and now.
+function pickAuto(found, was, up, installed) {
+    if (up.includes(found)) return found
+    const fresh = up.filter(n => !was.includes(n))
+    if (fresh.length) return fresh[0]
+    if (installed.includes(found)) return found
+    return up[0] ?? (installed.length === 1 ? installed[0] : "")
+}

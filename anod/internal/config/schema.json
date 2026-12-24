@@ -558,6 +558,7 @@
   "sidebar.keepRightSidebarLoaded": "bool",
   "sidebar.leftSide": "string",
   "sidebar.leftWidth": "int",
+  "sidebar.networkFolded": "bool",
   "sidebar.onlyOnFocusedMonitor": "bool",
   "sidebar.panelSizes": "var",
   "sidebar.panels": "var",

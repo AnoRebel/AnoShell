@@ -28,21 +28,62 @@ Rectangle {
     readonly property bool showLinks: Network.links.length > 0
     readonly property bool hasContent: showBandwidth || showVpn || showLinks
 
+    readonly property bool folded: Config.options?.sidebar?.networkFolded ?? false
+    function fold() { Config.setNestedValue("sidebar.networkFolded", !root.folded) }
+    readonly property string summary: {
+        const names = (VPN.enabled && VPN.connected ? [VPN.currentConfig?.displayName || VPN.providerName] : []).concat(VPN.others.map(o => o.label))
+        return names.length ? `${names.join(" + ")} connected` : root.showVpn ? "VPN off" : ""
+    }
+
     visible: hasContent
-    implicitHeight: hasContent ? (col.implicitHeight + 20) : 0
+    implicitHeight: hasContent ? ((folded ? titleHeight : col.implicitHeight) + 20) : 0
+    readonly property real titleHeight: col.children[0]?.height ?? 24
+    Behavior on implicitHeight { enabled: root.animateFold; Anim {} }
+    // Only folding animates; content that changes by itself doesn't.
+    property bool animateFold: false
+    onFoldedChanged: { animateFold = true; foldDone.restart() }
+    Timer { id: foldDone; interval: 600; onTriggered: root.animateFold = false }
+    clip: true
     radius: Appearance?.rounding.normal ?? 12
     color: Appearance?.colors.colLayer1 ?? "#E5E1EC"
 
     ColumnLayout {
         id: col
-        anchors { fill: parent; margins: 10 }
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
         spacing: 10
 
-        StyledText {
-            text: "Network"
-            font.pixelSize: Appearance?.font.pixelSize.small ?? 14
-            font.weight: Font.DemiBold
-            color: Appearance?.colors.colOnLayer1 ?? "#E6E1E5"
+        // Title line: folds the card; folded, it says what is connected.
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: root.folded ? "Show network details" : "Hide network details"
+            Keys.onSpacePressed: root.fold()
+            Keys.onReturnPressed: root.fold()
+            StyledText {
+                text: "Network"
+                font.pixelSize: Appearance?.font.pixelSize.small ?? 14
+                font.weight: Font.DemiBold
+                color: Appearance?.colors.colOnLayer1 ?? "#E6E1E5"
+            }
+            StyledText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignRight
+                elide: Text.ElideRight
+                opacity: root.folded ? 1 : 0
+                Behavior on opacity { Anim {} }
+                text: root.summary
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colSubtext
+            }
+            MaterialSymbol {
+                text: "expand_more"; iconSize: 18; color: Appearance.colors.colSubtext
+                rotation: root.folded ? -90 : 0
+                Behavior on rotation { Anim {} }
+            }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: root.fold() }
         }
 
         // ── Bandwidth ─────────────────────────────────────────────────
@@ -258,7 +299,7 @@ Rectangle {
             visible: active
             // Fast polling only while the sidebar is actually open (it stays
             // loaded but hidden when closed, which doesn't change `visible`).
-            readonly property bool watching: active && root.sidebarShown
+            readonly property bool watching: active && root.sidebarShown && !root.folded
             onWatchingChanged: VPN.watch(watching)
             Component.onCompleted: if (watching) VPN.watch(true)
             Component.onDestruction: if (watching) VPN.watch(false)
@@ -495,6 +536,41 @@ Rectangle {
                 color: Appearance.colors.colError
               }
             }
+        }
+
+        // ── Other VPNs connected at the same time ─────────────────────
+        Repeater {
+            model: root.showVpn ? VPN.others : []
+            delegate: RowLayout {
+                required property var modelData
+                readonly property bool busy: VPN.otherBusy === modelData.id || (modelData.uuid !== "" && Network.vpnBusy === modelData.uuid)
+                Layout.fillWidth: true
+                spacing: 8
+                MaterialSymbol { text: "vpn_lock"; iconSize: 22; fill: 1; color: Appearance.colors.colPrimary }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    StyledText { Layout.fillWidth: true; elide: Text.ElideRight; text: modelData.label; font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
+                    StyledText { Layout.fillWidth: true; elide: Text.ElideRight; text: VPN.connected ? "Also connected" : "Connected"; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtext }
+                }
+                RippleButton {
+                    implicitHeight: 32
+                    buttonRadius: 16
+                    colBackground: Appearance.colors.colLayer2
+                    enabled: !busy
+                    buttonText: busy ? "…" : "Disconnect"
+                    onClicked: VPN.disconnectOther(modelData.id)
+                }
+            }
+        }
+        StyledText {
+            Layout.fillWidth: true
+            visible: root.showVpn && text !== ""
+            wrapMode: Text.Wrap
+            text: VPN.otherError || Network.vpnError
+                || (VPN.addressesClash ? "NetBird and Tailscale use the same kind of addresses (100.x). If a computer can't be reached, disconnect one." : "")
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: VPN.otherError || Network.vpnError ? Appearance.colors.colError : Appearance.colors.colSubtext
         }
     }
 }

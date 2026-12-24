@@ -47,6 +47,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - With no VPN picked the shell now uses the one that is connected (or the only one
   installed), so NetBird shows up by itself. With several, the right sidebar's
   Network card lets you choose.
+- The Network card folds to one line, and shows every VPN that is connected at the
+  same time, each with its own Disconnect.
 - Changing the VPN provider no longer announces the other one as disconnected.
 - A crash after hovering the workspace buttons with window previews on (the
   dock's previews had the same fault), and previews that said "No windows".

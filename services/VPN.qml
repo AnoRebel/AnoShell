@@ -536,7 +536,7 @@ Singleton {
     // ── NetBird polling: 30 s, 2 s while a panel shows it, backing off to
     // 5 min while the daemon is down; a health change is announced once.
     property int watchers: 0
-    function watch(on) { root.watchers = Math.max(0, root.watchers + (on ? 1 : -1)); if (on) root.checkStatus() }
+    function watch(on) { root.watchers = Math.max(0, root.watchers + (on ? 1 : -1)); if (on) statusCheckTimer.restart() }
     property int _backoff: 0
     property var _health: null
     Timer {
@@ -603,15 +603,50 @@ Singleton {
             onStreamFinished: {
                 const rows = text.split("\n").filter(x => x).map(l => l.split(" "))
                 root.installed = rows.map(r => r[0])
-                // One that goes down stays, so it can be connected again.
                 const up = rows.filter(r => r[1] === "up").map(r => r[0])
-                if (up.length && !up.includes(root.found)) root.found = up[0]
-                else if (!root.installed.includes(root.found)) root.found = root.installed.length === 1 ? root.installed[0] : ""
+                root.found = Options.pickAuto(root.found, root.upNames, up, root.installed)
+                root.upNames = up
             }
         }
     }
     function _ifaceOf(name, fallback) { return Array.from(root.providers).find(p => typeof p === "object" && p.name === name)?.interface || fallback }
-    onPickedChanged: if (root.picked === "") probe.running = true
+    onPickedChanged: probe.running = true
+
+    // ── Other VPNs connected at the same time ────────────────────────────
+    // Another program's, or a NetworkManager connection: shown with a way to
+    // disconnect. [{ id, label, name (a program) | uuid (NetworkManager) }]
+    property var upNames: []
+    readonly property var others: {
+        if (!root.serviceEnabled) return []
+        const mine = root.enabled ? root.providerName : ""
+        const progs = root.upNames.filter(n => n !== mine).map(n => ({ id: n, label: root.labels[n] ?? n, name: n, uuid: "" }))
+        // NetworkManager may list a program's own interface as a connection too.
+        const own = [root._ifaceOf("netbird", "wt0"), "tailscale0", root._ifaceOf("wireguard", "wg0"), "CloudflareWARP"]
+        return progs.concat(Network.vpnConnections.filter(c => c.active && !own.includes(c.name))
+            .map(c => ({ id: c.uuid, label: c.name, name: "", uuid: c.uuid })))
+    }
+    // NetBird and Tailscale both take their addresses from 100.64.0.0/10.
+    readonly property bool addressesClash: ["netbird", "tailscale"].every(n => root.upNames.includes(n))
+    property string otherBusy: ""
+    property string otherError: ""
+    function disconnectOther(id) {
+        const o = root.others.find(x => x.id === id)
+        if (!o || root.otherBusy !== "") return
+        if (o.uuid) { Network.setVpnActive(o.uuid, false); return }
+        const own = Array.from(root.providers).find(p => typeof p === "object" && p.name === o.name)
+        root.otherBusy = id
+        root.otherError = ""
+        otherProc.exec(own?.disconnectCmd || root.getBuiltinDefaults(o.name, root._ifaceOf(o.name, "wg0")).disconnectCmd)
+    }
+    Process {
+        id: otherProc
+        stderr: StdioCollector { id: otherErr }
+        onExited: exitCode => {
+            if (exitCode !== 0) root.otherError = otherErr.text.trim().split("\n").pop() || "Couldn't disconnect"
+            root.otherBusy = ""
+            statusCheckTimer.restart()
+        }
+    }
     function useProvider(name) {
         const list = Array.from(root.providers).filter(p => typeof p === "object").map(p => Object.assign({}, p, { enabled: p.name === name }))
         if (name && !list.some(p => p.name === name)) list.push({ name: name, enabled: true })
@@ -767,7 +802,7 @@ Singleton {
         id: statusCheckTimer
         interval: 500
         onTriggered: {
-            if (root.picked === "") probe.running = true // another one may be up now
+            probe.running = true // another one may be up now
             root.checkStatus()
         }
     }

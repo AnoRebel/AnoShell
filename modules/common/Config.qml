@@ -1717,6 +1717,7 @@ Singleton {
                 property int leftWidth: 460
                 property int rightWidth: 460
                 property var panelSizes: ({})
+                property bool networkFolded: false // the Network card shows only its title line
                 // Movable panels (modules/common/panelModel.js). Empty = never migrated: the first run builds it
                 // from right.enabledWidgets once. { side: { tabs: [{name, icon, panels: [ids]}], active }, shelf, known }
                 property var panels: ({"left":{"tabs":[],"active":0},"right":{"tabs":[],"active":0},"shelf":[],"known":[]})

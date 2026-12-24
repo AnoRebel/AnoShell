@@ -513,6 +513,12 @@ connected, or the only one installed. With several, pick one in the card or in
 Settings; this doesn't disconnect the one before. To hide VPNs altogether, turn
 off **Enable VPN service**.
 
+When another VPN is connected too (another program's, or a NetworkManager
+connection), the card lists it with its own Disconnect, and the bar's network
+popup names it. NetBird and Tailscale both use 100.x addresses, so with both on
+some computers may not be reachable; the card says so. Click the card's title to
+fold it to one line (`sidebar.networkFolded`).
+
 ### NetBird
 
 With NetBird in use, the right sidebar's Network card shows

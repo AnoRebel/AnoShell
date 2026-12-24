@@ -29,7 +29,7 @@ Item {
     // VPN up (a provider's, or a NetworkManager VPN/WireGuard connection): a
     // small shield; filled and tinted while traffic goes out an exit node.
     readonly property bool providerVpnOn: VPN.enabled && VPN.connected
-    readonly property bool vpnOn: root.providerVpnOn || Network.activeVpn !== null
+    readonly property bool vpnOn: root.providerVpnOn || VPN.others.length > 0 || Network.activeVpn !== null
     readonly property string exitNode: VPN.providerName === "netbird" ? VPN.netbirdExitNode : ""
     MaterialSymbol {
         anchors { right: icon.right; bottom: icon.bottom; rightMargin: -4; bottomMargin: -2 }
@@ -92,14 +92,14 @@ Item {
                 }
             }
 
-            // NetworkManager VPN / WireGuard connections that are up.
+            // Other VPNs that are up (another program's or NetworkManager's).
             Repeater {
-                model: Network.vpnConnections.filter(v => v.active)
+                model: VPN.others
                 RowLayout {
                     required property var modelData
                     Layout.fillWidth: true; spacing: 6
                     MaterialSymbol { text: "shield"; iconSize: 16; color: Appearance.colors.colPrimary }
-                    StyledText { Layout.fillWidth: true; elide: Text.ElideRight; text: `${modelData.name} · ${modelData.type === "wireguard" ? "WireGuard" : "VPN"}`; font.pixelSize: Appearance.font.pixelSize.smaller }
+                    StyledText { Layout.fillWidth: true; elide: Text.ElideRight; text: `${modelData.label} · ${root.providerVpnOn ? "also connected" : "connected"}`; font.pixelSize: Appearance.font.pixelSize.smaller }
                 }
             }
 

@@ -1,6 +1,6 @@
 // Check for the VPN options parser. Run: node scripts/dev/test-vpn-options.js
 const fs=require('fs'); const src=fs.readFileSync(require('path').join(__dirname,'../../services/vpnOptions.js'),'utf8').replace('.pragma library','');
-const V=new Function(src+';return {split,build,words,parse,join,upCommand};')();
+const V=new Function(src+';return {split,build,words,parse,join,upCommand,pickAuto};')();
 const eq=(g,w,m)=>{if(JSON.stringify(g)!==JSON.stringify(w))throw new Error(`${m}: ${JSON.stringify(g)} != ${JSON.stringify(w)}`)};
 const p=V.parse('sudo netbird up --setup-key AAAA-BBBB --management-url https://nb.example.com --allow-server-ssh \\\n --enable-ssh-root --hostname "my pc"','netbird');
 eq(p,{args:['--allow-server-ssh','--enable-ssh-root','--hostname','my pc'],admin:true,server:'https://nb.example.com',setupKey:'AAAA-BBBB',whole:true,error:''},'pasted command');
@@ -17,4 +17,12 @@ eq(sp,{set:{'--allow-server-ssh':true,'--enable-ssh-root':true,'--hostname':'pc2
 eq(V.build('netbird',sp.set,sp.extra),['--allow-server-ssh','--enable-ssh-root','--enable-ssh-sftp=false','--hostname=pc2','--log-level','debug'],'build');
 eq(V.build('tailscale',{'--accept-dns':false,'--exit-node':''},[]),['--accept-dns=false'],'off and empty');
 eq(V.parse('--client-secret=x','tailscale').error!=='',true,'refused secret');
+const two=['netbird','tailscale'];
+eq(V.pickAuto('',[],['netbird'],two),'netbird','the one that is up');
+eq(V.pickAuto('netbird',['netbird'],two,two),'netbird','a second one does not take over');
+eq(V.pickAuto('netbird',two,['tailscale'],two),'netbird','disconnected while the other is up: stays');
+eq(V.pickAuto('netbird',[],['tailscale'],two),'tailscale','the other came up');
+eq(V.pickAuto('',[],[],['netbird']),'netbird','the only one');
+eq(V.pickAuto('',[],[],two),'','no guess');
+eq(V.pickAuto('netbird',[],[],['tailscale','warp']),'','uninstalled');
 console.log('vpn options ok');
