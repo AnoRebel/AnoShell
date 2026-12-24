@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-24
+
 ### Fixed
 
 - Rotating a screen no longer reloads the whole shell, which took the bar and pill away for several
