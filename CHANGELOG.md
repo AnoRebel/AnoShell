@@ -44,6 +44,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Settings opens and changes pages faster, in both windows: pages stay ready while
   it is open, and one is prepared when you point at its name.
+- The right sidebar's Network card lets you pick the VPN. With none picked it
+  offered to connect a WireGuard tunnel that didn't exist.
 - Changing the VPN provider no longer announces the other one as disconnected.
 - A crash after hovering the workspace buttons with window previews on (the
   dock's previews had the same fault), and previews that said "No windows".

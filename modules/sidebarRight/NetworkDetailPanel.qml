@@ -13,8 +13,8 @@ import "."
  *
  * Bandwidth row only renders when Config.options.network.usage.enable is
  * true (NetworkUsage service is otherwise dormant). VPN row renders when
- * Config.options.vpn.enable is true and at least one provider is
- * configured. The whole panel hides itself when neither has anything to
+ * Config.options.vpn.enable is true and a VPN program is installed or
+ * set up; with none picked it only offers the choice. The whole panel hides itself when neither has anything to
  * show, so the sidebar doesn't gain an empty card on default configs.
  */
 Rectangle {
@@ -24,7 +24,7 @@ Rectangle {
 
     readonly property bool showBandwidth: Config.options?.network?.usage?.enable ?? false
     readonly property bool showVpn: (Config.options?.vpn?.enable ?? true)
-                                    && (Config.options?.vpn?.providers?.length ?? 0) > 0
+                                    && VPN.choices.length > 0
     readonly property bool showLinks: Network.links.length > 0
     readonly property bool hasContent: showBandwidth || showVpn || showLinks
 
@@ -130,9 +130,48 @@ Rectangle {
         WiredLinks { Layout.fillWidth: true }
 
         // ── VPN ───────────────────────────────────────────────────────
+        // Which one the shell shows and controls (also Settings → Services → VPN).
+        RowLayout {
+            Layout.fillWidth: true
+            visible: root.showVpn
+            spacing: 8
+            ColumnLayout {
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: 6
+                spacing: 0
+                StyledText {
+                    text: "VPN"
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.weight: Font.DemiBold
+                    color: Appearance.colors.colOnLayer1
+                }
+                StyledText {
+                    visible: !VPN.enabled
+                    text: "Pick one to use here"
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colSubtext
+                }
+            }
+            Flow {
+                Layout.fillWidth: true
+                layoutDirection: Qt.RightToLeft
+                spacing: 4
+                Repeater {
+                    model: [{ value: "", label: "None" }].concat(VPN.choices).reverse()
+                    delegate: RippleButton {
+                        required property var modelData
+                        implicitHeight: 32
+                        toggled: (VPN.enabled ? VPN.providerName : "") === modelData.value
+                        enabled: !VPN.connecting
+                        buttonText: modelData.label
+                        onClicked: if (!toggled) VPN.useProvider(modelData.value)
+                    }
+                }
+            }
+        }
         Loader {
             Layout.fillWidth: true
-            active: root.showVpn
+            active: root.showVpn && VPN.enabled
             visible: active
             sourceComponent: RowLayout {
                 spacing: 8
@@ -214,7 +253,7 @@ Rectangle {
         // ── NetBird details: management/signal health, IP, FQDN, peers ──
         Loader {
             Layout.fillWidth: true
-            active: root.showVpn && VPN.providerName === "netbird" && !!VPN.status?.netbird
+            active: root.showVpn && VPN.enabled && VPN.providerName === "netbird" && !!VPN.status?.netbird
             visible: active
             // Fast polling only while the sidebar is actually open (it stays
             // loaded but hidden when closed, which doesn't change `visible`).

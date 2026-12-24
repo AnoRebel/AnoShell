@@ -507,6 +507,10 @@ Wi-Fi state and the network list come live from Quickshell's
 `Quickshell.Networking` module (NetworkManager over D-Bus), so nothing is
 re-read when they change; `nmcli` still runs scans, connects and the hotspot.
 
+The right sidebar's Network card picks the VPN the shell shows and controls: the
+ones installed (NetBird, Tailscale, WireGuard, WARP), any you set up yourself, or
+none. Picking another doesn't disconnect the one before.
+
 ### NetBird
 
 With NetBird picked in Settings → Services → VPN → Provider, the right sidebar's Network card shows

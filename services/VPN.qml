@@ -189,7 +189,7 @@ Singleton {
             root.openAuthUrl();
             return;
         }
-        if (!connected && !connecting && root.currentConfig && root.currentConfig.connectCmd) {
+        if (root.enabled && !connected && !connecting && root.currentConfig && root.currentConfig.connectCmd) {
             connectProc.exec(root.currentConfig.connectCmd);
         }
     }
@@ -579,6 +579,19 @@ Singleton {
     }
     // Which provider the shell shows and controls ("" = none): the others stay
     // in vpn.providers, switched off.
+    readonly property var labels: ({ netbird: "NetBird", tailscale: "Tailscale", wireguard: "WireGuard", warp: "WARP" })
+    // What can be picked here: the VPN programs installed, and any you set up yourself.
+    property var installed: []
+    readonly property var choices: {
+        const yours = Array.from(root.providers).filter(p => typeof p === "object" && p.name && (!root.labels[p.name] || p.enabled)).map(p => p.name)
+        return root.installed.concat(yours.filter(n => !root.installed.includes(n)))
+            .map(n => ({ value: n, label: root.labels[n] ?? Array.from(root.providers).find(p => p.name === n)?.displayName ?? n }))
+    }
+    Process {
+        running: root.serviceEnabled
+        command: ["sh", "-c", "for p in netbird:netbird tailscale:tailscale wg-quick:wireguard warp-cli:warp; do command -v ${p%:*} >/dev/null 2>&1 && echo ${p#*:}; done; true"]
+        stdout: StdioCollector { onStreamFinished: root.installed = text.split("\n").filter(x => x) }
+    }
     function useProvider(name) {
         const list = Array.from(root.providers).filter(p => typeof p === "object").map(p => Object.assign({}, p, { enabled: p.name === name }))
         if (name && !list.some(p => p.name === name)) list.push({ name: name, enabled: true })
