@@ -37,7 +37,7 @@ ShellRoot {
     // Singleton Force-Init
     // ═══════════════════════════════════════════════════════════════════════
     Component.onCompleted: {
-        root._lastScreenGeometry = root._screenGeometry // the scale watcher's baseline
+        root._builtGeometry = root._seenGeometry = root._geometryByScreen() // the scale watcher's baseline
         root._log(`Initializing Ano shell on ${CompositorService.compositor}`);
         root._log(`Shell root: ${Directories.shellRoot}`);
         // Touch autonomous singletons so they instantiate even when no UI
@@ -183,13 +183,26 @@ ShellRoot {
         function set(family: string): void { root.setPanelFamily(family) }
     }
 
-    // A screen whose scale, size or rotation changes under the running shell
-    // keeps its surfaces at the old buffer scale (Qt/Quickshell on a live
+    // A screen whose scale or size changes under the running shell keeps its
+    // surfaces at the old buffer scale (Qt/Quickshell on a live
     // fractional-scale change): the pill and dock draw small and off-centre
     // until a restart. So reload once the change settles. Screens coming or
     // going are left alone (every module follows Quickshell.screens).
+    // A rotation (width and height swapped) doesn't reload: that took the
+    // shell away for seconds and could crash it. But a window resized by the
+    // turn can keep its old buffer (the pill's contents squashed mid-screen),
+    // so the always-shown windows unmap at the first change and map again,
+    // with new buffers, once the screen holds still.
     readonly property string _screenGeometry: Quickshell.screens.map(s => `${s.name}=${s.width}x${s.height}@${s.devicePixelRatio}`).sort().join(",")
-    property string _lastScreenGeometry: ""
+    property var _seenGeometry: ({})  // name → "WxH@dpr", as of the last change
+    property var _builtGeometry: ({}) // the same as the shell was loaded for
+    function _geometryByScreen() {
+        const out = {}
+        for (const s of root._screenGeometry.split(",")) if (s) { const [n, g] = s.split("="); out[n] = g }
+        return out
+    }
+    // "1200x1920@2" and "1920x1200@2" are the same screen turned.
+    function _unturned(g) { const [size, dpr] = g.split("@"); return size.split("x").map(Number).sort((a, b) => b - a).join("x") + "@" + dpr }
     // When the last such reload ran, in a runtime file (a hard reload keeps no
     // QML state): a screen whose size keeps flipping reloads at most once
     // every 10 s.
@@ -200,15 +213,30 @@ ShellRoot {
         printErrors: false
     }
     on_ScreenGeometryChanged: {
-        const names = g => g.split(",").map(e => e.split("=")[0]).join(",")
-        const before = root._lastScreenGeometry
-        root._lastScreenGeometry = root._screenGeometry
-        if (before && names(before) === names(root._screenGeometry)) { scaleReload.interval = 1200; scaleReload.restart() }
+        const now = root._geometryByScreen(), built = {}
+        const resized = Object.keys(now).some(n => root._seenGeometry[n] && root._seenGeometry[n] !== now[n])
+        for (const n in now) built[n] = root._builtGeometry[n] ?? now[n] // new screens as they come, gone ones dropped
+        root._builtGeometry = built
+        root._seenGeometry = now
+        if (!resized) return
+        if (GlobalStates.shellSettled) { root._turning = true; GlobalStates.shellSettled = false }
+        turnSettle.restart()
+        // Width and height arrive one by one (a turn passes through a size of
+        // its own), so whether to reload is decided when the timer fires.
+        scaleReload.interval = 1200; scaleReload.restart()
+    }
+    property bool _turning: false // unmapped here (not still starting up)
+    Timer {
+        id: turnSettle
+        interval: 400
+        onTriggered: if (root._turning) { root._turning = false; GlobalStates.shellSettled = true }
     }
     Timer {
         id: scaleReload
         interval: 1200
         onTriggered: {
+            const now = root._geometryByScreen()
+            if (!Object.keys(now).some(n => root._builtGeometry[n] && root._unturned(root._builtGeometry[n]) !== root._unturned(now[n]))) return
             scaleReloadStamp.reload()
             const last = Number(scaleReloadStamp.text()) || 0
             // Too soon after the last one: later, not never (the screen would

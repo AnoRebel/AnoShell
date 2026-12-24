@@ -9,6 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Rotating a screen no longer reloads the whole shell, which took the bar and pill away for several
+  seconds and could crash it when the screen was turned back and forth. The bar, pill, dock and
+  frame hide while it turns and come back once it holds still. A scale or resolution change still
+  reloads.
+
 ## [0.5.2] - 2026-12-23
 
 ### Added
