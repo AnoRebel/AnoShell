@@ -12,7 +12,7 @@ import qs.services
  */
 ColumnLayout {
     id: root
-    signal changed
+    signal changed(string flag)
     spacing: 10
 
     readonly property var groups: VPN.knownOptions
@@ -39,7 +39,7 @@ ColumnLayout {
         Accessible.role: Accessible.CheckBox
         Accessible.name: modelData.label
         Accessible.checked: on
-        onClicked: { VPN.setOption(modelData.flag, !on); root.changed() }
+        onClicked: { VPN.setOption(modelData.flag, !on); root.changed(modelData.flag) }
         contentItem: RowLayout {
             spacing: 8
             MaterialSymbol {
@@ -104,7 +104,7 @@ ColumnLayout {
                         Layout.preferredWidth: 260; Layout.minimumWidth: 260; Layout.maximumWidth: 260
                         placeholderText: askRow.modelData.ask
                         Binding on text { when: !field.inputFocused; value: askRow.shown; restoreMode: Binding.RestoreNone }
-                        onEditingFinished: if (text.trim() !== askRow.shown) { VPN.setOption(askRow.modelData.flag, text.trim()); root.changed() }
+                        onEditingFinished: if (text.trim() !== askRow.shown) { VPN.setOption(askRow.modelData.flag, text.trim()); root.changed(askRow.modelData.flag) }
                     }
                 }
             }

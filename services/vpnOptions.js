@@ -145,6 +145,24 @@ function complete(program, args, now) {
     return build(program, set, s.extra);
 }
 
+// Whether connecting with these needs administrator rights. NetBird (client/server/
+// ssh_gate.go) refuses other users only a change that opens the computer: turning one
+// of these on, or, while its SSH or VNC server is on, another server or unblocking
+// incoming connections. Repeating what it already has is fine. Tailscale takes
+// commands from root and its operator only.
+function needsAdmin(program, args, now, others, opts) {
+    if (program === "tailscale") return !now["--operator"] || now["--operator"] !== opts.user;
+    if (program !== "netbird") return false;
+    var s = split(args, program), has = function (f) { return (others || []).indexOf(f) >= 0; };
+    var turnsOn = ["--allow-server-ssh", "--enable-ssh-root", "--disable-ssh-auth", "--allow-remote-jobs"].some(function (f) { return s.set[f] === true && now[f] !== true; })
+        || s.extra.some(function (a) {
+            var f = a.split("=")[0], off = /=(false|f|0)$/i.test(a);
+            return (f === "--allow-server-vnc" || f === "--disable-vnc-approval") && !off && !has(f) || f === "--local-metrics-address";
+        });
+    var remote = now["--allow-server-ssh"] === true || has("--allow-server-vnc");
+    return turnsOn || remote && (!!opts.server || now["--block-inbound"] === true && s.set["--block-inbound"] === false);
+}
+
 function words(text) {
     var m = String(text || "").replace(/\\\r?\n/g, " ").match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || [];
     return m.map(function (w) { return w.replace(/"([^"]*)"|'([^']*)'/g, function (_, a, b) { return a !== undefined ? a : b; }); });

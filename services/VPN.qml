@@ -90,19 +90,24 @@ Singleton {
             const custom = providerInput;
             return {
                 connectCmd: custom.connectCmd || (root.takesOptions ? root._upCommand("") : defaults.connectCmd),
-                disconnectCmd: custom.disconnectCmd || defaults.disconnectCmd,
+                disconnectCmd: custom.disconnectCmd || root._downCommand(defaults.disconnectCmd),
                 interface: custom.interface || defaults.interface,
                 displayName: custom.displayName || defaults.displayName
             };
         }
 
-        return defaults;
+        return root.takesOptions ? Object.assign({}, defaults, { connectCmd: root._upCommand(""), disconnectCmd: root._downCommand(defaults.disconnectCmd) }) : defaults;
     }
+    // Tailscale takes `down` from root and its operator only, like `up`.
+    function _downCommand(cmd) { return root.providerName === "tailscale" && (root.upAdmin || root.adminNeeded) ? ["pkexec"].concat(cmd) : cmd }
 
     // ── Options for `up` (NetBird, Tailscale) ───────────────────────────
     readonly property bool takesOptions: ["netbird", "tailscale"].includes(root.providerName) && !(root.isCustomProvider && root.providerInput.connectCmd)
     readonly property var upArgs: Array.from(root.isCustomProvider ? (root.providerInput.args ?? []) : []).filter(a => typeof a === "string")
+    // Always as administrator (you chose it), or only when the options need it.
     readonly property bool upAdmin: root.isCustomProvider && root.providerInput.admin === true
+    function _needsAdmin(server) { return Options.needsAdmin(root.providerName, root.upArgs, root.activeOptions, root.activeOthers, { server: server, user: Quickshell.env("USER") ?? "" }) }
+    readonly property bool adminNeeded: root.takesOptions && root._needsAdmin("")
     // As Settings shows them: boxes and fields for the known ones, a text field for the rest.
     readonly property var knownOptions: root.takesOptions ? (Options.KNOWN[root.providerName] ?? []) : []
     readonly property var upOptions: Options.split(root.upArgs, root.providerName)
@@ -164,7 +169,7 @@ Singleton {
         })
     }
     function _upCommand(server) {
-        return Options.upCommand(root.providerName, Options.complete(root.providerName, root.upArgs, root.activeOptions), { admin: root.upAdmin, user: Quickshell.env("USER") ?? "",
+        return Options.upCommand(root.providerName, Options.complete(root.providerName, root.upArgs, root.activeOptions), { admin: root.upAdmin || root._needsAdmin(server), user: Quickshell.env("USER") ?? "",
             keyFile: root.providerName === "netbird" && root.hasSetupKey ? root.setupKeyFile : "", server: server })
     }
     function parseOptions(text) { return Options.parse(text, root.providerName) }

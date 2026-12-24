@@ -549,12 +549,16 @@ change.
   when you set it in a terminal. A change you haven't applied is marked "Not in
   use yet". Anything else goes in **Other options**. Pasting a whole
   `sudo netbird up …` command there fills in all of them: the server and the
-  setup key go to their own fields and `sudo` turns on **Connect as
-  administrator**. They are used the next time the shell connects;
+  setup key go to their own fields and `sudo` sets **Connect as
+  administrator** to **Always**. They are used the next time the shell connects;
   **Reconnect** does it now. A box you turn off is saved as `--option=false`,
   because NetBird remembers the last value it was given.
-- **Connect as administrator:** some options need it. Connecting then goes
-  through `pkexec`, so the password prompt appears.
+- **Connect as administrator:** **When needed** (the default) asks for your password
+  (`pkexec`) only when NetBird would refuse the change otherwise: turning on its SSH
+  or VNC server, root login, "No SSH login check" or jobs from the server, and, while
+  the SSH or VNC server is on, changing the NetBird server or unblocking incoming
+  connections. Options NetBird already has don't need it again. **Always** asks at
+  every connect. Tailscale asks unless you are its **User allowed without sudo**.
 - **Setup key:** only for joining without the login page. It is kept with
   AnoShell's other secrets (`~/.local/share/anoshell/secrets/`), never in
   `config.json`, and is passed to NetBird as a file.

@@ -4879,7 +4879,7 @@
   "page": 10,
   "card": "",
   "label": "Connect as administrator",
-  "sublabel": "Asks for your password. NetBird needs it for some options, like its SSH server",
+  "sublabel": "",
   "keys": [],
   "in": "VPN"
  },

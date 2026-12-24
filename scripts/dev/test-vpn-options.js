@@ -1,6 +1,6 @@
 // Check for the VPN options parser. Run: node scripts/dev/test-vpn-options.js
 const fs=require('fs'); const src=fs.readFileSync(require('path').join(__dirname,'../../services/vpnOptions.js'),'utf8').replace('.pragma library','');
-const V=new Function(src+';return {split,build,words,parse,join,upCommand,active,pending,prune,complete,pickAuto};')();
+const V=new Function(src+';return {split,build,words,parse,join,upCommand,active,pending,prune,complete,needsAdmin,pickAuto};')();
 const eq=(g,w,m)=>{if(JSON.stringify(g)!==JSON.stringify(w))throw new Error(`${m}: ${JSON.stringify(g)} != ${JSON.stringify(w)}`)};
 const p=V.parse('sudo netbird up --setup-key AAAA-BBBB --management-url https://nb.example.com --allow-server-ssh \\\n --enable-ssh-root --hostname "my pc"','netbird');
 eq(p,{args:['--allow-server-ssh','--enable-ssh-root','--hostname','my pc'],admin:true,server:'https://nb.example.com',setupKey:'AAAA-BBBB',whole:true,error:''},'pasted command');
@@ -34,4 +34,9 @@ const ts=V.active('tailscale',JSON.stringify({ControlURL:'https://controlplane.t
 eq([ts.set['--accept-routes'],ts.set['--advertise-exit-node'],ts.set['--advertise-routes'],ts.set['--login-server'],ts.set['--stateful-filtering'],ts.set['--snat-subnet-routes']],[true,true,'10.0.0.0/8','',false,true],'tailscale active');
 eq(V.complete('tailscale',['--ssh','--advertise-tags=tag:a'],ts.set),['--accept-routes','--ssh','--advertise-exit-node','--advertise-routes=10.0.0.0/8','--advertise-tags=tag:a'],'all non-defaults');
 eq(V.complete('tailscale',[],ts.set),[],'plain up');eq(V.complete('netbird',['--mtu=1300'],nb.set),['--mtu=1300'],'netbird as saved');
+const na=(a,now,o={},x=[])=>V.needsAdmin('netbird',a,now,x,{user:'u',server:'',...o}), ssh={'--allow-server-ssh':true,'--enable-ssh-root':true,'--block-inbound':true};
+eq([na(['--allow-server-ssh','--enable-ssh-root'],ssh),na([],ssh),na(['--enable-ssh-root=false'],ssh),na(['--mtu=1300'],ssh)],[false,false,false,false],'nothing to ask for');
+eq([na(['--allow-server-ssh'],{}),na(['--disable-ssh-auth'],ssh),na(['--allow-remote-jobs'],ssh),na(['--allow-server-vnc'],{}),na(['--block-inbound=false'],ssh),na([],ssh,{server:'https://x'})],[true,true,true,true,true,true],'needed');
+eq([na(['--allow-server-vnc'],{},{},['--allow-server-vnc']),na(['--block-inbound=false'],{'--block-inbound':true}),na([],{},{server:'https://x'})],[false,false,false],'not without a server to reach');
+eq([V.needsAdmin('tailscale',[],{'--operator':'u'},[],{user:'u'}),V.needsAdmin('tailscale',[],{'--operator':''},[],{user:''})],[false,true],'tailscale operator');
 console.log('vpn options ok');

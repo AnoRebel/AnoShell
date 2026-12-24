@@ -986,7 +986,7 @@ ColumnLayout {
         VpnOptions {
             visible: VPN.enabled && VPN.takesOptions
             Layout.fillWidth: true
-            onChanged: { upRow.note = ""; if (!VPN.activeKnown) upRow.stale = VPN.connected }
+            onChanged: flag => { upRow.note = ""; if (VPN.activeOptions[flag] === undefined) upRow.stale = VPN.connected } // no telling whether it is in use
         }
 
         ConfigRow {
@@ -1023,6 +1023,7 @@ ColumnLayout {
             label: "Other options"
             searchable: true
             sublabel: upRow.note !== "" ? upRow.note
+                : VPN.connected && upRow.stale ? "Saved · applied when you reconnect"
                 : VPN.connected && VPN.pendingOptions.length ? `${VPN.pendingOptions.length} change${VPN.pendingOptions.length === 1 ? "" : "s"} saved · applied when you reconnect`
                 : `Anything else for \`${VPN.providerName} up\`. Paste your whole command to fill in everything here`
                     + (VPN.activeOthers.length ? `. Also on now: ${VPN.activeOthers.join(" ")}` : "")
@@ -1058,13 +1059,20 @@ ColumnLayout {
             }
         }
 
-        ConfigSwitch {
+        ConfigRow {
             visible: VPN.enabled && VPN.takesOptions
             label: "Connect as administrator"
             searchable: true
-            sublabel: VPN.connectError ? `Last connect failed: ${VPN.connectError}` : "Asks for your password. NetBird needs it for some options, like its SSH server"
-            Binding on checked { value: VPN.upAdmin; restoreMode: Binding.RestoreNone }
-            onCheckedChanged: if (checked !== VPN.upAdmin) VPN.setProviderFields({ admin: checked })
+            sublabel: VPN.connectError ? `Last connect failed: ${VPN.connectError}`
+                : VPN.adminNeeded ? (VPN.providerName === "tailscale" ? "Needed: Tailscale asks for it unless you are its \"User allowed without sudo\"" : "Needed for your changes: you will be asked for your password when you connect")
+                : VPN.upAdmin ? "Asks for your password each time. Your options don't need it now"
+                : VPN.activeOptions["--allow-server-ssh"] === true ? "Not needed now: NetBird already has your SSH options. You are asked only when a change needs it"
+                : "Asks for your password only when a change needs it"
+            ChoiceRow {
+                model: [{ value: false, label: "When needed", icon: "autorenew" }, { value: true, label: "Always", icon: "admin_panel_settings" }]
+                current: VPN.upAdmin
+                onChose: value => VPN.setProviderFields({ admin: value })
+            }
         }
 
         ConfigRow {
