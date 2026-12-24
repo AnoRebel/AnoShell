@@ -382,20 +382,19 @@ end
 hl.gesture({ fingers = 3, direction = "swipe", action = "move" })
 hl.gesture({ fingers = 3, direction = "pinch", action = "float" })
 hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
--- The Lua API has no "dispatcher" gesture action; run the global named
--- dispatcher (QuickShell IPC) from a lambda instead.
+-- The Lua API has no "dispatcher" gesture action: dispatch from a function.
 hl.gesture({
 	fingers = 4,
 	direction = "up",
 	action = function() -- Overview
-		hl.dispatch(hl.dsp.global("quickshell:overviewWorkspacesToggle"))
+		hl.dispatch(hl.dsp.exec_cmd("qs -c ano ipc call anoview open"))
 	end,
 })
 hl.gesture({
 	fingers = 4,
 	direction = "down",
 	action = function() -- Close the overview
-		hl.dispatch(hl.dsp.global("quickshell:overviewWorkspacesClose"))
+		hl.dispatch(hl.dsp.exec_cmd("qs -c ano ipc call anoview close"))
 	end,
 })
 
@@ -500,10 +499,12 @@ if hl.plugin and hl.plugin.hyprgrass then
     pattern = {kind = "pinch", fingers = 3, direction = "pinchout"},
     action = hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set" }), -- mode: maximized | fullscreen and action: set | unset | toggle
   }
-  hl.plugin.hyprgrass.gesture {
-    pattern = {kind = "swipe", fingers = 3, direction = "down"},
-    action = hl.plugin.scrolloverview.overview("on"),
-  }
+  if hl.plugin.scrolloverview then
+    hl.plugin.hyprgrass.gesture {
+      pattern = {kind = "swipe", fingers = 3, direction = "down"},
+      action = hl.plugin.scrolloverview.overview("on"),
+    }
+  end
 end
 
 -- ╶ Colors (Appearance theme will override at runtime) ────────────────────────
@@ -667,10 +668,11 @@ hl.layer_rule({ match = { namespace = "^quickshell:bar.*" }, blur = true })
 -- reads the new state from the main keyboard after the key is released.
 hl.bind("Caps_Lock", hl.dsp.global("quickshell:lockKeys"), { release = true, locked = true, non_consuming = true })
 hl.bind("Num_Lock", hl.dsp.global("quickshell:lockKeys"), { release = true, locked = true, non_consuming = true })
--- Region search (Google Lens style), a Hyprland global shortcut
-hl.bind(MAIN_MOD .. " + SHIFT + G", hl.dsp.global("quickshell:regionSearch"))
 hl.bind(MAIN_MOD .. " + ALT + SPACE", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(MAIN_MOD .. " + apostrophe", hl.dsp.layout("splitratio +0.1"), { repeating = true })
+hl.bind(MAIN_MOD .. " + apostrophe", function() -- only dwindle knows splitratio
+	local ws = hl.get_active_special_workspace() or hl.get_active_workspace()
+	if ws and ws.tiled_layout == "dwindle" then hl.dispatch(hl.dsp.layout("splitratio +0.1")) end
+end, { repeating = true })
 hl.bind(MAIN_MOD .. " + P", hl.dsp.exec_cmd(if_installed("celluloid")))
 -- pypr (scratchpads, minimize, lost windows)
 hl.bind(MAIN_MOD .. " + SHIFT + minus", hl.dsp.exec_cmd(PYPR .. " toggle_special minimized"))

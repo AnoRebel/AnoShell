@@ -42,6 +42,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Hyprland: the 4-finger up and down swipes open and close the overview (they called
+  a shortcut that didn't exist), Super+' no longer raises an error on a scrolling
+  workspace, and Super+Shift+G is gone: nothing was behind it.
 - Settings opens and changes pages faster, in both windows: pages stay ready while
   it is open, and one is prepared when you point at its name.
 - With no VPN picked the shell now uses the one that is connected (or the only one

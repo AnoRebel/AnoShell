@@ -701,7 +701,6 @@ The shared binds (the same chords on every compositor) are anod's generated file
 |-----|--------|
 | `Super+Shift+S` | Region screenshot |
 | `Super+Shift+X` | OCR (text recognition) |
-| `Super+Shift+G` | Google Lens search |
 | `Super+Shift+R` | Screen recording |
 | `Super+Shift+C` | Color picker |
 | `Print` | Full screenshot to clipboard |
