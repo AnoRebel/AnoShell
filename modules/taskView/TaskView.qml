@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import qs
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 import qs.layouts
@@ -14,7 +15,7 @@ import qs.layouts
  * Task View — separate from AnoView overview.
  * Shows only windows on the CURRENT workspace, using the configured
  * task view layout. Triggered by different keybind/IPC than overview.
- * Includes workspace strip at bottom for switching.
+ * Below them, the workspaces in use as small previews, for switching.
  */
 Scope {
     id: root
@@ -170,32 +171,85 @@ Scope {
                         }
                     }
 
-                    // Workspace strip at bottom
-                    Rectangle {
+                    StyledText {
+                        anchors.centerIn: windowArea
+                        visible: taskLayoutModel.values.length === 0
+                        text: "No windows on this workspace"
+                        font.pixelSize: Appearance.font.pixelSize.larger
+                        color: "white"; opacity: 0.7
+                    }
+
+                    // The workspaces in use, each with its windows in
+                    // miniature where they are on the screen; a click goes there.
+                    Row {
                         id: workspaceStrip
                         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-                        width: wsRow.implicitWidth + 24; height: 40; radius: 20
-                        color: Appearance?.colors.colLayer0 ?? "#1C1B1F"
-                        border.width: Appearance.borders.width; border.color: Appearance.borders.color
-
-                        RowLayout {
-                            id: wsRow; anchors.centerIn: parent; spacing: 6
-                            Repeater {
-                                model: Config.options?.bar?.workspaces?.shown ?? 10
+                        spacing: 10
+                        readonly property var shown: CompositorService.workspacesFor(tvRoot.screen?.name ?? "").filter(w => w.occupied || w.active)
+                        readonly property real sw: tvRoot.screen?.width ?? 1920
+                        readonly property real sh: tvRoot.screen?.height ?? 1080
+                        readonly property real cardW: Math.min(190, (parent.width - spacing * (shown.length - 1)) / Math.max(1, shown.length), 130 * sw / sh)
+                        readonly property real cardH: cardW * sh / sw
+                        Repeater {
+                            model: ScriptModel { values: workspaceStrip.shown.map(w => w.number) }
+                            delegate: Column {
+                                id: wsCard
+                                required property int modelData
+                                readonly property bool here: tvRoot.getCurrentWorkspaceId() === modelData
+                                readonly property var wins: CompositorService.windows.filter(w => w.workspace === modelData
+                                    && (!CompositorService.supports.perOutputWorkspaces || !w.output || w.output === tvRoot.screen?.name))
+                                // Without the windows' places or pictures: their icons.
+                                readonly property bool pictures: (CompositorService.supports.windowCapture ?? false) && (CompositorService.supports.windowGeometry ?? false)
+                                spacing: 4
                                 Rectangle {
-                                    width: 24; height: 24; radius: 12
-                                    color: tvRoot.getCurrentWorkspaceId() === index + 1
-                                        ? Appearance?.colors.colPrimary ?? "#65558F"
-                                        : wsMA.containsMouse ? Appearance?.colors.colLayer1 ?? "#E5E1EC" : "transparent"
-                                    border.width: 1
-                                    border.color: tvRoot.getCurrentWorkspaceId() === index + 1 ? "transparent" : "#33ffffff"
-                                    StyledText { anchors.centerIn: parent; text: `${index + 1}`; font.pixelSize: Appearance.font.pixelSize.smaller; color: tvRoot.getCurrentWorkspaceId() === index + 1 ? Appearance?.colors.colOnPrimary ?? "white" : "#aaa" }
-                                    MouseArea {
-                                        id: wsMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            CompositorService.focusWorkspace(index + 1, tvRoot.screen?.name)
+                                    width: workspaceStrip.cardW; height: workspaceStrip.cardH
+                                    radius: 10
+                                    color: Appearance?.colors.colLayer0 ?? "#1C1B1F"
+                                    Item {
+                                        anchors { fill: parent; margins: 3 }
+                                        clip: true
+                                        Repeater {
+                                            model: wsCard.pictures ? wsCard.wins : []
+                                            delegate: Item {
+                                                id: mini
+                                                required property var modelData
+                                                readonly property real k: parent.width / workspaceStrip.sw
+                                                x: (modelData.x - (tvRoot.screen?.x ?? 0)) * k; y: (modelData.y - (tvRoot.screen?.y ?? 0)) * k
+                                                width: modelData.width * k; height: modelData.height * k
+                                                Rectangle { anchors.fill: parent; radius: 4; color: Appearance?.colors.colLayer1 ?? "#2B2930" }
+                                                Loader {
+                                                    anchors.fill: parent
+                                                    active: !!mini.modelData.toplevel && GlobalStates.taskViewOpen
+                                                    sourceComponent: ScreencopyView { captureSource: mini.modelData.toplevel; live: false; paintCursor: false }
+                                                }
+                                            }
+                                        }
+                                        Row {
+                                            anchors.centerIn: parent
+                                            visible: !wsCard.pictures
+                                            spacing: 6
+                                            Repeater {
+                                                model: wsCard.pictures ? [] : wsCard.wins.slice(0, 4)
+                                                IconImage { required property var modelData; implicitSize: 28; source: FileUtils.appIcon(modelData.appId) }
+                                            }
                                         }
                                     }
+                                    Rectangle {
+                                        anchors.fill: parent; radius: parent.radius; color: "transparent"
+                                        border.width: wsCard.here || wsMA.containsMouse ? 2 : 1
+                                        border.color: wsCard.here || wsMA.containsMouse ? Appearance?.colors.colPrimary ?? "#65558F" : "#44ffffff"
+                                    }
+                                    MouseArea {
+                                        id: wsMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: CompositorService.focusWorkspace(wsCard.modelData, tvRoot.screen?.name)
+                                    }
+                                }
+                                StyledText {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: `${wsCard.modelData}`
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: wsCard.here ? Font.DemiBold : Font.Normal
+                                    color: "white"; opacity: wsCard.here ? 1 : 0.7
                                 }
                             }
                         }

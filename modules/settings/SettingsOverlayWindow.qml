@@ -172,6 +172,7 @@ PanelWindow {
                 id: pageFlickable
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Connections { target: GlobalStates; function onSettingsPageChanged() { pageFlickable.jumpTo(0) } }
                 // Inside the card's edge, so a page is cut (and fades) clear
                 // of the border instead of running into it.
                 Layout.topMargin: 10

@@ -103,7 +103,7 @@ Singleton {
                 displayName: "Warp"
             },
             "netbird": {
-                connectCmd: ["netbird", "up", "--no-browser"].concat(root.netbirdServerArgs),
+                connectCmd: ["netbird", "up", "--no-browser"],
                 disconnectCmd: ["netbird", "down"],
                 interface: "wt0",
                 displayName: "NetBird"
@@ -218,6 +218,9 @@ Singleton {
             if (mgmtConnected && signalConnected) {
                 status.connected = true;
                 status.state = "connected";
+            } else if (["NeedsLogin", "LoginFailed", "SessionExpired"].includes(data.daemonStatus)) {
+                status.state = "needs-auth";
+                status.reason = "Login required";
             } else if (data.management?.error) {
                 const error = data.management.error;
                 if (error.includes("auth") || error.includes("login")) {
@@ -476,14 +479,24 @@ Singleton {
     property var _candidate: null
     property real _candidateSince: 0
 
-    // ── NetBird: self-hosted servers and the SSO login ──────────────────
-    // vpn.netbird.managementUrl / adminUrl (empty: the profile's own server), passed
-    // to `netbird up` as flags; only http(s) URLs.
-    readonly property var netbirdServerArgs: {
-        const nb = Config.options?.vpn?.netbird ?? {}
-        const ok = u => /^https?:\/\/[^\s]+$/.test(u ?? "")
-        return [].concat(ok(nb.managementUrl) ? ["--management-url", nb.managementUrl] : [],
-                         ok(nb.adminUrl) ? ["--admin-url", nb.adminUrl] : [])
+    // ── NetBird: the server and the SSO login ───────────────────────────
+    // The server belongs to the NetBird profile, so it is read from NetBird and
+    // changed there (the CLI and NetBird's own window see the same one); the
+    // shell keeps no copy. Its admin URL option is gone from NetBird itself.
+    readonly property string netbirdServer: root.status.netbird?.management?.url ?? ""
+    function validServer(u) { return /^https?:\/\/[^\s\/]+[^\s]*$/.test(u ?? "") }
+    function setNetBirdServer(url) {
+        if (root.providerName !== "netbird" || root.netbirdNetworksBusy || root.connecting || !root.validServer(url) || url === root.netbirdServer) return false
+        root._afterChain = ok => { if (ok) connectProc.exec(["netbird", "up", "--no-browser", "--management-url", url]) }
+        root._runNetBird(root.connected ? [["netbird", "down"]] : [])
+        return true
+    }
+    // Which provider the shell shows and controls ("" = none): the others stay
+    // in vpn.providers, switched off.
+    function useProvider(name) {
+        const list = Array.from(root.providers).filter(p => typeof p === "object").map(p => Object.assign({}, p, { enabled: p.name === name }))
+        if (name && !list.some(p => p.name === name)) list.push({ name: name, enabled: true })
+        Config.setNestedValue("vpn.providers", list)
     }
     // The login page (SSO) in your browser, once per URL.
     property string _openedAuthUrl: ""
@@ -499,8 +512,9 @@ Singleton {
     function parseNetBirdProfiles(text) {
         const out = []
         for (const raw of text.split("\n")) {
-            const m = raw.trim().match(/^([A-Za-z0-9._-]+)\s*(✓)?$/)
-            if (m && m[1] !== "NAME") out.push({ name: m[1], active: !!m[2] })
+            // "NAME  ACTIVE", then a name per line; the active one is marked * (✓ before 0.85).
+            const m = raw.trim().match(/^(.+?)(?:\s+(✓|\*))?$/)
+            if (m && !/^NAME(\s|$)/.test(m[1])) out.push({ name: m[1], active: !!m[2] })
         }
         return out
     }

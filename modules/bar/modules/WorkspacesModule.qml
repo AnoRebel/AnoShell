@@ -118,6 +118,15 @@ Item {
         fill: Appearance?.colors.colLayer1 ?? "#E5E1EC"
     }
 
+    // The hovered workspace's windows, under its button after a short dwell.
+    WindowPreviews {
+        id: previews
+        on: root.hoverWindows
+        maxWidth: (root.QsWindow.window?.screen?.width ?? 1280) * 0.8
+        windowsFor: n => CompositorService.windows.filter(w => w.workspace === n
+            && (!CompositorService.supports.perOutputWorkspaces || w.output === root.screenName))
+    }
+
     // Dynamic pills laid out in order. Each is its own clickable cell with the
     // dot indicator; the active one gets a filled pill behind it.
     GridLayout {
@@ -143,38 +152,9 @@ Item {
                 acceptedButtons: Qt.LeftButton
                 cursorShape: Qt.PointingHandCursor
                 hoverEnabled: root.hoverWindows
-                onClicked: { windowsPopout.item?.dismiss(); root.switchTo(cell.modelData) }
+                onClicked: { previews.dismiss(); root.switchTo(cell.modelData) }
 
-                // This workspace's windows, under the button after a short dwell.
-                // Made only while hovered or open, and kept a moment after it
-                // closes so it can retract.
-                Timer { id: dwell; interval: 250; running: cell.containsMouse }
-                Timer { id: retract; interval: 400 }
-                Loader {
-                    id: windowsPopout
-                    anchors.fill: parent
-                    readonly property bool open: item?.effectiveShown ?? false
-                    onOpenChanged: if (!open) retract.restart()
-                    active: root.hoverWindows && (cell.containsMouse || open || retract.running)
-                    sourceComponent: BarModulePopout {
-                        id: popout
-                        shown: cell.containsMouse && !dwell.running
-                        popupWidth: strip.implicitWidth + 24
-                        popupHeight: strip.implicitHeight + 24
-                        WindowStrip {
-                            id: strip
-                            active: popout.effectiveShown
-                            maxWidth: (root.QsWindow.window?.screen?.width ?? 1280) * 0.8
-                            Binding on windows {
-                                when: strip.active
-                                restoreMode: Binding.RestoreNone
-                                value: CompositorService.windows.filter(w => w.workspace === cell.modelData
-                                    && (!CompositorService.supports.perOutputWorkspaces || w.output === root.screenName))
-                            }
-                            onActivated: popout.dismiss()
-                        }
-                    }
-                }
+                onContainsMouseChanged: previews.hover(cell, cell.modelData, containsMouse)
 
                 // Active / occupied background pill
                 Rectangle {

@@ -8,7 +8,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -40,6 +42,10 @@ type Supervisor struct {
 	// (PR_SET_THP_DISABLE on anod, which the child inherits through fork and
 	// exec): about 100 MB less RSS for qs, no CPU cost (baselines.md, 13.1).
 	NoHugePages bool
+	// ShellLog, when set, takes the shell's output (started over on each run).
+	// Its last lines are logged with every exit, so one that leaves no crash
+	// report (a Wayland protocol error, say) still says why.
+	ShellLog string
 
 	mu        sync.Mutex
 	started   time.Time // first child start; crash reports older than this aren't ours
@@ -100,8 +106,16 @@ func (s *Supervisor) Run(ctx context.Context) State {
 	for {
 		cmd := exec.Command(s.Cmd[0], s.Cmd[1:]...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		out := s.openShellLog()
+		if out != nil { // a file, not a pipe: what the shell launches holds it open too
+			cmd.Stdout, cmd.Stderr = out, out
+		}
+		began := time.Now()
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		if err := cmd.Start(); err != nil {
+			if out != nil {
+				out.Close()
+			}
 			s.set(func() { s.lastExit = err.Error() })
 			if s.crashed(ctx) {
 				return s.Status().State
@@ -113,8 +127,13 @@ func (s *Supervisor) Run(ctx context.Context) State {
 		done := make(chan error, 1)
 		go func() { done <- cmd.Wait() }()
 		var err error
+		trim := time.NewTicker(10 * time.Minute)
+	wait:
 		select {
 		case err = <-done:
+		case <-trim.C:
+			capShellLog(out)
+			goto wait
 		case <-ctx.Done():
 			syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
 			select {
@@ -123,9 +142,15 @@ func (s *Supervisor) Run(ctx context.Context) State {
 				syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 				<-done
 			}
+			trim.Stop()
+			if out != nil {
+				out.Close()
+			}
 			s.set(func() { s.state, s.pid = Stopped, 0 })
 			return Stopped
 		}
+		trim.Stop()
+		log.Printf("supervisor: the shell ended after %s: %s%s", time.Since(began).Round(time.Second), exitText(cmd.ProcessState, err), tailOf(out))
 
 		s.set(func() { s.pid = 0; s.lastExit = exitText(cmd.ProcessState, err) })
 		if err == nil { // exit 0: the user quit the shell on purpose
@@ -136,6 +161,54 @@ func (s *Supervisor) Run(ctx context.Context) State {
 			return s.Status().State
 		}
 	}
+}
+
+// openShellLog starts the shell's log over (nil: none, output goes to anod's own).
+func (s *Supervisor) openShellLog() *os.File {
+	if s.ShellLog == "" {
+		return nil
+	}
+	f, err := os.OpenFile(s.ShellLog, os.O_CREATE|os.O_RDWR|os.O_APPEND|os.O_TRUNC, 0o600)
+	if err != nil {
+		log.Printf("supervisor: no shell log: %v", err)
+		return nil
+	}
+	return f
+}
+
+// capShellLog empties a log past 8 MB (O_APPEND: writes go on from the start).
+func capShellLog(f *os.File) {
+	if f == nil {
+		return
+	}
+	if fi, err := f.Stat(); err == nil && fi.Size() > 8<<20 {
+		f.Truncate(0)
+	}
+}
+
+var ansi = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+// tailOf closes f and returns its last lines, indented for the log.
+func tailOf(f *os.File) string {
+	if f == nil {
+		return ""
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return ""
+	}
+	const size = 8 << 10
+	buf := make([]byte, min(fi.Size(), size))
+	n, _ := f.ReadAt(buf, fi.Size()-int64(len(buf)))
+	lines := strings.Split(strings.TrimSpace(ansi.ReplaceAllString(string(buf[:n]), "")), "\n")
+	if len(lines) > 20 {
+		lines = lines[len(lines)-20:]
+	}
+	if len(lines) == 1 && lines[0] == "" {
+		return ""
+	}
+	return "; its last output:\n    " + strings.Join(lines, "\n    ")
 }
 
 // crashed records a crash and either sleeps the backoff (false) or gives up (true).

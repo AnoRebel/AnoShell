@@ -182,9 +182,34 @@ ColumnLayout {
         }
     }
 
+    // ═══ Auto-hide in the pill style: the pill is the bar, so this is the
+    // pill's own setting (the classic bar's below did nothing there) ═══
+    SettingsCard {
+        id: pillHideCard
+        visible: BarStyle.pillBar
+        icon: "vertical_align_top"
+        title: "Auto-hide"
+        subtitle: "The pill is your bar in this style, so this is the pill's setting: the same one as on the AnoSpot page"
+        configKeys: []
+        ConfigRow {
+            label: "Hide the pill"
+            sublabel: "Always, or smart: only while a window overlaps it. Push the pointer against its edge to bring it out"
+            ChoiceRow {
+                model: [{ value: "off", label: "Off", icon: "visibility" }, { value: "always", label: "Always", icon: "visibility_off" },
+                    { value: "smart", label: "Smart", icon: "auto_awesome" }]
+                current: {
+                    const v = Config.options?.anoSpot?.autoHide
+                    return ["always", "smart"].includes(v) ? v : "off"
+                }
+                onChose: value => Config.setNestedValue("anoSpot.autoHide", value)
+            }
+        }
+    }
+
     // ═══ Bar auto-hide (EdgeAutoHide, as the pill's) ═══
     SettingsCard {
         id: barHideCard
+        visible: !BarStyle.pillBar
         icon: "vertical_align_top"
         title: "Bar auto-hide"
         subtitle: "Hide the bar into its edge: always, or smart (intellihide) only while a window overlaps it"

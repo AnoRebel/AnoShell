@@ -639,6 +639,17 @@ ColumnLayout {
                 appRules.silent.forEach(add); appRules.blocked.forEach(add); appRules.extra.forEach(add)
                 return out.sort((a, b) => a.localeCompare(b))
             }
+            // What's listed: those matching the search, otherwise the first
+            // few (the ones with a rule first) until "Show all".
+            readonly property int brief: 5
+            property bool showAll: false
+            readonly property var matching: {
+                const q = ruleFind.text.trim().toLowerCase()
+                if (q) return appRules.apps.filter(a => a.toLowerCase().includes(q))
+                const ruled = a => appRules.ruleOf(a) === "normal" ? 1 : 0
+                return appRules.apps.slice().sort((a, b) => ruled(a) - ruled(b) || a.localeCompare(b))
+            }
+            readonly property var listed: appRules.showAll || ruleFind.text.trim() ? appRules.matching : appRules.matching.slice(0, appRules.brief)
             function ruleOf(app) {
                 const k = app.toLowerCase(), has = l => l.some(a => String(a).trim().toLowerCase() === k)
                 return has(appRules.blocked) ? "blocked" : has(appRules.silent) ? "silent" : "normal"
@@ -649,46 +660,72 @@ ColumnLayout {
                 Config.setNestedValue("notifications.blockedApps", rule === "blocked" ? drop(appRules.blocked).concat([app]) : drop(appRules.blocked))
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 6
+            // Filters the list; Enter adds an app that hasn't notified yet.
+            StyledTextInput {
+                id: ruleFind
+                boxed: true
+                Layout.preferredWidth: 260
+                onAccepted: {
+                    const n = text.trim()
+                    if (n && !appRules.apps.some(a => a.toLowerCase() === n.toLowerCase())) appRules.extra = appRules.extra.concat([n])
+                }
                 StyledText {
-                    visible: appRules.apps.length === 0
-                    text: "No app has sent a notification yet"
-                    color: Appearance.colors.colSubtext
-                    font.pixelSize: Appearance.font.pixelSize.small
+                    anchors.fill: parent
+                    text: "Find or add an app…"
+                    opacity: 0.45
+                    visible: parent.text.length === 0
+                    font.pixelSize: parent.font.pixelSize
+                    leftPadding: parent.leftPadding
+                    topPadding: parent.topPadding
                 }
-                Repeater {
-                    model: appRules.apps
-                    RowLayout {
-                        required property string modelData
-                        Layout.fillWidth: true
-                        spacing: 8
-                        StyledText { text: modelData; Layout.fillWidth: true; elide: Text.ElideRight }
-                        ChoiceRow {
-                            model: [{ value: "normal", label: "Normal", icon: "notifications" },
-                                    { value: "silent", label: "Silent", icon: "notifications_paused" },
-                                    { value: "blocked", label: "Blocked", icon: "block" }]
-                            current: appRules.ruleOf(modelData)
-                            onChose: value => appRules.setRule(modelData, value)
-                        }
-                    }
-                }
-                StyledTextInput {
-                    boxed: true
+            }
+        }
+        // The apps, across the card: one short row each.
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            StyledText {
+                visible: appRules.listed.length === 0
+                Layout.fillWidth: true
+                text: ruleFind.text.trim() ? `No app called “${ruleFind.text.trim()}” has notified yet. Press Enter to add it.` : "No app has sent a notification yet"
+                color: Appearance.colors.colSubtext
+                font.pixelSize: Appearance.font.pixelSize.small
+                wrapMode: Text.Wrap
+            }
+            Repeater {
+                model: appRules.listed
+                RowLayout {
+                    id: ruleRow
+                    required property string modelData
+                    readonly property string rule: appRules.ruleOf(modelData)
                     Layout.fillWidth: true
-                    // An app that hasn't notified yet: add it by name, then pick its rule.
-                    onAccepted: { const n = text.trim(); if (n) appRules.extra = appRules.extra.concat([n]); text = "" }
+                    spacing: 8
                     StyledText {
-                        anchors.fill: parent
-                        text: "Add an app by name…"
-                        opacity: 0.45
-                        visible: parent.text.length === 0
-                        font.pixelSize: parent.font.pixelSize
-                        leftPadding: parent.leftPadding
-                        topPadding: parent.topPadding
+                        text: ruleRow.modelData
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        font.pixelSize: Appearance.font.pixelSize.small
+                    }
+                    StyledText {
+                        text: ({ silent: "Silent", blocked: "Blocked" })[ruleRow.rule] ?? ""
+                        color: Appearance.colors.colSubtext
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                    }
+                    ChoiceRow {
+                        compact: true
+                        itemSpacing: 2
+                        model: [{ value: "normal", label: "Normal", icon: "notifications" },
+                                { value: "silent", label: "Silent", icon: "notifications_paused" },
+                                { value: "blocked", label: "Blocked", icon: "block" }]
+                        current: ruleRow.rule
+                        onChose: value => appRules.setRule(ruleRow.modelData, value)
                     }
                 }
+            }
+            RippleButton {
+                visible: !ruleFind.text.trim() && appRules.apps.length > appRules.brief
+                buttonText: appRules.showAll ? "Show fewer" : `Show all ${appRules.apps.length} apps`
+                onClicked: appRules.showAll = !appRules.showAll
             }
         }
 

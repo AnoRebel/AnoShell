@@ -911,7 +911,7 @@ ColumnLayout {
     SettingsCard {
         icon: "vpn_key"
         title: "VPN"
-        subtitle: "Connection status + control for tailscale, netbird, warp, wireguard, or a custom CLI. The active provider is the first entry below with `enabled: true`."
+        subtitle: "Connection status + control for tailscale, netbird, warp, wireguard, or a custom CLI. "
         configKeys: ["vpn"]
 
         ConfigSwitch {
@@ -932,41 +932,54 @@ ColumnLayout {
             onCheckedChanged: Config.setNestedValue("vpn.notifyOnChange", checked)
         }
 
-        // Self-hosted NetBird: its management and admin (dashboard) URLs.
         ConfigRow {
-            label: "NetBird management URL"
-            configKey: "vpn.netbird.managementUrl"
-            sublabel: "Your self-hosted server, passed when you connect from the shell; empty keeps the server the profile already uses"
-            ConfigTextInput {
-                Layout.preferredWidth: 260
-                placeholderText: "https://netbird.example.com:443"
-                text: Config.options?.vpn?.netbird?.managementUrl ?? ""
-                onEditingFinished: Config.setNestedValue("vpn.netbird.managementUrl", text.trim())
-            }
-        }
-        ConfigRow {
-            label: "NetBird admin URL"
-            configKey: "vpn.netbird.adminUrl"
-            sublabel: "The dashboard of that server (for the login page)"
-            ConfigTextInput {
-                Layout.preferredWidth: 260
-                placeholderText: "https://netbird.example.com"
-                text: Config.options?.vpn?.netbird?.adminUrl ?? ""
-                onEditingFinished: Config.setNestedValue("vpn.netbird.adminUrl", text.trim())
+            label: "Provider"
+            configKey: "vpn.providers"
+            sublabel: vpnEnable.checked && VPN.enabled
+                ? `${VPN.currentConfig?.displayName ?? VPN.providerName}: ${VPN.status.state}${VPN.status.reason ? " (" + VPN.status.reason + ")" : ""}`
+                : "The VPN the shell shows and controls"
+            ChoiceRow {
+                enabled: vpnEnable.checked
+                model: {
+                    const known = ["netbird", "tailscale", "warp"], label = { netbird: "NetBird", tailscale: "Tailscale", warp: "WARP" }
+                    const yours = VPN.providers.filter(p => typeof p === "object" && p.name && !known.includes(p.name)).map(p => p.name)
+                    return [{ value: "", label: "None", icon: "vpn_key_off" }].concat(known.concat(yours).map(n => ({ value: n, label: label[n] ?? n, icon: "vpn_key" })))
+                }
+                current: VPN.enabled ? VPN.providerName : ""
+                onChose: value => VPN.useProvider(value)
             }
         }
 
+        // NetBird's server, read from NetBird itself: the same one its CLI and window use.
         ConfigRow {
-            label: "Active provider"
-            sublabel: vpnEnable.checked && VPN.enabled
-                ? `${VPN.providerName} · state: ${VPN.status.state}`
-                : "(no provider enabled)"
-            StyledText {
-                text: VPN.connected ? "●" : "○"
-                color: VPN.connected
-                    ? (Appearance?.colors.colPrimary ?? "#a6e3a1")
-                    : Qt.rgba(1, 1, 1, 0.3)
-                font.pixelSize: Appearance.font.pixelSize.larger
+            id: nbServer
+            visible: VPN.enabled && VPN.providerName === "netbird"
+            label: "NetBird server"
+            searchable: true
+            sublabel: !VPN.netbirdServer ? "NetBird hasn't reported its server yet"
+                : nbUrl.text.trim() !== VPN.netbirdServer && !VPN.validServer(nbUrl.text.trim()) ? "Enter a full address, like https://netbird.example.com:443"
+                : "The management server of the active profile. Changing it reconnects, and you may have to log in"
+            RowLayout {
+                spacing: 6
+                ConfigTextInput {
+                    id: nbUrl
+                    Layout.preferredWidth: 260; Layout.minimumWidth: 260
+                    placeholderText: "https://api.netbird.io:443"
+                    // Follows NetBird (a change made in the CLI too), except while you type.
+                    Binding on text { when: !nbUrl.inputFocused && !nbApply.offered; value: VPN.netbirdServer; restoreMode: Binding.RestoreNone }
+                }
+                RippleButton {
+                    id: nbApply
+                    property bool offered: false
+                    Connections {
+                        target: nbUrl
+                        function onTextChanged() { nbApply.offered = nbUrl.inputFocused && nbUrl.text.trim() !== VPN.netbirdServer }
+                    }
+                    visible: offered
+                    enabled: VPN.validServer(nbUrl.text.trim()) && !VPN.connecting && !VPN.netbirdNetworksBusy
+                    buttonText: "Use"
+                    onClicked: if (VPN.setNetBirdServer(nbUrl.text.trim())) offered = false
+                }
             }
         }
 
@@ -984,7 +997,7 @@ ColumnLayout {
                 spacing: 6
                 StyledText {
                     Layout.fillWidth: true
-                    text: "VPN providers must be configured in config.json — supported builtins: tailscale, netbird, warp, wireguard. Custom providers use { name, enabled, connectCmd, disconnectCmd, interface, displayName }."
+                    text: "WireGuard and custom providers are added to vpn.providers in config.json, then picked above. WireGuard needs { name: \"wireguard\", interface }; custom ones use { name, enabled, connectCmd, disconnectCmd, interface, displayName }."
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     wrapMode: Text.Wrap
                     opacity: 0.75

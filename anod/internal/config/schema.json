@@ -617,8 +617,6 @@
   "updates.intervalMin": "int",
   "user.avatarPath": "string",
   "vpn.enable": "bool",
-  "vpn.netbird.adminUrl": "string",
-  "vpn.netbird.managementUrl": "string",
   "vpn.notifyOnChange": "bool",
   "vpn.providers": "var",
   "workspaceDisc.corner": "string",
@@ -792,7 +790,6 @@
   "updates",
   "user",
   "vpn",
-  "vpn.netbird",
   "workspaceDisc"
  ]
 }

@@ -48,6 +48,7 @@ int main(void) {
             if (sscanf(line, "move %u %u %u %u", &x, &y, &w, &h) == 4) wl_proxy_marshal(vp, 1, t, x, y, w, h);
             else if (!strncmp(line, "down", 4)) wl_proxy_marshal(vp, 2, t, 0x110, 1);
             else if (!strncmp(line, "up", 2)) wl_proxy_marshal(vp, 2, t, 0x110, 0);
+            else if (sscanf(line, "wheel %u", &y) == 1) wl_proxy_marshal(vp, 3, t, 0, wl_fixed_from_int(y));
             else continue;
             wl_proxy_marshal(vp, 4);
             wl_display_roundtrip(dpy);

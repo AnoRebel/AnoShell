@@ -318,6 +318,7 @@ From the shell: `qs -c ano ipc call anod status` shows whether the shell is conn
 |---|---|
 | `$XDG_RUNTIME_DIR/ano/anod.sock` | control socket (plus `anod.sock.lock`) |
 | `$XDG_STATE_HOME/ano/anod.log` | log (also on stderr; starts over when it passes 1 MB) |
+| `$XDG_STATE_HOME/ano/shell.log` | the shell's own output when anod was started by a compositor (starts over with each run, and past 8 MB); every time the shell ends, how and its last 20 lines go to `anod.log` |
 | `~/.config/anoshell/config.json` | your config (hooks live here) |
 
 anod belongs to the graphical session it started in. It exits within 5 s of

@@ -61,7 +61,7 @@ QtObject {
 
     // ── Request socket: one request per connection, queued ──────────────────
     readonly property string _socketPath: `${Quickshell.env("XDG_RUNTIME_DIR")}/hypr/${Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")}/.socket.sock`
-    property var _queue: []      // [{cmd, cb}]
+    property var _queue: []      // [{cmd, cbs, raw}]
     property var _current: null
     property string _buf: ""
     property var _socket: Socket {
@@ -73,13 +73,15 @@ QtObject {
             const job = root._current, text = root._buf
             root._current = null; root._buf = ""
             root._watchdog.stop()
-            if (job?.raw) job.cb(text)
-            else if (job) { try { job.cb(JSON.parse(text)) } catch (e) { console.warn(`[compositor:hyprland] bad reply to ${job.cmd}: ${e}`) } }
+            if (job?.raw) job.cbs.forEach(cb => cb(text))
+            else if (job) { try { const data = JSON.parse(text); job.cbs.forEach(cb => cb(data)) } catch (e) { console.warn(`[compositor:hyprland] bad reply to ${job.cmd}: ${e}`) } }
             root._next()
         }
     }
-    // Replies are snapshots, so a request already waiting for the same command
-    // just takes the newer callback (the queue can't grow while unreachable).
+    // Replies are snapshots, so requests waiting for the same command share one
+    // reply (the newest 8 callers: nothing grows while Hyprland is unreachable).
+    // Each caller gets it: keeping only the newest callback lost the window list
+    // whenever a fullscreen check asked for the clients too (no previews then).
     // Caps/Num Lock of the main keyboard (right with keyd and other virtual
     // keyboards): cb({ capsLock, numLock }).
     // Apply config values live (`hl.config({…})` Lua; performance mode's levers).
@@ -95,8 +97,8 @@ QtObject {
 
     function _request(cmd, cb, raw) {
         const pending = root._queue.find(j => j.cmd === cmd)
-        if (pending) pending.cb = cb
-        else root._queue.push({ cmd, cb, raw: !!raw })
+        if (pending) pending.cbs = pending.cbs.concat([cb]).slice(-8)
+        else root._queue.push({ cmd, cbs: [cb], raw: !!raw })
         if (!root._current) root._next()
     }
     function _next() {

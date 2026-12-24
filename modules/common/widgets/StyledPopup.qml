@@ -84,7 +84,10 @@ Item {
         if (want) GlobalStates.setPopoutOpen(want, true)
         root._regWin = want
     }
-    on_OpenChanged: root._register()
+    // Mapped a few frames past closing, so it renders once without what it showed:
+    // hiding it destroys its window, and captures still in its scene crash (CaptureLinger).
+    Timer { id: hideTail; interval: 200 }
+    on_OpenChanged: { root._register(); if (!root._open) hideTail.restart() }
     on_AnchorWindowChanged: root._register()
     Component.onDestruction: { if (root._regWin) GlobalStates.setPopoutOpen(root._regWin, false) }
 
@@ -108,6 +111,7 @@ Item {
     property bool _flushEnd: false
     // Anchor rect relative to the icon, stretched across the bar's thickness.
     property rect _anchorRect: Qt.rect(0, 0, 1, 1)
+    function remeasure() { if (root.shown) root._measure() } // the anchor moved while open
     function _measure() {
         const w = root.anchorItem?.QsWindow?.window
         if (!root.anchorItem || !w) return
@@ -161,9 +165,12 @@ Item {
     // and sway and labwc then put the grown popup in the wrong place (shifted
     // by the growth, at its old size). Map it again instead, as Quickshell
     // itself does without reposition; the reveal isn't replayed.
+    // Not where popups can show window captures (Hyprland): it repositions them
+    // right, and unmapping destroys the popup's window, which crashes Arch's
+    // quickshell 0.3.2 while it holds capture textures (CaptureLinger).
     property bool _remapping: false
     function _remap() {
-        if (!popupLoader.item?.visible) return
+        if (!popupLoader.item?.visible || (CompositorService.supports.windowCapture ?? false)) return
         root._remapping = true
         Qt.callLater(() => root._remapping = false)
     }
@@ -204,7 +211,7 @@ Item {
         sourceComponent: PopupWindow {
             property string fontLevel: "popups" // font level (Appearance.font.forLevel)
             id: popupWin
-            visible: root._open && !root._remapping
+            visible: (root._open || hideTail.running) && !root._remapping
             color: "transparent"
             implicitWidth: root.popupWidth + (root._vertical ? root._side * 2 : root.popupMargin + root._gap)
             implicitHeight: root.popupHeight + (root._vertical ? root.popupMargin + root._gap : root._side * 2)

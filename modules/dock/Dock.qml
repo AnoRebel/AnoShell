@@ -155,13 +155,13 @@ Scope {
             // Never over a fullscreen window (pinned included: the dock is on
             // the overlay layer and would sit on top of a game).
             property bool reveal: !screenFullscreen && (root.pinned
-                || (hoverToReveal && _rested) || _previewsOpen > 0 || dockMenu.visible || _dropHold
+                || (hoverToReveal && _rested) || _previewsOpen || dockMenu.visible || _dropHold
                 || (Config.options?.dock?.showOnDesktop !== false && !ToplevelManager.activeToplevel?.activated))
 
             // Window previews open from this dock: they hold it up while the
             // pointer is on them (they are their own popup surface, so the
             // dock's hover area loses the pointer).
-            property int _previewsOpen: 0
+            readonly property bool _previewsOpen: dockPreviews.open
 
             // A drag (files, links) reaching the dock: it shows and stays up while the drag is
             // over it (moving from icon to icon exits one drop area before entering the next).
@@ -317,6 +317,16 @@ Scope {
                     // A row on top/bottom, a column on the sides. (A RowLayout
                     // can't stack vertically: Qt.TopToBottom isn't a
                     // LayoutDirection, so a side dock stayed a row.)
+                    WindowPreviews {
+                        id: dockPreviews
+                        on: root.previews
+                        dwell: 350
+                        thumbW: 200; thumbH: 120
+                        closeOnMiddleClick: true
+                        maxWidth: root.isVertical ? 420 : (dockWindow.screen?.width ?? 1280) * 0.8
+                        windowsFor: app => CompositorService.windows.filter(w => w.appId === app).slice(0, 6)
+                    }
+
                     GridLayout {
                         id: dockLayout
                         anchors.centerIn: parent
@@ -505,43 +515,11 @@ Scope {
                                 }
 
                                 // Window previews (dock.previews): the app's windows,
-                                // live, after a rest on its icon; above the icon, or
-                                // beside it on a side dock. Made only while hovered or
-                                // open, kept a moment after it closes so it can retract.
+                                // live, after a rest on its icon (dockPreviews).
                                 readonly property bool hasPreview: root.previews && modelData.running
-                                Timer { id: previewDwell; interval: 350; running: iconMA.containsMouse }
-                                Timer { id: previewRetract; interval: 400 }
-                                Loader {
-                                    id: previewLoader
-                                    anchors.fill: parent
-                                    readonly property bool open: item?.effectiveShown ?? false
-                                    onOpenChanged: {
-                                        dockWindow._previewsOpen += open ? 1 : -1
-                                        if (!open) previewRetract.restart()
-                                    }
-                                    Component.onDestruction: if (open) dockWindow._previewsOpen -= 1
-                                    active: dockItem.hasPreview && (iconMA.containsMouse || open || previewRetract.running)
-                                    sourceComponent: BarModulePopout {
-                                        id: preview
-                                        // Not over the icon menu (it lists the windows itself).
-                                        shown: iconMA.containsMouse && !iconMA.pressed && !previewDwell.running && !dockMenu.visible
-                                        popupWidth: strip.implicitWidth + 24
-                                        popupHeight: strip.implicitHeight + 24
-                                        WindowStrip {
-                                            id: strip
-                                            active: preview.effectiveShown
-                                            thumbW: 200; thumbH: 120
-                                            closeOnMiddleClick: true
-                                            maxWidth: root.isVertical ? 420 : (dockWindow.screen?.width ?? 1280) * 0.8
-                                            Binding on windows {
-                                                when: strip.active
-                                                restoreMode: Binding.RestoreNone
-                                                value: CompositorService.windows.filter(w => w.appId === dockItem.modelData.appId).slice(0, 6)
-                                            }
-                                            onActivated: preview.dismiss()
-                                        }
-                                    }
-                                }
+                                // Not over the icon menu (it lists the windows itself).
+                                readonly property bool _wantPreview: hasPreview && iconMA.containsMouse && !iconMA.pressed && !dockMenu.visible
+                                on_WantPreviewChanged: dockPreviews.hover(dockItem, dockItem.modelData.appId, _wantPreview)
                             }
                         }
                     }

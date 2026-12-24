@@ -563,8 +563,9 @@ the keyboard; elsewhere the switcher sees the release itself.
   `notifications reply <id> "text"` answers one.
 - **Per-app rules** (Settings → General → Notifications → Per-app): every app
   that has notified is listed, each **Normal**, **Silent** (kept in the
-  history, no popup) or **Blocked** (dropped). Add an app that hasn't notified
-  yet by typing its name. The names are kept in `notifications.silentApps` and
+  history, no popup) or **Blocked** (dropped). The first five show until
+  "Show all"; type to find one, or press Enter to add an app that hasn't
+  notified yet. The names are kept in `notifications.silentApps` and
   `notifications.blockedApps`, case ignored.
 - **Do Not Disturb** holds the popups, except critical ones (low battery, an
   alarm, an extreme weather warning), which still pop up.

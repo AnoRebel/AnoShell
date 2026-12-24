@@ -1663,6 +1663,22 @@
  },
  {
   "page": 4,
+  "card": "Auto-hide",
+  "label": "Auto-hide",
+  "sublabel": "The pill is your bar in this style, so this is the pill's setting: the same one as on the AnoSpot page",
+  "keys": []
+ },
+ {
+  "page": 4,
+  "card": "",
+  "label": "Hide the pill",
+  "sublabel": "Always, or smart: only while a window overlaps it. Push the pointer against its edge to bring it out",
+  "keys": [
+   "anoSpot.autoHide"
+  ]
+ },
+ {
+  "page": 4,
   "card": "Bar auto-hide",
   "label": "Bar auto-hide",
   "sublabel": "Hide the bar into its edge: always, or smart (intellihide) only while a window overlaps it",
@@ -4821,10 +4837,18 @@
   "page": 10,
   "card": "VPN",
   "label": "VPN",
-  "sublabel": "Connection status + control for tailscale, netbird, warp, wireguard, or a custom CLI. The active provider is the first entry below with `enabled: true`.",
+  "sublabel": "Connection status + control for tailscale, netbird, warp, wireguard, or a custom CLI.",
   "keys": [
    "vpn"
   ]
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "NetBird server",
+  "sublabel": "NetBird hasn't reported its server yet",
+  "keys": [],
+  "in": "VPN"
  },
  {
   "page": 10,
@@ -4842,24 +4866,6 @@
   "sublabel": "Reserved — surfaces can subscribe to statusChanged for their own toasts",
   "keys": [
    "vpn.notifyOnChange"
-  ]
- },
- {
-  "page": 10,
-  "card": "",
-  "label": "NetBird management URL",
-  "sublabel": "Your self-hosted server, passed when you connect from the shell; empty keeps the server the profile already uses",
-  "keys": [
-   "vpn.netbird.managementUrl"
-  ]
- },
- {
-  "page": 10,
-  "card": "",
-  "label": "NetBird admin URL",
-  "sublabel": "The dashboard of that server (for the login page)",
-  "keys": [
-   "vpn.netbird.adminUrl"
   ]
  },
  {

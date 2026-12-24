@@ -101,6 +101,7 @@ func main() {
 			Notify:      notify,
 			CrashReport: supervisor.QuickshellCrashReport,
 			Alive:       alive,
+			ShellLog:    shellLogPath(),
 		}
 		if m, err := config.Effective(); err == nil {
 			sup.NoHugePages = !config.Bool(m, "shell.hugePages", false)
@@ -1606,6 +1607,23 @@ func announceAlert(a alerts.Alert, quiet bool) {
 	if err := exec.Command("notify-send", append(args, "--", title, body)...).Run(); err != nil {
 		log.Printf("weather alert notify: %v", err)
 	}
+}
+
+// shellLogPath is where the shell's output goes when anod's own goes nowhere
+// (started by a compositor): $XDG_STATE_HOME/ano/shell.log. In a terminal or
+// under systemd (the journal) it stays with anod's.
+func shellLogPath() string {
+	out, err := os.Stderr.Stat()
+	null, nerr := os.Stat(os.DevNull)
+	if err != nil || nerr != nil || !os.SameFile(out, null) {
+		return ""
+	}
+	dir := os.Getenv("XDG_STATE_HOME")
+	if dir == "" {
+		h, _ := os.UserHomeDir()
+		dir = filepath.Join(h, ".local", "state")
+	}
+	return filepath.Join(dir, "ano", "shell.log")
 }
 
 // setupLog writes to stderr and $XDG_STATE_HOME/ano/anod.log (reset past 1 MB).

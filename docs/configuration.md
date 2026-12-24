@@ -274,7 +274,8 @@ Bars are defined in the `bars` array. Each bar sits on an edge (`top`,
 `bottom`, `left` or `right`) and has its own modules; `bar.*` holds the
 defaults every bar falls back to.
 
-`bar.autoHide.mode` hides the bars (Settings → Bar → Bar auto-hide; one bar's
+In the pill style the pill is the bar: Settings → Bar shows its setting
+(`anoSpot.autoHide`) and the ones below don't apply. `bar.autoHide.mode` hides the bars (Settings → Bar → Bar auto-hide; one bar's
 `bars[].autoHide` overrides it): `"off"`, `"always"`, or `"smart"`, which
 tucks a bar only while a window on its screen's workspace overlaps it
 (Hyprland and sway report where windows are; elsewhere Smart is Always). A
@@ -507,7 +508,7 @@ re-read when they change; `nmcli` still runs scans, connects and the hotspot.
 
 ### NetBird
 
-With `vpn.providers` set to NetBird, the right sidebar's Network card shows
+With NetBird picked in Settings → Services → VPN → Provider, the right sidebar's Network card shows
 the management and signal servers (with their errors), your NetBird IP and
 FQDN (copy buttons), and how many peers are connected. It checks every 30 s,
 every 2 s while the sidebar is open, and backs off to 5 min while the NetBird
@@ -520,11 +521,12 @@ change.
   / `deselect`).
 - **Profile:** your NetBird profiles (`netbird profile list`); choosing another
   one disconnects, selects it and reconnects.
-- **Self-hosted server:** Settings → Services → VPN → NetBird management URL
-  and admin URL (`vpn.netbird.managementUrl` / `adminUrl`) are passed to
-  `netbird up` when you connect from the shell; empty keeps the server the
-  profile already uses. When NetBird needs you to log in, its login page opens
-  in your default browser.
+- **Server:** Settings → Services → VPN → NetBird server shows the management
+  server the active profile really uses, read from NetBird, so it always
+  matches the `netbird` command and NetBird's own window. Entering another and
+  pressing **Use** reconnects with `netbird up --management-url`. NetBird has no
+  admin URL option any more. When NetBird needs you to log in, its login page
+  opens in your default browser.
 - The bar's network icon carries a small shield while the VPN is up, filled
   while traffic goes out an exit node; its popup names the exit node.
 
@@ -558,7 +560,8 @@ card catalogue; **Ctrl+Tab** in the launcher switches too. With the wheel, **Whe
 
 The overview (Super+Tab, `qs -c ano ipc call anoview toggle`) lays windows out
 in the layout picked on Settings → Overview (`overview.layout`); the task view
-(Super+Grave) has its own (`taskView.layout`).
+(Super+Grave) has its own (`taskView.layout`), and shows the workspaces in use as
+small previews below the windows; click one to go there.
 
 `overview.liveThumbnails` (Settings → Overview): `off` (default, one still
 frame per window), `hovered` (only the hovered or selected window streams) or

@@ -206,12 +206,20 @@ Scope {
         // Edge strip that brings a tucked pill back: the pointer resting on it,
         // a tap or a swipe in from the edge (fullscreen, or auto-hide: then
         // past whatever reserves the edge, where the pill sits). 3 px thick,
-        // the pill's resting length: it takes no clicks beyond that.
+        // the pill's resting length: it takes no clicks beyond that. When only
+        // the frame's band is on this edge it covers that too, out to the
+        // screen's edge: a pointer pushed against the edge stopped on the band,
+        // past the strip, and the pill never came out.
         PanelWindow {
+            id: peekWindow
+            readonly property string _name: spotScope.modelData?.name ?? ""
+            readonly property bool toEdge: !spotWindow.screenFullscreen && !spotWindow._hostBar
+                && PanelRegistry.reserved(_name, root.position) <= 0 && PanelRegistry.foreignInset(_name, root.position) <= 0
+            readonly property int thick: 3 + (toEdge ? Math.ceil(PanelRegistry.frameThickness) : 0)
             screen: spotScope.modelData
             visible: spotWindow.stripShown
             color: "transparent"
-            exclusionMode: spotWindow.screenFullscreen || spotWindow._hostBar ? ExclusionMode.Ignore : ExclusionMode.Normal
+            exclusionMode: spotWindow.screenFullscreen || spotWindow._hostBar || toEdge ? ExclusionMode.Ignore : ExclusionMode.Normal
             WlrLayershell.namespace: "quickshell:anospot:peek"
             WlrLayershell.layer: WlrLayer.Overlay
             anchors {
@@ -222,8 +230,8 @@ Scope {
             }
             // The pill's resting length, not its springing size: this surface
             // would otherwise resize every frame while the pill morphs.
-            implicitWidth: root.isVertical ? 3 : spotWindow.length
-            implicitHeight: root.isVertical ? spotWindow.length : 3
+            implicitWidth: root.isVertical ? thick : spotWindow.length
+            implicitHeight: root.isVertical ? spotWindow.length : thick
             // Shows once the pointer has rested here for anoSpot.revealDelay
             // (passing over the edge doesn't count); the grace runs after it
             // leaves only if it had shown.

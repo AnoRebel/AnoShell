@@ -32,6 +32,7 @@ ShellRoot {
     }
 
     readonly property var pages: SettingsRegistry.pages
+    onCurrentPageChanged: { pageFlickable.jumpTo(0); Qt.callLater(navFlick.reveal) }
 
 
     FloatingWindow {
@@ -81,48 +82,78 @@ ShellRoot {
                             text: "Settings"
                             font.pixelSize: Appearance?.font.pixelSize.huger ?? 22
                             font.weight: Font.Bold
+                            Layout.fillWidth: true
+                        }
+                        RippleButton {
+                            implicitWidth: 32; implicitHeight: 32
+                            buttonRadius: 16
+                            contentItem: MaterialSymbol { text: "close"; iconSize: 20; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            onClicked: Qt.quit()
+                            StyledToolTip { text: "Close (Esc)" }
                         }
                     }
 
                     SettingsSearchButton { Layout.bottomMargin: 6 }
 
-                    // Page buttons
-                    Repeater {
-                        model: settingsRoot.pages
+                    // The pages scroll when they don't fit (as in the overlay):
+                    // they pushed Reload and Close below the window's edge.
+                    StyledFlickable {
+                        id: navFlick
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        contentHeight: navColumn.implicitHeight
+                        clip: true
+                        // Keep the current page's entry in view.
+                        function reveal() {
+                            const b = navRepeater.itemAt(settingsRoot.currentPage)
+                            if (!b || navFlick.height <= 0) return
+                            const max = Math.max(0, navFlick.contentHeight - navFlick.height)
+                            if (b.y < navFlick.contentY) navFlick.contentY = Math.max(0, b.y - 8)
+                            else if (b.y + b.height > navFlick.contentY + navFlick.height)
+                                navFlick.contentY = Math.min(max, b.y + b.height - navFlick.height + 8)
+                        }
+                        onHeightChanged: Qt.callLater(navFlick.reveal)
+                        ColumnLayout {
+                            id: navColumn
+                            width: parent.width
+                            spacing: 4
+                            Repeater {
+                                id: navRepeater
+                                model: settingsRoot.pages
 
-                        RippleButton {
-                            required property var modelData
-                            required property int index
-                            Layout.fillWidth: true
-                            implicitHeight: 42
-                            buttonRadius: Appearance?.rounding.small ?? 8
-                            toggled: settingsRoot.currentPage === index
-                            colBackgroundToggled: Appearance?.colors.colSecondaryContainer ?? "#E8DEF8"
-
-                            contentItem: RowLayout {
-                                anchors { leftMargin: 14; rightMargin: 14 }
-                                spacing: 10
-                                MaterialSymbol {
-                                    text: modelData.icon; iconSize: 20
-                                    fill: settingsRoot.currentPage === index ? 1 : 0
-                                    color: settingsRoot.currentPage === index
-                                        ? Appearance?.m3colors.m3onSecondaryContainer ?? "#1D1B20"
-                                        : Appearance?.m3colors.m3onBackground ?? "#E6E1E5"
-                                }
-                                StyledText {
-                                    text: modelData.name
-                                    font.pixelSize: Appearance?.font.pixelSize.small ?? 14
-                                    font.weight: settingsRoot.currentPage === index ? Font.DemiBold : Font.Normal
+                                RippleButton {
+                                    required property var modelData
+                                    required property int index
                                     Layout.fillWidth: true
-                                }
-                                SettingsErrorBadge { visible: modelData.name === "About" && count > 0 }
-                            }
+                                    implicitHeight: 42
+                                    buttonRadius: Appearance?.rounding.small ?? 8
+                                    toggled: settingsRoot.currentPage === index
+                                    colBackgroundToggled: Appearance?.colors.colSecondaryContainer ?? "#E8DEF8"
 
-                            onClicked: settingsRoot.currentPage = index
+                                    contentItem: RowLayout {
+                                        anchors { leftMargin: 14; rightMargin: 14 }
+                                        spacing: 10
+                                        MaterialSymbol {
+                                            text: modelData.icon; iconSize: 20
+                                            fill: settingsRoot.currentPage === index ? 1 : 0
+                                            color: settingsRoot.currentPage === index
+                                                ? Appearance?.m3colors.m3onSecondaryContainer ?? "#1D1B20"
+                                                : Appearance?.m3colors.m3onBackground ?? "#E6E1E5"
+                                        }
+                                        StyledText {
+                                            text: modelData.name
+                                            font.pixelSize: Appearance?.font.pixelSize.small ?? 14
+                                            font.weight: settingsRoot.currentPage === index ? Font.DemiBold : Font.Normal
+                                            Layout.fillWidth: true
+                                        }
+                                        SettingsErrorBadge { visible: modelData.name === "Home" && count > 0 }
+                                    }
+
+                                    onClicked: settingsRoot.currentPage = index
+                                }
+                            }
                         }
                     }
-
-                    Item { Layout.fillHeight: true }
 
                     // Reload shell button
                     RippleButton {
@@ -138,19 +169,6 @@ ShellRoot {
                         onClicked: {
                             Quickshell.execDetached(["qs", "-c", "ano", "ipc", "call", "shell", "reload"])
                         }
-                    }
-
-                    // Quit settings
-                    RippleButton {
-                        Layout.fillWidth: true
-                        implicitHeight: 38
-                        buttonRadius: Appearance?.rounding.small ?? 8
-                        contentItem: RowLayout {
-                            spacing: 8
-                            MaterialSymbol { text: "close"; iconSize: 18 }
-                            StyledText { text: "Close"; font.pixelSize: Appearance?.font.pixelSize.smaller ?? 13 }
-                        }
-                        onClicked: Qt.quit()
                     }
                 }
             }

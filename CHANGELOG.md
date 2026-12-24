@@ -9,6 +9,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The task view (Super+`) shows the workspaces in use as small previews below
+  the windows (their icons where the compositor can't capture windows), instead
+  of numbers only.
+- Settings → Services → VPN: pick the provider there instead of in config.json.
+- When the shell ends, anod logs how and its last output
+  (`~/.local/state/ano/anod.log`), so an exit without a crash report leaves a
+  reason too.
+
+### Changed
+
+- NetBird: Settings shows the server NetBird really uses and changes it there,
+  so the shell, the `netbird` command and NetBird's own window always agree.
+  The admin URL is gone: NetBird no longer has that option.
+- Settings → General → Notifications → Per-app: one compact row per app, the
+  first five until "Show all", with a search.
+- Settings → Bar shows the pill's auto-hide while the pill is your bar (the
+  classic bar's did nothing there).
+
+### Fixed
+
+- A crash after hovering the workspace buttons with window previews on (the
+  dock's previews had the same fault), and previews that said "No windows".
+- The auto-hidden pill comes out when the pointer reaches the screen's edge with
+  the connected frame on; only the few pixels beside the edge worked.
+- Settings pages open at their top instead of the last page's scroll position.
+- The standalone Settings window: a close button in its header, and a page list
+  that scrolls instead of pushing buttons out of the window.
+- NetBird profiles are listed again (0.85 marks the active one differently).
+
 ## [0.5.3] - 2026-12-24
 
 ### Fixed

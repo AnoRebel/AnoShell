@@ -65,6 +65,8 @@ Item {
     /// Close now (e.g. after a pick inside it), even under the pointer; the
     /// next request opens it again.
     function dismiss() { root._dismissed = true }
+    /// The item it hangs from moved while it was open.
+    function remeasure() { standardLoader.item?.remeasure() }
     property bool _dismissed: false
     Connections { target: GlobalStates; function onDismissPopouts() { root.dismiss() } }
 

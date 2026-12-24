@@ -36,7 +36,12 @@ Flickable {
         }
     }
 
+    // Go to y at once (a new page starts at its top; the wheel's glide doesn't run).
+    property bool _jumping: false
+    function jumpTo(y) { scrollAnim.stop(); root._jumping = true; root.contentY = y; root._jumping = false }
+
     Behavior on contentY {
+        enabled: !root._jumping
         NumberAnimation {
             id: scrollAnim
             duration: Appearance.animation.scroll.duration

@@ -106,9 +106,10 @@ SettingsCard {
             spacing: 6
 
             StyledSwitch {
+                id: enabledSwitch
                 checked: row.modelData.enabled !== false
                 onToggled: card.setField(row.index, "enabled", checked)
-                StyledToolTip { text: checked ? "Starts at login" : "Doesn't start at login" }
+                StyledToolTip { text: enabledSwitch.checked ? "Starts at login" : "Doesn't start at login" }
             }
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 0
