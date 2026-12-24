@@ -473,6 +473,7 @@ Singleton {
         id: connectProc
         onStarted: root.connectError = ""
         onExited: exitCode => {
+            root.readActive()
             if (exitCode !== 0) {
                 // 126/127 from pkexec: the password prompt was closed or refused.
                 const why = connectProc.command[0] === "pkexec" && exitCode >= 126 ? "not authorised as administrator"
