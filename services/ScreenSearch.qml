@@ -75,7 +75,10 @@ Singleton {
         switch (source) {
         case "region": case "window": case "screen": case "all":
             root.open = true; root.note = ""
-            Screenshot.captureFor(source, path => { if (!root.open) Quickshell.execDetached(["rm", "-f", "--", path]); else root._readImage(path, true) })
+            Screenshot.captureFor(source, path => {
+                if (!path) { root.note = source === "window" ? "Nothing captured: no focused window, or this compositor can't capture one" : "Nothing captured"; return }
+                if (!root.open) Quickshell.execDetached(["rm", "-f", "--", path]); else root._readImage(path, true)
+            })
             return true
         case "file": root.open = true; if (!picker.running) { root.choosing = true; picker.running = true } return true
         case "paste": root.open = true; root._fetch(["clipboard", Screenshot.dir]); return true

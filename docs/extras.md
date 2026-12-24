@@ -372,22 +372,29 @@ reads the text in a picture and searches for it. The picture can be:
 - an image **file** (Ctrl+O; needs `zenity`);
 - an image, file or link you **paste** (Ctrl+V) or **drop** on the card.
 
+Capturing the focused window doesn't work on labwc, which doesn't say where its
+windows are; pick a region there.
+
 ![The picture search card, with three pieces of text found](images/picture-search.webp)
 
 Separate pieces of text are listed one by one, with **All** on top: each has its
 own Copy, Search online and Ask the AI, and clicking one puts it in the field to
 correct. **Enter** or **Search online** looks up what's in the field with the
 engine of `screenshot.searchEngine` (Settings → Modules → Screenshots:
-DuckDuckGo, Google or Brave); a web address opens instead. When the AI can be used
-(anod is running and the AI panel is in a sidebar), **Ask…**, **Explain**, **Translate** and **Summarise** put the
-text in the AI panel's message field, for you to check and send.
+DuckDuckGo, Google or Brave); a web address opens instead. When the AI can be
+used (anod is running and the [AI panel](ai.md) is in a sidebar), **Ask…**,
+**Explain**, **Translate** and **Summarise** put the text in the AI panel's
+message field, for you to check and send. **Copy** and **Add to note** are beside
+the search button.
 
 The text is read on your computer, and only sent when you press Search or send
 it to the AI. A link that ends in an image type (`.png`, `.jpg`…) is downloaded
-from its site to be read (20 MB at most). The picture itself is never uploaded.
+from its site to be read (20 MB at most), as is a picture dragged out of a web
+page. The picture itself is never uploaded.
 Esc closes the card, and so do 15 seconds without typing (a minute while empty).
 `screenSearch from region` starts at once with a source, for a bind of your own.
-Drag the grip on its top edge to move it; double-click the grip to centre it.
+Drag the grip on its top edge to move it (it stays there until the shell
+restarts); double-click the grip to centre it.
 
 Scripts can pipe an image or text into the card:
 

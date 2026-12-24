@@ -507,6 +507,8 @@ Wi-Fi state and the network list come live from Quickshell's
 `Quickshell.Networking` module (NetworkManager over D-Bus), so nothing is
 re-read when they change; `nmcli` still runs scans, connects and the hotspot.
 
+### VPN
+
 The shell shows and controls one VPN, in the right sidebar's Network card. By
 default (**Automatic** in Settings → Services → VPN) that is the one that is
 connected, or the only one installed. With several, pick one in the card or in
@@ -518,6 +520,8 @@ connection), the card lists it with its own Disconnect, and the bar's network
 popup names it. NetBird and Tailscale both use 100.x addresses, so with both on
 some computers may not be reachable; the card says so. Click the card's title to
 fold it to one line (`sidebar.networkFolded`).
+
+![The Network card with NetBird connected](images/sidebar-network.webp)
 
 ### NetBird
 
@@ -547,9 +551,6 @@ change.
   administrator**. They are used the next time the shell connects;
   **Reconnect** does it now. A box you turn off is saved as `--option=false`,
   because NetBird remembers the last value it was given.
-- **Tailscale** and **WireGuard:** Tailscale has the same boxes for `tailscale up`.
-  WireGuard has only the tunnel's name (`/etc/wireguard/<name>.conf`), as
-  `wg-quick` takes no options: they are set in that file.
 - **Connect as administrator:** some options need it. Connecting then goes
   through `pkexec`, so the password prompt appears.
 - **Setup key:** only for joining without the login page. It is kept with
@@ -557,6 +558,14 @@ change.
   `config.json`, and is passed to NetBird as a file.
 - The bar's network icon carries a small shield while the VPN is up, filled
   while traffic goes out an exit node; its popup names the exit node.
+
+### Tailscale and WireGuard
+
+Both can be picked in Settings → Services → VPN once installed. Tailscale has the
+same boxes, **Other options** and **Connect as administrator** as NetBird, for
+`tailscale up`. WireGuard has only the tunnel's name
+(`/etc/wireguard/<name>.conf`), as `wg-quick` takes no options: they are set in
+that file.
 
 ## Default applications
 
@@ -594,6 +603,8 @@ move the choice (down reaches the workspaces), Tab and Shift+Tab step through yo
 recent windows on every workspace shown (one Tab is the window before this one),
 Enter opens it, `1`–`9` go to a workspace, Delete closes the chosen window
 and Esc leaves.
+
+![The task view, with the other workspaces below](images/task-view.webp)
 
 `overview.liveThumbnails` (Settings → Overview): `off` (default, one still
 frame per window), `hovered` (only the hovered or selected window streams) or

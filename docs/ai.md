@@ -40,6 +40,10 @@ If anod isn't running, the panel says so and waits for it. If anod restarts in
 the middle of a reply, that chat is marked "interrupted": send again to carry
 on.
 
+Text from the screen or a picture can start a message: [picture search](extras.md#search-a-picture)
+(Super+Shift+G) puts what it read in the message field, with "Explain this:" and
+the like in front if you choose. It is sent only when you send it.
+
 ## Chat and work
 
 - **Chat** (the default) is talking only. The model gets your messages and

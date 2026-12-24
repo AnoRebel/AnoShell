@@ -63,19 +63,19 @@ backend is picked from the session at start.
   ([workspaces](docs/workspaces.md)).
 - **Reader:** novels, manga and anime (resume, intro skip, Airing), fused into
   the frame ([reader](docs/reader.md)).
-- **System:** network and NetBird VPN panel, Bluetooth, audio and EasyEffects,
+- **System:** network panel with NetBird, Tailscale and WireGuard, touchpad gestures, Bluetooth, audio and EasyEffects,
   brightness, night light, power and performance mode, device pills, package
   updates, removable drives, notifications with DND (critical ones still show),
   inline replies and per-app rules, focus mode, a screen-share picker on
   Hyprland, KDE Connect, screen time
-  with limits, screenshots (freeze-frame regions, an editor to mark them up before saving), text recognition (OCR) and screen recording,
+  with limits, screenshots (freeze-frame regions, an editor to mark them up before saving), text recognition (OCR), searching the text in a picture and screen recording,
   song recognition, lyrics ([extras](docs/extras.md), [configuration](docs/configuration.md)).
 - **AI sidebar:** chats with HTTP providers (local Ollama and LM Studio too), pi
   or your own ACP agents; work mode with an approval card for each command and
   write, and an optional sandbox ([AI sidebar](docs/ai.md)).
 - **anod and `anos`:** the companion daemon (wallpapers, hooks, keybinds,
   displays, backups, the Atelier, the reader backend) and its CLI: `anos doctor`,
-  `anos backup`, `anos atelier`, `anos keybinds` ([anod](docs/anod.md), [CLI](docs/cli.md)).
+  `anos backup`, `anos atelier`, `anos keybinds`, `anos lookup` ([anod](docs/anod.md), [CLI](docs/cli.md)).
 - **Settings** for all of it, as an overlay or a standalone window, with a
   search over every option and previews you edit in place: drag the bar's
   modules, the bar, pill and dock, the lock screen's parts and the
@@ -151,7 +151,7 @@ Service singletons sit under `services/` and are auto-loaded by `import "service
 |---------|------------------|
 | `Network` | Wi-Fi state and networks read live from `Quickshell.Networking` (NetworkManager over D-Bus); nmcli for scans, connect/disconnect, hotspot toggle; wired & tethering links (ethernet, USB/Bluetooth tether, mobile broadband) and which carries the default route; NetworkManager VPN and WireGuard connections on/off (Settings → Services → NetworkManager VPNs). |
 | `NetworkUsage` | rx/tx throughput polled from `/proc/net/dev`. Opt-in via `network.usage.enable`. |
-| `VPN` | Connect/disconnect/status for tailscale, netbird, warp, wireguard, or custom providers. |
+| `VPN` | Connect/disconnect/status for tailscale, netbird, warp, wireguard, or custom providers: the connected one (or the only one installed) unless you pick, and any others connected beside it. |
 | `BluetoothStatus` | Adapter state + paired/connected device list. |
 | `TrayService` | System tray entries with pinning + DBus menu support. |
 | `Cliphist` | Clipboard history with fuzzy search; re-listed on a copy only while something showing it is open (and when one opens). |
@@ -204,6 +204,7 @@ Service singletons sit under `services/` and are auto-loaded by `import "service
 | `LyricsService` | Synced `.lrc` parsing — local files first, falls back to LRCLIB / NetEase. Opt-in. |
 | `SpectrumService` | Cava audio spectrum, reference-counted (only runs when something subscribes). |
 | `Screenshot` | Region, window and screen captures (grim/slurp; niri's own actions) and text recognition (`screenshot ocr`, tesseract), with the preview card in `modules/screenshot` and the editor in `modules/screenshot/editor` (`screenshot.editor`: built-in, satty or swappy). |
+| `ScreenSearch` | Picture search (Super+Shift+G, `anos lookup`): the text in part of the screen, a file, a pasted, dropped or linked image, read with tesseract; card in `modules/screenshot`. |
 | `MusicRecognition` | "What's playing?" with songrec, one bounded recording of the output or the mic. Opt-in. |
 | `Reader` / `ReaderNovel` / `ReaderManga` / `ReaderAnime` | The reader panels' side of anod's reader backend: novels (FreeWebNovel, NovelArrow), manga, anime ([docs/reader.md](docs/reader.md)). |
 | `RecorderStatus` | Screen recording with gpu-screen-recorder, wl-screenrec or wf-recorder (fps, audio none/system/mic/both, discard, finish preview); state from its own recorder process. |
@@ -557,7 +558,7 @@ All of the following are **disabled by default**. Enable from Settings → Servi
 | `powerProfiles.restoreOnStart` | Restore last `power-profiles-daemon` profile on shell start | `preferredProfile` (auto-populated when you change profiles) |
 | `network.usage` | Per-interface rx/tx polling for the sidebar bandwidth panel | `intervalMs`, `historyLength` |
 | `network.hotspot` | WiFi tethering toggle backed by `nmcli device wifi hotspot` | `ssid`, `password` (auto-generated on first enable) |
-| `vpn` | Generic VPN status + connect/disconnect for tailscale/netbird/warp/wireguard/custom | `providers[]`, `notifyOnChange` |
+| `vpn` | VPN status and connect/disconnect for tailscale/netbird/warp/wireguard/custom ([VPN](docs/configuration.md#vpn)) | `enable`, `providers[]` (empty: automatic), `notifyOnChange` |
 | `calendar` | KHal/CalDAV pull into the calendar panel | `upcomingDays`, `externalSync.{enable, refreshMinutes, sources[]}` |
 | `lyrics` | Synced lyric overlay in MediaControls + AnoSpot | `enable`, `backend`, `dir` |
 | `apps` | Default apps for binds (`anos run …`) and shell actions ([configuration](docs/configuration.md#default-applications)) | `terminal`, `browser`, `fileManager`, `launcher` (`anoshell`/`custom`), `launcherCommand` |
@@ -664,7 +665,7 @@ The shared binds (the same chords on every compositor) are anod's generated file
 |-----|--------|
 | `Super` (tap) | Search/launcher |
 | `Super+Tab` | Overview (AnoView) |
-| `Super+`` ` | Task view |
+| `Super+`` ` | Task view (arrows or `hjkl`, Tab for recent windows, `1`–`9`, Delete, Esc) |
 | `Super+B` | AI sidebar (AI chat, notifications; either edge, [docs/sidebars.md](docs/sidebars.md)) |
 | `Super+N` | Controls sidebar (either edge) |
 | `Super+A` | App search |
@@ -706,7 +707,7 @@ The shared binds (the same chords on every compositor) are anod's generated file
 | `Super+Shift+R` | Screen recording |
 | `Super+Shift+C` | Color picker |
 | `Print` | Full screenshot to clipboard |
-| `Shift+Print` | Region screenshot (swappy) |
+| `Shift+Print` | Region screenshot (a card offers copy, save, edit, delete) |
 
 ### Window Management
 | Key | Action |
@@ -946,7 +947,7 @@ ano/
 │   │   └── modules/                # 22 bar modules (see Bar Modules list)
 │   │
 │   ├── overview/                   # AnoView with 11 layout algorithms
-│   ├── taskView/                   # Current-workspace window view
+│   ├── taskView/                   # This workspace's windows + previews of the others
 │   ├── altSwitcher/                # Alt-Tab switcher with thumbnails
 │   ├── search/                     # App launcher: the list style + providers
 │   ├── launcher/                   # The launcher's stage, wheel, app tree and card catalogue
@@ -954,7 +955,7 @@ ano/
 │   ├── sidebarLeft/                # The AI chat and Translator panels
 │   ├── sidebarRight/               # The controls panels (see Sidebar panels)
 │   ├── controlPanel/               # Floating notification-shade
-│   ├── settings/                   # 15-page settings system (book/: the Style Book) + SettingsKeyHandler + SettingsPageHeader + SettingsCommandPalette (Ctrl+K) + SettingsRegistry (dynamic search index)
+│   ├── settings/                   # 16-page settings system (book/: the Style Book) + SettingsKeyHandler + SettingsPageHeader + SettingsCommandPalette (Ctrl+K) + SettingsRegistry (dynamic search index)
 │   ├── osd/                        # 6-indicator on-screen display
 │   ├── hud/                        # Heads-up display
 │   ├── session/                    # Power menu: the built-in ring (press twice to confirm) and the host for power menu packages
@@ -971,7 +972,7 @@ ano/
 │   ├── displayManager/             # Monitor overlay (Hyprland, niri, sway, Umbriel)
 │   ├── revolver/                   # Corner revolver (quick actions on a cylinder)
 │   ├── workspaceDisc/              # Workspace disc (workspaces on a cylinder in a corner)
-│   ├── screenshot/                 # The card after a capture; editor/: mark up a shot before saving
+│   ├── screenshot/                 # The card after a capture, the picture search card; editor/: mark up a shot before saving
 │   ├── pet/                        # Desktop pet (duck, cat, dog)
 │   ├── infiniteDesktop/            # Infinite desktop drag surface, pan overlay, canvas map
 │   ├── screenCorners/              # Hot corners
@@ -979,7 +980,7 @@ ano/
 │   ├── calendar/                   # Standalone calendar with event dots
 │   └── anoSpot/                    # Dynamic-island pill + drag/drop stash + workspace hover-preview
 │
-├── services/                       # 97 service singletons (see Services section)
+├── services/                       # 99 service singletons (see Services section)
 │
 ├── assets/themes/                  # 75 bundled static themes
 ├── layouts/                        # 11 overview layout algorithms

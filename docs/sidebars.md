@@ -88,6 +88,12 @@ In edit mode:
 
 The width and height are saved once, when you let go.
 
+## Folding the Network card
+
+Click the title line of the right sidebar's Network card to fold it to one line,
+which still names the connected VPNs. It stays folded after a restart
+(`sidebar.networkFolded`). What the card shows: [VPN](configuration.md#vpn).
+
 ## Memory and idle
 
 Edit mode builds its handles, shelf and ghost only while it runs. Outside it

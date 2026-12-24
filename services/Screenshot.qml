@@ -48,7 +48,7 @@ Singleton {
     readonly property bool _region: _mode === "region" || _mode === "ocr"
 
     // A capture for another part of the shell (services/ScreenSearch.qml): done(path)
-    // instead of the card. Also takes "all", every screen in one picture.
+    // instead of the card ("" when cancelled or failed). Also takes "all", every screen in one picture.
     property var _done: null
     function captureFor(mode, done) {
         if (root.busy || root.preparing || root.countdown > 0) return
@@ -238,7 +238,7 @@ Singleton {
         root.busy = false
         const done = root._done
         root._done = null
-        if (done) { if (code === 0) done(root._out); return }
+        if (done) { done(code === 0 ? root._out : ""); return }
         if (code === 0) { root.lastFile = root._out; root.captured(root._out, root._mode) }
         else root.failed(root._mode, root._region ? "cancelled" : "capture failed")
     }

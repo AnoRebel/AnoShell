@@ -103,6 +103,8 @@ won't update). Where a user's own addition goes, first match wins:
 - `anos doctor`: checks dependencies, config, sockets, recent QML errors (and the
   log file they're in) and the last crash. Run it first for any "something's
   broken" question.
+- `~/.local/state/ano/anod.log`: anod's log; also how the shell last ended and its last
+  lines, for a shell that vanished without a crash report.
 - `anos status [--json]`: is the shell and anod running, which compositor.
 - `anos config validate`: check `config.json` after editing it.
 - `anos restart` / `anos reload`: restart everything / reload only the shell.
@@ -124,6 +126,8 @@ won't update). Where a user's own addition goes, first match wins:
 - `anos setup update` / `anos setup uninstall [--purge]` / `anos welcome`
   (the first-start wizard again).
 - `anos backup create|list|restore`.
+- `anos lookup [FILE]`, or a pipe (`grim - | anos lookup`): shows an image or text to
+  the user in the picture search card. It only shows it; exit 1 when it's in use.
 - `anos --help` lists the rest; `docs/cli.md` has every command.
 
 ## Features and their settings
@@ -137,10 +141,13 @@ for editing `config.json` directly. Defaults and types are in the checkout's
 | Pill / bar auto-hide | `anoSpot.autoHide`, `bar.autoHide.mode` (`off`/`always`/`smart`), per bar `bars[].autoHide`; `…revealDelay` | Smart hides only when a window covers it (Hyprland, sway report geometry; elsewhere it acts like Always). A hiding bar reserves no space. Super+Alt+B (pill), Super+Alt+Shift+B (bars); IPC `anospot toggleHide`, `bar toggleHide` |
 | Sidebar sides and contents | `sidebar.leftSide`, `sidebar.rightSide` (`left`/`right`), `sidebar.panels` | Panels move, resize and hide in the sidebars' edit mode (the pencil in the header); don't hand-edit `sidebar.panels` unless asked |
 | Bar layout and sizes | `bars[].groups` (with `groups[k].length`), `bars[].moduleWidths` | Edit mode on the bar ("Customize bar…"); Settings → Bar → Reset sizes |
-| Launcher | `search.style` (`list`/`wheel`/`trie`/`catalogue`), `search.face`; `apps.launcher` (`anoshell`/custom) + `apps.launcherCommand` | Super+R runs `anos run launcher`, which follows `apps.launcher` |
+| Launcher | `search.style` (`list`/`wheel`/`trie`/`catalogue`), `search.face`; `apps.launcher` (`anoshell`/custom) + `apps.launcherCommand` | Super+D runs `anos run launcher`, which follows `apps.launcher` |
 | Desktop theme | `desktopTheme.id` (`""`, `hud`, `mainframe`, `neon-noir`, `broadsheet`), `desktopTheme.parts.*` | A layer over the user's settings; never copies values into them. Turning a part off keeps the user's own setting |
 | Lock screen / power menu | `lock` and `session` blocks; packages in Atelier | Never lock the session or run a power action to test; previews only |
 | AI sidebar | `ai.defaultEngine` (`http`/`pi`/`acp`), `ai.defaultMode` (`chat`/`work`), Settings → Services → AI | API keys live only in `~/.local/share/anoshell/secrets/`; never write them into config |
+| VPN | `vpn.enable`, `vpn.providers` (empty: automatic, the connected one or the only one installed) | Settings → Services → VPN has the connect options. NetBird's setup key lives in the secrets folder, never in config. Don't connect, disconnect or change the user's VPN unless asked |
+| Touchpad gestures | `~/.config/anoshell/gestures.json` (Settings → Gestures) | Hyprland, sway, mango, Umbriel only; a gesture set there replaces the config's own that it overlaps |
+| Picture search | Super+Shift+G; `screenshot.searchEngine` (`ddg`/`g`/`b`), `screenshot.ocrLanguages` | Pipe into it with `anos lookup`; needs `tesseract` |
 | Startup apps | `autostart.entries` | See above; the same on every compositor |
 | AnoShell updates | `updates.channel` (`stable`/`dev`), `updates.autoCheck` | Settings → Updates (also the searchable changelog, `CHANGELOG.md`); `updates.enable` is system packages, not AnoShell |
 | Welcome | `onboarding.seen` | `anos welcome` reruns it; Skip changes nothing |
