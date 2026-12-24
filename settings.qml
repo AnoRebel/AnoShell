@@ -150,6 +150,7 @@ ShellRoot {
                                     }
 
                                     onClicked: settingsRoot.currentPage = index
+                                    onHoveredChanged: pageHost.warm(hovered ? index : -1)
                                 }
                             }
                         }
@@ -186,39 +187,14 @@ ShellRoot {
                 id: pageFlickable
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                contentHeight: pageLoader.implicitHeight + 40
+                contentHeight: pageHost.implicitHeight + 40
                 clip: true
 
-                Connections {
-                    target: pageLoader.item
-                    ignoreUnknownSignals: true
-                    function onPageRequested(index) { settingsRoot.currentPage = index }
-                }
-                Loader {
-                    id: pageLoader
+                SettingsPages {
+                    id: pageHost
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 24 }
-
-                    sourceComponent: {
-                        switch (SettingsRegistry.pages[settingsRoot.currentPage]?.name) {
-                            case "General": return comp_general
-                            case "Modules": return comp_modules
-                            case "Bar": return comp_bar
-                            case "Dock": return comp_dock
-                            case "Sidebars": return comp_sidebars
-                            case "AnoSpot": return comp_anospot
-                            case "Appearance": return comp_appearance
-                            case "Overview": return comp_overview
-                            case "Services": return comp_services
-                            case "Displays": return comp_displays
-                            case "Keybinds": return comp_keybinds
-                            case "Atelier": return comp_atelier
-                            case "Actions": return comp_actions
-                            case "Updates": return comp_updates
-                            case "Home": return comp_about
-                            case "Player": return comp_player
-                            default: return comp_general
-                        }
-                    }
+                    currentPage: settingsRoot.currentPage
+                    onPageRequested: index => settingsRoot.currentPage = index
                 }
             }
         }
@@ -229,26 +205,9 @@ ShellRoot {
             currentPage: settingsRoot.currentPage
             pageCount: settingsRoot.pages.length
             flickable: pageFlickable
-            activePageItem: pageLoader.item
+            activePageItem: pageHost.item
             focusReturn: keyHandler
             onPageRequested: idx => settingsRoot.currentPage = idx
         }
     }
-
-    Component { id: comp_general; GeneralConfig {} }
-    Component { id: comp_modules; ModulesConfig {} }
-    Component { id: comp_bar; BarConfig {} }
-    Component { id: comp_dock; DockConfig {} }
-    Component { id: comp_sidebars; SidebarsConfig {} }
-    Component { id: comp_anospot; AnoSpotConfig {} }
-    Component { id: comp_appearance; AppearanceConfig {} }
-    Component { id: comp_overview; OverviewConfig {} }
-    Component { id: comp_services; ServicesConfig {} }
-    Component { id: comp_displays; DisplaysPage {} }
-    Component { id: comp_keybinds; KeybindsPage {} }
-    Component { id: comp_atelier; AtelierPage {} }
-    Component { id: comp_actions; ActionsPage {} }
-    Component { id: comp_about; AboutPage {} }
-    Component { id: comp_updates; UpdatesPage {} }
-    Component { id: comp_player; PlayerPage {} }
 }

@@ -81,14 +81,28 @@ Singleton {
             settings: Array.isArray(m?.settings) ? m.settings : [],
             source, dir, url: `file://${dir}/${str(m?.entry) || "main.qml"}?r=${root._rev}`, errors
         }
-        const all = Object.assign({}, source === "user" ? root._user : root._bundled)
-        all[dirId] = e
-        if (source === "user") root._user = all; else root._bundled = all
         if (errors.length) console.warn(`[Pieces] ${dir}: ${errors.join("; ")}`)
-        const q = Object.assign({}, root.qmlErrors); delete q[dirId]; root.qmlErrors = q
-        if (root.checking) root._check(e)
+        root._staged.push(e)
+        commitTimer.start()
+    }
+    // Manifests arrive one by one at start; they join the lists together, so
+    // whatever shows them (the picker) is built once and not once per piece.
+    property var _staged: []
+    Timer { id: commitTimer; interval: 40; onTriggered: root._commit() }
+    function _commit(): void {
+        const got = root._staged
+        root._staged = []
+        if (!got.length) return
+        const next = { user: Object.assign({}, root._user), bundled: Object.assign({}, root._bundled) }
+        const q = Object.assign({}, root.qmlErrors)
+        for (const e of got) { next[e.source][e.id] = e; delete q[e.id] }
+        root.qmlErrors = q
+        if (got.some(e => e.source === "bundled")) root._bundled = next.bundled
+        if (got.some(e => e.source === "user")) root._user = next.user
+        if (root.checking) for (const e of got) if (root.entries[e.id] === e) root._check(e)
     }
     function _drop(dir: string): void {
+        root._staged = root._staged.filter(e => e.dir !== dir)
         const id = dir.split("/").pop().replace(/~\d+$/, "")
         const user = dir.startsWith(root.userDir + "/")
         const m = user ? root._user : root._bundled

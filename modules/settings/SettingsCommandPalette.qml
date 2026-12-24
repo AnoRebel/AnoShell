@@ -328,7 +328,9 @@ Loader {
         onTriggered: {
             if (!root.flickable || targetKey.length === 0) return;
             const card = root.activePageItem ? root._findCardForKey(root.activePageItem, targetKey) : null;
-            if (!card) { if (++tries < 12) restart(); return; }
+            // The page is built in the background: give a big one time.
+            if (!card) { if (++tries < (root.activePageItem ? 12 : 60)) restart(); return; }
+            if (lastY < 0) tries = 0;
             if (card.expanded === false) card.expanded = true;
             const y = card.mapToItem(root.flickable.contentItem, 0, 0).y;
             if (Math.abs(y - lastY) > 0.5 && ++tries < 12) { lastY = y; restart(); return; }

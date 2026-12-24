@@ -211,7 +211,7 @@ Item {
             }
         })
         for (let i = 0; i < ThemeRegistry.count; i++) {
-            const t = ThemeRegistry.themes.get(i)
+            const t = ThemeRegistry.themes[i]
             const name = t?.name ?? ""
             if (name && (name + " " + (t.displayName ?? "")).toLowerCase().includes(q)) out.push({
                 provider: "schemes", icon: "format_paint", title: `Theme: ${t.displayName || name}`, subtitle: t.description || "A fixed colour theme",

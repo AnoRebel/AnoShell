@@ -4,8 +4,10 @@ import QtQuick
 StyledText {
     id: root
     property real iconSize: Appearance?.font.pixelSize.small ?? 16
+    // Not animated: every step in between is another variant of a 10 MB
+    // variable font to load, which stalled each Settings page switch.
     property real fill: 0
-    property real truncatedFill: fill.toFixed(1)
+    readonly property real truncatedFill: fill.toFixed(1)
     renderType: Text.NativeRendering
     font {
         hintingPreference: Font.PreferNoHinting
@@ -15,14 +17,6 @@ StyledText {
         variableAxes: {
             "FILL": truncatedFill,
             "opsz": iconSize,
-        }
-    }
-
-    Behavior on fill {
-        NumberAnimation {
-            duration: Appearance?.animation.elementMoveFast.duration ?? 200
-            easing.type: Appearance?.animation.elementMoveFast.type ?? Easing.BezierSpline
-            easing.bezierCurve: Appearance?.animation.elementMoveFast.bezierCurve ?? [0.34, 0.80, 0.34, 1.00, 1, 1]
         }
     }
 }

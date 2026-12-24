@@ -44,6 +44,7 @@ PanelWindow {
     SurfaceMaterial {
         id: settingsCard
         surface: "settings"
+        interacting: false // the texture stays still: moving, it redrew the whole window every frame
         anchors.centerIn: parent
         visible: !settingsPanel.bookMode
         width: Math.min(900, parent.width * 0.85)
@@ -146,6 +147,7 @@ PanelWindow {
                                     }
 
                                     onClicked: GlobalStates.settingsPage = index
+                                    onHoveredChanged: pageHost.warm(hovered ? index : -1)
                                 }
                             }
                         }
@@ -185,38 +187,14 @@ PanelWindow {
                     width: parent.width
                     anchors.margins: 20
 
-                    Connections {
-                        target: pageLoader.item
-                        ignoreUnknownSignals: true
-                        function onPageRequested(index) { GlobalStates.settingsPage = index }
-                    }
-                    Loader {
-                        id: pageLoader
+                    SettingsPages {
+                        id: pageHost
                         active: !settingsPanel.bookMode
+                        currentPage: GlobalStates.settingsPage
+                        onPageRequested: index => GlobalStates.settingsPage = index
                         Layout.fillWidth: true
                         Layout.margins: 20
                         Layout.topMargin: 10
-                        sourceComponent: {
-                            switch (SettingsRegistry.pages[GlobalStates.settingsPage]?.name) {
-                                case "General": return generalPage
-                                case "Modules": return modulesPage
-                                case "Bar": return barPage
-                                case "Dock": return dockPage
-                                case "Sidebars": return sidebarsPage
-                                case "AnoSpot": return anoSpotPage
-                                case "Appearance": return appearancePage
-                                case "Overview": return overviewPage
-                                case "Services": return servicesPage
-                                case "Displays": return displaysPage
-                                case "Keybinds": return keybindsPage
-                                case "Atelier": return atelierPage
-                                case "Actions": return actionsPage
-                                case "Updates": return updatesPage
-                                case "Home": return aboutPage
-                                case "Player": return playerPage
-                                default: return generalPage
-                            }
-                        }
                     }
                 }
             }
@@ -232,7 +210,7 @@ PanelWindow {
             currentPage: GlobalStates.settingsPage
             pageCount: SettingsRegistry.pages.length
             flickable: settingsPanel._book ? null : pageFlickable
-            activePageItem: settingsPanel._book ? null : pageLoader.item
+            activePageItem: settingsPanel._book ? null : pageHost.item
             focusReturn: settingsPanel._book ?? keyHandler
             onPageRequested: idx => GlobalStates.settingsPage = idx
             onEntryChosen: (key, idx) => settingsPanel._book?.reveal(key, idx)
@@ -289,73 +267,4 @@ PanelWindow {
     on_UndoOpenChanged: _syncUndo()
     Component.onCompleted: _syncUndo()
     Component.onDestruction: if (_held) Config.holdUndo(false)
-
-    // ═══════════════════════════════════════
-    // Page components
-    // ═══════════════════════════════════════
-
-    Component {
-        id: generalPage
-        GeneralConfig {}
-    }
-    Component {
-        id: modulesPage
-        ModulesConfig {}
-    }
-    Component {
-        id: barPage
-        BarConfig {}
-    }
-    Component {
-        id: dockPage
-        DockConfig {}
-    }
-    Component {
-        id: sidebarsPage
-        SidebarsConfig {}
-    }
-    Component {
-        id: anoSpotPage
-        AnoSpotConfig {}
-    }
-    Component {
-        id: appearancePage
-        AppearanceConfig {}
-    }
-    Component {
-        id: overviewPage
-        OverviewConfig {}
-    }
-    Component {
-        id: servicesPage
-        ServicesConfig {}
-    }
-    Component {
-        id: displaysPage
-        DisplaysPage {}
-    }
-    Component {
-        id: keybindsPage
-        KeybindsPage {}
-    }
-    Component {
-        id: atelierPage
-        AtelierPage {}
-    }
-    Component {
-        id: actionsPage
-        ActionsPage {}
-    }
-    Component {
-        id: aboutPage
-        AboutPage {}
-    }
-    Component {
-        id: updatesPage
-        UpdatesPage {}
-    }
-    Component {
-        id: playerPage
-        PlayerPage {}
-    }
 }

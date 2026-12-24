@@ -21,6 +21,7 @@ OverviewConfig 1.0 OverviewConfig.qml
 PresetsCard 1.0 PresetsCard.qml
 ServicesConfig 1.0 ServicesConfig.qml
 SettingsCard 1.0 SettingsCard.qml
+SettingsPages 1.0 SettingsPages.qml
 SettingsCommandPalette 1.0 SettingsCommandPalette.qml
 SettingsErrorBadge 1.0 SettingsErrorBadge.qml
 SettingsSearchButton 1.0 SettingsSearchButton.qml

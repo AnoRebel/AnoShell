@@ -29,8 +29,7 @@ Singleton {
 
     function isInstalled(name) {
         if (!name) return false;
-        const lower = String(name).toLowerCase();
-        return root._names[lower] === true || root.families.some(f => f.toLowerCase() === lower);
+        return root._names[String(name).trim().toLowerCase()] === true;
     }
 
     function refresh() {
@@ -66,7 +65,6 @@ Singleton {
             onStreamFinished: {
                 const seen = {};
                 const names = {};
-                const out = [];
                 const lines = this.text.split("\n");
                 for (const line of lines) {
                     const raw = line.trim();
@@ -76,12 +74,11 @@ Singleton {
                     if (fam.length === 0) continue;
                     const key = fam.toLowerCase();
                     if (seen[key]) continue;
-                    seen[key] = true;
-                    out.push(fam);
+                    seen[key] = fam;
                 }
-                out.sort((a, b) => a.localeCompare(b));
                 root._names = names;
-                root.families = out;
+                // Sorted by the lower-case key: localeCompare over every font took a third of a second.
+                root.families = Object.keys(seen).sort().map(k => seen[k]);
                 root.ready = true;
             }
         }
