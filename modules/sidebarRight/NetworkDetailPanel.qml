@@ -130,10 +130,11 @@ Rectangle {
         WiredLinks { Layout.fillWidth: true }
 
         // ── VPN ───────────────────────────────────────────────────────
-        // Which one the shell shows and controls (also Settings → Services → VPN).
+        // Which one the shell shows and controls, when there is a choice: the one
+        // that is connected, unless you pick (also Settings → Services → VPN).
         RowLayout {
             Layout.fillWidth: true
-            visible: root.showVpn
+            visible: root.showVpn && (VPN.choices.length > 1 || !VPN.enabled)
             spacing: 8
             ColumnLayout {
                 Layout.alignment: Qt.AlignTop
@@ -157,7 +158,7 @@ Rectangle {
                 layoutDirection: Qt.RightToLeft
                 spacing: 4
                 Repeater {
-                    model: [{ value: "", label: "None" }].concat(VPN.choices).reverse()
+                    model: VPN.choices.slice().reverse()
                     delegate: RippleButton {
                         required property var modelData
                         implicitHeight: 32

@@ -936,16 +936,16 @@ ColumnLayout {
             label: "Provider"
             configKey: "vpn.providers"
             sublabel: vpnEnable.checked && VPN.enabled
-                ? `${VPN.currentConfig?.displayName ?? VPN.providerName}: ${VPN.status.state}${VPN.status.reason ? " (" + VPN.status.reason + ")" : ""}`
-                : "The VPN the shell shows and controls"
+                ? `${VPN.picked ? "" : "Using "}${VPN.currentConfig?.displayName ?? VPN.providerName}: ${VPN.status.state}${VPN.status.reason ? " (" + VPN.status.reason + ")" : ""}`
+                : "Automatic uses the VPN that is connected, or the only one installed"
             ChoiceRow {
                 enabled: vpnEnable.checked
                 model: {
                     const known = ["netbird", "tailscale", "wireguard", "warp"], label = { netbird: "NetBird", tailscale: "Tailscale", wireguard: "WireGuard", warp: "WARP" }
                     const yours = VPN.providers.filter(p => typeof p === "object" && p.name && !known.includes(p.name)).map(p => p.name)
-                    return [{ value: "", label: "None", icon: "vpn_key_off" }].concat(known.concat(yours).map(n => ({ value: n, label: label[n] ?? n, icon: "vpn_key" })))
+                    return [{ value: "", label: "Automatic", icon: "autorenew" }].concat(known.concat(yours).map(n => ({ value: n, label: label[n] ?? n, icon: "vpn_key" })))
                 }
-                current: VPN.enabled ? VPN.providerName : ""
+                current: VPN.picked
                 onChose: value => VPN.useProvider(value)
             }
         }

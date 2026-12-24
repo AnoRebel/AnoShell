@@ -66,10 +66,16 @@ Singleton {
     readonly property bool connecting: connectProc.running || disconnectProc.running
     readonly property bool serviceEnabled: Config.options?.vpn?.enable ?? true
     readonly property var providers: Config.options?.vpn?.providers ?? []
-    readonly property bool enabled: serviceEnabled && providers.some(p => typeof p === "object" ? (p.enabled === true) : false)
+    // The one you picked ("" = automatic: the one that is connected, else the
+    // only one installed), and the one in use.
+    readonly property string picked: Array.from(providers).find(p => typeof p === "object" && p.enabled === true)?.name ?? ""
+    property string found: ""
+    readonly property bool enabled: serviceEnabled && (picked !== "" || found !== "")
     readonly property var providerInput: {
         const enabledProvider = providers.find(p => typeof p === "object" ? (p.enabled === true) : false);
-        return enabledProvider || "wireguard";
+        if (enabledProvider) return enabledProvider;
+        if (root.found === "") return "wireguard";
+        return Array.from(providers).find(p => typeof p === "object" && p.name === root.found) ?? { name: root.found };
     }
     readonly property bool isCustomProvider: typeof providerInput === "object"
     readonly property string providerName: isCustomProvider ? (providerInput.name || "custom") : String(providerInput)
@@ -134,8 +140,9 @@ Singleton {
     function parseOptions(text) { return Options.parse(text, root.providerName) }
     // Changes fields (args, admin) of the provider in use.
     function setProviderFields(fields) {
-        Config.setNestedValue("vpn.providers", Array.from(root.providers).map(p =>
-            typeof p === "object" && p.enabled === true && p.name === root.providerName ? Object.assign({}, p, fields) : p))
+        const name = root.providerName, list = Array.from(root.providers)
+        if (!list.some(p => typeof p === "object" && p.name === name)) list.push({ name: name, enabled: false }) // found, never picked
+        Config.setNestedValue("vpn.providers", list.map(p => typeof p === "object" && p.name === name ? Object.assign({}, p, fields) : p))
     }
     // Down and up again, so changed options take effect.
     function reconnect() {
@@ -380,12 +387,12 @@ Singleton {
     EventWatch {
         id: nmWatch
         source: "nm"
-        active: root.enabled
+        active: root.serviceEnabled
         onEvent: statusCheckTimer.restart()
     }
     Process {
         id: nmMonitor
-        running: root.enabled && nmWatch.fallback
+        running: root.serviceEnabled && nmWatch.fallback
         command: ["setpriv", "--pdeathsig", "TERM", "--", "nmcli", "monitor"]
         stdout: SplitParser {
             onRead: statusCheckTimer.restart()
@@ -577,7 +584,7 @@ Singleton {
         root._runNetBird(root.connected ? [["netbird", "down"]] : [])
         return true
     }
-    // Which provider the shell shows and controls ("" = none): the others stay
+    // Which provider the shell shows and controls ("" = automatic): the others stay
     // in vpn.providers, switched off.
     readonly property var labels: ({ netbird: "NetBird", tailscale: "Tailscale", wireguard: "WireGuard", warp: "WARP" })
     // What can be picked here: the VPN programs installed, and any you set up yourself.
@@ -587,11 +594,24 @@ Singleton {
         return root.installed.concat(yours.filter(n => !root.installed.includes(n)))
             .map(n => ({ value: n, label: root.labels[n] ?? Array.from(root.providers).find(p => p.name === n)?.displayName ?? n }))
     }
+    // Programs installed, and which have their network interface up.
     Process {
+        id: probe
         running: root.serviceEnabled
-        command: ["sh", "-c", "for p in netbird:netbird tailscale:tailscale wg-quick:wireguard warp-cli:warp; do command -v ${p%:*} >/dev/null 2>&1 && echo ${p#*:}; done; true"]
-        stdout: StdioCollector { onStreamFinished: root.installed = text.split("\n").filter(x => x) }
+        command: ["sh", `${Directories.scriptPath}/vpn-probe.sh`, root._ifaceOf("netbird", "wt0"), root._ifaceOf("wireguard", "wg0")]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const rows = text.split("\n").filter(x => x).map(l => l.split(" "))
+                root.installed = rows.map(r => r[0])
+                // One that goes down stays, so it can be connected again.
+                const up = rows.filter(r => r[1] === "up").map(r => r[0])
+                if (up.length && !up.includes(root.found)) root.found = up[0]
+                else if (!root.installed.includes(root.found)) root.found = root.installed.length === 1 ? root.installed[0] : ""
+            }
+        }
     }
+    function _ifaceOf(name, fallback) { return Array.from(root.providers).find(p => typeof p === "object" && p.name === name)?.interface || fallback }
+    onPickedChanged: if (root.picked === "") probe.running = true
     function useProvider(name) {
         const list = Array.from(root.providers).filter(p => typeof p === "object").map(p => Object.assign({}, p, { enabled: p.name === name }))
         if (name && !list.some(p => p.name === name)) list.push({ name: name, enabled: true })
@@ -746,7 +766,10 @@ Singleton {
     Timer {
         id: statusCheckTimer
         interval: 500
-        onTriggered: root.checkStatus()
+        onTriggered: {
+            if (root.picked === "") probe.running = true // another one may be up now
+            root.checkStatus()
+        }
     }
 
     LoggingCategory {
