@@ -14,7 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Search a picture** (Super+Shift+G): take a region, window, screen or all
   screens, open a file, or paste or drop an image or link; correct the text read
   from it, then copy it, search the web,
-  open the link or ask the AI, for each piece of text or all of it.
+  open the link or ask the AI, for each piece of text or all of it. The card can be moved, and
+  scripts can pipe an image or text into it (`grim - | anos lookup`): it is only
+  shown, and takes no keys until you point at it.
 - Settings → Gestures: touchpad swipes and pinches, set to workspaces, windows,
   AnoShell's panels or your own commands, on Hyprland, sway and mango (Umbriel
   takes a fixed few; hidden on niri and labwc). It also lists the gestures your

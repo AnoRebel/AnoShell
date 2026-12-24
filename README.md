@@ -645,7 +645,7 @@ qs -c ano ipc call <target> <method>
 | `revolver` | `toggle` (the corner revolver, on the focused screen) |
 | `workspaceDisc` | `arrange` (resize mode on/off), `layout` (where everything is, JSON) |
 | `screenshot` | `region`, `window`, `screen`, `ocr`, `delayed mode seconds`, `cancel`, `last`, `edit path` (or `edit last`: the newest shot, in the editor `screenshot.editor` names), `editorState` (the open editor, JSON, for tests) |
-| `screenSearch` | `toggle`, `open`, `close`, `from source` (`region`, `window`, `screen`, `all`, `file`, `paste`), `take what` (a link, a `file://` address or text), `state` (picture search) |
+| `screenSearch` | `toggle`, `open`, `close`, `from source` (`region`, `window`, `screen`, `all`, `file`, `paste`), `take what` (a link, a `file://` address or text), `piped` (used by `anos lookup`), `state` (picture search) |
 | `pet` | `act behaviour`, `editor`, `state` (the desktop pet) |
 | `focusTime` | `toggle`, `open`, `close` |
 | `displayManager` | `toggle`, `open`, `close` |

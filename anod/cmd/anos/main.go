@@ -45,6 +45,7 @@ const usage = `usage: anos <command> [args]
   reader anime|manga|novel [open|close|toggle]   show a reader panel (default: toggle)
   reader status [--json]                         the reader backend (anod)
   run [--print] terminal|browser|files [args…]   open your default app (apps.*; falls back to an installed one)
+  lookup [FILE]                                  show a piped image or text in the picture search card (grim - | anos lookup)
   share-pick [--allow-token] | status | install [--picker P] [--dry-run]
                                                  Hyprland screen-share picker (xdph's custom_picker_binary)
   notifications history [--search T] [--app A] [--since 7d] [--limit N] [--json]   the notification history
@@ -101,6 +102,8 @@ func main() {
 		os.Exit(readerCmd(args))
 	case "run":
 		os.Exit(runCmd(args))
+	case "lookup":
+		os.Exit(cmdLookup(args))
 	case "share-pick":
 		os.Exit(sharePickCmd(args))
 	case "keybinds":

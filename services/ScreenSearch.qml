@@ -18,6 +18,10 @@ Singleton {
     property string image: ""         // the picture being read (a file)
     property string note: ""
     property bool choosing: false     // the file dialog is up
+    property string text: ""          // what's in the field (set by the card)
+    // Opened by a script, not by you: the card takes no keys until you move the
+    // pointer over it, so nothing you are typing elsewhere lands (or is searched) here.
+    property bool passive: false
     readonly property bool busy: fetch.running || read.running
     property string _temp: ""         // ours to delete
 
@@ -27,9 +31,10 @@ Singleton {
     readonly property string allText: root.blocks.join("\n")
 
     function toggle() { if (root.open) root.close(); else root.show() }
-    function show() { root.note = ""; root.open = true }
+    function show() { root.passive = false; root.note = ""; root.open = true }
     function close() {
         root.open = false
+        root.passive = false
         fetch.running = false; read.running = false; picker.running = false
         root._drop()
     }
@@ -37,6 +42,32 @@ Singleton {
         root.blocks = []
         if (root._temp) Quickshell.execDetached(["rm", "-f", "--", root._temp])
         root._temp = root.image = ""
+    }
+
+    // From a script. Refused while you are using the card.
+    function _byScript() {
+        if (root.busy || root.choosing || (root.open && !root.passive && root.text.trim() !== "")) return false
+        if (!root.open) { root.note = ""; root.passive = true; root.open = true }
+        return true
+    }
+    function takeScripted(what) {
+        if (!root._byScript()) return "the picture search card is in use"
+        root.take(what)
+        return "ok"
+    }
+    // `anos lookup`: its private file, .img or .txt. Shown only: a link in the text
+    // is neither fetched nor opened.
+    function piped(path) {
+        const p = String(path)
+        if (!p.startsWith(Screenshot.dir + "/") || !/^search-\d+\.(img|txt)$/.test(p.slice(Screenshot.dir.length + 1))) return "not a file from anos lookup"
+        if (!root._byScript()) return "the picture search card is in use"
+        if (p.endsWith(".img")) root._readImage(p, true)
+        else { root._drop(); pipedText.exec(["sh", "-c", 'head -c 65536 -- "$1"; rm -f -- "$1"', "sh", p]) }
+        return "ok"
+    }
+    Process {
+        id: pipedText
+        stdout: StdioCollector { onStreamFinished: if (root.open && text.trim()) root.gotText(text.trim()) }
     }
 
     // region | window | screen | all | file | paste

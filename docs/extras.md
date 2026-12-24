@@ -387,6 +387,21 @@ it to the AI. A link that ends in an image type (`.png`, `.jpg`…) is downloade
 from its site to be read (20 MB at most). The picture itself is never uploaded.
 Esc closes the card, and so do 15 seconds without typing (a minute while empty).
 `screenSearch from region` starts at once with a source, for a bind of your own.
+Drag the grip on its top edge to move it; double-click the grip to centre it.
+
+Scripts can pipe an image or text into the card:
+
+```bash
+grim - | anos lookup                 # the whole screen
+journalctl -b -p err -n 5 | anos lookup
+curl -s https://example.com/chart.png | anos lookup
+```
+
+A script can only show something: searching, opening a link, asking the AI and
+copying stay with you, and a link in piped text isn't fetched. A card a script
+opened takes no keys until you move the pointer over it, so what you are typing
+elsewhere can't end up in it, and `anos lookup` is refused while you are using
+the card (exit 1).
 
 ## Screen recording
 

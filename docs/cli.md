@@ -91,6 +91,7 @@ See [Atelier](atelier.md).
 
 | Command | What it does |
 |---|---|
+| `anos lookup [FILE]` | shows an image or text in the [picture search](extras.md#search-a-picture) card, from a file or a pipe (`grim - \| anos lookup`, `wl-paste \| anos lookup`). It only shows it: nothing is searched, opened, downloaded or sent until you do so. Images up to 20 MB, plain text up to 64 KB (terminal codes and hidden characters are removed). Exit 1 when the input is neither, the card is in use or the shell isn't running |
 | `anos keybinds list [--json]` | the keybind set (defaults plus your changes) and which compositor each bind is for |
 | `anos keybinds apply` | regenerates the managed bind files |
 | `anos keybinds migrate [--dry-run]` / `--revert` | moves the binds out of your compositor configs into ano, or undoes that. See [Keybinds](keybinds.md) |

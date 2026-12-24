@@ -35,17 +35,15 @@ Scope {
         // It holds the keyboard while there is text to edit, while you point at it and
         // for its first seconds; otherwise other windows can have it.
         property bool grab: false
-        WlrLayershell.keyboardFocus: !up || ScreenSearch.choosing ? WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: !up || ScreenSearch.choosing || ScreenSearch.passive ? WlrKeyboardFocus.None
             : grab || hover.hovered || field.text !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
         onUpChanged: {
             if (up) { grab = true; ungrab.restart(); field.forceActiveFocus(); idle.restart() }
             else idle.stop()
         }
         Timer { id: ungrab; interval: 8000; onTriggered: win.grab = false }
-        anchors.top: true
-        margins.top: 24
-        implicitWidth: 520
-        implicitHeight: 700
+        // The whole screen (only the card takes the pointer), so the card can be moved.
+        anchors { top: true; bottom: true; left: true; right: true }
         mask: Region { x: card.x; y: card.y; width: card.width; height: card.height }
 
         Connections {
@@ -56,7 +54,7 @@ Scope {
         // It never stays in the way: 15 s after the last edit, a minute while empty.
         Timer {
             id: idle
-            interval: field.text !== "" ? 15000 : 60000
+            interval: field.text !== "" && !ScreenSearch.passive ? 15000 : 60000
             onTriggered: if (hover.hovered || drop.containsDrag || ScreenSearch.busy || ScreenSearch.choosing) restart(); else ScreenSearch.close()
         }
 
@@ -64,6 +62,7 @@ Scope {
             id: card
             surface: "screenshot"
             anchors.horizontalCenter: parent.horizontalCenter
+            y: 24
             width: 500
             height: col.implicitHeight + 24
             radius: Appearance.rounding.normal
@@ -72,7 +71,13 @@ Scope {
             transform: Translate { y: win.up ? 0 : -24; Behavior on y { MotionSpring { token: "settle" } } }
             // Out at once before a capture, so it isn't in the picture.
             Behavior on opacity { enabled: !Screenshot.preparing && !Screenshot.busy; Anim {} }
-            HoverHandler { id: hover; onHoveredChanged: if (win.up) idle.restart() }
+            HoverHandler {
+                id: hover
+                property point from
+                onHoveredChanged: { from = point.position; if (win.up) idle.restart() }
+                // Moved, not just under a card that opened there by itself.
+                onPointChanged: if (hovered && ScreenSearch.passive && Math.hypot(point.position.x - from.x, point.position.y - from.y) > 6) { ScreenSearch.passive = false; field.forceActiveFocus() }
+            }
 
             DropArea {
                 id: drop
@@ -212,7 +217,7 @@ Scope {
                             selectedTextColor: Appearance.m3colors.m3onPrimary
                             font.family: Appearance.font.family.main
                             font.pixelSize: Appearance.font.pixelSize.small
-                            onTextChanged: if (win.up) idle.restart()
+                            onTextChanged: { ScreenSearch.text = text; if (win.up) idle.restart() }
                             Keys.onPressed: e => {
                                 const ctrl = e.modifiers & Qt.ControlModifier
                                 e.accepted = true
@@ -286,6 +291,8 @@ Scope {
                 }
             }
         }
+
+        PanelDragHandle { panelCard: card; key: "screenSearch" }
     }
 
     IpcHandler {
@@ -296,7 +303,9 @@ Scope {
         // region | window | screen | all | file | paste, without the first step.
         function from(source: string): string { return ScreenSearch.from(source) ? "ok" : "unknown source" }
         // A link, a file:// address or text, as if dropped on the card.
-        function take(what: string): void { ScreenSearch.show(); ScreenSearch.take(what) }
-        function state(): string { return JSON.stringify({ open: ScreenSearch.open, up: win.up, busy: ScreenSearch.busy, text: field.text, note: ScreenSearch.note, image: ScreenSearch.image, focus: field.activeFocus, blocks: ScreenSearch.blocks, ai: ScreenSearch.ai, drag: drop.containsDrag }) }
+        function take(what: string): string { return ScreenSearch.takeScripted(what) }
+        // A file `anos lookup` wrote (use that command, not this).
+        function piped(path: string): string { return ScreenSearch.piped(path) }
+        function state(): string { return JSON.stringify({ open: ScreenSearch.open, up: win.up, busy: ScreenSearch.busy, text: field.text, note: ScreenSearch.note, image: ScreenSearch.image, focus: field.activeFocus, blocks: ScreenSearch.blocks, ai: ScreenSearch.ai, drag: drop.containsDrag, passive: ScreenSearch.passive, x: card.x, y: card.y }) }
     }
 }
