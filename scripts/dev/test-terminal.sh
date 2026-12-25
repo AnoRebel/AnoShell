@@ -109,7 +109,7 @@ colours() { bash "$ROOT/scripts/colors/applycolor.sh" >/dev/null 2>&1 || fail "a
 imports() { python3 -c "import tomllib,sys,os;print(*[os.path.basename(p) for p in tomllib.load(open(sys.argv[1],'rb')).get('general',{}).get('import',[])])" "$1" || fail "invalid TOML: $(cat "$1")"; }
 want() { local got; got=$(imports "$1"); [[ "$got" == "$2" ]] || fail "$3: imports '$got', want '$2'"; }
 cp "$C/anoshell/config.json" "$T/cfg"
-for own in $'[general]\nlive_config_reload = true' $'[general] # mine\nlive_config_reload = true' $'general.live_config_reload = true\n[font]\nsize = 9' $'[font]\nsize = 9'; do
+for own in $'[general]\nlive_config_reload = true' $'[general] # mine\nlive_config_reload = true' $'general.live_config_reload = true\n[font]\nsize = 9' $'[font]\nsize = 9' $'[general]\nlive_config_reload = true\n[window.class]\ngeneral = "Alacritty"'; do
     printf '%s\n' "$own" > "$AL"; cp "$AL" "$T/own"
     echo '{"terminal":{"enable":true}}' > "$C/anoshell/config.json"; run; colours
     want "$AL" "look-alacritty.toml alacritty.toml" "both on"

@@ -206,7 +206,7 @@ look_alacritty() {
         return 0
     fi
     [[ -e "$conf" ]] && own=$(_strip "$conf" "$LOOK_MARK" | _strip - "$ALACRITTY_MARK")
-    if [[ "$want" == on ]] && grep -qE '^[[:space:]]*((general\.)?import|general)[[:space:]]*=' <<< "$own"; then
+    if [[ "$want" == on ]] && grep -qE '^[[:space:]]*((general\.)?import[[:space:]]*=|general[[:space:]]*=[[:space:]]*\{)' <<< "$own"; then
         log "WARN: $conf has its own import list: add $list to it"
         return 0
     fi
