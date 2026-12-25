@@ -992,6 +992,7 @@ Singleton {
                         property bool kitty: true
                         property bool ghostty: true
                         property bool foot: true
+                        property bool alacritty: true
                     }
                     // Light/dark for your apps (GTK color-scheme, portal-aware Qt apps):
                     // "follow" the shell, or always "light" / "dark".

@@ -811,7 +811,7 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | Removable drives (bar module `drives`) | `udisks2` (`udisksctl`), `util-linux` (`lsblk` ≥ 2.37 for `MOUNTPOINTS`), udev (`udevadm`: systemd-udev or eudev), `libnotify` (`notify-send`) | no drives listed / no notifications |
 | Night light (Settings → Services, bar/pill module `nightlight`, sidebar toggle) | `wlsunset`; a compositor with wlr-gamma-control (Hyprland, niri, sway) | the toggle does nothing |
 | Qt apps in the palette (`appearance.theme.qt`) | `qt6ct` (and `QT_QPA_PLATFORMTHEME=qt6ct`); `qt5ct` for Qt 5 apps; `kvantum` for the default Kvantum mode | Qt apps keep Qt's default look |
-| Terminal colours (`appearance.theme.terminals`, docs/wallpaper.md) | the terminal (kitty, Ghostty, foot); `jq`; `pkill` (procps-ng) to recolour running kitty/Ghostty windows | that terminal keeps its own colours; without `pkill` only new windows change |
+| Terminal colours (`appearance.theme.terminals`, docs/wallpaper.md) | the terminal (kitty, Ghostty, foot, Alacritty); `jq`; `pkill` (procps-ng) to recolour running kitty/Ghostty windows | that terminal keeps its own colours; without `pkill` only new windows change |
 | Downloads (bar/pill module `downloads`) | anod running (inotify on the download folder from `user-dirs.dirs`, else `~/Downloads`); `xdg-utils` (`xdg-open`) to open | not shown |
 | Keyboard layout catalogue (Settings → Keybinds) | `xkeyboard-config` (`/usr/share/X11/xkb/rules/evdev.xml`), anod running | no catalogue to pick from |
 | Terminal looks (`terminal.enable`) | `jq`; kitty, foot, Ghostty or Alacritty; blur: Hyprland, or niri 26.04+, with anod's managed file in its config; font list: `fc-list` (fontconfig) | nothing applied / no blur / no font list |
@@ -888,7 +888,7 @@ Tested on Quickshell 0.3.2 (Qt 6.11), Hyprland (Lua config) and polkit with pam_
 Wallpaper → awww (apply) → matugen (Material You → colors.json) → MaterialThemeLoader
                          → pywal (terminal colors + cava gradients)
                          → gtk.css block (anod, GTK 3/4 + libadwaita; appearance.theme.gtk)
-                         → applycolor.sh (kitty/ghostty/foot/Qt)
+                         → applycolor.sh (kitty/ghostty/foot/alacritty/Qt)
 Wallpapers are applied by anod: `anos wallpaper set IMAGE` (awww, matugen colours, then `background.hooks`).
 ```
 

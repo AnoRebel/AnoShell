@@ -604,7 +604,8 @@ ColumnLayout {
         Repeater {
             model: [{ key: "kitty", label: "Colour kitty", sub: "Running windows change too" },
                     { key: "ghostty", label: "Colour Ghostty", sub: "Running windows reload their config" },
-                    { key: "foot", label: "Colour foot", sub: "New windows; a foot server keeps its colours until it restarts" }]
+                    { key: "foot", label: "Colour foot", sub: "New windows; a foot server keeps its colours until it restarts" },
+                    { key: "alacritty", label: "Colour Alacritty", sub: "Running windows change too, but colours or an import list of your own in alacritty.toml win" }]
             delegate: ConfigSwitch {
                 required property var modelData
                 label: modelData.label

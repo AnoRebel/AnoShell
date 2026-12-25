@@ -103,6 +103,32 @@ cp "$C/kitty/kitty.conf" "$T/k2"; run --prompt
 grep -q '^ANO_P1_BG=#010203$' "$G/prompt.env" || fail "--prompt new colours"
 cmp -s "$T/k2" "$C/kitty/kitty.conf" || fail "--prompt touched kitty"
 
+# Alacritty colours (applycolor.sh): one import list shared with the look, valid TOML, each switch on its own.
+AL="$C/alacritty/alacritty.toml"
+colours() { bash "$ROOT/scripts/colors/applycolor.sh" >/dev/null 2>&1 || fail "applycolor.sh"; }
+imports() { python3 -c "import tomllib,sys,os;print(*[os.path.basename(p) for p in tomllib.load(open(sys.argv[1],'rb')).get('general',{}).get('import',[])])" "$1" || fail "invalid TOML: $(cat "$1")"; }
+want() { local got; got=$(imports "$1"); [[ "$got" == "$2" ]] || fail "$3: imports '$got', want '$2'"; }
+cp "$C/anoshell/config.json" "$T/cfg"
+for own in $'[general]\nlive_config_reload = true' $'[general] # mine\nlive_config_reload = true' $'general.live_config_reload = true\n[font]\nsize = 9' $'[font]\nsize = 9'; do
+    printf '%s\n' "$own" > "$AL"; cp "$AL" "$T/own"
+    echo '{"terminal":{"enable":true}}' > "$C/anoshell/config.json"; run; colours
+    want "$AL" "look-alacritty.toml alacritty.toml" "both on"
+    cp "$AL" "$T/a2"; run; colours; cmp -s "$AL" "$T/a2" || fail "alacritty: second run changed it"
+    echo '{}' > "$C/anoshell/config.json"; run; want "$AL" "alacritty.toml" "look off"
+    echo '{"appearance":{"theme":{"terminals":{"alacritty":false}}}}' > "$C/anoshell/config.json"; colours
+    cmp -s "$AL" "$T/own" || fail "alacritty not restored: $(diff "$T/own" "$AL")"
+done
+echo '{}' > "$C/anoshell/config.json"; colours
+python3 -c "import tomllib,sys,re;c=tomllib.load(open(sys.argv[1],'rb'))['colors'];v=[x for t in c.values() for x in t.values()];assert len(v)==22 and all(re.fullmatch('#[0-9a-fA-F]{6}',x) for x in v),c" "$G/alacritty.toml" || fail "alacritty colours"
+# A config kept elsewhere is used, not hidden; YAML is left alone.
+mv "$C/alacritty" "$T/al"; printf '[font]\nsize = 9\n' > "$HOME/.alacritty.toml"; colours
+[[ ! -e "$AL" ]] || fail "new alacritty.toml hides ~/.alacritty.toml"; want "$HOME/.alacritty.toml" "alacritty.toml" "home config"
+rm "$HOME/.alacritty.toml"; printf 'font:\n  size: 9\n' > "$HOME/.alacritty.yml"; colours
+[[ ! -e "$AL" && "$(wc -l < "$HOME/.alacritty.yml")" == 2 ]] || fail "alacritty.yml touched or hidden"
+rm "$HOME/.alacritty.yml"; mv "$T/al" "$C/alacritty"
+echo '{"appearance":{"theme":{"terminals":{"kitty":false,"ghostty":false,"foot":false,"alacritty":false}}}}' > "$C/anoshell/config.json"; colours
+cp "$T/cfg" "$C/anoshell/config.json"; rm -f "$G/alacritty.toml"
+
 # A user's own alacritty import list is left alone.
 printf 'import = ["~/x.toml"]\n' > "$C/alacritty/alacritty.toml"; run
 [[ "$(cat "$C/alacritty/alacritty.toml")" == 'import = ["~/x.toml"]' ]] || fail "own import list touched"

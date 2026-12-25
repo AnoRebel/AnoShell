@@ -103,7 +103,7 @@ or none becomes Breeze (Fusion when Breeze isn't installed).
 
 The `apps` step also writes a colours file per terminal into
 `$XDG_STATE_HOME/anoshell/generated/terminal/` (`kitty.conf`, `ghostty`,
-`foot.ini`): background, foreground, cursor, selection and all 16 ANSI
+`foot.ini`, `alacritty.toml`): background, foreground, cursor, selection and all 16 ANSI
 colours. Black and white come from the surface roles; red, green, yellow,
 blue, magenta and cyan keep their hue at the primary's saturation, nudged
 towards it. When matugen's `colors.json` is missing, pywal's 16 colours are
@@ -117,18 +117,26 @@ nothing else in it changes:
 | kitty | `kitty/kitty.conf` | `include …/kitty.conf`, last in the file so it wins over earlier colour lines and themes | reloaded (`SIGUSR1`) |
 | Ghostty | `ghostty/config.ghostty`, else `ghostty/config` | `config-file = ?…/ghostty` (read after the whole file, so it wins over `theme =` wherever it sits) | reloaded (`SIGUSR2`; Ghostty shows a "config reloaded" toast unless `app-notifications = no-config-reload`) |
 | foot | `foot/foot.ini` | `[main]` + `include=…/foot.ini`, last in the file; the file sets `[colors-dark]` and `[colors-light]` (`[colors]` before foot 1.26) | new windows only; a `foot --server` keeps its colours until it restarts |
+| Alacritty | `alacritty/alacritty.toml` | `import = ["…/alacritty.toml"]` in `[general]`, one list shared with the [terminal look](terminal.md) | reloaded (it watches its config) |
 
-The block starts with a `# anoshell-colors: …` marker line. The first time a
+The block starts with a `# anoshell-colors: …` marker line (Alacritty's shared
+one with `# anoshell-look: …`). The first time a
 file is changed it is copied to `<file>.ano-backup`. A symlinked config is
 edited in its target, and the link stays a link; a read-only one is left
 alone with a warning. A terminal that's installed but has no config gets one
 holding just the block.
 
-**Colour kitty / Ghostty / foot** (Settings → Appearance → Theme source,
-`appearance.theme.terminals.{kitty,ghostty,foot}`, all on by default):
+**Colour kitty / Ghostty / foot / Alacritty** (Settings → Appearance → Theme source,
+`appearance.theme.terminals.{kitty,ghostty,foot,alacritty}`, all on by default):
 off removes the marker block and the generated file, and the terminal is back
-to its own colours. Alacritty isn't themed: its `import`ed files lose to the
-colours in `alacritty.toml` itself.
+to its own colours.
+
+Alacritty reads imports *before* its own file, so colours set in
+`alacritty.toml` win: remove its `[colors…]` tables to get the palette. If the
+file already has an `import` list it is left alone; add
+`~/.local/state/anoshell/generated/terminal/alacritty.toml` to that list
+yourself. An old `alacritty.yml` is left alone too (`alacritty migrate`
+converts it).
 
 In the **Fixed** colour mode (Settings → Appearance → Theme source) step 3 is
 skipped: the colours don't follow the wallpaper.

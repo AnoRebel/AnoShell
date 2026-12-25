@@ -159,7 +159,7 @@ strip_marked='
     { skip = 0 }
     /^# anoshell-(colors|look|prompt): added by AnoShell/ { skip = 1; next }
     { print }'
-for f in "$C/kitty/kitty.conf" "$C/ghostty/config" "$C/ghostty/config.ghostty" "$C/foot/foot.ini" "$C/alacritty/alacritty.toml" \
+for f in "$C/kitty/kitty.conf" "$C/ghostty/config" "$C/ghostty/config.ghostty" "$C/foot/foot.ini" "$C/alacritty/alacritty.toml" "$C/alacritty.toml" "$HOME/.alacritty.toml" \
          "$zdot/.zshrc" "$HOME/.bashrc" "$C/fish/config.fish"; do
     [[ -f "$f" ]] && grep -q '^# anoshell-\(colors\|look\|prompt\): added by AnoShell' "$f" || continue
     rewrite "$f" "$strip_marked"

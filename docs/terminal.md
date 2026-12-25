@@ -36,7 +36,9 @@ Alacritty loads imports *before* its own file, so a value you set in
 `import` list, it's left alone and the log says which file to add to it.
 
 The colours are separate: **Settings → Appearance → Colour kitty / Ghostty /
-foot** (`appearance.theme.terminals`) add their own block.
+foot / Alacritty** (`appearance.theme.terminals`) add their own block (in
+Alacritty, which takes one import list, both share a block). See
+[wallpaper](wallpaper.md#terminals).
 
 ### Blur
 

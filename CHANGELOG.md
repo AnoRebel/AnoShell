@@ -9,6 +9,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Alacritty takes the wallpaper's colours, like kitty, Ghostty and foot (Settings →
+  Appearance → Colour Alacritty). Colours or an `import` list of your own in
+  `alacritty.toml` are left alone and win.
+
+### Fixed
+
+- Terminal look: turning it on could break an `alacritty.toml` that writes its general
+  settings as `general.…` lines or has a comment after `[general]`, and could hide a
+  config kept in `~/.alacritty.toml` or the old YAML format.
+
 ## [0.7.0] - 2026-12-25
 
 ### Added
