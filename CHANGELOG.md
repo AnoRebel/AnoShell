@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### Added
 
 - **Search a picture** (Super+Shift+G): take a region, window, screen or all
@@ -25,10 +27,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - NetBird and Tailscale: the common connect options as boxes and fields, filled in
   with what the VPN uses now, and a field for any others (paste your whole
   `netbird up` command to fill them in). It connects as administrator only when a
-  change needs it, or always. NetBird's setup key is kept with the other secrets. WireGuard can be picked in Settings, with its tunnel's name.
+  change needs it, or always. NetBird's setup key is kept with the other
+  secrets. WireGuard can be picked in Settings, with its tunnel's name.
 - The task view (Super+`) works with the keyboard: arrows or `hjkl`, Tab for
-  recent windows (also on other workspaces), Enter,
-  `1`–`9`, Delete to close a window, Esc.
+  recent windows (also on other workspaces), Enter, `1`–`9`, Delete to close a
+  window, Esc.
 - The task view (Super+`) shows the workspaces in use as small previews below
   the windows (their icons where the compositor can't capture windows), instead
   of numbers only.
