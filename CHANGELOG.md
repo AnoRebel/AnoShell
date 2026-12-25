@@ -9,6 +9,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Super+O is a media center: a position bar to seek with, lyrics you can scroll and
+  click, every player with its own buttons, the output device, each app's volume and
+  EasyEffects' presets. The pill grows into the same one.
+
+### Fixed
+
+- The media panel's keys, Esc included, stopped working once something in it was clicked.
+
 ## [0.6.1] - 2026-12-25
 
 ### Added

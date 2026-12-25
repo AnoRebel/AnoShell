@@ -2,268 +2,250 @@ import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import Quickshell
-import Quickshell.Io
-import Quickshell.Wayland
 import Quickshell.Services.Mpris
 import qs
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.widgets.spectrum
 import qs.services
 
 /**
- * Media controls content (art, track, lyrics, spectrum, transport, volume, players): one source of truth shared by the standalone panel and the pill's grow-into.
+ * The media centre, shared by the standalone panel (Super+O) and the pill's grow-into:
+ * what's playing (art, position, transport, volume) beside three tabs: Lyrics, Players and
+ * Sound (output, each app's volume, effects). Narrow hosts get them stacked.
+ * Space plays or pauses, Left/Right change song, Shift+Left/Right seek 10 s, 1-3 pick a tab.
  */
-ColumnLayout {
+GridLayout {
     id: root
-    spacing: 16
+    // The media panel keeps this alive while hidden: hosts say when it shows.
+    property bool showing: true
+    readonly property MprisPlayer player: MprisController.activePlayer
+    readonly property bool wide: width >= 600
+    // "" until a tab is picked: lyrics when they're on and something plays, else the sound.
+    property string pickedTab: ""
+    readonly property string tab: pickedTab || ((Config.options?.lyrics?.enable ?? false) && root.player ? "lyrics" : MprisController.players.length > 1 ? "players" : "sound")
 
-    // Album art (large, circular with vinyl spin)
-    Item {
-        Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: 200; Layout.preferredHeight: 200
+    columns: wide ? 2 : 1
+    columnSpacing: 24
+    rowSpacing: 16
 
-        // Outer ring
+    // MprisPlayer.position doesn't tick by itself.
+    Timer {
+        interval: 500; repeat: true; triggeredOnStart: true
+        running: root.showing && MprisController.isPlaying
+        onTriggered: root.player?.positionChanged()
+    }
+
+    // Shortcuts, not Keys: they work whichever control was clicked last.
+    function seekBy(seconds) { if (root.player?.canSeek) root.player.seek(seconds) }
+    Shortcut { enabled: root.showing; sequence: "Space"; autoRepeat: false; onActivated: MprisController.togglePlaying() }
+    Shortcut { enabled: root.showing; sequence: "Right"; autoRepeat: false; onActivated: MprisController.next() }
+    Shortcut { enabled: root.showing; sequence: "Left"; autoRepeat: false; onActivated: MprisController.previous() }
+    Shortcut { enabled: root.showing; sequence: "Shift+Right"; onActivated: root.seekBy(10) }
+    Shortcut { enabled: root.showing; sequence: "Shift+Left"; onActivated: root.seekBy(-10) }
+    Shortcut { enabled: root.showing; sequence: "1"; onActivated: root.pickedTab = "lyrics" }
+    Shortcut { enabled: root.showing; sequence: "2"; onActivated: root.pickedTab = "players" }
+    Shortcut { enabled: root.showing; sequence: "3"; onActivated: root.pickedTab = "sound" }
+
+    // ── What's playing ──
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.preferredWidth: root.wide ? 300 : -1
+        Layout.maximumWidth: root.wide ? 300 : -1
+        Layout.alignment: Qt.AlignTop
+        spacing: 10
+
+        // Album art: a record, spinning while it plays
         Rectangle {
-            anchors.fill: parent; radius: 100
-            color: "transparent"
-            border.width: 3; border.color: Appearance?.colors.colPrimary ?? "#65558F"
-        }
-
-        // Album art
-        Rectangle {
-            anchors.centerIn: parent
-            width: 184; height: 184; radius: 92
-            color: Appearance?.colors.colLayer2 ?? "#2B2930"
-            clip: true
+            id: disc
+            readonly property bool hasArt: albumArt.status === Image.Ready
+            Layout.alignment: Qt.AlignHCenter
+            implicitWidth: 176; implicitHeight: 176; radius: 88
+            color: Appearance.colors.colLayer2
+            border.width: 3
+            border.color: root.player ? Appearance.colors.colPrimary : Appearance.colors.colLayer1Hover
 
             Image {
                 id: albumArt
-                anchors.fill: parent
+                anchors { fill: parent; margins: 8 }
                 source: MprisController.activeTrack?.artUrl ?? ""
+                sourceSize { width: 320; height: 320 }
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-
+                visible: disc.hasArt
                 RotationAnimator {
                     // An animator has no `parent`; target the art by id.
                     target: albumArt; from: 0; to: 360; duration: AnimationConfig.scaledDuration(12000)
-                    running: MprisController.isPlaying && AnimationConfig.continuous && (QsWindow.window?.visible ?? false)
+                    running: disc.hasArt && MprisController.isPlaying && root.showing && AnimationConfig.continuous && (root.QsWindow.window?.visible ?? false)
                     loops: Animation.Infinite
                 }
-
                 layer.enabled: true
-                layer.effect: OpacityMask {
-                    maskSource: Rectangle { width: 184; height: 184; radius: 92 }
-                }
+                layer.effect: OpacityMask { maskSource: Rectangle { width: albumArt.width; height: albumArt.height; radius: width / 2 } }
             }
-
-            // Vinyl hole
             Rectangle {
+                visible: disc.hasArt
                 anchors.centerIn: parent
                 width: 16; height: 16; radius: 8
-                color: Appearance?.m3colors.m3background ?? "#1C1B1F"
+                color: Appearance.m3colors.m3background
             }
-        }
-    }
-
-    // Track info
-    ColumnLayout {
-        Layout.alignment: Qt.AlignHCenter; spacing: 4
-
-        StyledText {
-            text: MprisController.activeTrack?.title ?? "No media playing"
-            font.pixelSize: Appearance?.font.pixelSize.huger ?? 22
-            font.weight: Font.Bold
-            elide: Text.ElideRight
-            Layout.maximumWidth: root.width
-            Layout.alignment: Qt.AlignHCenter
-        }
-        StyledText {
-            text: MprisController.activeTrack?.artist ?? ""
-            font.pixelSize: Appearance?.font.pixelSize.normal ?? 16
-            opacity: 0.6
-            elide: Text.ElideRight
-            Layout.maximumWidth: root.width
-            Layout.alignment: Qt.AlignHCenter
-        }
-        StyledText {
-            text: MprisController.activeTrack?.album ?? ""
-            font.pixelSize: Appearance?.font.pixelSize.small ?? 14
-            opacity: 0.3
-            visible: (MprisController.activeTrack?.album ?? "").length > 0
-            elide: Text.ElideRight
-            Layout.maximumWidth: root.width
-            Layout.alignment: Qt.AlignHCenter
-        }
-    }
-
-    // The media panel keeps this alive while hidden: hosts say when it shows.
-    property bool showing: true
-    ServiceLease { service: LyricsService; name: "mediaControls"; active: root.showing && (Config.options?.lyrics?.visible ?? true) }
-    // Lyrics — 5 lines centered on LyricsService.currentLine
-    // (2 before, current bold + accent, 2 after). Visible only
-    // when the user opted into lyrics AND the active track has
-    // lyrics loaded. Section is gated by lyrics.visible (which
-    // the user can toggle without disabling the whole service).
-    // While lyrics load, or when the song has none, say so (one quiet line).
-    StyledText {
-        Layout.fillWidth: true
-        horizontalAlignment: Text.AlignHCenter
-        visible: (Config.options?.lyrics?.enable ?? false) && (Config.options?.lyrics?.visible ?? true)
-            && LyricsService.model.count === 0 && !!LyricsService.player
-        text: LyricsService.pending ? "Looking for lyrics…" : "No lyrics found for this song"
-        color: Appearance.colors.colSubtext
-        font.pixelSize: Appearance.font.pixelSize.smaller
-    }
-    Loader {
-        Layout.fillWidth: true
-        active: (Config.options?.lyrics?.enable ?? false)
-                && (Config.options?.lyrics?.visible ?? true)
-                && LyricsService.model.count > 0
-        visible: active
-        sourceComponent: ColumnLayout {
-            spacing: 2
-            readonly property int linesShown: 5
-            readonly property int half: Math.floor(linesShown / 2)
-
-            Repeater {
-                model: parent.linesShown
-                StyledText {
-                    required property int index
-                    readonly property int targetIdx:
-                        LyricsService.currentIndex - parent.half + index
-                    readonly property bool inRange:
-                        targetIdx >= 0 && targetIdx < LyricsService.model.count
-                    readonly property bool isCurrent:
-                        targetIdx === LyricsService.currentIndex && targetIdx >= 0
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: root.width
-                    Layout.alignment: Qt.AlignHCenter
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    text: inRange
-                        ? (LyricsService.model.get(targetIdx)?.lyricLine ?? "")
-                        : ""
-                    font.pixelSize: isCurrent
-                        ? (Appearance?.font.pixelSize.normal ?? 16)
-                        : (Appearance?.font.pixelSize.smaller ?? 12)
-                    font.weight: isCurrent ? Font.DemiBold : Font.Normal
-                    color: isCurrent
-                        ? (Appearance?.colors.colPrimary ?? "#a6e3a1")
-                        : (Appearance?.colors.colOnLayer1 ?? "#cdd6f4")
-                    opacity: isCurrent ? 1
-                        : (inRange
-                            ? (1 - Math.abs(targetIdx - LyricsService.currentIndex) * 0.3)
-                            : 0)
-                    Behavior on opacity { NumberAnimation { duration: AnimationConfig.scaledDuration(150) } }
-                }
-            }
-        }
-    }
-
-    // Audio spectrum (if cava active)
-    Loader {
-        Layout.fillWidth: true; Layout.preferredHeight: 32
-        active: !SpectrumService.isIdle
-        visible: active
-        sourceComponent: MirroredSpectrum {
-            fillColor: Qt.rgba((Appearance?.colors.colPrimary ?? "#65558F").r, (Appearance?.colors.colPrimary ?? "#65558F").g, (Appearance?.colors.colPrimary ?? "#65558F").b, 0.5)
-            cornerRadius: 3
-        }
-    }
-
-    // Playback controls
-    RowLayout {
-        Layout.alignment: Qt.AlignHCenter; spacing: 20
-
-        // Shuffle
-        ToolbarButton {
-            iconName: "shuffle"; iconSize: 22
-            visible: MprisController.shuffleSupported
-            opacity: MprisController.hasShuffle ? 1 : 0.3
-            onClicked: MprisController.setShuffle(!MprisController.hasShuffle)
-        }
-
-        ToolbarButton { iconName: "skip_previous"; iconSize: 28; onClicked: MprisController.previous(); enabled: MprisController.canGoPrevious }
-
-        // Large play/pause
-        Rectangle {
-            width: 56; height: 56; radius: 28
-            color: Appearance?.colors.colPrimary ?? "#65558F"
-            scale: playBtnMA.pressed ? 0.88 : (playBtnMA.containsMouse ? 1.08 : 1)
-            Behavior on scale { NumberAnimation { duration: AnimationConfig.scaledDuration(100); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
             MaterialSymbol {
+                visible: !disc.hasArt
                 anchors.centerIn: parent
-                text: MprisController.isPlaying ? "pause" : "play_arrow"
-                iconSize: 32; fill: 1
-                color: Appearance?.m3colors.m3onPrimary ?? "white"
+                text: root.player ? "music_note" : "music_off"
+                iconSize: 56
+                color: Appearance.colors.colSubtext
             }
-            MouseArea { id: playBtnMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: MprisController.togglePlaying() }
         }
 
-        ToolbarButton { iconName: "skip_next"; iconSize: 28; onClicked: MprisController.next(); enabled: MprisController.canGoNext }
-
-        // Loop
-        ToolbarButton {
-            iconName: MprisController.loopState === 2 ? "repeat_one" : "repeat"
-            iconSize: 22
-            visible: MprisController.loopSupported
-            opacity: MprisController.loopState !== 0 ? 1 : 0.3
-            onClicked: MprisController.setLoopState((MprisController.loopState + 1) % 3)
-        }
-    }
-
-    // Volume slider
-    RowLayout {
-        Layout.fillWidth: true; spacing: 8
-        MaterialSymbol { text: "volume_up"; iconSize: 20; opacity: 0.5 }
-        StyledSlider {
+        ColumnLayout {
             Layout.fillWidth: true
-            configuration: StyledSlider.Configuration.S
-            value: Audio.sink?.audio?.volume ?? 0
-            onMoved: { if (Audio.sink?.audio) Audio.sink.audio.volume = value }
-            stopIndicatorValues: [1]
-        }
-    }
-
-    // Player switcher (if multiple)
-    Loader {
-        Layout.fillWidth: true
-        active: MprisController.players.length > 1
-        visible: active
-        // More players than fit: the row scrolls (drag, or the wheel) instead of cutting them off.
-        sourceComponent: RowLayout {
-            Layout.fillWidth: true; spacing: 4
-            StyledText { text: "Players:"; font.pixelSize: Appearance.font.pixelSize.smaller; opacity: 0.4 }
-            Flickable {
-                id: playersFlick
+            spacing: 2
+            StyledText {
                 Layout.fillWidth: true
-                implicitHeight: playersRow.implicitHeight
-                contentWidth: playersRow.implicitWidth
-                flickableDirection: Flickable.HorizontalFlick
-                boundsBehavior: Flickable.StopAtBounds
-                clip: true
-                WheelHandler {
-                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    onWheel: ev => {
-                        const d = ev.angleDelta.y !== 0 ? ev.angleDelta.y : ev.angleDelta.x
-                        playersFlick.contentX = Math.max(0, Math.min(playersFlick.contentWidth - playersFlick.width, playersFlick.contentX - d))
-                    }
-                }
-                Row {
-                    id: playersRow
-                    spacing: 4
-                    Repeater {
-                        model: MprisController.players
-                        GroupButton {
-                            required property var modelData
-                            label: modelData.identity ?? modelData.dbusName ?? "?"
-                            toggled: MprisController.activePlayer === modelData
-                            onClicked: MprisController.setActivePlayer(modelData)
-                        }
-                    }
+                horizontalAlignment: Text.AlignHCenter
+                text: MprisController.activeTrack?.title ?? "Nothing playing"
+                textFormat: Text.PlainText
+                font.pixelSize: Appearance.font.pixelSize.larger
+                font.weight: Font.Bold
+                elide: Text.ElideRight
+            }
+            StyledText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: !root.player ? "Play something in any app and it shows here"
+                    : [MprisController.activeTrack?.artist, MprisController.activeTrack?.album].filter(t => t).join(" · ")
+                textFormat: Text.PlainText
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.colors.colSubtext
+                elide: Text.ElideRight
+                wrapMode: root.player ? Text.NoWrap : Text.Wrap
+            }
+        }
+
+        // Audio spectrum: keeps its place, so the card doesn't jump when the sound stops
+        Item {
+            visible: !!root.player
+            Layout.fillWidth: true
+            implicitHeight: 28
+            Loader {
+                anchors.fill: parent
+                active: !SpectrumService.isIdle
+                sourceComponent: MirroredSpectrum {
+                    fillColor: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
+                    cornerRadius: 3
                 }
             }
         }
+
+        // Position: drag, click or scroll to seek
+        ColumnLayout {
+            readonly property real length: root.player?.lengthSupported ? root.player.length : 0
+            id: seek
+            visible: length > 0 && (root.player?.positionSupported ?? false)
+            Layout.fillWidth: true
+            spacing: 0
+            StyledSlider {
+                id: seekBar
+                Layout.fillWidth: true
+                configuration: StyledSlider.Configuration.XS
+                handleHeight: 22
+                enabled: root.player?.canSeek ?? false
+                stopIndicatorValues: []
+                to: Math.max(1, seek.length)
+                stepSize: 0
+                tooltipContent: StringUtils.formatDuration(value)
+                function apply() { if (root.player?.canSeek) root.player.position = value }
+                onPressedChanged: if (!pressed) apply()
+                onMoved: if (!pressed) apply() // the wheel
+                Binding { target: seekBar; property: "value"; when: !seekBar.pressed; value: Math.min(root.player?.position ?? 0, seekBar.to); restoreMode: Binding.RestoreNone }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                StyledText { text: StringUtils.formatDuration(seekBar.value); font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtext }
+                Item { Layout.fillWidth: true }
+                StyledText { text: StringUtils.formatDuration(seek.length); font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtext }
+            }
+        }
+
+        // Transport
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            spacing: 14
+            opacity: root.player ? 1 : 0.4
+
+            ToolbarButton {
+                iconName: "shuffle"; iconSize: 20
+                toolTipText: MprisController.hasShuffle ? "Shuffle: on" : "Shuffle: off"
+                visible: MprisController.shuffleSupported
+                opacity: MprisController.hasShuffle ? 1 : 0.4
+                onClicked: MprisController.setShuffle(!MprisController.hasShuffle)
+            }
+            ToolbarButton { iconName: "skip_previous"; iconSize: 26; onClicked: MprisController.previous(); enabled: MprisController.canGoPrevious }
+            RippleButton {
+                implicitWidth: 52; implicitHeight: 52
+                buttonRadius: 26
+                enabled: MprisController.canTogglePlaying
+                colBackground: Appearance.colors.colPrimary
+                colBackgroundHover: Appearance.colors.colPrimaryHover
+                onClicked: MprisController.togglePlaying()
+                contentItem: MaterialSymbol {
+                    text: MprisController.isPlaying ? "pause" : "play_arrow"
+                    iconSize: 30; fill: 1
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                    color: Appearance.m3colors.m3onPrimary
+                }
+            }
+            ToolbarButton { iconName: "skip_next"; iconSize: 26; onClicked: MprisController.next(); enabled: MprisController.canGoNext }
+            ToolbarButton {
+                iconName: MprisController.loopState === MprisLoopState.Track ? "repeat_one" : "repeat"; iconSize: 20
+                toolTipText: MprisController.loopState === MprisLoopState.Track ? "Repeat: this song" : MprisController.loopState === MprisLoopState.Playlist ? "Repeat: all" : "Repeat: off"
+                visible: MprisController.loopSupported
+                opacity: MprisController.loopState !== MprisLoopState.None ? 1 : 0.4
+                onClicked: MprisController.setLoopState((MprisController.loopState + 1) % 3)
+            }
+        }
+
+        MediaVolumeRow { Layout.fillWidth: true; node: Audio.sink; name: "" }
+    }
+
+    // ── Lyrics, players, sound ──
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.alignment: Qt.AlignTop
+        spacing: 8
+
+        RowLayout {
+            spacing: 4
+            Repeater {
+                model: [{ id: "lyrics", icon: "lyrics", name: "Lyrics" },
+                    { id: "players", icon: "queue_music", name: MprisController.players.length > 1 ? `Players (${MprisController.players.length})` : "Players" },
+                    { id: "sound", icon: "tune", name: "Sound" }]
+                GroupButton {
+                    required property var modelData
+                    iconName: modelData.icon
+                    label: modelData.name
+                    toggled: root.tab === modelData.id
+                    onClicked: root.pickedTab = modelData.id
+                }
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.fillHeight: root.wide
+            Layout.preferredHeight: root.wide ? 380 : 300
+            radius: Appearance.rounding.normal
+            color: Appearance.colors.colLayer1
+            Loader {
+                anchors { fill: parent; margins: 10 }
+                active: root.showing
+                sourceComponent: root.tab === "lyrics" ? lyricsTab : root.tab === "players" ? playersTab : soundTab
+            }
+        }
+        Component { id: lyricsTab; MediaLyrics { } }
+        Component { id: playersTab; MediaPlayers { } }
+        Component { id: soundTab; MediaSound { } }
     }
 }

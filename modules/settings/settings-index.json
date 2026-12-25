@@ -2983,7 +2983,7 @@
  {
   "page": 7,
   "card": "",
-  "label": "Media controls",
+  "label": "Media center",
   "sublabel": "Left click by default",
   "keys": [
    "anoSpot.growInto.mediaControls"

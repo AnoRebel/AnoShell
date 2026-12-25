@@ -468,7 +468,7 @@ ColumnLayout {
         subtitle: "Clicking grows the pill into the panel (the same panel content, inline) instead of opening it separately"
         configKeys: ["anoSpot.growInto"]
         ConfigSwitch {
-            label: "Media controls"
+            label: "Media center"
             configKey: "anoSpot.growInto.mediaControls"
             sublabel: "Left click by default"
             checked: Config.options?.anoSpot?.growInto?.mediaControls ?? false

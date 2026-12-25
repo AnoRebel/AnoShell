@@ -471,7 +471,7 @@ Toggle from Settings → AnoSpot. Page warns when `anoSpot.position` collides wi
 #### Click bindings
 | Trigger              | Default action                        | Configurable via                      |
 |----------------------|---------------------------------------|---------------------------------------|
-| Left click           | open Media Controls                   | `actions.leftClick`                   |
+| Left click           | open the media center                 | `actions.leftClick`                   |
 | Right click          | open Control Panel                    | `actions.rightClick`                  |
 | Middle click         | open AnoView (overview)               | `actions.middleClick`                 |
 | Wheel on Mpris area  | volume up/down                        | `actions.scrollOnMpris` (`""` = off)  |
@@ -673,7 +673,7 @@ The shared binds (the same chords on every compositor) are anod's generated file
 | `Super+,` | Settings |
 | `Super+Shift+I` | HUD |
 | `Alt+V` | Clipboard history |
-| `Super+O` | Media controls |
+| `Super+O` | Media center: what's playing, lyrics, players, per-app volume ([docs/extras.md](docs/extras.md#media-center)) |
 | `Super+X` | Session menu |
 | `Super+/` | Cheatsheet |
 | `Super+Shift+B` | Toggle bar |
@@ -961,7 +961,7 @@ ano/
 │   ├── session/                    # Power menu: the built-in ring (press twice to confirm) and the host for power menu packages
 │   ├── dock/                       # Pill / macOS application dock
 │   ├── clipboard/                  # cliphist browser
-│   ├── mediaControls/              # Full media player with vinyl art + lyrics
+│   ├── mediaControls/              # Media center: now playing, lyrics, players, sound
 │   ├── weather/                    # Detailed weather panel
 │   ├── notifications/              # Notification list component
 │   ├── notificationPopup/          # Floating popup notifications

@@ -70,6 +70,27 @@ the same layout or keybinds), Undo says so and changes nothing. Removing an
 Atelier install, clearing the clipboard history and resetting all keybinds
 have no undo.
 
+## Media center
+
+**Super+O** opens it, and so does a click on the pill (which can grow into it:
+Settings → AnoSpot). The left side is what's playing: the art, a position bar
+to drag, click or scroll, the song buttons and the output volume. The right
+side has three tabs:
+
+- **Lyrics**: the synced lyrics, following the song; click a line to go to it.
+  Off until you turn them on (`lyrics.enable`): each song's title and artist
+  are then looked up on LRCLIB and NetEase, after your own `.lrc` files.
+- **Players**: every app and browser tab that is playing or paused. Click one
+  to control it here; its buttons pause it, skip, or show the app. With song
+  recognition on (`musicRecognition.enable`), "What's this song?" is here too.
+- **Sound**: the output device, each app's own volume and mute, and
+  EasyEffects' presets when that is on and running.
+
+Keys: Space plays or pauses, Left/Right change song, Shift+Left/Right move
+10 seconds, 1-3 pick a tab, Esc closes.
+
+![The media center: what's playing beside its lyrics](images/media-center.webp)
+
 ## EasyEffects
 
 With **Settings → General → Audio → EasyEffects quick toggle** on, the right

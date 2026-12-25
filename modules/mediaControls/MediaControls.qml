@@ -12,9 +12,7 @@ import qs.modules.common.widgets.spectrum
 import qs.services
 
 /**
- * Full-screen media controls panel. Shows large album art,
- * track info, playback controls, volume slider, player switcher,
- * and optional audio spectrum visualizer.
+ * The media centre's own panel (Super+O); its content is MediaControlsContent.
  */
 Scope {
     id: root
@@ -48,18 +46,8 @@ Scope {
         mask: Region { x: mediaCard.x; y: mediaCard.y; width: mediaCard.width; height: mediaCard.height }  // geometry: an item region keeps the scale-in size
         anchors { top: true; bottom: true; left: true; right: true }
 
-        // Keys can't attach to a window (only to Items): a focused Item that
-        // fills it receives the window's keys.
-        Item {
-            anchors.fill: parent
-            focus: true
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_Escape) GlobalStates.mediaControlsOpen = false
-                else if (event.key === Qt.Key_Space) MprisController.togglePlaying()
-                else if (event.key === Qt.Key_Right) MprisController.next()
-                else if (event.key === Qt.Key_Left) MprisController.previous()
-            }
-        }
+        // The song keys are MediaControlsContent's own.
+        Shortcut { sequence: "Escape"; autoRepeat: false; onActivated: GlobalStates.mediaControlsOpen = false }
 
         // Media card
         PanelDragHandle { panelCard: mediaCard; key: "media" }
@@ -68,7 +56,7 @@ Scope {
             id: mediaCard
             surface: "media"
             anchors.centerIn: parent
-            width: Math.min(480, parent.width * 0.55)
+            width: Math.min(780, parent.width - 32)
             height: mediaContent.implicitHeight + 48
             radius: Appearance?.rounding.windowRounding ?? 20
             color: Appearance?.m3colors.m3background ?? "#1C1B1F"

@@ -1,3 +1,7 @@
 module qs.modules.mediaControls
 MediaControlsContent 1.0 MediaControlsContent.qml
 MediaControls 1.0 MediaControls.qml
+MediaVolumeRow 1.0 MediaVolumeRow.qml
+MediaLyrics 1.0 MediaLyrics.qml
+MediaPlayers 1.0 MediaPlayers.qml
+MediaSound 1.0 MediaSound.qml

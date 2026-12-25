@@ -277,7 +277,7 @@ Scope {
             property string grownTarget: ""
             readonly property bool grown: grownTarget !== ""
             readonly property real _maxH: (modelData?.height ?? 1080) * 0.75
-            readonly property real grownW: ({ mediaControls: 440, controlPanel: 380, calendar: 400, power: 360,
+            readonly property real grownW: ({ mediaControls: Math.min(760, (modelData?.width ?? 1280) - 32), controlPanel: 380, calendar: 400, power: 360,
                 scratchpad: Math.min(760, (modelData?.width ?? 1280) - 32) })[grownTarget] ?? 400
             // The scratchpad (Scratchpad.open) grows out of the pill on the
             // focused screen, and closing it here closes the service's state.

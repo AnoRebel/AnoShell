@@ -26,7 +26,7 @@ Move the dock onto the pill's edge, or the pill onto the dock's, and the two
 
 | You do | It does |
 |---|---|
-| Left click | Media controls (`anoSpot.actions.leftClick`) |
+| Left click | Media center (`anoSpot.actions.leftClick`) |
 | Left click on the battery | Battery and power: charge, time left, power profile, a Session… button that opens the session menu (it grows into it, `anoSpot.growInto.power`; off: the power panel) |
 | Left click on the temperature | The weather panel |
 | Left click on the time | The calendar (grows into it with `anoSpot.growInto.calendar`; otherwise the calendar panel) |
@@ -179,7 +179,7 @@ Defaults as shipped. Settings → AnoSpot has all of them.
 | `anoSpot.faces.media` | `true` | Media face |
 | `anoSpot.faces.spectrum` | `false` | Spectrum face |
 | `anoSpot.faces.lyrics` | `false` | Lyrics face |
-| `anoSpot.growInto.mediaControls` | `false` | Grow into media controls |
+| `anoSpot.growInto.mediaControls` | `false` | Grow into the media center |
 | `anoSpot.growInto.controlPanel` | `false` | Grow into the control panel |
 | `anoSpot.growInto.calendar` | `false` | Grow into the calendar |
 | `anoSpot.growInto.power` | `true` | A click on the battery grows into battery and power; off: the power panel |
