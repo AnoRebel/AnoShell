@@ -1358,7 +1358,8 @@
   "sublabel": "Switch between different shell presets — changes which modules are active",
   "keys": [
    "panelFamily",
-   "familyTransitionAnimation"
+   "familyTransitionAnimation",
+   "greeter"
   ]
  },
  {
@@ -1368,6 +1369,15 @@
   "sublabel": "Animated ripple effect when switching between panel families",
   "keys": [
    "familyTransitionAnimation"
+  ]
+ },
+ {
+  "page": 3,
+  "card": "",
+  "label": "Hello and goodbye",
+  "sublabel": "A short greeting when AnoShell starts, and a goodbye when you stop or restart it",
+  "keys": [
+   "greeter"
   ]
  },
  {

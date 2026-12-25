@@ -43,7 +43,7 @@ from Anserin.
 | Edge push | drag a window against a screen edge (it keeps pushing for 1.5 s after the window last moved; nudge it to go on) | — (the shell can't read the pointer there) |
 
 How it behaves:
-- **Turning it on** floats every window where it is. Turning it off tiles them all again; windows that were off screen come back to the middle first.
+- **Turning it on** floats every window a step back (80 % of its size, towards the middle), so there is empty desktop to drag; maximised windows too, fullscreen ones stay. A note at the bottom of the screen says it is on and how to pan. Turning it off tiles them all again; windows that were off screen come back to the middle first.
 - **While panning**, a small map in the corner shows the windows and the part of the canvas on screen.
 - **Super+arrows** keep their usual meaning: the compositor focuses the nearest window in that direction, and the shell then pans the canvas until that window is in view. Clicking a half-visible window brings it in too.
 - **A new window** opens floating in the middle of the screen, at no more than 60 × 70 % of it.

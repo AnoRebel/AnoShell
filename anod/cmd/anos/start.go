@@ -47,7 +47,10 @@ func anodStatus() (st struct {
 	return st, json.Unmarshal(raw, &st) == nil
 }
 
-func startCmd(args []string) int {
+func startCmd(args []string) int { return startAs("start", args) }
+
+// startAs starts AnoShell; greeting is what the shell says once drawn.
+func startAs(greeting string, args []string) int {
 	fs := flag.NewFlagSet("start", flag.ExitOnError)
 	detach := fs.Bool("d", false, "start in the background and return once it answers")
 	fs.Parse(args)
@@ -60,7 +63,13 @@ func startCmd(args []string) int {
 			return 0
 		}
 		if serviceEnabled() {
-			return startService()
+			leaveGreeting(greeting)
+			began := time.Now()
+			if c := startService(); c != 0 {
+				return c
+			}
+			started("started the AnoShell user service", greeting, "as a user service", began)
+			return 0
 		}
 	}
 	if st, ok := anodStatus(); ok {
@@ -77,6 +86,8 @@ func startCmd(args []string) int {
 		return 1
 	}
 	argv := []string{anod, "--supervise"}
+	leaveGreeting(greeting)
+	began := time.Now()
 	if !*detach {
 		// Replace ano so the compositor (or terminal) owns anod directly.
 		err = syscall.Exec(anod, argv, os.Environ())
@@ -90,36 +101,66 @@ func startCmd(args []string) int {
 		return 1
 	}
 	c.Process.Release()
-	for range 50 {
-		if st, ok := anodStatus(); ok {
-			fmt.Printf("started (anod %d)\n", st.PID)
-			return 0
+	pid := 0
+	step("waking anod", func() {
+		for range 50 {
+			if st, ok := anodStatus(); ok {
+				pid = st.PID
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
 		}
-		time.Sleep(100 * time.Millisecond)
+	})
+	if pid != 0 {
+		started(fmt.Sprintf("started (anod %d)", pid), greeting, fmt.Sprintf("anod %d", pid), began)
+		return 0
 	}
 	fmt.Fprintln(os.Stderr, "anos: anod didn't answer within 5 s; see ~/.local/state/ano/anod.log")
 	return 1
 }
 
-func stopCmd() int {
+// started reports a start: plain at once, or in a terminal once the bar is up.
+func started(plain, greeting, detail string, began time.Time) {
+	if fancy {
+		drawn := false
+		step("drawing the shell", func() { drawn = waitDrawn() })
+		if !drawn {
+			say(plain, "AnoShell is starting", detail+" · still drawing; `anos doctor` says why if it stays away")
+			return
+		}
+	}
+	nice := "AnoShell is up"
+	if greeting == "back" {
+		nice = "AnoShell is back"
+	}
+	say(plain, nice, fmt.Sprintf("in %.1f s · %s", time.Since(began).Seconds(), detail))
+}
+
+// stopCmd stops AnoShell; kind ("stop" or "restart") is what the shell says first.
+func stopCmd(kind string) int {
+	step("saying goodbye", func() { farewell(kind) })
 	if serviceInstalled() && (systemctlQuiet("is-active", "anoshell.service") || systemctlQuiet("is-active", "anod.service")) {
-		if err := systemctl(append([]string{"stop"}, serviceUnits...)...); err != nil {
+		var err error
+		step("stopping", func() { err = systemctl(append([]string{"stop"}, serviceUnits...)...) })
+		if err != nil {
 			fmt.Fprintln(os.Stderr, "anos: systemctl --user stop:", err)
 			return 1
 		}
-		fmt.Println("stopped (the systemd user service)")
+		asleep("stopped (the systemd user service)", kind)
 		return 0
 	}
 	stopped := false
 	if _, ok := anodStatus(); ok {
 		// anod stops the shell it supervises on the way out.
 		ipc.Call(ipc.DefaultSocketPath(), "shutdown", nil)
-		for range 50 {
-			if _, ok := anodStatus(); !ok {
-				break
+		step("stopping", func() {
+			for range 50 {
+				if _, ok := anodStatus(); !ok {
+					return
+				}
+				time.Sleep(100 * time.Millisecond)
 			}
-			time.Sleep(100 * time.Millisecond)
-		}
+		})
 		if _, ok := anodStatus(); ok {
 			fmt.Fprintln(os.Stderr, "anos: anod didn't stop within 5 s")
 			return 1
@@ -131,9 +172,17 @@ func stopCmd() int {
 		stopped = true
 	}
 	if stopped {
-		fmt.Println("stopped")
+		asleep("stopped", kind)
 	} else {
 		fmt.Println("not running")
 	}
 	return 0
+}
+
+// asleep reports a stop; a restart goes straight on to its start.
+func asleep(plain, kind string) {
+	if fancy && kind == "restart" {
+		return
+	}
+	say(plain, "AnoShell is asleep", "wake it with: anos start -d")
 }

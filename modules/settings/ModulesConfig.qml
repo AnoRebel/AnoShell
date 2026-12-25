@@ -28,7 +28,7 @@ ColumnLayout {
         title: "Modules"
         subtitle: "Enable/disable shell modules, OSD, hot corners, apps, advanced"
         configRoots: [
-            "disabledPanels", "enabledPanels", "panelFamily", "familyTransitionAnimation",
+            "disabledPanels", "enabledPanels", "panelFamily", "familyTransitionAnimation", "greeter",
             "osd", "deviceEvents", "screenCorners", "altSwitcher", "apps", "dropTerminal", "focusTime",
             "taskView", "media", "compositor", "hacks", "displayManager",
             "display.primaryMonitor", "sounds.theme", "bar.morphingPanels", "reader", "search", "screenshot", "livePins", "controlPanel", "pieces", "workspaceDisc"
@@ -1178,7 +1178,7 @@ ColumnLayout {
         icon: "swap_horiz"
         title: "Panel Families"
         subtitle: "Switch between different shell presets — changes which modules are active"
-        configKeys: ["panelFamily", "familyTransitionAnimation"]
+        configKeys: ["panelFamily", "familyTransitionAnimation", "greeter"]
         collapsible: false
 
         readonly property string currentFamily: Config.options?.panelFamily ?? "ano"
@@ -1300,6 +1300,14 @@ ColumnLayout {
             sublabel: "Animated ripple effect when switching between panel families"
             checked: Config.options?.familyTransitionAnimation ?? true
             onCheckedChanged: Config.setNestedValue("familyTransitionAnimation", checked)
+        }
+
+        ConfigSwitch {
+            label: "Hello and goodbye"
+            configKey: "greeter"
+            sublabel: "A short greeting when AnoShell starts, and a goodbye when you stop or restart it"
+            checked: Config.options?.greeter ?? true
+            onCheckedChanged: Config.setNestedValue("greeter", checked)
         }
 
         NoticeBox {

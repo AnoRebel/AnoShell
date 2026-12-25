@@ -136,4 +136,34 @@ Scope {
             }
         }
     }
+
+    // On or off, and how to pan (no input).
+    PanelWindow {
+        visible: !!InfiniteDesktop.notice && !!root.screen && !GlobalStates.screenLocked
+        screen: root.screen
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "quickshell:infiniteDesktopNotice"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        exclusionMode: ExclusionMode.Normal
+        anchors.bottom: true
+        margins.bottom: 48
+        implicitWidth: noticeRow.implicitWidth + 36
+        implicitHeight: 44
+        color: "transparent"
+        mask: Region {}
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: Appearance.m3colors.m3surfaceContainer
+            border.width: 1
+            border.color: Appearance.colors.colOutlineVariant
+            Row {
+                id: noticeRow
+                anchors.centerIn: parent
+                spacing: 10
+                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: InfiniteDesktop.notice?.icon ?? ""; iconSize: 20; color: Appearance.colors.colPrimary }
+                StyledText { anchors.verticalCenter: parent.verticalCenter; text: InfiniteDesktop.notice?.text ?? "" }
+            }
+        }
+    }
 }

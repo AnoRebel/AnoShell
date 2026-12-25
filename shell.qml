@@ -114,6 +114,9 @@ ShellRoot {
     // A keybind for a feature that is off: a notice with "Turn on" instead of nothing.
     OffFeatureNotices {}
 
+    // Hello and goodbye (greeter).
+    ShellGreeter { id: greeter }
+
     // Family-switch transition. Hosted here, outside the families, so it
     // survives the very family swap it is animating (inside a family it was
     // destroyed mid-transition and the switch never finished).
@@ -252,6 +255,9 @@ ShellRoot {
         target: "shell"
         function reload(): void { Quickshell.reload(true) }
         function quit(): void { Quickshell.quit() }
+        // `anos stop|restart` ("stop" or "restart"): the goodbye; how many ms it takes.
+        function farewell(kind: string): int { return greeter.farewell(kind) }
+        function settled(): bool { return GlobalStates.shellSettled }
     }
 
     // Launch standalone settings window

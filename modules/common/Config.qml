@@ -792,6 +792,8 @@ Singleton {
             // enabledPanels, which is only read for configs that still have it.
             property var disabledPanels: []
             property bool familyTransitionAnimation: true
+            // A short hello when `anos start|restart` brings the shell up, and a goodbye when `anos stop|restart` ends it.
+            property bool greeter: true
 
             // ═══════════════════════════════════════════════════════════════
             // Compositor

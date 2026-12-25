@@ -1,7 +1,7 @@
 // Check for services/infiniteModel.js. Run: node scripts/dev/test-infinite-model.js
 const fs = require('fs'), path = require('path')
 const src = fs.readFileSync(path.join(__dirname, '../../services/infiniteModel.js'), 'utf8').replace('.pragma library', '')
-const M = new Function(src + ';return {intersects, pan, place, changed, follow, centred, arrange, bounds};')()
+const M = new Function(src + ';return {intersects, pan, place, changed, follow, centred, stepBack, arrange, bounds};')()
 const a = (c, m) => { if (!c) throw new Error(m) }
 
 const view = { x: 0, y: 0, width: 1920, height: 1080 }
@@ -53,4 +53,7 @@ a(new Set(tr.map(q => q.y)).size === 1 && tr.every(q => q.y >= 0), `tall windows
 
 const b = M.bounds(wins, { x: -500, y: 0, width: 100, height: 100 })
 a(b.x === -500 && b.width === 2200 && b.height === 700, 'bounds include the view')
+// A step back: a window filling the view keeps its middle, at k times the size.
+const sb = M.stepBack([{ id: 'x', x: 0, y: 40, width: 1000, height: 600, maximized: true }], { x: 0, y: 40, width: 1000, height: 600 }, 0.8)[0]
+a(sb.x === 100 && sb.y === 100 && sb.width === 800 && sb.height === 480 && sb.maximized, `step back ${JSON.stringify(sb)}`)
 console.log('infinite model: ok')

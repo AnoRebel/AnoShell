@@ -92,7 +92,7 @@ bundled Hyprland and niri configs float it.
 | Home | `user` |
 | Player | none (your level, stats, equipment and trophies; see [Game layer](game.md)) |
 | General | `audio`, `battery`, `time`, `notifications`, `interactions`, `sounds.battery`, `sounds.volume`, `sounds.login`, `sounds.notifications`, `sounds.panels`, `sounds.alerts`, `sounds.alertThreshold`, `sounds.alertGap`, `session` |
-| Modules | `disabledPanels`, `panelFamily`, `familyTransitionAnimation`, `osd`, `screenCorners`, `revolver`, `altSwitcher`, `apps`, `focusTime`, `taskView`, `media`, `compositor`, `hacks`, `displayManager`, `display.primaryMonitor`, `sounds.theme`, `bar.morphingPanels` |
+| Modules | `disabledPanels`, `panelFamily`, `familyTransitionAnimation`, `greeter`, `osd`, `screenCorners`, `revolver`, `altSwitcher`, `apps`, `focusTime`, `taskView`, `media`, `compositor`, `hacks`, `displayManager`, `display.primaryMonitor`, `sounds.theme`, `bar.morphingPanels` |
 | Bar | `bar`, `bars`, `tray` |
 | Dock | `dock` |
 | Sidebars | `sidebar` |
@@ -506,6 +506,15 @@ a small shield and its popout names the connection. The list follows
 Wi-Fi state and the network list come live from Quickshell's
 `Quickshell.Networking` module (NetworkManager over D-Bus), so nothing is
 re-read when they change; `nmcli` still runs scans, connects and the hotspot.
+
+### Hello and goodbye
+
+`anos start` and `anos restart` bring the shell up with a short greeting: a dot
+lands mid-screen, opens into a pill and flies to the edge your pill or bar is on.
+`anos stop` and `anos restart` say goodbye the same way, which takes about 1.5 s. It
+takes no clicks or keys, and doesn't play after a crash or a reload, while the screen
+is locked, or with animations off, reduced motion or battery saver. Turn it off with
+`greeter: false` (Settings → Modules → Hello and goodbye).
 
 ### VPN
 

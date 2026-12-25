@@ -313,9 +313,9 @@ QtObject {
                 workspace: String(ws), output: mon.name,
                 view: { x: r.x + res[0], y: r.y + res[1], width: r.width - res[0] - res[2], height: r.height - res[1] - res[3] },
                 others: root.monitors.filter(m => m.name !== mon.name).map(root._monRect),
-                windows: clients.filter(c => c.workspace?.id === ws && c.mapped !== false && !c.hidden && !c.pinned && !(c.fullscreen > 0))
+                windows: clients.filter(c => c.workspace?.id === ws && c.mapped !== false && !c.hidden && !c.pinned && !(c.fullscreen >= 2))
                     .map(c => ({ id: c.address, x: c.at[0], y: c.at[1], width: c.size[0], height: c.size[1],
-                                 floating: !!c.floating, focused: c.focusHistoryID === 0, appId: c.class ?? "" }))
+                                 floating: !!c.floating, maximized: c.fullscreen === 1, focused: c.focusHistoryID === 0, appId: c.class ?? "" }))
             })
         })
         return true
@@ -344,6 +344,8 @@ QtObject {
         for (const r of rects) {
             const a = root._addr(r.id)
             if (!a) continue
+            // A maximised window ignores all three until it is let go.
+            if (r.maximized) lua += `hl.dispatch(hl.dsp.window.fullscreen_state({ window = ${a}, internal = 0, client = 0 })) `
             lua += `hl.dispatch(hl.dsp.window.float({ window = ${a}, action = "enable" })) `
                 + `hl.dispatch(hl.dsp.window.resize({ window = ${a}, x = ${Math.round(r.width)}, y = ${Math.round(r.height)} })) `
                 + `hl.dispatch(hl.dsp.window.move({ window = ${a}, x = ${Math.round(r.x)}, y = ${Math.round(r.y)} })) `

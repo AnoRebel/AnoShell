@@ -125,7 +125,6 @@ func startService() int {
 		fmt.Fprintln(os.Stderr, "anos: systemctl --user restart anod.service anoshell.service:", err)
 		return 1
 	}
-	fmt.Println("started the AnoShell user service")
 	return 0
 }
 

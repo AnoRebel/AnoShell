@@ -49,6 +49,13 @@ function follow(r, view, margin) {
     return { dx: axis(r.x, r.width, view.x, view.width), dy: axis(r.y, r.height, view.y, view.height) }
 }
 
+// The windows as seen from a step back: all drawn in to the middle of `view`, k times the size.
+function stepBack(wins, view, k) {
+    const cx = view.x + view.width / 2, cy = view.y + view.height / 2
+    return wins.map(w => Object.assign({}, w, { x: Math.round(cx + (w.x - cx) * k), y: Math.round(cy + (w.y - cy) * k),
+        width: Math.round(w.width * k), height: Math.round(w.height * k) }))
+}
+
 // Top-left that centres a width × height window in `view`.
 function centred(view, width, height) {
     return { x: Math.round(view.x + (view.width - width) / 2), y: Math.round(view.y + (view.height - height) / 2) }

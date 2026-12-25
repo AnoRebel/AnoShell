@@ -9,6 +9,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The shell says hello when `anos start` or `anos restart` brings it up, and goodbye
+  when `anos stop` or `anos restart` ends it (Settings → Modules → Hello and goodbye).
+  In a terminal the three commands show each step as it works.
+- The control panel's Capture row has Look up, which opens the picture search card.
+
+### Fixed
+
+- The infinite desktop toggle did nothing to maximised windows on Hyprland, and showed
+  nothing with a single window. Windows now take a step back when it turns on, and a
+  note says it is on and how to pan.
+
 ## [0.6.0] - 2026-12-25
 
 ### Added

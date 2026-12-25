@@ -638,7 +638,7 @@ hl.layer_rule({ match = { namespace = "^quickshell:anospot$" }, ignore_alpha = 0
 -- (3 passes). Measured on an iGPU: control panel open/close went from p90
 -- 33 ms per frame (half rate) to 17 ms with its layer unblurred. Translucent
 -- surfaces (bar, sidebars, dock, pill) keep their blur.
-hl.layer_rule({ match = { namespace = "^quickshell:(controlPanel|networkOrbit|media|hud|weather|calendar|cheatsheet|wallpaper|clipboard|search|settings|osd|altSwitcher|taskview|anoview|session|lock|lockShot|lockEditor|recordingOsd|familyTransition|frameExclusion|freeze|anospot:(edgePicker|peek|wspreview|stash))$" }, blur = false })
+hl.layer_rule({ match = { namespace = "^quickshell:(controlPanel|networkOrbit|media|hud|weather|calendar|cheatsheet|wallpaper|clipboard|search|settings|osd|altSwitcher|taskview|anoview|session|lock|lockShot|lockEditor|recordingOsd|familyTransition|greeter|infiniteDesktopNotice|frameExclusion|freeze|anospot:(edgePicker|peek|wspreview|stash))$" }, blur = false })
 -- Notification cards request their own rounded blur (BackgroundEffect.blurRegion);
 -- the rectangular rule blur would show as a square halo around them.
 hl.layer_rule({ match = { namespace = "^quickshell:notifPopup$" }, blur = false })
@@ -648,7 +648,7 @@ hl.layer_rule({ match = { namespace = "^quickshell.*" }, xray = false })
 hl.layer_rule({ match = { namespace = "^quickshell.*" }, animation = "popin 93%" })
 -- Shell surfaces that animate themselves (slides, springs, fades): no compositor
 -- map/unmap animation on top, or two animations fight on every open and close.
-hl.layer_rule({ match = { namespace = "^quickshell:(sidebarLeft|sidebarRight|anospot|anospot:.*|osd|notifPopup|search|clipboard|controlPanel|media|session|settings|weather|anoview|wallpaper|bar:.*|dock|anoScreen|altSwitcher|taskview|networkOrbit|customize|displayConfirm|polkit|polkitPlain|screenshot|familyTransition|background|wallpaperDim|corner:.*|frameExclusion|topLayer|lock|lockShot|lockEditor)$" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "^quickshell:(sidebarLeft|sidebarRight|anospot|anospot:.*|osd|notifPopup|search|clipboard|controlPanel|media|session|settings|weather|anoview|wallpaper|bar:.*|dock|anoScreen|altSwitcher|taskview|networkOrbit|customize|displayConfirm|polkit|polkitPlain|screenshot|familyTransition|greeter|infiniteDesktopNotice|background|wallpaperDim|corner:.*|frameExclusion|topLayer|lock|lockShot|lockEditor)$" }, no_anim = true })
 -- rofi: its rounded corners are alpha 0, and one launcher theme is deliberately
 -- black/10% (alpha 0.1). 0.05 blurs that theme and still skips the corners.
 hl.layer_rule({ match = { namespace = "rofi" }, blur = true, ignore_alpha = 0.05 })

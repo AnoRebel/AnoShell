@@ -102,13 +102,17 @@ Singleton {
     }
 
     function toggle(): void {
-        if (!root.available) return
+        if (!root.available) { root._say("pan_tool", `No infinite desktop here: ${root.unavailableReason}`); return }
         CompositorService.canvasState(st => {
-            if (!st) return
+            if (!st) { root._say("pan_tool", "Couldn't read this workspace's windows"); return }
             if (root.desktops[st.workspace] === undefined) {
                 // Read every rect before floating any: floating one lets the others grow.
-                CompositorService.floatWindows(st.windows.filter(w => !w.floating))
+                // A step back from the tiled picture, so there is desktop to drag and the change shows.
+                CompositorService.floatWindows(Model.stepBack(st.windows.filter(w => !w.floating || w.maximized), st.view, 0.8))
                 root._setDesktop(st.workspace, { parked: {} })
+                root._say("pan_tool", CompositorService.backendName === "hyprland"
+                    ? "Infinite desktop on · drag the empty desktop, or hold Super+Alt and drag"
+                    : "Infinite desktop on · drag the empty desktop, or press Super+Alt+G")
             } else {
                 const wins = root._virtual(st)
                 // Parked ones come back into view first, then everything tiles.
@@ -117,9 +121,14 @@ Singleton {
                 if (back.length) CompositorService.placeWindows(back)
                 CompositorService.tileWindows(wins.map(w => w.id))
                 root._setDesktop(st.workspace, undefined)
+                root._say("grid_view", "Infinite desktop off · windows tile again")
             }
         })
     }
+    // What the toggle just did, shown for a moment (InfiniteDesktopLayer).
+    property var notice: null // { icon, text }
+    function _say(icon, text) { root.notice = { icon, text }; noticeGone.restart() }
+    Timer { id: noticeGone; interval: 3500; onTriggered: root.notice = null }
 
     // ── Panning: one batch per frame ─────────────────────────────────────
     property var _st: null
@@ -247,7 +256,7 @@ Singleton {
                 // A new window tiles at first (often the whole screen here): no larger than 60 × 70 %.
                 const rects = st.windows.filter(w => ids.includes(String(w.id))).map(w => {
                     const width = Math.min(w.width, Math.round(st.view.width * 0.6)), height = Math.min(w.height, Math.round(st.view.height * 0.7))
-                    return Object.assign({ id: w.id, width, height }, Model.centred(st.view, width, height))
+                    return Object.assign({ id: w.id, width, height, maximized: true }, Model.centred(st.view, width, height))
                 })
                 if (rects.length) CompositorService.floatWindows(rects)
             })

@@ -321,6 +321,7 @@
   "focusTime.enable": "bool",
   "focusTime.excludeApps": "var",
   "gameMode.enable": "bool",
+  "greeter": "bool",
   "hacks.arbitraryRaceConditionDelay": "int",
   "hooks.batteryChanged": "string",
   "hooks.batteryThreshold": "int",

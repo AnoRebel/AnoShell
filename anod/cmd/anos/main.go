@@ -74,12 +74,12 @@ func main() {
 	case "start":
 		os.Exit(startCmd(args))
 	case "stop":
-		os.Exit(stopCmd())
+		os.Exit(stopCmd("stop"))
 	case "restart":
-		if c := stopCmd(); c != 0 {
+		if c := stopCmd("restart"); c != 0 {
 			os.Exit(c)
 		}
-		os.Exit(startCmd([]string{"-d"}))
+		os.Exit(startAs("back", []string{"-d"}))
 	case "reload":
 		os.Exit(shellIPC("call", "shell", "reload"))
 	case "ipc":

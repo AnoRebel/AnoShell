@@ -129,6 +129,7 @@ ColumnLayout {
             StyledText { text: "Capture"; font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold; Layout.fillWidth: true }
             CaptureButton { iconName: "crop"; label: "Shot"; onClicked: { root.closeRequested(); Screenshot.capture("region", 0) } }
             CaptureButton { iconName: "match_case"; label: "Text"; onClicked: { root.closeRequested(); Screenshot.capture("ocr", 0) } }
+            CaptureButton { iconName: "image_search"; label: "Look up"; onClicked: { root.closeRequested(); ScreenSearch.show() } }
             CaptureButton {
                 visible: RecorderStatus.available
                 iconName: RecorderStatus.isRecording ? "stop_circle" : "radio_button_checked"

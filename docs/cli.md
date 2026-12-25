@@ -11,6 +11,11 @@ installed next to anod by `anod/install.sh` (see [Installation](installation.md)
 | `anos start [-d]` | starts anod, which starts the shell, restarts it after crashes and raises its open-file limit: the one line for a compositor's startup. `-d` starts them in the background and returns once anod answers. Already running: says so |
 | `anos stop` | stops anod and the shell it supervises (or a shell started on its own) |
 | `anos restart` | `anos stop`, then `anos start -d` |
+
+In a terminal these three show each step as it works, and `start -d` and `restart` wait until the bar is drawn. In a script (or with `NO_COLOR` set) they print one plain line and return as soon as anod answers. The shell says hello and goodbye on screen too: see [Hello and goodbye](configuration.md#hello-and-goodbye).
+
+| Command | What it does |
+|---|---|
 | `anos status [--json] [--frame]` | anod's state (version, pid, uptime, clients, supervisor) and the shell's (running, compositor backend). `--frame` also lists the surfaces fused into the connected frame |
 | `anos doctor [--json]` | checks required and optional dependencies, the config, sockets, the last crash, QML warnings/errors the running shell logged and competing wallpaper rotators. Exits 1 on any FAIL |
 | `anos reload` | reloads the shell |

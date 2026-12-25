@@ -114,7 +114,7 @@ match.namespace = "^quickshell:(sidebarLeft|sidebarRight|dock|anospot|notifPopup
 blur_optimized = false
 
 [[layer_rule]]
-match.namespace = "^quickshell:(anoScreen|notifPopup|polkitPlain|controlPanel|networkOrbit|media|hud|weather|calendar|cheatsheet|wallpaper|clipboard|search|settings|osd|altSwitcher|taskview|anoview|session|lock|recordingOsd|familyTransition|frameExclusion|freeze|anospot:(edgePicker|peek|wspreview|stash))$"
+match.namespace = "^quickshell:(anoScreen|notifPopup|polkitPlain|controlPanel|networkOrbit|media|hud|weather|calendar|cheatsheet|wallpaper|clipboard|search|settings|osd|altSwitcher|taskview|anoview|session|lock|recordingOsd|familyTransition|greeter|infiniteDesktopNotice|frameExclusion|freeze|anospot:(edgePicker|peek|wspreview|stash))$"
 blur = false
 
 [[layer_rule]]
