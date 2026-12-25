@@ -83,6 +83,7 @@ Scope {
                 ControlPanelContent {
                     id: cpContent
                     width: parent.width; spacing: 12
+                    shown: GlobalStates.controlPanelOpen
                     onCloseRequested: GlobalStates.controlPanelOpen = false
                 }
             }

@@ -9,13 +9,19 @@ import qs.services
 import "."
 
 /**
- * Quick toggle grid — WiFi, Bluetooth, DND, Idle inhibit, Night light.
+ * Quick toggle grid — WiFi, Bluetooth, DND, Idle inhibit, Night light. Used by the
+ * right sidebar (every tile) and the control panel (the few in `tiles`).
  * Inspired by ilyamiro's SysPill system and Android-style toggle panels.
  */
 Rectangle {
     id: root
     // Shown in an open sidebar (set by the sidebar panel host, PanelSlot).
     property bool sidebarShown: true
+    // The tiles to show, by name; empty = all but "settings".
+    property var tiles: []
+    function has(name) { return root.tiles.length ? root.tiles.includes(name) : name !== "settings" }
+    // A tile opened something of its own: a floating host closes.
+    signal closeRequested()
     property bool nightLightExpanded: false
     property bool networkExpanded: false
     property bool bluetoothExpanded: false
@@ -37,21 +43,21 @@ Rectangle {
         Layout.fillWidth: true
         columns: root.widthClass === "compact" ? 2 : root.widthClass === "wide" ? 4 : 3; columnSpacing: 6; rowSpacing: 6
 
-        // WiFi — tap toggles, chevron opens the network detail panel (pick a
-        // network). Toggling here just turns the radio on/off.
+        // WiFi: click opens the networks, right-click turns the radio on or off.
         TogglePill {
+            visible: root.has("wifi")
             iconName: Network.materialSymbol
             label: Network.wifi ? Network.networkName : (Network.wifiEnabled ? "Disconnected" : "Off")
             tooltip: Network.wifi
-                ? `Wi-Fi: ${Network.networkName} · tap to turn off, ▾ for networks`
-                : "Wi-Fi off · tap to turn on"
+                ? `Wi-Fi: ${Network.networkName}`
+                : "Wi-Fi off"
             active: Network.wifi
             activeColor: Appearance?.colors.colPrimary ?? "#65558F"
             onClicked: Network.toggleWifi()
             showChevron: true
             chevronRotation: root.networkExpanded ? 180 : 0
             onChevronClicked: {
-                if (GlobalStates.networkOrbitStyle) GlobalStates.openNetworkOrbit("wifi")
+                if (GlobalStates.networkOrbitStyle) { root.closeRequested(); GlobalStates.openNetworkOrbit("wifi") }
                 else root.networkExpanded = !root.networkExpanded
             }
             Layout.fillWidth: true
@@ -61,6 +67,7 @@ Rectangle {
         // password configured via Config.options.network.hotspot. Password
         // auto-generated on first enable when empty.
         TogglePill {
+            visible: root.has("hotspot")
             iconName: Network.hotspotActive ? "wifi_tethering" : "wifi_tethering_off"
             label: Network.hotspotBusy ? "..." : (Network.hotspotActive ? "Hotspot" : "Off")
             tooltip: Network.hotspotActive ? "Wi-Fi hotspot on · tap to stop" : "Wi-Fi hotspot off · tap to broadcast"
@@ -70,16 +77,16 @@ Rectangle {
             Layout.fillWidth: true
         }
 
-        // Bluetooth — tap toggles the adapter on/off (had no handler before).
+        // Bluetooth: click opens the devices, right-click turns the adapter on or off.
         TogglePill {
             iconName: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
             label: BluetoothStatus.connected ? `${BluetoothStatus.activeDeviceCount} dev` : (BluetoothStatus.enabled ? "On" : "Off")
             tooltip: BluetoothStatus.connected
-                ? `Bluetooth: ${BluetoothStatus.activeDeviceCount} connected · tap to turn off`
-                : (BluetoothStatus.enabled ? "Bluetooth on · tap to turn off" : "Bluetooth off · tap to turn on")
+                ? `Bluetooth: ${BluetoothStatus.activeDeviceCount} connected`
+                : (BluetoothStatus.enabled ? "Bluetooth on" : "Bluetooth off")
             active: BluetoothStatus.connected || BluetoothStatus.enabled
             activeColor: Appearance.colors.colTertiary
-            visible: BluetoothStatus.available
+            visible: root.has("bluetooth") && BluetoothStatus.available
             onClicked: {
                 const adapter = Bluetooth.defaultAdapter
                 if (adapter) adapter.enabled = !adapter.enabled
@@ -87,7 +94,7 @@ Rectangle {
             showChevron: true
             chevronRotation: root.bluetoothExpanded ? 180 : 0
             onChevronClicked: {
-                if (GlobalStates.networkOrbitStyle) GlobalStates.openNetworkOrbit("bt")
+                if (GlobalStates.networkOrbitStyle) { root.closeRequested(); GlobalStates.openNetworkOrbit("bt") }
                 else root.bluetoothExpanded = !root.bluetoothExpanded
             }
             Layout.fillWidth: true
@@ -95,6 +102,7 @@ Rectangle {
 
         // DND
         TogglePill {
+            visible: root.has("dnd")
             iconName: Notifications.silent ? "notifications_paused" : "notifications_active"
             label: Notifications.silent ? "Silent" : "Alerts"
             tooltip: Notifications.silent ? "Do Not Disturb on · tap to allow alerts" : "Alerts on · tap for Do Not Disturb"
@@ -106,6 +114,7 @@ Rectangle {
 
         // Idle inhibit
         TogglePill {
+            visible: root.has("idle")
             iconName: Idle.inhibit ? "coffee" : "coffee_maker"
             label: Idle.inhibit ? "Awake" : "Idle"
             tooltip: Idle.inhibit ? "Keeping screen awake · tap to allow idle" : "Screen may sleep · tap to keep awake"
@@ -115,13 +124,13 @@ Rectangle {
             Layout.fillWidth: true
         }
 
-        // EasyEffects: tap toggles the global bypass, chevron picks a preset
+        // EasyEffects: click opens the presets, right-click bypasses it
         TogglePill {
-            visible: EasyEffects.enabled && EasyEffects.available
+            visible: root.has("easyEffects") && EasyEffects.enabled && EasyEffects.available
             iconName: "graphic_eq"
             label: EasyEffects.bypassed ? "Bypass" : (EasyEffects.currentPreset || "Effects")
-            tooltip: EasyEffects.bypassed ? "EasyEffects bypassed · tap to turn effects back on, ▾ for presets"
-                : `EasyEffects: ${EasyEffects.currentPreset || "on"} · tap to bypass, ▾ for presets`
+            tooltip: EasyEffects.bypassed ? "EasyEffects bypassed"
+                : `EasyEffects: ${EasyEffects.currentPreset || "on"}`
             active: !EasyEffects.bypassed
             activeColor: Appearance.colors.colTertiary
             onClicked: EasyEffects.toggleBypass()
@@ -133,7 +142,7 @@ Rectangle {
 
         // What's playing? (songrec, musicRecognition.enable)
         TogglePill {
-            visible: MusicRecognition.enabled
+            visible: root.has("song") && MusicRecognition.enabled
             iconName: "music_note"
             label: MusicRecognition.listening ? "Listening…" : "Song?"
             tooltip: MusicRecognition.listening ? `Listening for ${MusicRecognition.seconds} s…`
@@ -146,6 +155,7 @@ Rectangle {
 
         // Performance mode (GameMode.qml)
         TogglePill {
+            visible: root.has("performance")
             iconName: "speed"
             label: GameMode.performance ? "Perf" : "Normal"
             tooltip: GameMode.performance
@@ -158,16 +168,17 @@ Rectangle {
             Layout.fillWidth: true
         }
 
-        // Night light — tap pill to toggle, chevron to expand inline slider
+        // Night light: click opens the temperature, right-click turns it on or off
         TogglePill {
+            visible: root.has("nightLight")
             iconName: NightLight.enabled || NightLight.scheduled ? "nightlight" : "wb_sunny"
             label: NightLight.enabled ? `${NightLight.nightTemp}K`
                 : NightLight.scheduled ? NightLight.scheduleText : "Day"
             active: NightLight.enabled
             activeColor: Appearance.colors.colWarning
-            tooltip: NightLight.enabled ? `Night light on (${NightLight.nightTemp}K) · tap to turn off, ▾ to adjust`
-                : NightLight.scheduled ? `Night light automatic (${NightLight.scheduleText}) · tap to turn on now`
-                : "Night light off · tap to warm the screen"
+            tooltip: NightLight.enabled ? `Night light on (${NightLight.nightTemp}K)`
+                : NightLight.scheduled ? `Night light automatic (${NightLight.scheduleText})`
+                : "Night light off"
             onClicked: NightLight.toggle()
             showChevron: true
             chevronRotation: root.nightLightExpanded ? 180 : 0
@@ -177,7 +188,7 @@ Rectangle {
 
         // Eye-care screen filter (where the compositor takes a screen shader)
         TogglePill {
-            visible: ScreenFilters.supported
+            visible: root.has("filter") && ScreenFilters.supported
             iconName: ScreenFilters.mode === "none" ? "filter_none" : "filter_vintage"
             label: ScreenFilters.mode === "none" ? "Filter" : (ScreenFilters.modes.find(m => m.id === ScreenFilters.mode)?.label ?? "Filter")
             active: ScreenFilters.mode !== "none"
@@ -189,7 +200,7 @@ Rectangle {
         // Battery (if laptop)
         Loader {
             Layout.fillWidth: true
-            active: Battery.available
+            active: root.has("battery") && Battery.available
             visible: active
             sourceComponent: TogglePill {
                 iconName: Battery.isCharging ? "battery_charging_full" : (Battery.percentage > 0.2 ? "battery_full" : "battery_alert")
@@ -200,10 +211,18 @@ Rectangle {
             }
         }
 
+        TogglePill {
+            visible: root.has("settings")
+            iconName: "settings"
+            label: "Settings"
+            onClicked: { root.closeRequested(); GlobalStates.settingsOpen = true }
+            Layout.fillWidth: true
+        }
+
         // Keyboard layout
         Loader {
             Layout.fillWidth: true
-            active: KeyboardLayoutService.layoutCodes.length > 1
+            active: root.has("keyboard") && KeyboardLayoutService.layoutCodes.length > 1
             visible: active
             sourceComponent: TogglePill {
                 iconName: "keyboard"
@@ -219,6 +238,7 @@ Rectangle {
         Item {
             Layout.fillWidth: true
             clip: true
+            visible: root.networkExpanded || implicitHeight > 0.5 // folded, no gap either
             implicitHeight: root.networkExpanded ? netPicker.implicitHeight + 8 : 0
             opacity: root.networkExpanded ? 1 : 0
             // A spring: the lists grow as scan results arrive, and a timed animation restarted on each.
@@ -236,6 +256,7 @@ Rectangle {
         Item {
             Layout.fillWidth: true
             clip: true
+            visible: root.bluetoothExpanded || implicitHeight > 0.5 // folded, no gap either
             implicitHeight: root.bluetoothExpanded ? btPicker.implicitHeight + 8 : 0
             opacity: root.bluetoothExpanded ? 1 : 0
             // A spring: the lists grow as scan results arrive, and a timed animation restarted on each.
@@ -253,6 +274,7 @@ Rectangle {
             Layout.fillWidth: true
             clip: true
             readonly property bool open: root.easyEffectsExpanded && EasyEffects.available
+            visible: open || implicitHeight > 0.5
             implicitHeight: open ? Math.min(presetCol.implicitHeight, 220) + 8 : 0
             opacity: open ? 1 : 0
             Behavior on implicitHeight { MotionSpring { token: "settle" } }
@@ -287,6 +309,7 @@ Rectangle {
         Item {
             Layout.fillWidth: true
             clip: true
+            visible: root.nightLightExpanded || implicitHeight > 0.5 // folded, no gap either
             implicitHeight: root.nightLightExpanded ? expanderCol.implicitHeight + 8 : 0
             opacity: root.nightLightExpanded ? 1 : 0
             // A spring: the lists grow as scan results arrive, and a timed animation restarted on each.
@@ -405,7 +428,7 @@ Rectangle {
 
             StyledToolTip {
                 text: pill.showChevron && pill.tooltip.length > 0
-                    ? `${pill.tooltip} — right-click to toggle`
+                    ? `${pill.tooltip} · right-click: on/off`
                     : pill.tooltip
                 extraVisibleCondition: pill.tooltip.length > 0 && pillMouse.containsMouse
             }

@@ -7,6 +7,7 @@ import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.spectrum
+import qs.modules.sidebarRight
 import qs.services
 
 /**
@@ -17,6 +18,8 @@ ColumnLayout {
     id: root
     // Its host (the standalone panel, or the pill) closes on this.
     signal closeRequested()
+    // On screen now (the standalone panel is kept built for a while after closing).
+    property bool shown: true
 
     // User + time header
     RowLayout {
@@ -35,20 +38,13 @@ ColumnLayout {
         }
     }
 
-    // Quick toggles (compact 2x3 grid)
-    GridLayout {
+    // The sidebar's tiles, a few of them: left-click opens a tile's options (networks,
+    // devices, night light), right-click toggles it.
+    QuickToggles {
         Layout.fillWidth: true
-        columns: 3; columnSpacing: 6; rowSpacing: 6
-
-        // Right-click opens the Network Orbit panel when network.panelStyle is "orbit".
-        CPToggle { iconName: Network.materialSymbol; label: Network.wifi ? Network.networkName : "WiFi"; active: Network.wifi; onClicked: Network.toggleWifi()
-            onSecondaryClicked: if (GlobalStates.networkOrbitStyle) { root.closeRequested(); GlobalStates.openNetworkOrbit("wifi") } }
-        CPToggle { iconName: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth"; label: "Bluetooth"; active: BluetoothStatus.connected; visible: BluetoothStatus.available
-            onSecondaryClicked: if (GlobalStates.networkOrbitStyle) { root.closeRequested(); GlobalStates.openNetworkOrbit("bt") } }
-        CPToggle { iconName: Notifications.silent ? "notifications_paused" : "notifications_active"; label: Notifications.silent ? "Silent" : "Alerts"; active: Notifications.silent; onClicked: Notifications.silent = !Notifications.silent }
-        CPToggle { iconName: Idle.inhibit ? "coffee" : "coffee_maker"; label: Idle.inhibit ? "Awake" : "Idle"; active: Idle.inhibit; onClicked: Idle.toggleInhibit() }
-        CPToggle { iconName: "dark_mode"; label: "Night"; active: false }
-        CPToggle { iconName: "settings"; label: "Settings"; active: false; onClicked: { root.closeRequested(); GlobalStates.settingsOpen = true } }
+        sidebarShown: root.shown
+        tiles: ["wifi", "bluetooth", "dnd", "idle", "nightLight", "settings"]
+        onCloseRequested: root.closeRequested()
     }
 
     // Sliders
@@ -184,22 +180,5 @@ ColumnLayout {
             MaterialSymbol { text: iconName; iconSize: 16; color: Appearance?.colors.colOnLayer1 ?? "#E6E1E5" }
             StyledText { text: label; font.pixelSize: Appearance.font.pixelSize.smaller }
         }
-    }
-
-    component CPToggle: Rectangle {
-        property string iconName: ""; property string label: ""; property bool active: false
-        signal clicked()
-        signal secondaryClicked()
-        Layout.fillWidth: true; implicitHeight: 44
-        radius: Appearance?.rounding.small ?? 8
-        color: active ? Qt.rgba((Appearance?.colors.colPrimary ?? "#65558F").r, (Appearance?.colors.colPrimary ?? "#65558F").g, (Appearance?.colors.colPrimary ?? "#65558F").b, 0.2) : Appearance?.colors.colLayer1 ?? "#E5E1EC"
-        border.width: active ? 1 : 0; border.color: Appearance?.colors.colPrimary ?? "#65558F"
-        Behavior on color { ColorAnimation { duration: AnimationConfig.scaledDuration(150) } }
-        ColumnLayout { anchors.centerIn: parent; spacing: 1
-            MaterialSymbol { text: iconName; iconSize: 18; fill: active ? 1 : 0; color: active ? Appearance?.colors.colPrimary ?? "#65558F" : Appearance?.colors.colOnLayer1 ?? "#E6E1E5"; Layout.alignment: Qt.AlignHCenter }
-            StyledText { text: label; font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 80; Layout.alignment: Qt.AlignHCenter; color: active ? Appearance?.colors.colPrimary ?? "#65558F" : Appearance?.colors.colOnLayer1 ?? "#E6E1E5" }
-        }
-        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: mouse => mouse.button === Qt.RightButton ? parent.secondaryClicked() : parent.clicked() }
     }
 }

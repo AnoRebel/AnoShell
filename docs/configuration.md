@@ -429,7 +429,7 @@ Set it on **Settings → Services → Network panel**. With `"orbit"`:
 - Clicking the bar's `network` module opens Orbit on Wi-Fi (Ethernet when
   wired), and clicking `bluetooth` opens it on Bluetooth. Click again to close.
 - The right sidebar's Wi-Fi and Bluetooth chevrons open it on that tab.
-- Right-clicking the control panel's Wi-Fi or Bluetooth toggle opens it.
+- Clicking the Wi-Fi or Bluetooth tile in the control panel or the right sidebar opens it (a right-click turns the radio on or off).
 
 Network Orbit has a tab per available connection type: Ethernet, Wi-Fi,
 Bluetooth, and VPN (when a provider is set under `vpn.providers`).

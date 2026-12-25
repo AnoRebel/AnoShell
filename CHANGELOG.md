@@ -21,6 +21,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The infinite desktop toggle did nothing to maximised windows on Hyprland, and showed
   nothing with a single window. Windows now take a step back when it turns on, and a
   note says it is on and how to pan.
+- The control panel's tiles work like the right sidebar's: a click opens the networks,
+  Bluetooth devices or night light's temperature, a right-click turns it on or off.
+  Its Bluetooth and Night tiles did nothing before.
 
 ## [0.6.0] - 2026-12-25
 

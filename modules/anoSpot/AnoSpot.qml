@@ -869,7 +869,15 @@ Scope {
                 }
 
                 Component { id: grownMedia; MediaControlsContent { } }
-                Component { id: grownControl; ControlPanelContent { onCloseRequested: spotWindow.grownTarget = "" } }
+                Component {
+                    id: grownControl
+                    StyledFlickable { // an opened network list can be taller than the screen
+                        implicitHeight: grownPanel.implicitHeight
+                        contentHeight: grownPanel.implicitHeight
+                        clip: true
+                        ControlPanelContent { id: grownPanel; width: parent.width; onCloseRequested: spotWindow.grownTarget = "" }
+                    }
+                }
                 Component { id: grownCalendar; CalendarContent { } }
                 Component { id: grownPower; PowerContent { onCloseRequested: spotWindow.grownTarget = "" } }
                 Component { id: grownScratchpad; ScratchpadContent { onCloseRequested: Scratchpad.open = false } }
