@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
@@ -67,7 +68,7 @@ Item {
 
         // Grouped notification list
         Repeater {
-            model: Notifications.appNameList
+            model: ScriptModel { values: Notifications.appNameList }
 
             ColumnLayout {
                 id: group
@@ -104,7 +105,7 @@ Item {
                         iconName: "close"; iconSize: 14
                         implicitWidth: 24; implicitHeight: 24
                         toolTipText: "Dismiss group"
-                        onClicked: group.notifs.forEach(n => Notifications.discardNotification(n.notificationId))
+                        onClicked: Notifications.discardNotifications(group.notifs.map(n => n.notificationId))
                     }
                 }
 
@@ -163,8 +164,10 @@ Item {
                     implicitHeight: contentHeight
                     readonly property bool expressive: Config.options?.notifications?.expressiveAnimations ?? true
 
-                    model: !group.expanded ? []
-                        : root.maxItems > 0 ? group.notifs.slice(0, root.maxItems) : group.notifs
+                    // Only the cards that changed are made or removed, not the whole list.
+                    model: ScriptModel {
+                        values: !group.expanded ? [] : root.maxItems > 0 ? group.notifs.slice(0, root.maxItems) : group.notifs
+                    }
 
                     delegate: NotificationItem {
                         required property var modelData

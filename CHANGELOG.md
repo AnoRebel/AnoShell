@@ -49,6 +49,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Clearing a group with many notifications no longer freezes the shell (200 took up
+  to 15 seconds): they go in one step, also when an app closes many at once.
 - Hyprland: the 4-finger up and down swipes open and close the overview (they called
   a shortcut that didn't exist), Super+' no longer raises an error on a scrolling
   workspace.

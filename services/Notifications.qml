@@ -43,7 +43,11 @@ Singleton {
         property Timer timer
 
         onNotificationChanged: {
-            if (notification === null) root.discardNotification(notificationId)
+            // Closed by its app (one we discarded has left the list already). Several
+            // closed at once go together.
+            if (notification !== null || !root.list.includes(wrapper)) return
+            root._closed.push(notificationId)
+            Qt.callLater(root._dropClosed)
         }
     }
 
@@ -273,23 +277,27 @@ Singleton {
 
     function markAllRead() { root.unread = 0 }
 
-    function discardNotification(id) {
-        const index = root.list.findIndex(notif => notif.notificationId === id)
-        const notifServerIndex = notifServer.trackedNotifications.values.findIndex(notif => notif.id + root.idOffset === id)
-        if (index !== -1) {
-            root.list.splice(index, 1)
+    property var _closed: []
+    function _dropClosed() { const ids = root._closed; root._closed = []; root.discardNotifications(ids) }
+
+    function discardNotification(id) { root.discardNotifications([id]) }
+    // All in one go: each change of `list` regroups it, redraws the panels and
+    // rewrites the file, which stalls the shell when done once per notification.
+    function discardNotifications(ids) {
+        const gone = new Set(ids)
+        const kept = root.list.filter(n => !gone.has(n.notificationId))
+        if (kept.length !== root.list.length) {
+            root.list = kept
             notifFileView.setText(stringifyList(root.list))
-            triggerListChange()
         }
-        if (notifServerIndex !== -1) notifServer.trackedNotifications.values[notifServerIndex].dismiss()
-        root.discard(id)
+        notifServer.trackedNotifications.values.filter(n => gone.has(n.id + root.idOffset)).forEach(n => n.dismiss())
+        ids.forEach(id => root.discard(id))
     }
 
     function discardAllNotifications() {
         root.list = []
-        triggerListChange()
         notifFileView.setText(stringifyList(root.list))
-        notifServer.trackedNotifications.values.forEach(notif => notif.dismiss())
+        notifServer.trackedNotifications.values.slice().forEach(notif => notif.dismiss())
         root.discardAll()
     }
 
@@ -326,7 +334,6 @@ Singleton {
         root.discardNotification(id)
     }
 
-    function triggerListChange() { root.list = root.list.slice(0) }
     function refresh() { notifFileView.reload() }
     Component.onCompleted: refresh()
 
