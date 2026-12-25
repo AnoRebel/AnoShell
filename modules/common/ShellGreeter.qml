@@ -156,9 +156,9 @@ Scope {
                 SequentialAnimation {
                     id: wave
                     loops: root.kind === "stop" ? 2 : 1
-                    NumberAnimation { target: glyph; property: "rotation"; to: root.kind === "restart" ? 360 : 18; duration: AnimationConfig.scaledDuration(root.kind === "restart" ? 700 : 130); easing.type: Easing.InOutQuad }
-                    NumberAnimation { target: glyph; property: "rotation"; to: root.kind === "restart" ? 360 : -14; duration: AnimationConfig.scaledDuration(170); easing.type: Easing.InOutQuad }
-                    NumberAnimation { target: glyph; property: "rotation"; to: root.kind === "restart" ? 360 : 0; duration: AnimationConfig.scaledDuration(130); easing.type: Easing.InOutQuad }
+                    NumberAnimation { target: glyph; property: "rotation"; to: root.kind === "restart" ? 360 : 18; duration: AnimationConfig.scaledDuration(root.kind === "restart" ? 700 : 130); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
+                    NumberAnimation { target: glyph; property: "rotation"; to: root.kind === "restart" ? 360 : -14; duration: AnimationConfig.scaledDuration(170); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
+                    NumberAnimation { target: glyph; property: "rotation"; to: root.kind === "restart" ? 360 : 0; duration: AnimationConfig.scaledDuration(130); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard }
                 }
                 SequentialAnimation {
                     running: !root.leaving
