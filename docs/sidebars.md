@@ -94,6 +94,12 @@ Click the title line of the right sidebar's Network card to fold it to one line,
 which still names the connected VPNs. It stays folded after a restart
 (`sidebar.networkFolded`). What the card shows: [VPN](configuration.md#vpn).
 
+## Wi-Fi and hotspot tiles
+
+Click the Wi-Fi tile for the network list, right-click it to turn Wi-Fi on or off:
+[hidden networks and covered names](configuration.md#hidden-networks-and-covered-names).
+The tile beside it starts and stops the [hotspot](configuration.md#hotspot).
+
 ## Memory and idle
 
 Edit mode builds its handles, shelf and ghost only while it runs. Outside it

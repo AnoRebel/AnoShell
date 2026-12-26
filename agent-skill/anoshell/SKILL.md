@@ -22,7 +22,7 @@ Umbriel.
 
 The shell watches `config.json` and applies saves live; no restart is needed for
 settings. Keys are dotted paths into it (`bar.height`, `search.style`). Valid
-keys and types are in `~/.config/quickshell/ano/config.json` (defaults) and
+keys and types are in `~/.config/quickshell/ano/modules/common/Config.qml` (defaults) and
 checked by `anos config validate`.
 
 ## Each compositor
@@ -133,8 +133,9 @@ won't update). Where a user's own addition goes, first match wins:
 ## Features and their settings
 
 All of these are in Settings (search finds them in plain words); the keys are
-for editing `config.json` directly. Defaults and types are in the checkout's
-`config.json`.
+for editing `config.json` directly. Defaults are in the checkout's
+`modules/common/Config.qml`, types in `anod/internal/config/schema.json` (its
+`config.json` lacks some newer keys).
 
 | Feature | Where | Notes |
 |---|---|---|
@@ -146,6 +147,10 @@ for editing `config.json` directly. Defaults and types are in the checkout's
 | Lock screen / power menu | `lock` and `session` blocks; packages in Atelier | Never lock the session or run a power action to test; previews only |
 | AI sidebar | `ai.defaultEngine` (`http`/`pi`/`acp`), `ai.defaultMode` (`chat`/`work`), Settings → Services → AI | API keys live only in `~/.local/share/anoshell/secrets/`; never write them into config |
 | VPN | `vpn.enable`, `vpn.providers` (empty: automatic, the connected one or the only one installed) | Settings → Services → VPN has the connect options. NetBird's setup key lives in the secrets folder, never in config. Don't connect, disconnect or change the user's VPN unless asked |
+| Wi-Fi lists and names | `network.hiddenNetworks` (names left out of the lists), `network.maskNames` (dots instead of names) | Settings → Services → Wi-Fi privacy and hotspot, which also joins a network that doesn't broadcast its name. Don't connect, disconnect or forget networks unless asked |
+| Hotspot | `network.hotspot.ssid`, `.password` (empty: made up at the first start), `.hidden` | Same Settings card; the sidebar's hotspot tile starts and stops it, and changes apply at the next start. Starting it usually drops the Wi-Fi connection: only when asked. Don't print the password |
+| Media center | Super+O; `anos ipc call mediaControls toggle` | Player, lyrics, per-app volumes and output device |
+| Terminal colours and look | `appearance.theme.terminals.{kitty,ghostty,foot,alacritty}`, `terminal.*` | One marked include in each terminal's config; an `import` list or colours of the user's own in `alacritty.toml` win |
 | Touchpad gestures | `~/.config/anoshell/gestures.json` (Settings → Gestures) | Hyprland, sway, mango, Umbriel only; a gesture set there replaces the config's own that it overlaps |
 | Picture search | Super+Shift+G; `screenshot.searchEngine` (`ddg`/`g`/`b`), `screenshot.ocrLanguages` | Pipe into it with `anos lookup`; needs `tesseract` |
 | Startup apps | `autostart.entries` | See above; the same on every compositor |
@@ -155,7 +160,7 @@ for editing `config.json` directly. Defaults and types are in the checkout's
 ## How to work
 
 1. **Find before changing.** Grep the docs and the defaults
-   (`~/.config/quickshell/ano/config.json`) for the setting; Settings' search uses
+   (`~/.config/quickshell/ano/modules/common/Config.qml`) for the setting; Settings' search uses
    the same plain words people use, so `docs/configuration.md` usually names it.
 2. **Change the user's delta, not the checkout.** Edit
    `~/.config/anoshell/config.json` (keep it valid JSON; add only the keys being

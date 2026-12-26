@@ -497,11 +497,24 @@ typing, use the sidebar or Orbit.
   lists, for screenshots and screen sharing. Point at a name in the list, the
   sidebar's Wi-Fi tile or the bar's popout to read it. Other programs (nm-applet,
   say) still show theirs.
-- **Hotspot:** its name, password and whether the name is broadcast
-  (`network.hotspot.ssid`, `.password`, `.hidden`) are on the same Settings card
-  and apply the next time it starts. A hidden one uses its own NetworkManager
-  profile, "AnoShell hidden hotspot"; devices have to type the name. Hiding a name
-  isn't protection: the password is.
+
+### Hotspot
+
+Share this computer's connection over Wi-Fi:
+
+1. Set it up in Settings → Services → **Wi-Fi privacy and hotspot** (Ctrl+K,
+   "hotspot"): its name (`network.hotspot.ssid`, `AnoHotspot` at first) and
+   password (`.password`, 8 to 63 characters; left empty, one is made up at the
+   first start, and the eye button shows it).
+2. Turn it on or off with the hotspot tile, next to the Wi-Fi tile in the right
+   sidebar. It reads "Off" until the hotspot runs.
+
+Changes apply the next time it starts. If this computer is itself online over
+Wi-Fi, starting the hotspot usually disconnects it: one adapter does both jobs.
+
+**Hide the hotspot's name** (`.hidden`) stops it broadcasting the name, so devices
+have to type it. That uses a NetworkManager profile of its own, "AnoShell hidden
+hotspot". Hiding a name isn't protection: the password is.
 
 ### Wired & tethering
 
