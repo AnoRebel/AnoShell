@@ -1945,6 +1945,10 @@ Singleton {
                 // Which panel the network/Bluetooth entry points open:
                 // "classic" (inline pickers) or "orbit" (the NetworkOrbit panel).
                 property string panelStyle: "classic"
+                // Wi-Fi names shown as dots everywhere (hover a row or tile for the name).
+                property bool maskNames: false
+                // Network names left out of the Wi-Fi lists (only the lists).
+                property var hiddenNetworks: []
                 property JsonObject usage: JsonObject {
                     property bool enable: false
                     property int intervalMs: 1000
@@ -1953,6 +1957,8 @@ Singleton {
                 property JsonObject hotspot: JsonObject {
                     property string ssid: "AnoHotspot"
                     property string password: ""
+                    // Don't broadcast the name: devices have to type it to join.
+                    property bool hidden: false
                 }
             }
 

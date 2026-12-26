@@ -74,7 +74,7 @@ Item {
                 MaterialSymbol { text: Network.materialSymbol; iconSize: 28; color: Appearance?.colors.colPrimary ?? "#65558F"; fill: 1 }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 1
-                    StyledText { text: Network.primaryLink ? Network.primaryLink.title : Network.ethernet ? "Ethernet" : (Network.wifi ? Network.networkName : "Disconnected"); font.pixelSize: Appearance.font.pixelSize.normal; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
+                    StyledText { HoverHandler { id: nameHover } text: Network.primaryLink ? Network.primaryLink.title : Network.ethernet ? "Ethernet" : (Network.wifi ? (nameHover.hovered ? Network.fullNetworkName : Network.networkName) : "Disconnected"); font.pixelSize: Appearance.font.pixelSize.normal; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
                     StyledText { text: Network.wifiStatus; font.pixelSize: Appearance.font.pixelSize.smaller; opacity: 0.5 }
                 }
             }

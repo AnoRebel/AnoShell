@@ -56,6 +56,7 @@ Singleton {
         const next = WifiJoin.reduce(root.join, ev)
         if (next === root.join) return
         root.join = next
+        if (next.phase === "idle" || next.ssid !== root.hiddenJoinSsid) root.hiddenJoinSsid = ""
         // The per-network flag the orbit's prompt follows.
         for (const ap of root.wifiNetworks) ap.askingPassword = next.phase === "password" && ap.ssid === next.ssid
         const t = root.wifiNetworks.find(ap => ap.ssid === next.ssid)
@@ -67,7 +68,7 @@ Singleton {
     }
     Timer { id: joinClear; onTriggered: root._join({ type: "expire", running: connectProc.running }) }
     // The network being joined left the list (and stayed away 5 s, past a scan's flicker).
-    readonly property bool _joinMissing: root.join.phase !== "idle" && !root.wifiNetworks.some(a => a.ssid === root.join.ssid)
+    readonly property bool _joinMissing: root.join.phase !== "idle" && root.join.ssid !== root.hiddenJoinSsid && !root.wifiNetworks.some(a => a.ssid === root.join.ssid)
     Timer { interval: 5000; running: root._joinMissing; onTriggered: root._join({ type: "gone", ssid: root.join.ssid }) }
 
     // Hotspot — on while the Wi-Fi device runs in access-point mode.
@@ -78,7 +79,22 @@ Singleton {
     // sees an entry that is being destroyed.
     property list<WifiAccessPoint> wifiNetworks: []
     readonly property WifiAccessPoint active: wifiNetworks.find(n => n.active) ?? null
-    readonly property list<var> friendlyWifiNetworks: [...wifiNetworks].sort((a, b) => {
+    // Left out of the lists by the user (network.hiddenNetworks). The connected
+    // network and one being joined always show.
+    readonly property var hiddenNames: Array.from(Config.options?.network?.hiddenNetworks ?? [])
+    readonly property var hiddenNearby: wifiNetworks.filter(n => n && !root._listed(n))
+    function _listed(n): bool { return n.active || root.join.ssid === n.ssid || !root.hiddenNames.includes(n.ssid) }
+    function hideNetwork(ssid: string): void {
+        if (ssid && !root.hiddenNames.includes(ssid)) Config.setNestedValue("network.hiddenNetworks", root.hiddenNames.concat([ssid]))
+    }
+    function unhideNetwork(ssid: string): void {
+        Config.setNestedValue("network.hiddenNetworks", root.hiddenNames.filter(s => s !== ssid))
+    }
+    // network.maskNames: what to show for a network name. One length for all,
+    // so the dots don't give the name away.
+    readonly property bool maskNames: Config.options?.network?.maskNames ?? false
+    function shownName(ssid: string): string { return root.maskNames && ssid ? "••••••••" : ssid }
+    readonly property list<var> friendlyWifiNetworks: wifiNetworks.filter(n => n && root._listed(n)).sort((a, b) => {
         if (a.active && !b.active) return -1
         if (!a.active && b.active) return 1
         return b.strength - a.strength
@@ -97,7 +113,9 @@ Singleton {
     }
     // The connected Wi-Fi network, else the link carrying traffic.
     // ANOSHELL_DEMO=1 (rig pictures only): a made-up network name instead of this machine's.
-    property string networkName: Quickshell.env("ANOSHELL_DEMO") === "1" ? "Home Wi-Fi" : (active?.ssid ?? primaryLink?.title ?? "")
+    // `networkName` is for showing (dots while names are masked), `fullNetworkName` for a hover.
+    readonly property string fullNetworkName: Quickshell.env("ANOSHELL_DEMO") === "1" ? "Home Wi-Fi" : (active?.ssid ?? primaryLink?.title ?? "")
+    readonly property string networkName: active ? root.shownName(fullNetworkName) : fullNetworkName
     property int networkStrength: active?.strength ?? 0
 
     property string materialSymbol: root.primaryLink
@@ -144,6 +162,23 @@ Singleton {
         root._connect(accessPoint, password)
     }
 
+    // Join a network that doesn't broadcast its name (the profile is saved as
+    // hidden, so NetworkManager looks for it by name from then on). One that is
+    // in the list after all joins the usual way.
+    property string hiddenJoinSsid: ""
+    // Why `name` can't be a network name; "" when it can (or is empty).
+    function hiddenNameError(name: string): string {
+        return unescape(encodeURIComponent(name)).length > 32 ? "That name is too long (32 characters at most)" : ""
+    }
+    function joinHidden(ssid: string, password: string): void {
+        if (!ssid || root.hiddenNameError(ssid)) return
+        const seen = root.wifiNetworks.find(a => a.ssid === ssid)
+        if (seen) { if (password) root.connectToWifiNetworkWithPassword(seen, password); else root.connectToWifiNetwork(seen); return }
+        root.hiddenJoinSsid = ssid
+        root._join(password ? { type: "submit", ssid: ssid } : { type: "start", ssid: ssid, secure: true, known: true })
+        root._connect({ ssid: ssid, isSecure: true, unlisted: true }, password)
+    }
+
     // One connect at a time: a new one (another network, or a password typed
     // meanwhile) stops the running nmcli and starts once it has exited; the
     // old one's exit counts for nothing (join already belongs to the new one).
@@ -159,13 +194,12 @@ Singleton {
     // interactive-only, and `device wifi connect` takes no passwd-file; a
     // pre-made profile + `connection up passwd-file` would hide it if needed.
     function _runConnect(req): void {
-        root.wifiConnectTarget = req.ap
+        root.wifiConnectTarget = req.ap.unlisted ? null : req.ap
         connectProc.secure = req.ap.isSecure
-        if (req.password) connectProc.exec({
-            command: ["nmcli", "dev", "wifi", "connect", req.ap.ssid, "password", req.password],
-            environment: ({ LANG: "C", LC_ALL: "C" })
-        })
-        else connectProc.exec({ command: ["nmcli", "dev", "wifi", "connect", req.ap.ssid], environment: ({ LANG: "C", LC_ALL: "C" }) })
+        const cmd = ["nmcli", "dev", "wifi", "connect", req.ap.ssid]
+        if (req.password) cmd.push("password", req.password)
+        if (req.ap.ssid === root.hiddenJoinSsid) cmd.push("hidden", "yes")
+        connectProc.exec({ command: cmd, environment: ({ LANG: "C", LC_ALL: "C" }) })
     }
 
     function disconnectWifiNetwork(): void {
@@ -251,16 +285,23 @@ Singleton {
         return p
     }
 
+    // $1 name, $2 password, $3 device
+    readonly property string _hiddenHotspot: `id="AnoShell hidden hotspot"
+if nmcli -g connection.id connection show id "$id" >/dev/null 2>&1; then
+    nmcli connection modify id "$id" connection.interface-name "$3" 802-11-wireless.ssid "$1" 802-11-wireless.hidden yes 802-11-wireless-security.psk "$2"
+else
+    nmcli connection add type wifi con-name "$id" ifname "$3" autoconnect no ssid "$1" 802-11-wireless.mode ap 802-11-wireless.hidden yes 802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.psk "$2" ipv4.method shared ipv6.method ignore
+fi && nmcli connection up id "$id"`
+
     function toggleHotspot(): void {
         const ssid = (Config.options?.network?.hotspot?.ssid ?? "").trim() || "AnoHotspot"
         let password = (Config.options?.network?.hotspot?.password ?? "").trim()
         if (root.hotspotActive) {
-            // Bring it down by name. We don't know the connection's exact
-            // nmcli name (nmcli auto-names hotspot connections "Hotspot"
-            // by default), so try the configured SSID first, then "Hotspot".
-            hotspotToggleProc.command = ["bash", "-c",
-                `nmcli connection down ${JSON.stringify(ssid)} 2>/dev/null || ` +
-                `nmcli connection down Hotspot 2>/dev/null || true`]
+            // Whatever profile the Wi-Fi device runs now: nmcli numbers its own
+            // ("Hotspot", "Hotspot-1", …). `down` lets the saved Wi-Fi come back.
+            hotspotToggleProc.command = ["sh", "-c",
+                'id=$(nmcli -g GENERAL.CON-UUID device show "$1") && [ -n "$id" ] && nmcli connection down uuid "$id"',
+                "sh", root.wifiDevice?.name ?? ""]
         } else {
             // Generate + persist a password if none.
             if (password.length === 0) {
@@ -270,8 +311,11 @@ Singleton {
             // Persist the SSID too if it was empty (we used the default).
             if ((Config.options?.network?.hotspot?.ssid ?? "").trim().length === 0)
                 Config.setNestedValue("network.hotspot.ssid", ssid)
-            hotspotToggleProc.command = ["nmcli", "device", "wifi", "hotspot",
-                "ssid", ssid, "password", password]
+            // `device wifi hotspot` can't hide the name, so that one is a profile
+            // of its own, made hidden before it first goes on air.
+            hotspotToggleProc.command = (Config.options?.network?.hotspot?.hidden ?? false)
+                ? ["sh", "-c", root._hiddenHotspot, "sh", ssid, password, root.wifiDevice?.name ?? ""]
+                : ["nmcli", "device", "wifi", "hotspot", "ssid", ssid, "password", password]
         }
         hotspotToggleProc.running = true
     }

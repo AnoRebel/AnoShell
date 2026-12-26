@@ -839,6 +839,96 @@ ColumnLayout {
         }
     }
 
+    // ═══ Wi-Fi: hidden networks, covered names, hotspot ═══
+    SettingsCard {
+        id: wifiCard
+        icon: "wifi_lock"
+        title: "Wi-Fi privacy and hotspot"
+        subtitle: "Cover network names, leave networks out of the list, join one that doesn't show its name, and set up this computer's hotspot"
+        configKeys: ["network.maskNames", "network.hiddenNetworks", "network.hotspot"]
+
+        ConfigSwitch {
+            label: "Cover network names"
+            configKey: "network.maskNames"
+            sublabel: "Dots instead of Wi-Fi names in the bar, sidebar, lock screen and lists, for screenshots and screen sharing; point at one to read it"
+            checked: Network.maskNames
+            onCheckedChanged: if (checked !== Network.maskNames) Config.setNestedValue("network.maskNames", checked)
+        }
+
+        ConfigRow {
+            label: "Left-out networks"
+            configKey: "network.hiddenNetworks"
+            sublabel: Network.hiddenNames.length ? "Not shown in the Wi-Fi lists. Remove one here to see it again"
+                : "None. Point at a network in the sidebar's Wi-Fi list to leave it out"
+        }
+        Repeater {
+            model: Network.hiddenNames
+            delegate: RowLayout {
+                id: outRow
+                required property string modelData
+                Layout.fillWidth: true
+                HoverHandler { id: outHover }
+                StyledText {
+                    Layout.fillWidth: true
+                    text: outHover.hovered ? outRow.modelData : Network.shownName(outRow.modelData)
+                    elide: Text.ElideRight
+                }
+                ToolbarButton { iconName: "playlist_add"; toolTipText: "Put back in the lists"; onClicked: Network.unhideNetwork(outRow.modelData) }
+            }
+        }
+
+        ConfigRow {
+            label: "Join a hidden network"
+            sublabel: Network.wifiEnabled ? "For a network that doesn't show its name. Its security type is found by itself; it's saved and reconnects like any other"
+                : "Turn Wi-Fi on first"
+        }
+        HiddenNetworkForm {
+            Layout.fillWidth: true
+            enabled: Network.wifiEnabled
+        }
+
+        ConfigRow {
+            label: "Hotspot name"
+            configKey: "network.hotspot.ssid"
+            sublabel: Network.hiddenNameError(hotspotName.text) || "What other devices look for. Changes apply the next time the hotspot starts"
+            StyledTextInput {
+                id: hotspotName
+                boxed: true
+                text: Config.options?.network?.hotspot?.ssid ?? ""
+                onEditingFinished: if (text && !Network.hiddenNameError(text)) Config.setNestedValue("network.hotspot.ssid", text)
+                Layout.preferredWidth: 200
+            }
+        }
+        ConfigRow {
+            label: "Hotspot password"
+            configKey: "network.hotspot.password"
+            sublabel: hotspotPw.valid ? "8 to 63 characters; empty makes one up when the hotspot first starts" : "Not saved: it needs 8 to 63 characters"
+            StyledTextInput {
+                id: hotspotPw
+                readonly property bool valid: text === "" || /^[ -~]{8,63}$/.test(text)
+                boxed: true
+                echoMode: pwEye.on ? TextInput.Normal : TextInput.Password
+                text: Config.options?.network?.hotspot?.password ?? ""
+                onEditingFinished: if (valid) Config.setNestedValue("network.hotspot.password", text)
+                Layout.preferredWidth: 200
+            }
+            ToolbarButton {
+                id: pwEye
+                property bool on: false
+                iconName: on ? "visibility_off" : "visibility"
+                toolTipText: on ? "Hide the password" : "Show the password"
+                onClicked: on = !on
+            }
+        }
+        ConfigSwitch {
+            label: "Hide the hotspot's name"
+            configKey: "network.hotspot.hidden"
+            sublabel: "Other devices don't see it in their list and have to type the name. It keeps the list tidy rather than safe: the password is what protects it"
+            checked: Config.options?.network?.hotspot?.hidden ?? false
+            onCheckedChanged: if (checked !== (Config.options?.network?.hotspot?.hidden ?? false)) Config.setNestedValue("network.hotspot.hidden", checked)
+        }
+    }
+
     // ═══ Network Usage ═══
     SettingsCard {
         icon: "monitoring"

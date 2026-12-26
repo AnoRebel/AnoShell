@@ -251,7 +251,7 @@ All settings in `config.json`. GUI via Settings overlay (`qs -c ano ipc call set
 
 ```
 Ctrl+K → "event border"   → anoSpot.eventBorder.holdMs   → AnoSpot · Event border animation
-Ctrl+K → "hotspot"        → network.hotspot.password     → Services · Network usage tracking
+Ctrl+K → "hotspot"        → network.hotspot.password     → Services · Wi-Fi privacy and hotspot
 Ctrl+K → "lyrics"         → lyrics.dir                   → Services · Lyrics
 Ctrl+K → "wallpaper rot"  → background.randomize         → Appearance · Wallpaper Rotation
 ```
@@ -557,7 +557,8 @@ All of the following are **disabled by default**. Enable from Settings → Servi
 | `autostart.entries` | Startup applications anod starts once per login | `[{desktopId \| command, enabled, delayMs}]` |
 | `powerProfiles.restoreOnStart` | Restore last `power-profiles-daemon` profile on shell start | `preferredProfile` (auto-populated when you change profiles) |
 | `network.usage` | Per-interface rx/tx polling for the sidebar bandwidth panel | `intervalMs`, `historyLength` |
-| `network.hotspot` | WiFi tethering toggle backed by `nmcli device wifi hotspot` | `ssid`, `password` (auto-generated on first enable) |
+| `network.hotspot` | WiFi tethering toggle backed by `nmcli` | `ssid`, `password` (auto-generated on first enable), `hidden` (don't broadcast the name) |
+| `network` | Wi-Fi names and lists ([configuration](docs/configuration.md#hidden-networks-and-covered-names)) | `maskNames` (dots instead of names), `hiddenNetworks` (names left out of the lists) |
 | `vpn` | VPN status and connect/disconnect for tailscale/netbird/warp/wireguard/custom ([VPN](docs/configuration.md#vpn)) | `enable`, `providers[]` (empty: automatic), `notifyOnChange` |
 | `calendar` | KHal/CalDAV pull into the calendar panel | `upcomingDays`, `externalSync.{enable, refreshMinutes, sources[]}` |
 | `lyrics` | Synced lyric overlay in MediaControls + AnoSpot | `enable`, `backend`, `dir` |

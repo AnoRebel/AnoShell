@@ -4787,6 +4787,53 @@
  },
  {
   "page": 10,
+  "card": "Wi-Fi privacy and hotspot",
+  "label": "Wi-Fi privacy and hotspot",
+  "sublabel": "Cover network names, leave networks out of the list, join one that doesn't show its name, and set up this computer's hotspot",
+  "keys": [
+   "network.maskNames",
+   "network.hiddenNetworks",
+   "network.hotspot"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "Cover network names",
+  "sublabel": "Dots instead of Wi-Fi names in the bar, sidebar, lock screen and lists, for screenshots and screen sharing; point at one to read it",
+  "keys": [
+   "network.maskNames"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "Hotspot name",
+  "sublabel": "What other devices look for. Changes apply the next time the hotspot starts",
+  "keys": [
+   "network.hotspot.ssid"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "Hotspot password",
+  "sublabel": "8 to 63 characters; empty makes one up when the hotspot first starts",
+  "keys": [
+   "network.hotspot.password"
+  ]
+ },
+ {
+  "page": 10,
+  "card": "",
+  "label": "Hide the hotspot's name",
+  "sublabel": "Other devices don't see it in their list and have to type the name. It keeps the list tidy rather than safe: the password is what protects it",
+  "keys": [
+   "network.hotspot.hidden"
+  ]
+ },
+ {
+  "page": 10,
   "card": "Network usage tracking",
   "label": "Network usage tracking",
   "sublabel": "Polls /proc/net/dev for per-interface bandwidth. Powers sparkline widgets when consumed by a UI surface.",

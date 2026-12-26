@@ -49,7 +49,7 @@ Rectangle {
             iconName: Network.materialSymbol
             label: Network.wifi ? Network.networkName : (Network.wifiEnabled ? "Disconnected" : "Off")
             tooltip: Network.wifi
-                ? `Wi-Fi: ${Network.networkName}`
+                ? `Wi-Fi: ${Network.fullNetworkName}`
                 : "Wi-Fi off"
             active: Network.wifi
             activeColor: Appearance?.colors.colPrimary ?? "#65558F"

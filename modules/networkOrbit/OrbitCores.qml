@@ -314,7 +314,7 @@ Item {
                             Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: pwdLayer.width - 30
                             font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Bold
                             color: coreContainer.view.onActiveColor
-                            text: coreContainer.view.pendingWifiSsid
+                            text: Network.shownName(coreContainer.view.pendingWifiSsid)
                             elide: Text.ElideRight
                         }
                         // Why it's asking again ("Wrong password").

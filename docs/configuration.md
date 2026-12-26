@@ -477,6 +477,32 @@ in the process list to other users on the machine. The bar's popout is a popup, 
 Wayland compositors may not give the keyboard: if its password field takes no
 typing, use the sidebar or Orbit.
 
+### Hidden networks and covered names
+
+![The Wi-Fi list with one network left out, and the row for joining a hidden one](images/wifi-list.webp)
+
+- **Join a network that doesn't broadcast its name:** "Join a hidden network…"
+  under the sidebar's Wi-Fi list, or Settings → Services → Wi-Fi privacy and
+  hotspot. Type its name exactly (capitals count) and its password, or leave the
+  password empty for an open network; its security type is found by itself. It's
+  saved as hidden and reconnects like any other. NetworkManager finds such
+  networks by calling out their name, wherever you are, so only do this for ones
+  you need. With the Orbit panel, join it from Settings.
+- **Leave networks out of the list:** point at one and press the list button on
+  its right. "Show left-out networks" at the bottom of the list, or Settings,
+  brings it back (`network.hiddenNetworks`, a list of names). Only AnoShell's
+  lists change, Orbit included; the network you're connected to always shows.
+- **Cover network names:** the eye above the list, or `network.maskNames`, shows
+  dots instead of names in the bar, HUD, sidebar, OSD, lock screen, Orbit and
+  lists, for screenshots and screen sharing. Point at a name in the list, the
+  sidebar's Wi-Fi tile or the bar's popout to read it. Other programs (nm-applet,
+  say) still show theirs.
+- **Hotspot:** its name, password and whether the name is broadcast
+  (`network.hotspot.ssid`, `.password`, `.hidden`) are on the same Settings card
+  and apply the next time it starts. A hidden one uses its own NetworkManager
+  profile, "AnoShell hidden hotspot"; devices have to type the name. Hiding a name
+  isn't protection: the password is.
+
 ### Wired & tethering
 
 The bar's `network` popout and the right sidebar's network card list every

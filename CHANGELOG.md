@@ -9,6 +9,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Wi-Fi: join a network that doesn't broadcast its name, from the sidebar's list or
+  Settings → Services → Wi-Fi privacy and hotspot.
+- Wi-Fi: leave networks out of the list, and bring them back.
+- Wi-Fi: cover network names with dots in the bar, sidebar, lock screen and lists, for
+  screenshots and screen sharing; point at one to read it.
+- Hotspot: its name and password in Settings, and a switch to not broadcast the name.
+
+### Fixed
+
+- Turning the hotspot off could miss it, as each start may get a new profile name.
+
 ## [0.7.1] - 2026-12-25
 
 ### Added

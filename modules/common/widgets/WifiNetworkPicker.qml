@@ -11,6 +11,8 @@ import qs.services
  * (active first, then by signal strength), shows a lock badge for secured APs,
  * and a rescan button. Clicking a network connects to it: open and saved networks
  * at once, a secured one with no saved profile after its password, asked inline.
+ * A row can be left out of the list (network.hiddenNetworks), names can be covered
+ * (network.maskNames) and a network that doesn't broadcast its name joined by typing it.
  */
 Rectangle {
     id: root
@@ -23,7 +25,7 @@ Rectangle {
     // is cancelled, as when the picker goes (an unpinned bar popout).
     property bool shown: true
     function _dropPrompt() { if (Network.join.phase === "password") Network.cancelJoin() }
-    onShownChanged: if (!shown) root._dropPrompt()
+    onShownChanged: if (!shown) { root._dropPrompt(); root.addingHidden = false; root.showLeftOut = false }
     Component.onDestruction: root._dropPrompt()
 
     function strengthIcon(s) {
@@ -49,6 +51,12 @@ Rectangle {
                 font.weight: Font.DemiBold
                 color: Appearance?.colors.colOnLayer1 ?? "#E6E1E5"
                 Layout.fillWidth: true
+            }
+            ToolbarButton {
+                implicitWidth: 28; implicitHeight: 28
+                iconName: Network.maskNames ? "visibility_off" : "visibility"; iconSize: 18
+                toolTipText: Network.maskNames ? "Show network names" : "Cover network names with dots"
+                onClicked: Config.setNestedValue("network.maskNames", !Network.maskNames)
             }
             RippleButton {
                 implicitWidth: 28; implicitHeight: 28
@@ -102,8 +110,10 @@ Rectangle {
                 radius: Appearance?.rounding.small ?? 8
                 color: modelData.active
                     ? Qt.rgba((Appearance?.colors.colPrimary?.r ?? 0.4), (Appearance?.colors.colPrimary?.g ?? 0.33), (Appearance?.colors.colPrimary?.b ?? 0.56), 0.18)
-                    : (netMouse.containsMouse || asking ? (Appearance?.colors.colLayer2 ?? "#2B2930") : "transparent")
+                    : (rowHover.hovered || asking ? (Appearance?.colors.colLayer2 ?? "#2B2930") : "transparent")
                 Behavior on color { ColorAnimation { duration: AnimationConfig.scaledDuration(150) } }
+
+                HoverHandler { id: rowHover }
 
                 ColumnLayout {
                     id: rowCol
@@ -126,7 +136,7 @@ Rectangle {
                             spacing: 0
                             StyledText {
                                 Layout.fillWidth: true
-                                text: modelData.ssid || "(hidden)"
+                                text: rowHover.hovered ? modelData.ssid : Network.shownName(modelData.ssid)
                                 font.pixelSize: Appearance?.font.pixelSize.small ?? 14
                                 font.weight: modelData.active ? Font.DemiBold : Font.Normal
                                 elide: Text.ElideRight
@@ -151,6 +161,13 @@ Rectangle {
                             visible: modelData.isSecure && !netRow.joining && !netRow.asking
                             text: "lock"; iconSize: 14
                             color: Appearance?.colors.colSubtext ?? "#CAC4D0"
+                        }
+                        ToolbarButton {
+                            visible: !modelData.active && !netRow.joining && !netRow.asking && rowHover.hovered
+                            implicitWidth: 26; implicitHeight: 26
+                            iconName: "playlist_remove"; iconSize: 16
+                            toolTipText: "Leave out of this list"
+                            onClicked: Network.hideNetwork(modelData.ssid)
                         }
                         MaterialSymbol {
                             visible: modelData.active
@@ -200,7 +217,6 @@ Rectangle {
                     anchors { left: parent.left; right: parent.right; top: parent.top }
                     height: 40
                     z: -1
-                    hoverEnabled: true
                     enabled: !netRow.joining
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
@@ -210,6 +226,75 @@ Rectangle {
                     }
                 }
             }
+        }
+
+        // Networks left out of the list, folded.
+        FooterRow {
+            visible: Network.wifiEnabled && Network.hiddenNearby.length > 0
+            symbol: root.showLeftOut ? "expand_less" : "expand_more"
+            label: `${root.showLeftOut ? "Fold" : "Show"} left-out networks (${Network.hiddenNearby.length})`
+            onClicked: root.showLeftOut = !root.showLeftOut
+        }
+        Repeater {
+            model: Network.wifiEnabled && root.showLeftOut ? Network.hiddenNearby : []
+            delegate: RowLayout {
+                id: outRow
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.leftMargin: 8; Layout.rightMargin: 8
+                spacing: 8
+                HoverHandler { id: outHover }
+                MaterialSymbol { text: root.strengthIcon(outRow.modelData?.strength ?? 0); iconSize: 18; opacity: 0.6; color: Appearance.colors.colOnLayer1 }
+                StyledText {
+                    Layout.fillWidth: true
+                    text: outHover.hovered ? (outRow.modelData?.ssid ?? "") : Network.shownName(outRow.modelData?.ssid ?? "")
+                    opacity: 0.7
+                    elide: Text.ElideRight
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    color: Appearance.colors.colOnLayer1
+                }
+                ToolbarButton {
+                    implicitWidth: 28; implicitHeight: 28
+                    iconName: "playlist_add"; iconSize: 16
+                    toolTipText: "Put back in the list"
+                    onClicked: Network.unhideNetwork(outRow.modelData.ssid)
+                }
+            }
+        }
+
+        // A network that doesn't broadcast its name.
+        FooterRow {
+            visible: Network.wifiEnabled && !root.addingHidden
+            symbol: "add"
+            label: "Join a hidden network…"
+            onClicked: { root.addingHidden = true; hiddenForm.focusName() }
+        }
+        HiddenNetworkForm {
+            id: hiddenForm
+            Layout.fillWidth: true
+            Layout.leftMargin: 8; Layout.rightMargin: 8
+            visible: Network.wifiEnabled && root.addingHidden
+            onDone: root.addingHidden = false
+        }
+    }
+
+    property bool showLeftOut: false
+    property bool addingHidden: false
+    // Found while joining: its row in the list asks and reports from here on.
+    readonly property bool hiddenFound: Network.hiddenJoinSsid !== "" && Network.wifiNetworks.some(a => a.ssid === Network.hiddenJoinSsid)
+    onHiddenFoundChanged: if (hiddenFound) addingHidden = false
+
+    component FooterRow: RippleButton {
+        id: footer
+        property string symbol: ""
+        property string label: ""
+        Layout.fillWidth: true
+        implicitHeight: 32
+        buttonRadius: Appearance.rounding.small
+        contentItem: RowLayout {
+            spacing: 8
+            MaterialSymbol { text: footer.symbol; iconSize: 18; color: Appearance.colors.colSubtext }
+            StyledText { Layout.fillWidth: true; text: footer.label; elide: Text.ElideRight; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colSubtext }
         }
     }
 }

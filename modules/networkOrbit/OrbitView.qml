@@ -269,7 +269,7 @@ Item {
     // [{ id, name, icon }] for the active tab.
     readonly property var connectedList: {
         const m = root.activeMode
-        if (m === "wifi") return Network.active ? [{ id: Network.active.ssid, name: Network.active.ssid, icon: root.wifiIcon(Network.active.strength) }] : []
+        if (m === "wifi") return Network.active ? [{ id: Network.active.ssid, name: Network.shownName(Network.active.ssid), icon: root.wifiIcon(Network.active.strength) }] : []
         if (m === "eth") return root.isEthConn ? [{ id: root.ethDev.name, name: "Ethernet", icon: "lan" }] : []
         if (m === "vpn") return VPN.connected ? [{ id: "vpn", name: VPN.currentConfig?.displayName || VPN.providerName, icon: "vpn_lock" }] : []
         return BluetoothStatus.connectedDevices.map(d => ({ id: d.address, name: d.name || d.address, icon: root.btIcon(d) }))
@@ -515,7 +515,7 @@ Item {
         if (m === "wifi") {
             const nets = Network.friendlyWifiNetworks.filter(n => !n.active).slice(0, 14)
             for (let i = 0; i < nets.length; i++)
-                out.push({ id: "n:" + nets[i].ssid, name: nets[i].ssid, icon: root.wifiIcon(nets[i].strength), action: "Connect", isInfoNode: false, isActionable: true, cmd: "connect", arg: nets[i].ssid, parentIndex: -1, highlight: !root.isWifiConn && i === 0 })
+                out.push({ id: "n:" + nets[i].ssid, name: Network.shownName(nets[i].ssid), icon: root.wifiIcon(nets[i].strength), action: "Connect", isInfoNode: false, isActionable: true, cmd: "connect", arg: nets[i].ssid, parentIndex: -1, highlight: !root.isWifiConn && i === 0 })
         } else if (m === "bt") {
             const mac = /^([0-9A-Fa-f]{2}[-:]){5}[0-9A-Fa-f]{2}$/
             const devs = BluetoothStatus.pairedButNotConnectedDevices.concat(BluetoothStatus.unpairedDevices.filter(d => d.name && !mac.test(d.name)))
