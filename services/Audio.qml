@@ -72,12 +72,25 @@ Singleton {
         sink.audio.volume = Math.max(0, sink.audio.volume - step)
     }
 
+    // Every slider and action that sets the output goes through here: a level the
+    // user picks may jump as far as it likes (the protection below is for
+    // jumps nobody asked for). The highest allowed level still holds.
+    function setSinkVolume(v: real): void {
+        if (!sink?.audio) return
+        const level = Math.max(0, Math.min(1, v))
+        volumeGuard.chosen = level
+        chosenFades.restart()
+        sink.audio.volume = level
+    }
+    // Long enough for a sound card to report the change back.
+    Timer { id: chosenFades; interval: 1000; onTriggered: volumeGuard.chosen = 0 }
+
     // A level from a slider (the OSD's, the pill's level capsule): "volume"
     // unmutes and sets the output; "brightness" the focused screen's.
     function setLevel(kind, v) {
         if (kind === "volume" && sink?.audio) {
             if (sink.audio.muted) sink.audio.muted = false
-            sink.audio.volume = Math.max(0, Math.min(1, v))
+            root.setSinkVolume(v)
         } else if (kind === "brightness") {
             Brightness.focusedMonitor()?.setBrightness(v)
         }
@@ -106,6 +119,7 @@ Singleton {
         target: sink?.audio ?? null
         property bool lastReady: false
         property real lastVolume: 0
+        property real chosen: 0 // the level just picked by hand (setSinkVolume)
         function onVolumeChanged() {
             if (!Config.options.audio.protection.enable) return
             const newVolume = sink.audio.volume
@@ -121,7 +135,7 @@ Singleton {
             }
             const maxAllowedIncrease = Config.options.audio.protection.maxAllowedIncrease / 100
             const maxAllowed = Config.options.audio.protection.maxAllowed / 100
-            if (newVolume - lastVolume > maxAllowedIncrease) {
+            if (newVolume - lastVolume > maxAllowedIncrease && newVolume > volumeGuard.chosen + 0.01) {
                 sink.audio.volume = lastVolume
                 root.sinkProtectionTriggered("Sudden volume jump blocked")
             } else if (newVolume > maxAllowed || newVolume > root.hardMaxValue) {

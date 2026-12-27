@@ -64,7 +64,7 @@ Item {
                     Layout.fillWidth: true
                     configuration: StyledSlider.Configuration.S
                     value: root.volume
-                    onMoved: { if (Audio.sink?.audio) Audio.sink.audio.volume = value }
+                    onMoved: Audio.setSinkVolume(value)
                     stopIndicatorValues: [1]
                 }
             }

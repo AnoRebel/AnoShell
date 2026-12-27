@@ -71,7 +71,7 @@ Rectangle {
                     configuration: StyledSlider.Configuration.M
                     trackWidth: 18; trackRadius: 6; handleHeight: 26 // slim: the handle sets the row height
                     value: Audio.sink?.audio?.volume ?? 0
-                    onMoved: { if (Audio.sink?.audio) Audio.sink.audio.volume = value }
+                    onMoved: Audio.setSinkVolume(value)
                     stopIndicatorValues: []
                 }
                 ToolbarButton {

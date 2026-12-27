@@ -15,6 +15,8 @@ import qs.modules.common
 Singleton {
     id: root
     property list<MprisPlayer> players: Mpris.players.values.filter(player => isRealPlayer(player))
+    // A connected phone's players (KDE Connect), whose volume is the phone's own.
+    readonly property list<MprisPlayer> phonePlayers: Mpris.players.values.filter(p => (p.dbusName ?? "").includes(".kdeconnect.") && p.volumeSupported && p.canControl)
     property MprisPlayer trackedPlayer: null
     property MprisPlayer activePlayer: trackedPlayer ?? preferredPlayer ?? Mpris.players.values[0] ?? null
     // media.preferredPlayer: identity substring (e.g. "spotify") preferred when

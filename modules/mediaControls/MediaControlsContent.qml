@@ -206,7 +206,16 @@ GridLayout {
             }
         }
 
-        MediaVolumeRow { Layout.fillWidth: true; node: Audio.sink; name: "" }
+        MediaVolumeRow { Layout.fillWidth: true; node: Audio.sink; name: MprisController.phonePlayers.length > 0 ? "This computer" : "" }
+        Repeater {
+            model: MprisController.phonePlayers
+            MediaVolumeRow {
+                required property MprisPlayer modelData
+                Layout.fillWidth: true
+                player: modelData
+                name: modelData.identity || "Phone"
+            }
+        }
     }
 
     // ── Lyrics, players, sound ──

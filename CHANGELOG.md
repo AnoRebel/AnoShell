@@ -9,6 +9,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Media center: a volume slider for a phone connected through KDE Connect, under this
+  computer's.
+
+### Fixed
+
+- Media center: moving a muted volume slider unmutes it.
+- Volume sliders (media center, bar, sidebar, control panel, OSD): raising the output by
+  more than 10% at once snapped back. The jump protection now only stops jumps you
+  didn't make yourself.
+
 ## [0.8.0] - 2026-12-27
 
 ### Added

@@ -129,7 +129,7 @@ Singleton {
             describe: s => `${Math.round(s.percent ?? 50)}%`,
             run: (s, done) => {
                 if (!Audio.sink?.audio) return done("there is no audio output")
-                Audio.sink.audio.volume = Math.max(0, Math.min(100, s.percent ?? 50)) / 100
+                Audio.setSinkVolume((s.percent ?? 50) / 100)
                 done("")
             }
         },

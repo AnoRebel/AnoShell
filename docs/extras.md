@@ -74,8 +74,10 @@ have no undo.
 
 **Super+O** opens it, and so does a click on the pill (which can grow into it:
 Settings → AnoSpot). The left side is what's playing: the art, a position bar
-to drag, click or scroll, the song buttons and the output volume. The right
-side has three tabs:
+to drag, click or scroll, the song buttons and the output volume. A phone
+connected through KDE Connect gets its own volume slider below this computer's,
+while one of its players is listed. A grey slider is muted; moving it unmutes.
+The right side has three tabs:
 
 - **Lyrics**: the synced lyrics, following the song; click a line to go to it.
   Off until you turn them on (`lyrics.enable`): each song's title and artist
