@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-29
+
 ### Added
 
 - Night light's section in the sidebar and control panel has quick actions: off, on,
