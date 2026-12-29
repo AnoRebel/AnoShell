@@ -680,7 +680,7 @@ ColumnLayout {
     SettingsCard {
         icon: "nightlight"
         title: "Night light"
-        subtitle: "Warms the screen at night through wlsunset (Hyprland, niri, sway): now, or on a schedule. Plus eye-care screen filters."
+        subtitle: "Warms the screen at night (hyprsunset on Hyprland, wlsunset elsewhere): now, or on a schedule. Plus eye-care screen filters."
         configKeys: ["nightLight", "screenFilter"]
 
         ConfigRow {

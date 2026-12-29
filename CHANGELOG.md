@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Night light's section in the sidebar and control panel has quick actions: off, on,
+  sunset to sunrise or set times, three warmths, and the day and night sliders.
+
 ### Fixed
 
 - Night light did nothing on Hyprland, which accepts `wlsunset`'s colours without showing

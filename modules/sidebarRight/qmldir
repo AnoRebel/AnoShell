@@ -1,6 +1,7 @@
 module qs.modules.sidebarRight
 CompactMediaPlayer 1.0 CompactMediaPlayer.qml
 NetworkDetailPanel 1.0 NetworkDetailPanel.qml
+NightLightDetail 1.0 NightLightDetail.qml
 NotepadCard 1.0 NotepadCard.qml
 NotificationCenter 1.0 NotificationCenter.qml
 PomodoroCard 1.0 PomodoroCard.qml

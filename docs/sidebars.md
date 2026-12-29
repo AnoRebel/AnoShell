@@ -100,6 +100,18 @@ Click the Wi-Fi tile for the network list, right-click it to turn Wi-Fi on or of
 [hidden networks and covered names](configuration.md#hidden-networks-and-covered-names).
 The tile beside it starts and stops the [hotspot](configuration.md#hotspot).
 
+## Night light tile
+
+Right-click turns it on or off. Left-click opens its quick actions:
+
+- **Off**, **On** (warm until you turn it off), **Sunset** (warm from sunset to
+  sunrise; needs your location) or **Times** (move the start and end by half an
+  hour with − and +).
+- **Soft**, **Warm** and **Candle**, or the Night slider for anything between.
+  With a schedule on, the Day slider sets the colour outside those hours.
+
+The gear opens the rest: Settings → Services.
+
 ## Memory and idle
 
 Edit mode builds its handles, shelf and ghost only while it runs. Outside it

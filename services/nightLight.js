@@ -3,6 +3,10 @@
 // fades or knows the sun; wlsunset does its own). Test: node scripts/dev/test-night-light.js
 
 function minutes(hhmm) { const p = hhmm.split(":"); return Number(p[0]) * 60 + Number(p[1]) }
+function shift(hhmm, by) {
+    const m = ((minutes(hhmm) + by) % 1440 + 1440) % 1440
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
+}
 function mix(day, night, warmth) { return Math.round(day + (night - day) * Math.max(0, Math.min(1, warmth))) }
 
 // 0 (day) to 1 (night) at minute `now`: fades in for `fade` minutes from `start`, and out so

@@ -55,6 +55,14 @@ Singleton {
         Config.setNestedValue("nightLight.enable", !root.enabled)
     }
 
+    // One choice of the switch and the schedule: "on" | "sun" | "times" | "off".
+    readonly property string mode: root.enabled ? "on" : root.scheduled ? root.schedule : "off"
+    function setMode(mode: string): void {
+        if (mode !== "on") Config.setNestedValue("nightLight.schedule", mode)
+        Config.setNestedValue("nightLight.enable", mode === "on")
+    }
+    function shifted(time: string, by: int): string { return Schedule.shift(root.validTime(time) ? time : "00:00", by) }
+
     // HH:mm, 00:00–23:59
     function validTime(t: string): bool {
         return /^([01]\d|2[0-3]):[0-5]\d$/.test(t)

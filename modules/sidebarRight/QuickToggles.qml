@@ -168,12 +168,12 @@ Rectangle {
             Layout.fillWidth: true
         }
 
-        // Night light: click opens the temperature, right-click turns it on or off
+        // Night light: click opens its quick actions, right-click turns it on or off
         TogglePill {
             visible: root.has("nightLight")
             iconName: NightLight.enabled || NightLight.scheduled ? "nightlight" : "wb_sunny"
             label: NightLight.enabled ? `${NightLight.nightTemp}K`
-                : NightLight.scheduled ? NightLight.scheduleText : "Day"
+                : NightLight.scheduled ? "Auto" : "Day"
             active: NightLight.enabled
             activeColor: Appearance.colors.colWarning
             tooltip: NightLight.enabled ? `Night light on (${NightLight.nightTemp}K)`
@@ -304,7 +304,7 @@ Rectangle {
         }
 
         // ── Night light inline expander ──
-        // Animated reveal of a temperature slider when the night-light pill's
+        // Animated reveal of its quick actions when the night-light pill's
         // chevron is tapped. Stays out of the layout entirely when collapsed.
         Item {
             Layout.fillWidth: true
@@ -316,42 +316,10 @@ Rectangle {
             Behavior on implicitHeight { MotionSpring { token: "settle" } }
             Behavior on opacity { NumberAnimation { duration: AnimationConfig.scaledDuration(180) } }
 
-            ColumnLayout {
+            NightLightDetail {
                 id: expanderCol
                 anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 4 }
-                spacing: 4
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    MaterialSymbol {
-                        text: "thermostat"; iconSize: 16
-                        color: Appearance?.colors.colSubtext ?? "#CAC4D0"
-                    }
-                    StyledText {
-                        text: `${NightLight.nightTemp}K`
-                        font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
-                        font.family: Appearance?.font.family.numbers
-                        color: NightLight.enabled
-                            ? Appearance.colors.colWarning
-                            : (Appearance?.colors.colOnLayer1 ?? "#E6E1E5")
-                    }
-                    Item { Layout.fillWidth: true }
-                    StyledText {
-                        text: NightLight.enabled ? "On" : "Off"
-                        font.pixelSize: Appearance?.font.pixelSize.smaller ?? 12
-                        opacity: 0.7
-                        color: Appearance?.colors.colOnLayer1 ?? "#E6E1E5"
-                    }
-                }
-
-                Slider {
-                    id: tempSlider
-                    Layout.fillWidth: true
-                    from: 2500; to: 6500; stepSize: 100
-                    value: NightLight.nightTemp
-                    onMoved: Config.setNestedValue("nightLight.nightTemp", Math.round(value))
-                }
+                onCloseRequested: root.closeRequested()
             }
         }
     }
