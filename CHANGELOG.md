@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Night light did nothing on Hyprland, which accepts `wlsunset`'s colours without showing
+  them. It uses `hyprsunset` there now, and the slider changes the screen smoothly.
+
 ## [0.8.1] - 2026-12-27
 
 ### Added

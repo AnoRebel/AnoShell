@@ -1607,8 +1607,8 @@ Singleton {
                 property string start: "20:00"
                 property string end: "07:00"
                 property int fade: 30 // minutes
-                property real gamma: 1.0 // wlsunset -g
-                property var outputs: [] // monitor names; empty = all (wlsunset -o)
+                property real gamma: 1.0 // wlsunset -g, hyprsunset -g
+                property var outputs: [] // monitor names; empty = all (wlsunset -o; Hyprland always warms all)
             }
 
             // ═══════════════════════════════════════════════════════════════

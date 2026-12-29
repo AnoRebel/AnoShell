@@ -5,10 +5,12 @@ import Quickshell
 import Quickshell.Io
 import qs.modules.common
 import qs.services
+import "nightLight.js" as Schedule
 
 /**
- * Night light: warms the display through wlsunset (any compositor with
- * wlr-gamma-control: Hyprland, niri, sway).
+ * Night light: warms the display through hyprsunset on Hyprland (which takes
+ * wlsunset's gamma tables without showing them) and wlsunset on any other
+ * compositor with wlr-gamma-control (niri, sway).
  *
  *   nightLight.enable    the quick toggle: warm now, at nightTemp, whatever
  *                        the schedule says.
@@ -19,7 +21,8 @@ import qs.services
  *                                over `fade` minutes
  *                        "off"   only the toggle
  *
- * One wlsunset process, restarted when its arguments change. There's no
+ * wlsunset is restarted when its arguments change; hyprsunset keeps running and
+ * is told the temperature, worked out here (nightLight.js). There's no
  * cross-compositor way to read the gamma back, so `active` is process state.
  */
 Singleton {
@@ -40,7 +43,10 @@ Singleton {
     readonly property var outputs: Array.from(opts?.outputs ?? [])
 
     readonly property bool scheduled: root.schedule === "sun" || root.schedule === "times"
-    readonly property bool active: proc.running
+    readonly property bool active: proc.running || sunset.running
+    // hyprsunset or wlsunset: known once `probe` has looked ("" until then).
+    property string tool: CompositorService.isHyprland ? "" : "wlsunset"
+    readonly property bool perMonitor: root.tool !== "hyprsunset" // hyprsunset warms every monitor
     // For tooltips: "20:00–07:00" or "sunset–sunrise".
     readonly property string scheduleText: root.schedule === "times" ? `${root.start}–${root.end}`
         : root.schedule === "sun" ? "sunset–sunrise" : ""
@@ -77,10 +83,11 @@ Singleton {
         return []
     }
 
+    readonly property bool _wlsunsetRuns: Config.ready && root.tool === "wlsunset" && root.args.length > 0
     function _cycle(): void {
         if (!proc.running) return
         proc.running = false
-        Qt.callLater(() => proc.running = Qt.binding(() => Config.ready && root.args.length > 0))
+        Qt.callLater(() => proc.running = Qt.binding(() => root._wlsunsetRuns))
     }
 
     // The compositor drops wlsunset's gamma control when outputs change (a
@@ -94,7 +101,7 @@ Singleton {
     Process {
         id: proc
         command: root.args
-        running: Config.ready && root.args.length > 0
+        running: root._wlsunsetRuns
         onCommandChanged: root._cycle()
         stderr: SplitParser {
             onRead: line => {
@@ -103,6 +110,69 @@ Singleton {
                 root._lastStderrRestart = Date.now()
                 restartTimer.restart()
             }
+        }
+    }
+
+    // ── Hyprland: hyprsunset ──
+    Process {
+        id: probe
+        running: CompositorService.isHyprland
+        command: ["sh", "-c", "command -v hyprsunset"]
+        onExited: code => root.tool = code === 0 ? "hyprsunset" : "wlsunset"
+    }
+
+    property real _now: Date.now()
+    Timer {
+        interval: 20000; repeat: true
+        running: root.tool === "hyprsunset" && root.modeArgs.length > 0
+        triggeredOnStart: true
+        onTriggered: { root._now = Date.now(); root._send() }
+    }
+    // The temperature to show now; 0 with nothing to show.
+    readonly property int target: {
+        if (root.modeArgs.length === 0) return 0
+        if (root.enabled) return root.nightTemp
+        const d = new Date(root._now)
+        const warmth = root.schedule === "sun" ? Schedule.warmthBySun(root._now, root.latitude, root.longitude)
+            : Schedule.warmthByTimes(d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60, Schedule.minutes(root.start), Schedule.minutes(root.end), Math.max(0, root.fade))
+        return Schedule.mix(root.dayTemp, root.nightTemp, warmth)
+    }
+    readonly property bool _sunsetRuns: Config.ready && root.tool === "hyprsunset" && root.target > 0
+    on_SunsetRunsChanged: {
+        if (!root._sunsetRuns) { sunset.running = false; return }
+        root._startSunset()
+    }
+    onTargetChanged: root._send()
+    onGammaChanged: root._send()
+    readonly property string _gammaPercent: String(Math.round(Math.max(0, Math.min(2, root.gamma)) * 100))
+
+    function _startSunset(): void {
+        if (sunset.running) return // still ending: onExited starts it again
+        sunset.command = ["setpriv", "--pdeathsig", "TERM", "--", "hyprsunset", "--gamma_max", "200",
+            "-t", String(root.target), "-g", root._gammaPercent]
+        sunset.running = true
+    }
+    // At most one message every 60 ms while a slider moves; the last value always goes out.
+    function _send(): void { if (sunset.running && root.target > 0 && !sendTimer.running) sendTimer.start() }
+    Timer {
+        id: sendTimer
+        interval: 60
+        onTriggered: {
+            if (!sunset.running || root.target <= 0) return
+            if (send.running) { sendTimer.restart(); return }
+            send.exec(["sh", "-c", 'hyprctl hyprsunset temperature "$1"; hyprctl hyprsunset gamma "$2"', "sh", String(root.target), root._gammaPercent])
+        }
+    }
+    Process { id: send }
+    Timer { id: sunsetRetry; interval: 5000; onTriggered: if (root._sunsetRuns) root._startSunset() }
+    Process {
+        id: sunset
+        // It ended while wanted: switched off and on again quickly, or another
+        // hyprsunset holds the screen (that one is told the temperature then).
+        onExited: code => {
+            if (!root._sunsetRuns) return
+            if (code === 0) root._startSunset()
+            else sunsetRetry.restart()
         }
     }
 }

@@ -218,6 +218,7 @@ rec_table=(
     "trans       translate-shell translate-shell translate-shell translate-shell"
     "qalc        libqalculate   qalc            libqalculate    qalculate"
     "wlsunset    wlsunset       wlsunset        wlsunset        wlsunset"
+    "hyprsunset  hyprsunset     hyprsunset      hyprsunset      hyprsunset"
     "qt6ct       qt6ct          qt6ct           qt6ct           qt6ct"
     "udisksctl   udisks2        udisks2         udisks2         udisks2"
     "tesseract   tesseract      tesseract-ocr   tesseract       tesseract-ocr"

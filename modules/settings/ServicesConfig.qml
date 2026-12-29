@@ -800,6 +800,7 @@ ColumnLayout {
         }
 
         ConfigRow {
+            visible: NightLight.perMonitor
             label: "Monitors"
             configKey: "nightLight.outputs"
             sublabel: NightLight.outputs.length ? "Only the ones picked" : "All of them (pick some to limit it)"

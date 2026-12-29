@@ -355,7 +355,7 @@ needs these allowed:
 | `ext_session_lock_manager_v1` | the lock screen |
 | `zwlr_screencopy_manager_v1` | screenshots (`grim`) and window previews |
 | `ext_data_control_manager_v1`, `zwlr_data_control_manager_v1` | clipboard history (`wl-paste`, `cliphist`) |
-| `zwlr_gamma_control_manager_v1` | night light (`wlsunset`) |
+| `zwlr_gamma_control_manager_v1` | night light (`wlsunset`; Hyprland uses `hyprsunset` instead) |
 | `ext_idle_notifier_v1` | idle actions |
 
 ## Generic

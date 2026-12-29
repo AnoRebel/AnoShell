@@ -79,7 +79,7 @@ var features = []feature{
 	{"AnoShell updates (Settings → Updates, anos update; new-version notice)", "updates.autoCheck", []string{"git", "notify-send"}},
 	{"EasyEffects quick toggle and presets", "audio.easyEffects.enable", []string{"easyeffects"}},
 	{"game mode (and performance mode during games)", "gameMode.enable", []string{"gamemoded", "dbus-monitor", "busctl"}},
-	{"night light", "nightLight.enable", []string{"wlsunset"}},
+	{"night light (Hyprland: hyprsunset; elsewhere: wlsunset)", "nightLight.enable", []string{nightLightTool()}},
 	{"location by IP address (automatic, when GeoClue gives nothing; GeoClue itself is the geoclue package)", "location.enable", []string{"curl"}},
 	{"location from nearby Wi-Fi (beaconDB, before the IP address)", "location.wifi", []string{"nmcli", "jq", "curl"}},
 	{"corner revolver: Lock (loginctl, systemd-logind)", "revolver.enable", []string{"loginctl"}},
@@ -198,6 +198,14 @@ func otherBackend() (name, bin string) {
 		return "generic (experimental)", ""
 	}
 	return label[pick][0], label[pick][1]
+}
+
+// nightLightTool is the program services/NightLight.qml warms this session with.
+func nightLightTool() string {
+	if desktopIs("hyprland") {
+		return "hyprsunset"
+	}
+	return "wlsunset"
 }
 
 // desktopIs reports whether XDG_CURRENT_DESKTOP (colon-separated) names d.

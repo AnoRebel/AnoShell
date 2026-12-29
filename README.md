@@ -194,7 +194,7 @@ Service singletons sit under `services/` and are auto-loaded by `import "service
 | `LauncherPlugins` / `LockScreens` / `PowerMenus` | Launcher plugin, lock screen and power menu packages, bundled and yours ([plugins](docs/plugins.md), [lock screens](docs/lockscreens.md), [power menus](docs/powermenus.md)). |
 | `Game` | The game layer's stats from anod (`game.*`), fetched when something shows them (a lock screen only if it calls `ctx.wantStats()`) and leased for live values only while it stays open ([game layer](docs/game.md)). |
 | `Pieces` | Desktop piece registry (bundled `pieces/` + `~/.config/anoshell/pieces/`, live, broken ones marked) and the per-screen layout; the layer is `modules/pieces` ([docs/pieces.md](docs/pieces.md)). Off by default. |
-| `NightLight` | wlsunset wrapper. Warm now (the toggle), or automatically from sunset to sunrise or between set times. Opt-in. |
+| `NightLight` | hyprsunset (Hyprland) or wlsunset wrapper. Warm now (the toggle), or automatically from sunset to sunrise or between set times. Opt-in. |
 
 ### Media
 
@@ -563,7 +563,7 @@ All of the following are **disabled by default**. Enable from Settings → Servi
 | `calendar` | KHal/CalDAV pull into the calendar panel | `upcomingDays`, `externalSync.{enable, refreshMinutes, sources[]}` |
 | `lyrics` | Synced lyric overlay in MediaControls + AnoSpot | `enable`, `backend`, `dir` |
 | `apps` | Default apps for binds (`anos run …`) and shell actions ([configuration](docs/configuration.md#default-applications)) | `terminal`, `browser`, `fileManager`, `launcher` (`anoshell`/`custom`), `launcherCommand` |
-| `nightLight` | wlsunset-backed warm-shift (Hyprland, niri, sway) | `enable` (on now), `schedule` (off/sun/times), `start`, `end`, `fade` (min), `dayTemp`, `nightTemp`, `latitude`, `longitude`, `gamma`, `outputs` |
+| `nightLight` | warm-shift: hyprsunset on Hyprland, wlsunset on niri and sway | `enable` (on now), `schedule` (off/sun/times), `start`, `end`, `fade` (min), `dayTemp`, `nightTemp`, `latitude`, `longitude`, `gamma`, `outputs` |
 | `search` | The launcher ([launcher](docs/launcher.md), [providers](docs/extras.md#launcher-providers), [plugins](docs/plugins.md)) | `style` (`list`/`wheel`/`trie`/`catalogue`), `face` (the wheel's; `""` plain), `branchStyle` (`auto`/`organic`/`circuit`/`chart`/`constellation`), `launchCounts`, `recentApps`, `plugins.<provider>`, `userPlugins` |
 | `lock` | Who locks (`locker`: `shell` everywhere with the session lock protocol, or `external` running `externalCommand`), the lock screen package, the intro and arranged layouts ([lock screens](docs/lockscreens.md)) | `locker`, `externalCommand`, `screen`, `intro` (none/waves/padlock/portal), `layouts.<id>` |
 | `lock.notifications` | Mirror notifications onto the lock screen | `maxItems` |
@@ -760,7 +760,7 @@ For the Niri session specifically, **niri ≥ 26.04** is required — `~/.config
 `oo7` or another Secret Service (password storage for your apps; AnoShell starts no keyring, `anos doctor` checks one answers — oo7: `systemctl --user enable --now oo7-daemon.service`), `xwayland-satellite` (X11 apps on niri; niri starts it itself), `pyprland` (minimize, lost windows), `pywal` (terminal colors), `ddcutil` (external monitors), `cava` (spectrum), `zenity` (file picker — required for AnoSpot's "Move to…" action), `ydotool` (paste), `translate-shell` (translator), `wf-recorder` (screen recording — drives AnoSpot's recording widget), `xdg-desktop-portal-*` (one of `-gtk`/`-kde`/`-hyprland` — file open/screenshare integration; almost always already installed by the desktop)
 
 ### Optional
-`ffmpeg`, `hyprpicker`, `qalc` (calculator), `grim`+`slurp` (screenshot), `wlsunset` (night light — works on any wlroots session), `localsend` (the GUI app — only needed on the **receiving** device for AnoSpot's LocalSend action; the sender side ships ready-to-use scripts in `scripts/anoSpot/`)
+`ffmpeg`, `hyprpicker`, `qalc` (calculator), `grim`+`slurp` (screenshot), `hyprsunset` (night light on Hyprland), `wlsunset` (night light on niri and sway), `localsend` (the GUI app — only needed on the **receiving** device for AnoSpot's LocalSend action; the sender side ships ready-to-use scripts in `scripts/anoSpot/`)
 
 ### AnoSpot dependency map
 Each AnoSpot widget/action and the underlying tool that makes it work:
@@ -806,11 +806,11 @@ What each feature needs from the system (`anos doctor` checks the binaries):
 | GPU figures | anod running; AMD (amdgpu) and Intel (i915, xe) need no packages; NVIDIA needs `nvidia-smi` (`nvidia-utils`) | no GPU shown (NVIDIA: the name only); without anod, AMD only |
 | Privacy: screen sharing | Hyprland (screencast events); portal casts via `xdg-desktop-portal` + `-hyprland` (or `-gnome` on niri) and PipeWire | not shown (a browser sharing its own tab is never visible to the desktop) |
 | System events (network, devices, logind lock, GameMode, KDE Connect) | anod running (its D-Bus and udev watchers; `godbus`, no packages) | the shell runs `nmcli monitor`, `udevadm monitor`, `gdbus monitor`, `dbus-monitor` itself |
-| Long-running helpers (`wlsunset`, `cava`; without anod also `nmcli monitor`, `udevadm monitor`) | `setpriv` (util-linux): started with `--pdeathsig TERM` so they end with the shell, even a killed one | the helper fails to start |
+| Long-running helpers (`hyprsunset`, `wlsunset`, `cava`; without anod also `nmcli monitor`, `udevadm monitor`) | `setpriv` (util-linux): started with `--pdeathsig TERM` so they end with the shell, even a killed one | the helper fails to start |
 | Network (bar `network`, sidebar, Network Orbit, Settings → Services → NetworkManager VPNs) | NetworkManager running; Quickshell's `Quickshell.Networking` module (part of Quickshell when built with its network module, the default; reads Wi-Fi state and networks over NetworkManager's D-Bus); `nmcli` (scans, connect, hotspot, wired links, VPN and WireGuard profiles, `nmcli monitor`); `ip` (iproute2) for the link carrying traffic; a NetworkManager VPN plugin (e.g. `networkmanager-openvpn`) for that VPN type | no networks listed; a VPN type without its plugin won't connect |
 | Brightness (OSD keys, sliders, `brightness` IPC) | `brightnessctl` for backlights; `ddcutil` (and the `i2c-dev` module) for external monitors over DDC/CI | that screen gets no slider (an external screen without DDC is left alone) |
 | Removable drives (bar module `drives`) | `udisks2` (`udisksctl`), `util-linux` (`lsblk` ≥ 2.37 for `MOUNTPOINTS`), udev (`udevadm`: systemd-udev or eudev), `libnotify` (`notify-send`) | no drives listed / no notifications |
-| Night light (Settings → Services, bar/pill module `nightlight`, sidebar toggle) | `wlsunset`; a compositor with wlr-gamma-control (Hyprland, niri, sway) | the toggle does nothing |
+| Night light (Settings → Services, bar/pill module `nightlight`, sidebar toggle) | Hyprland: `hyprsunset` (warms every monitor); elsewhere `wlsunset` and a compositor with wlr-gamma-control (niri, sway) | the toggle does nothing |
 | Qt apps in the palette (`appearance.theme.qt`) | `qt6ct` (and `QT_QPA_PLATFORMTHEME=qt6ct`); `qt5ct` for Qt 5 apps; `kvantum` for the default Kvantum mode | Qt apps keep Qt's default look |
 | Terminal colours (`appearance.theme.terminals`, docs/wallpaper.md) | the terminal (kitty, Ghostty, foot, Alacritty); `jq`; `pkill` (procps-ng) to recolour running kitty/Ghostty windows | that terminal keeps its own colours; without `pkill` only new windows change |
 | Downloads (bar/pill module `downloads`) | anod running (inotify on the download folder from `user-dirs.dirs`, else `~/Downloads`); `xdg-utils` (`xdg-open`) to open | not shown |
